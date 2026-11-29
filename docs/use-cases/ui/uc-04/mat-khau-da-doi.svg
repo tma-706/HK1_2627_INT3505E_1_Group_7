@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="390" height="760" viewBox="0 0 390 760" role="img" aria-labelledby="title">
+<title id="title">Mật khẩu đã được đổi</title>
+<g font-family="Inter, Roboto, Segoe UI, sans-serif">
+<rect x="0" y="0" width="390" height="760" rx="0" fill="#FFFFFF" stroke="none"/>
+<rect x="0" y="0" width="390" height="105" rx="0" fill="#FFFFFF" stroke="none"/>
+<text x="24" y="29" font-size="13" font-weight="700" fill="#10192C" text-anchor="start">9:41</text>
+<path d="M 314 25 h 3 m 3 0 h 3 m 3 0 h 3 m 8 1 q 5 -7 11 0 m 7 -5 h 16 v 8 h -16 z" fill="none" stroke="#10192C" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="24" y="80" font-size="23" font-weight="700" fill="#10192C" text-anchor="start">Hồ sơ</text>
+<rect x="0" y="104" width="390" height="1" rx="0" fill="#D8E3F2" stroke="none"/>
+<circle cx="195" cy="169" r="40" fill="#E7EEFF"/>
+<text x="195" y="177.4" font-size="24" font-weight="700" fill="#1E4BDD" text-anchor="middle">LA</text>
+<text x="195" y="238" font-size="22" font-weight="700" fill="#10192C" text-anchor="middle">Lan Anh</text>
+<text x="195" y="265" font-size="15" font-weight="400" fill="#506279" text-anchor="middle">lan.anh@example.test</text>
+<rect x="24" y="305" width="342" height="48" rx="11" fill="#1E4BDD" stroke="none"/>
+<text x="195" y="335" font-size="16" font-weight="700" fill="#FFFFFF" text-anchor="middle">Chỉnh sửa hồ sơ</text>
+<rect x="24" y="367" width="342" height="48" rx="11" fill="#FFFFFF" stroke="#D8E3F2"/>
+<text x="195" y="397" font-size="16" font-weight="700" fill="#1E4BDD" text-anchor="middle">Đổi mật khẩu</text>
+<rect x="24" y="447" width="342" height="75" rx="12" fill="#EEF5FF" stroke="none"/>
+<circle cx="44" cy="472" r="9" fill="#D8E7FF"/>
+<text x="44" y="477" font-size="12" font-weight="700" fill="#1E4BDD" text-anchor="middle">i</text>
+<text x="61" y="477" font-size="15" font-weight="700" fill="#294782" text-anchor="start">Đã đổi mật khẩu</text>
+<text x="41" y="503" font-size="15" font-weight="400" fill="#294782" text-anchor="start">Các phiên trên thiết bị khác đã kết thúc.</text>
+<rect x="0" y="676" width="390" height="84" rx="0" fill="#FFFFFF" stroke="none"/>
+<rect x="0" y="676" width="390" height="1" rx="0" fill="#D8E3F2" stroke="none"/>
+<g transform="translate(48 702)">
+<rect x="-8" y="-7" width="16" height="14" rx="3" fill="none" stroke="#506279" stroke-width="1.8"/>
+<path d="M -7.5 -3 H 7.5" fill="none" stroke="#506279" stroke-width="1.8" stroke-linecap="round"/>
+</g>
+<text x="48" y="732" font-size="12" font-weight="400" fill="#506279" text-anchor="middle">Bảng tin</text>
+<g transform="translate(146 702)">
+<rect x="-8" y="-8" width="16" height="16" rx="3" fill="none" stroke="#506279" stroke-width="1.8"/>
+<path d="M -4 0 H 4 M 0 -4 V 4" fill="none" stroke="#506279" stroke-width="1.8" stroke-linecap="round"/>
+</g>
+<text x="146" y="732" font-size="12" font-weight="400" fill="#506279" text-anchor="middle">Đăng bài</text>
+<g transform="translate(244 702)">
+<path d="M -8 5 h 16 l -3 -4 v -5 a 5 5 0 0 0 -10 0 v 5 z m 6 4 h 4" fill="none" stroke="#506279" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+</g>
+<text x="244" y="732" font-size="12" font-weight="400" fill="#506279" text-anchor="middle">Thông báo</text>
+<g transform="translate(342 702)">
+<rect x="-24" y="-16" width="48" height="32" rx="16" fill="#EEF5FF" stroke="none"/>
+<path d="M -7 7 q 0 -8 7 -8 q 7 0 7 8 m -7 -10 a 3.4 3.4 0 1 0 0 -6.8 a 3.4 3.4 0 0 0 0 6.8" fill="none" stroke="#1E4BDD" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+</g>
+<text x="342" y="732" font-size="12" font-weight="700" fill="#1E4BDD" text-anchor="middle">Hồ sơ</text>
+<rect x="139" y="747" width="112" height="4" rx="2" fill="#18233A" stroke="none"/>
+</g>
+</svg>

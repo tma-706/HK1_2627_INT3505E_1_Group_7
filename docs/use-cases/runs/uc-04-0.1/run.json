@@ -1,0 +1,747 @@
+{
+  "run_id": "uc-04-0.1",
+  "use_case": "UC04",
+  "mode": "product",
+  "status": "blocked",
+  "checkpoint": "backend_gateway_verified_mobile_performance_acceptance_pending",
+  "destination": {
+    "branch": "implementation/core-api",
+    "base_commit": "a0ae66da90667f004e4bbb5136fcbdaf950cca46",
+    "worktree": "current_checkout",
+    "contract_input": "working_diff",
+    "source_generation_authorized": true
+  },
+  "scenarios": [
+    "SCN-UC04-01",
+    "SCN-UC04-02",
+    "SCN-UC04-03",
+    "SCN-UC04-04",
+    "SCN-UC04-05",
+    "SCN-UC04-06",
+    "SCN-UC04-07",
+    "SCN-UC04-08",
+    "SCN-UC04-09",
+    "SCN-UC04-10"
+  ],
+  "operations": [
+    "getMyProfile",
+    "updateMyProfile",
+    "changeMyPassword",
+    "createAuxiliaryUpload",
+    "confirmUpload",
+    "getUploadStatus",
+    "listPublicPosts",
+    "getPublicPost",
+    "listAdminAccounts"
+  ],
+  "sources": {
+    "use_case": {
+      "path": "docs/use-cases/uc-04.md",
+      "version": "0.1",
+      "approval_status": "pending"
+    },
+    "ui": {
+      "path": "docs/use-cases/uc-04-ui.md",
+      "version": "0.2",
+      "approval_status": "pending"
+    },
+    "ui_guidelines": {
+      "path": "docs/design/ui-guidelines.md",
+      "version": "0.2",
+      "approval_status": "pending"
+    },
+    "api": {
+      "path": "docs/api/core/v1/openapi.yaml",
+      "notes": "docs/api/core/v1-notes.md",
+      "base_path": "/api/v1",
+      "contract_version": "1.0.0",
+      "openapi_version": "3.1.0"
+    },
+    "documentation_verification": "docs/use-cases/runs/uc-04-0.1/verification.md",
+    "project_constraints": [
+      ".agents/lost-and-found-context.md",
+      ".agents/skills/run-secure-aidlc/SKILL.md",
+      ".agents/skills/run-secure-aidlc/references/workflow.md",
+      ".agents/skills/run-secure-aidlc/references/project-context.md",
+      "docs/design/ui-guidelines.md",
+      "docs/core-api/scope.md",
+      "docs/core-api/acceptance-tests.md",
+      "docs/core-api/domain-rules.md",
+      "docs/core-api/data-model.md",
+      "docs/core-api/integration-contracts.md",
+      "docs/use-cases/runs/uc-01-0.2/approval.md",
+      "docs/use-cases/runs/uc-02-0.2/approval.md",
+      "docs/use-cases/runs/uc-03-0.1/approval.md",
+      "README.md",
+      "compose.yaml",
+      "compose.core.yaml",
+      "db/init-local.sql",
+      "apps/core/src/api.ts",
+      "apps/core/src/worker.ts",
+      "apps/core/package.json",
+      "apps/core/src/modules/identity/credentials.ts",
+      "apps/core/src/modules/identity/service.ts",
+      "apps/core/src/modules/media/routes.ts",
+      "apps/core/src/modules/media/storage.ts",
+      "apps/core/src/modules/posts/feed.ts",
+      "apps/mobile/App.tsx",
+      "apps/mobile/identity-api.ts",
+      "infra/nginx/default.conf.template",
+      "infra/media/nginx.conf",
+      "tests/core-identity.mjs",
+      "tests/core-media.mjs",
+      "tests/core-feed.sh",
+      "db/migrations/001_public_posts.sql",
+      "db/migrations/002_private_media.sql",
+      "db/migrations/003_account_verification.sql",
+      "db/migrations/004_password_sessions.sql",
+      "db/migrations/005_password_reset.sql"
+    ],
+    "snapshots": {
+      "docs/use-cases/uc-04.md": "docs/use-cases/runs/uc-04-0.1/inputs/uc-04.md",
+      "docs/use-cases/uc-04-ui.md": "docs/use-cases/runs/uc-04-0.1/inputs/uc-04-ui.md",
+      "docs/api/core/v1-notes.md": "docs/use-cases/runs/uc-04-0.1/inputs/v1-notes.md",
+      "docs/api/core/v1/paths/accounts.yaml": "docs/use-cases/runs/uc-04-0.1/inputs/accounts.yaml",
+      "docs/api/core/v1/paths/media.yaml": "docs/use-cases/runs/uc-04-0.1/inputs/media.yaml",
+      "docs/api/core/v1/paths/posts.yaml": "docs/use-cases/runs/uc-04-0.1/inputs/posts.yaml",
+      "docs/api/core/v1/paths/moderation.yaml": "docs/use-cases/runs/uc-04-0.1/inputs/moderation.yaml",
+      "docs/api/core/v1/components/schemas/ProfileUpdate.yaml": "docs/use-cases/runs/uc-04-0.1/inputs/ProfileUpdate.yaml",
+      "docs/api/core/v1/components/schemas/PasswordChange.yaml": "docs/use-cases/runs/uc-04-0.1/inputs/PasswordChange.yaml",
+      "docs/api/core/v1/components/schemas/AuxiliaryUploadRequest.yaml": "docs/use-cases/runs/uc-04-0.1/inputs/AuxiliaryUploadRequest.yaml",
+      "docs/api/core/v1/components/schemas/PublicPost.yaml": "docs/use-cases/runs/uc-04-0.1/inputs/PublicPost.yaml"
+    },
+    "infrastructure": {
+      "ref": "origin/implementation/infrastructure",
+      "commit": "5cca1b964dbc29c22138428f313b054f78d9cd5a",
+      "blob_oids": {
+        "docs/architecture/implementation-baseline.md": "b728ced24ceb41eb4903ba13123d73d1b7f9f1c6",
+        "docs/infrastructure/local-stack.md": "84f4bb6f99cbbbf07221b44af10d95b82b641549",
+        "docs/infrastructure/acceptance.md": "4f450859508612cac0045cbb0938ac4871c440ca"
+      }
+    },
+    "sha256_by_path": {
+      "docs/use-cases/uc-04.md": "1de1a9534b70c091a9f1d2d438f145583a0fbc656223921ce56f547c4c91fb2e",
+      "docs/use-cases/uc-04-ui.md": "d04b924d608474b895250f8a6fd1f264c6e4230f378a68c128101326d8240d6d",
+      "docs/api/core/v1-notes.md": "1874be59e3636baf0cc9a10d943b1369b571b97a0c618a15ff2a30a656ec3735",
+      "docs/use-cases/runs/uc-04-0.1/verification.md": "f7ed712e20b22f4775c3074c7bd60d04e4664fc1de1c251d224e0aad69a6e917",
+      ".agents/lost-and-found-context.md": "abefd9239f7ef2a3050baa48deaea04b03c7a7d2c124eaf4f2474f4471d58b74",
+      ".agents/skills/run-secure-aidlc/SKILL.md": "b52df2c768ccc87a5fb1a2f59ad81485baa822c49017a70439cbd3430f2fd90e",
+      ".agents/skills/run-secure-aidlc/references/workflow.md": "bf2d61cad9ef9c84091f6c823394ef02afb9131cd85432080ac4756b99e695fb",
+      ".agents/skills/run-secure-aidlc/references/project-context.md": "b9ebf04f1e5de3fc92bdcba0650a6afaa5a445662882a0ff00cff74d2f075d6b",
+      "docs/design/ui-guidelines.md": "b7c9d209fcfc449127ca20097993cee7b442218fae37821204d41c0cc66a8fd5",
+      "docs/core-api/scope.md": "86fd64f8da65f6563fd0c9d05a5c9f6a7485fbb4949b022b5b5f3a3b08a3629c",
+      "docs/core-api/acceptance-tests.md": "8684ccc82ecb0c1c5f145a40910878d51a8956c84b180d731730118706eb946b",
+      "docs/core-api/domain-rules.md": "930b66016e6d8b97ff89080fa4044f62e4553f64869c9e7cea645fab73d6b9ba",
+      "docs/core-api/data-model.md": "39f0136cd201775ba3c125d7e7313bf90eaa75f49edf0ff3f4cf76fc83d74b79",
+      "docs/core-api/integration-contracts.md": "7ad382ee991855fca22f79e7fb7b1d43df5eac4db4cb776dc18ad48646d038e4",
+      "docs/use-cases/runs/uc-01-0.2/approval.md": "76aa7458a3854693ddfd6623e8fd20608e62b4d16810ed48642f7dd6d77ce4a3",
+      "docs/use-cases/runs/uc-02-0.2/approval.md": "f87422aa94bc6a4b0b8aa510a17c2c68a95ab52c599332cf0f9e8f47c45e0030",
+      "docs/use-cases/runs/uc-03-0.1/approval.md": "f1ef74237bcf5e8d739f11c642ec729831bc8145b903183352a67388a551f8f6",
+      "README.md": "aff8badf5f8282d51574d4bdea96ff8e8ed9aa19bf10f2b2ac1130c1bc8964c7",
+      "compose.yaml": "e4487250c7172c29075c8d81b4de396368e48375c78bcfcb77d800e0c8429bec",
+      "compose.core.yaml": "fe71fd83716b31f60d66aaf42b908edcc69110ca1ad86dd028e40d100a53c1fd",
+      "db/init-local.sql": "6182dde546576f3d79f369fb5b114ea8000e384493444f313e46349fcf0b477a",
+      "apps/core/src/api.ts": "79437b25fdd7b6145e3f6d1694b169c5d6fe09beaac13f90667aa0456f1454e5",
+      "apps/core/src/worker.ts": "bc2745b2bc3c1b755bdecb616322d542e85ad1d77c1133dc318cb51a8f2c4974",
+      "apps/core/package.json": "6c4a2082e52a49547865926281c120154f5fc16ccb33de6b7dce065a0421f5b0",
+      "apps/core/src/modules/identity/credentials.ts": "05d75ec2b88a2b27c0bcb5a31fc86fdc6988ea33074d50cece10d9836a4238e0",
+      "apps/core/src/modules/identity/service.ts": "6bda0a805364609e86820b46445c1e52a03057d9aa832a945cafd84166e4a4db",
+      "apps/core/src/modules/media/routes.ts": "44f826e4dce0dba2f92d7699ae7d8a2b0ff5c94c627cd30b443977742393d33b",
+      "apps/core/src/modules/media/storage.ts": "a49af9e8916eaade852a8d7b4f34ff05eabebbbd2f52f08eca547b6d47aaeb3f",
+      "apps/core/src/modules/posts/feed.ts": "76aa2f9dc6eb096aadd9d05dcd8b1f588c81b6a85e3984ce87c0985cf1eac370",
+      "apps/mobile/App.tsx": "73b5c139c311edfcf92574c65cf484bf3620dd0d350c335e67b38588f15d9285",
+      "apps/mobile/identity-api.ts": "c1f7d1dc62d343646ac8377219a7a701f224b167ea5b375e0f716acbdcbd28a5",
+      "infra/nginx/default.conf.template": "338120ada1ecfe21000a69b03ed748c8c149f7f3528006fee09cbf5a2ebd7434",
+      "infra/media/nginx.conf": "2aad9be4f070b335b02f0d282b67ab63cbde608e0cb2a520206926e671ff0b4c",
+      "tests/core-identity.mjs": "7fd9346281647338f8f7f1b3ae87afdf9b56b9fdaa776f12679f020e34a882c8",
+      "tests/core-media.mjs": "78bae04439f11ccf87b345bc6e9f0fc804fb945a0cc51d2854f0e9b324288e4e",
+      "tests/core-feed.sh": "cf040738488ddd7644f4d541eb7377f500f585c7d52f0be96a1f40c71144ac5b",
+      "db/migrations/001_public_posts.sql": "52c35f1097872dd1bca1413bd8dbe831add05ec6270fe68b7b49efd701f732e0",
+      "db/migrations/002_private_media.sql": "8f4a9ab56e00136f575ff6f0cbe5fd93788bdfdd59fd5a7ecaf41020f468077d",
+      "db/migrations/003_account_verification.sql": "9fe17b6f1fe30a4bc65d51c2d9296e9c61a3962eebd9ae306294ff2514082b95",
+      "db/migrations/004_password_sessions.sql": "89640316d199dbf677a2c2a93944218c8cef9600e40cee51b1d948e55631e707",
+      "db/migrations/005_password_reset.sql": "aca37d49b0b7c07e56a8fb28d64ecb2df763703973649cb9dd19e4bf129323bf",
+      "docs/api/core/v1/components/parameters/Cursor.yaml": "d27605965c14c5491f66bdf48b3d1123f5bb4f1a7a1b83d6e4e1acc508355edb",
+      "docs/api/core/v1/components/parameters/IdempotencyKey.yaml": "bcc37a386d97930acda2ab74ff642a72b02dbaab16f72c9e206f40bacebb04ea",
+      "docs/api/core/v1/components/parameters/Limit.yaml": "a63ea413eb4ed46a6509861b8bd68d096a42b9c71f0add386504fb474e7703a5",
+      "docs/api/core/v1/components/responses.yaml": "4073e90e1e476a96c051604b0ed7d312071f82963cdd4961b89d26cc88f12e5e",
+      "docs/api/core/v1/components/schemas/AccountModerationAction.yaml": "892113f9daa97ac4b6cd3d16a7e05cc97a86b2b98805115b027a7bc7e644bdb9",
+      "docs/api/core/v1/components/schemas/AccountModerationHistory.yaml": "531a46472c4c3e6deffc69ab21d1896dcb815e444f6f7499f82b7890ba21f4e4",
+      "docs/api/core/v1/components/schemas/AccountModerationWrite.yaml": "b5d577ffaa00171e2c7e7c3152387fe02d92207f4ce1bc5dbb1e4fd5a287d568",
+      "docs/api/core/v1/components/schemas/AdminAccount.yaml": "0f95c1545ab4a0cf99700a6fcb1efbc2be2bfde46862b1d47e100bf085e57dbc",
+      "docs/api/core/v1/components/schemas/AdminAccountPage.yaml": "df256336637dc04029e97a9c2e628f454205a2b7355cdcedf12c153de780cb15",
+      "docs/api/core/v1/components/schemas/AdminAppeal.yaml": "be6bdaa3e10363c165b01b47c2689d0e1498e392e0179cdfa0bc783bf3fd0d87",
+      "docs/api/core/v1/components/schemas/AdminAppealPage.yaml": "a942763533021966c744140d2dcbba004485906d41843690c2f93357a8b36466",
+      "docs/api/core/v1/components/schemas/AdminAppealSummary.yaml": "03671ead31130a7dc5f188a5c4c473c9a22a4a0cbcf166a74aa7c7fcf16c26b8",
+      "docs/api/core/v1/components/schemas/AppealDecision.yaml": "cdda38a5cb1ce6b4f95788d9220fe53c43c2504d1208fcc3160deffc5876d166",
+      "docs/api/core/v1/components/schemas/AppealDecisionWrite.yaml": "a4efb7f4d903d4d0eb9c9df1df909213997df5350b2c2aabfacc175094b59974",
+      "docs/api/core/v1/components/schemas/AppealEvidenceUploadRequest.yaml": "0096e461e80825aa127427a0d5cdcc534cd44419b076562e03ff965144cc08d2",
+      "docs/api/core/v1/components/schemas/AppealSession.yaml": "80d38167640731d43228fb0a296536f4f1217e7c3c3be1b3eca866b0b950d26f",
+      "docs/api/core/v1/components/schemas/AppealWrite.yaml": "81e8c058bd28287d5a3e21be311315a41f4d09bdf00e70a669c4931b094de7f8",
+      "docs/api/core/v1/components/schemas/AuxiliaryUploadRequest.yaml": "1707413a9808d340f22ea0befecd0ddd339fa0efb96e4aaca2668df2880232a3",
+      "docs/api/core/v1/components/schemas/Category.yaml": "ceaf6bfb2b940bae838c79c4e8de3c8623d4fdd268288c0d6178617b2b1f78ff",
+      "docs/api/core/v1/components/schemas/CategoryCreate.yaml": "748b4f877b7ca3e749f8e728e44cf85e7bc472034767a73d6c006237da9e2a22",
+      "docs/api/core/v1/components/schemas/CategoryMapping.yaml": "8e94f122a7a59fdbe19f9d4256523d3a843765cbf920abcfe54d48c6d58200cf",
+      "docs/api/core/v1/components/schemas/CategoryMappingWrite.yaml": "c86671e5832ac2fc4e44cccb21c68313c207ae29723ce3212e3950e73947b0ad",
+      "docs/api/core/v1/components/schemas/CategoryPage.yaml": "4e938c72a51328ecb64aac9008988f508dccc76ab84284e1bd54f6a1064f4068",
+      "docs/api/core/v1/components/schemas/CategoryUpdate.yaml": "8ce62b5bbc9286485368a67839b018e2e65c5d6cb170b78a087f3817919a53e9",
+      "docs/api/core/v1/components/schemas/Claim.yaml": "68836e2800d69ef1f40875b10e68ac9aa1356540c6c5697abc3dc446908cc0b4",
+      "docs/api/core/v1/components/schemas/ClaimAnswer.yaml": "d3d04524d12a9a16844d12edf992a71e92add17c365a4c706091cf29b5f4a243",
+      "docs/api/core/v1/components/schemas/ClaimAnswerSubmission.yaml": "7f00e84404f2b29467d054932cda802d1e316889fb7d862d84a08fb0a0958b6c",
+      "docs/api/core/v1/components/schemas/ClaimDecision.yaml": "efc6ae01465dba24c3b46113057af56b0803f098da327facec84849c0f0fc574",
+      "docs/api/core/v1/components/schemas/ClaimPage.yaml": "4a5dc9b6b3e708bbfd124b1fe76eb89657b2954030b99603814e3d41aa35a3cb",
+      "docs/api/core/v1/components/schemas/ClaimSummary.yaml": "6043511d42fed768baffe160417609b5f96ce51adf22868734c7d0ee0f7b4f0a",
+      "docs/api/core/v1/components/schemas/ClosePost.yaml": "1eb716a457b68677d747737397c687c35fd4304f67587aebabce4dd56f86e8f8",
+      "docs/api/core/v1/components/schemas/ClosureResult.yaml": "6d8d99a0b5d9905a3f87cc4ca3732550f2a307cebb43e4a6517db06f31bfd12e",
+      "docs/api/core/v1/components/schemas/Conversation.yaml": "1b9b4f9f68852b80caa6b953c153bcbc0f525d8dca04dd3cb48bd73fbe00406d",
+      "docs/api/core/v1/components/schemas/ConversationPage.yaml": "35a4c10dda41cf1ea7e488273b297e519bbffa918365ef74578124bf2d887008",
+      "docs/api/core/v1/components/schemas/EmailAndPassword.yaml": "41dab4dd8704a17b78a96f4c09e4f84340c7b7777d4d29c41ed7105f0236c272",
+      "docs/api/core/v1/components/schemas/EmailRequest.yaml": "50d984d05b45c8b8cc6a5996419c28687b38ad2919944ed821927f0cf533be99",
+      "docs/api/core/v1/components/schemas/EmailRequestStatus.yaml": "ac939c75849ccc4d6d2be3750c878f798ae02b8b3d615863bca8f00aac1e155e",
+      "docs/api/core/v1/components/schemas/EmailToken.yaml": "37cc5ddd79c14d8a29e8becad832a74e3b8354e9f3eefb89d7a6cc38927b8339",
+      "docs/api/core/v1/components/schemas/FinderResponse.yaml": "0b568a1805dbbe901bd5ef392bfba7b2f2bbf454877c7fcae137e41c321b718a",
+      "docs/api/core/v1/components/schemas/FinderResponseDecision.yaml": "e62b9dc6245be651d8c0dd13285ed2d80879885449d1b03ec665daa040fe1d6c",
+      "docs/api/core/v1/components/schemas/FinderResponsePage.yaml": "fc25c8a51d2f879af464159df5f588ee3fb3e30ce357716fe619d1144d0ee116",
+      "docs/api/core/v1/components/schemas/FinderResponseUpdate.yaml": "571c484780ded8a44a7df79d0dc1fdceb070cb9ae59df5b485731d83fbcaecaf",
+      "docs/api/core/v1/components/schemas/FinderResponseWrite.yaml": "ae99089f4e623394dc08964f08260a1603d7043253022f1c93d3fecae42a2cd9",
+      "docs/api/core/v1/components/schemas/MatchFeedback.yaml": "d91190dd128a67dc536a8ebc23e12c21d731295d4a30a1ef4b35dc51a69fb3dd",
+      "docs/api/core/v1/components/schemas/MatchSuggestion.yaml": "0c602963ae40be1effcc797459299549e967858e11277e05284c7bc96e06b2d0",
+      "docs/api/core/v1/components/schemas/MatchSuggestions.yaml": "ee959444545b52800e34f5e7a9d36271f704f8926e9e60f3885e91d23fd546ac",
+      "docs/api/core/v1/components/schemas/Message.yaml": "866a72fc52ca71d167c9c6667c33488e1295f27946aeb6309fd28317b2213649",
+      "docs/api/core/v1/components/schemas/MessagePage.yaml": "f9a9d6433b8a2dd9766a2615b89a3500f032678937463f45a6e1b6589a8fbf4b",
+      "docs/api/core/v1/components/schemas/MessageWrite.yaml": "8ea10951e7e88f55170609bd712b950511f997cc15ab29e9fdeb7efcb52d448b",
+      "docs/api/core/v1/components/schemas/ModerationPost.yaml": "a621253f964dfdbcbda42193c65af8980007dd637ea943b619fc3e7b19cc290d",
+      "docs/api/core/v1/components/schemas/ModerationReport.yaml": "bd81a78fdccea3ac48a2255e8a663c1c40f5062bad456363542d1072b78ea27a",
+      "docs/api/core/v1/components/schemas/MyAppeal.yaml": "57a432adc92abadead1a7ffc40b2cc672b98cefc5e38910c8c595dcb5127169d",
+      "docs/api/core/v1/components/schemas/MyClaim.yaml": "1b77a1061e2f3b16ca7e3d08e731f6f7e69bec9d58d08ed02c069b08c95db3b7",
+      "docs/api/core/v1/components/schemas/MyClaimPage.yaml": "0c57849d3e9d68992533f303d1c76a767c8a4b8f0e46b300912bb7a085a81a7e",
+      "docs/api/core/v1/components/schemas/MyPost.yaml": "566b4ca6f02e349afbb2a6d3c59e37b6c4306946cc5ac2819db794428b2c355c",
+      "docs/api/core/v1/components/schemas/MyPostInteractionEvent.yaml": "5dfffe87e766d5b771558a48a6798e5aceeebe9c9eb9a0d5c571c696257f5185",
+      "docs/api/core/v1/components/schemas/MyPostInteractionHistory.yaml": "c467f0b9c447ce695749e0f31114340aaf72fb733f679d481cd506cce23af666",
+      "docs/api/core/v1/components/schemas/MyPostPage.yaml": "25ef62c548b7fff16944465cfae3da36dfaff309ae0b536fc48b60e51350ca2a",
+      "docs/api/core/v1/components/schemas/MyProfile.yaml": "955d35e62b420d70db906da904aea84ce51b46ee97c221095fa15367f756dbf4",
+      "docs/api/core/v1/components/schemas/Notification.yaml": "be3bcb24ec80430bc9238b0552ba8aafa3bb3933f8b6b51b20ed299cf4395312",
+      "docs/api/core/v1/components/schemas/NotificationPage.yaml": "67bb2bb985a15b00556ba1a67f9a80d197518984c8e63ab003ea97119bd3a732",
+      "docs/api/core/v1/components/schemas/NotificationPreferences.yaml": "a7e37f44454abc8e0ad1efe279eda457588d0a9741ad0f3d5c0b905668671e08",
+      "docs/api/core/v1/components/schemas/NotificationPreferencesUpdate.yaml": "4a1af33161c87d1734bad2c3fad66523e250ed83658f44b494199298fad3b377",
+      "docs/api/core/v1/components/schemas/NotificationReadState.yaml": "cf47fbafb4b5ce5c7b4397b0039ec5ae91bc3f976cdbd84b6141e6a809f57cf1",
+      "docs/api/core/v1/components/schemas/OriginalPostText.yaml": "19132fc24e7bf51ad11c5f2976a5b97e038fd2099362868be5ac3477f2c35462",
+      "docs/api/core/v1/components/schemas/PasswordChange.yaml": "ac6fc7d0b5d7c7a4d189f80221e2673402df79be3616f75529a200befdc19ac1",
+      "docs/api/core/v1/components/schemas/PasswordReset.yaml": "7913a54de74d56ea2bdb6526ed934fc34e4cc83aaf80e9601c1300adf923fe98",
+      "docs/api/core/v1/components/schemas/PostDraft.yaml": "92f6cc5aa23ea79261c3fdb196615360db6dd7380b5dcb960f71b8a6e61de520",
+      "docs/api/core/v1/components/schemas/PostDraftCreate.yaml": "452b8e56f01819f2b1f3bcab68340b08ba921372423691167648fbfd04c1e23f",
+      "docs/api/core/v1/components/schemas/PostDraftUpdate.yaml": "5e55d746f105044a7ef894aeb30dbe5e8effce95fc75f3119387a23cb531ecf0",
+      "docs/api/core/v1/components/schemas/PostLifecycle.yaml": "7ff390eac5f9315f479e149d92f666f7595836482f411692516e98ac4c03ab69",
+      "docs/api/core/v1/components/schemas/PostModerationDecision.yaml": "ece43c58f1ab9eefb68100ad6157101f95d5abce8ed0c107c4d190c267071aa5",
+      "docs/api/core/v1/components/schemas/PostModerationWrite.yaml": "ae8572c57f63b9e524b634f8f9727196eeb816ba2d84ec9879a3666b8de8e384",
+      "docs/api/core/v1/components/schemas/PostPhotoUploadRequest.yaml": "9d5043b0920e2638ab0a357f129fe373ec417484d1f6e7f43510915e565c9237",
+      "docs/api/core/v1/components/schemas/PostStatus.yaml": "23368988f3d7159da34be57a40901fd48708ad95001924805255a06969c6c9ab",
+      "docs/api/core/v1/components/schemas/PostType.yaml": "3eb66363e5c7f7ed71d46fbb34ffee28299f4059115b36d221c8dfc1487fbbe9",
+      "docs/api/core/v1/components/schemas/PostUpdate.yaml": "7c0758d88252bd72d1e26d9331f064641d24861aa2243f8c26ce6ac2bb42a94e",
+      "docs/api/core/v1/components/schemas/PostVisibility.yaml": "34e1e02e2d1526185e7bd8dc9c517bebf6d2ebf6fcafbb8ec97abb4b50403842",
+      "docs/api/core/v1/components/schemas/Problem.yaml": "8adfb8d70660e7bdbd3d9b049aca2f213cd86b247f68d5abed0a36248af5bdac",
+      "docs/api/core/v1/components/schemas/ProfileUpdate.yaml": "8bd7d6e426e8d29e6be0bf5764fedad09c70c4b4d99fdd81ea338d500fa9ace0",
+      "docs/api/core/v1/components/schemas/PublicPhoto.yaml": "5d2adcc76c2ec9bf1e9549b7fbcbfcb2abac5839a30d87d0bbd5b98d92bc998b",
+      "docs/api/core/v1/components/schemas/PublicPost.yaml": "652110a5ff28143e0e3508c3ddd650838e202e0ebb3314fa45a5cf7f5a07d867",
+      "docs/api/core/v1/components/schemas/PublicPostPage.yaml": "c107a927fa4c7c387f5ae6e6d8a095a1a63e94c268c664d8fce51bc611dc4bba",
+      "docs/api/core/v1/components/schemas/PublishPost.yaml": "b5e4ba5171294536d1d7f6c003c4ea331209ebc9cc006b7b26d35a351486e333",
+      "docs/api/core/v1/components/schemas/QuestionSuggestionResult.yaml": "3af15e8d6a58af84f9d3c5462496c878dda41f13032d138b1aa7857937d59011",
+      "docs/api/core/v1/components/schemas/RedactedTextWrite.yaml": "33957a14185b4c6a5e1feb4d7a8956d1509ae0f4e00c5621a6b019029effd52b",
+      "docs/api/core/v1/components/schemas/RedactionRegion.yaml": "d879892e3767b54916b15029579ec182c76c8f6c026ea227364487a8e5a5db50",
+      "docs/api/core/v1/components/schemas/RedactionRegionWrite.yaml": "aed2971010bb72ab8bd5e439fbe71e3753ecee146b6b29cdce74a5b025056b65",
+      "docs/api/core/v1/components/schemas/RegistrationCredentials.yaml": "af4b30d6849f5b47c53ba35c20ac0375f512cf0494ba2f9538afd19e64a7fca7",
+      "docs/api/core/v1/components/schemas/ReportReceipt.yaml": "9f1654cd542564a83647ff82eee009d10a0ea13707c08160b41824102dc7001c",
+      "docs/api/core/v1/components/schemas/ReportWrite.yaml": "d321757f3903669236a974b060f22b7b6fa681087e8e56703fb5c0f18d8ab4fd",
+      "docs/api/core/v1/components/schemas/ReportedPostCase.yaml": "400c4758b6f2e0cb452d2bf90b2170279ca5001166afbd7bb66eaa9dc5767e2c",
+      "docs/api/core/v1/components/schemas/ReportedPostPage.yaml": "527dc5fc8d8bd0bea211d6b7cea5548d92fb86a19170ae173be3d88cdb449eb1",
+      "docs/api/core/v1/components/schemas/ReportedPostSummary.yaml": "09e5e093f4292a1d42a3dc6c46192bf35e2f2f738b716e6b2576abda730bbeb5",
+      "docs/api/core/v1/components/schemas/ReturnCancellation.yaml": "55da5213fcdd56876a5187d891dfa7e2bd1d2fb2af5d0a4bd24535c827711500",
+      "docs/api/core/v1/components/schemas/ReturnConfirmation.yaml": "703a2af30a2308f9f93c0ae9c99a555507ada06125c96c2c7af513c87b7c1cf4",
+      "docs/api/core/v1/components/schemas/ReturnRequest.yaml": "756a8ad15fa63281055f553bd6340dee0397d390fc939951a57c03f32766cd2b",
+      "docs/api/core/v1/components/schemas/ReturnReviewPage.yaml": "4388ea0fbf487fc3281d4abcbbf21f4f5be2a2035692adbc552e2aa2ac6521f5",
+      "docs/api/core/v1/components/schemas/Session.yaml": "cbe4e51258a361c07f11db4d67e6ecd70b651fba8a01cb5a8ce6b0a888e98416",
+      "docs/api/core/v1/components/schemas/SessionView.yaml": "539c37f500bef8413f5974e8873e02d72cd8162a3b75f0a88df84c74cc5b69f7",
+      "docs/api/core/v1/components/schemas/TextRedactionReview.yaml": "d153ac3a24a245d8ab3639e63c7bdb74c9349640e9e2242d8c33abfa01bb95c6",
+      "docs/api/core/v1/components/schemas/UploadConfirmation.yaml": "ccb467597b9d94fafaae34bcdd5cd41eb875bafee85e2897eebc82d15454d3c7",
+      "docs/api/core/v1/components/schemas/UploadGrant.yaml": "d9257731ade91e79174e2c50e9123bfca278a72f493a1fb207c3335579a61640",
+      "docs/api/core/v1/components/schemas/UploadStatus.yaml": "76bf5032fc9da76f1c1c41a65c7a950d934e1bd458827bb897fc3b01e7508040",
+      "docs/api/core/v1/components/schemas/VerificationQuestion.yaml": "6c1476d33772396098e62b5b76b4d744e73105e134af1522c70bc95d5a805fd4",
+      "docs/api/core/v1/components/schemas/VerificationQuestionWrite.yaml": "aeb3b858ddc8d813219bbf23784abd5e62d7b9cdeab4cae791b6102a287e5edc",
+      "docs/api/core/v1/components/schemas/VerificationQuestions.yaml": "d33b6ca2c42853650cb6b9a3b4acd2613cacc33c89af7c48c143124e45272112",
+      "docs/api/core/v1/components/security-schemes.yaml": "133e55114b0f9d36afe97ac9616a010a7f700ed081576a28306200569b6fd027",
+      "docs/api/core/v1/openapi.yaml": "ba0d1fd938011becbbbbda2e824c6f4b5e0a4776a20ecc9fff917979d6b917c7",
+      "docs/api/core/v1/paths/accounts.yaml": "a594813efc4ad56c5b0f14dfa28171b57c57f0d7037489657c0e39ffd763e493",
+      "docs/api/core/v1/paths/ai.yaml": "d3fa732b8f84bb0a0baaab6108223e2ce9dee20504c89db857bae594eda30d67",
+      "docs/api/core/v1/paths/categories.yaml": "64a7f4b3131bfd1eb374ac851dfa12813e869b4d3802d54bfc6f101e950d7fa4",
+      "docs/api/core/v1/paths/communication.yaml": "138b3611cb7b8a520f19da229a2682b930d12b36455a0c23e0337ccde87ef4d9",
+      "docs/api/core/v1/paths/interactions.yaml": "df1cec11dc9a1d4e3aed348857ccbe1e1b5724ed66863f147b9ca288688e4c7f",
+      "docs/api/core/v1/paths/media.yaml": "ca6162f26156ce6910cdeb4af98d94848d8fb60ac84ce064527b82969af1a7cc",
+      "docs/api/core/v1/paths/moderation.yaml": "3a12f290e664a000b27c44aa78b7669439bb6f82a4755f03f30248161bdc162c",
+      "docs/api/core/v1/paths/posts.yaml": "3d64b913bca4bec1f9448338d0401c57d8edba8b6c0fc6eb1ed432ac1ee163d8",
+      "docs/use-cases/ui/uc-04/anh-dang-xu-ly.svg": "ac1e6d31ace0910b17325122356a4733589d00757075c1b6d76bafa1a175ac23",
+      "docs/use-cases/ui/uc-04/anh-khong-hop-le.svg": "519e6e191f37fe20dd9216c3d2637f239ed3ba214f5e1e22ab3ec118f982497f",
+      "docs/use-cases/ui/uc-04/anh-san-sang.svg": "7dd1baa9f9c07946e2b177bcc9f42fe2ea440f75805a1892b222272f219290a7",
+      "docs/use-cases/ui/uc-04/chinh-sua.svg": "2749aa12830d9c1857323911c291e2eedd6bce08b24eaea46bfbe74823249bd6",
+      "docs/use-cases/ui/uc-04/chon-anh.svg": "041084f2ca3f1ef1d13c5e9b133a2e2cf96ecac1f24f7a81ee32cc9a0c7239d6",
+      "docs/use-cases/ui/uc-04/doi-mat-khau-bi-khoa.svg": "6d606716d9660d21b640be4eee4727aa25d38895dfab8ccc2211edaead4aa195",
+      "docs/use-cases/ui/uc-04/doi-mat-khau.svg": "055c24ecc71a8c6076c08866cad5b5bca3bcd35d9d4504beeb0ade8b6315239f",
+      "docs/use-cases/ui/uc-04/email-bao-mat.svg": "f702ffb7bcc2688d674b4526602fa1d5af587c1a3f4fef0bcced79baac6be893",
+      "docs/use-cases/ui/uc-04/ho-so-chua-ro.svg": "620f84c2d810178beead378b300d0b8601fb9f44e10d89b0ee2f3cc9c537451d",
+      "docs/use-cases/ui/uc-04/ho-so-da-luu.svg": "58f167996ee0332d47ba6b3c1d9a2c80f27c8da1bd25ca1a5e9dc67286c65a42",
+      "docs/use-cases/ui/uc-04/ho-so-dang-luu.svg": "66cddfd2fa3de86789b5626f560ea35a30445eab45e46e682ceb50f328ba5fa2",
+      "docs/use-cases/ui/uc-04/ho-so-dang-tai.svg": "43a4bce56b3692eacc8f4e76f8f65e303344d622db3f8fd07841f8db7885d5e4",
+      "docs/use-cases/ui/uc-04/ho-so-tai-loi.svg": "61a45fd5d22c859df511ffe8c2c2cd97186d6f1167fa281140f4e1be22d912e7",
+      "docs/use-cases/ui/uc-04/ho-so-thu-lai.svg": "5a57de73f709d472d6458cc37226ff4a8f09209d2cd4baa7d1cdc1daddac63ac",
+      "docs/use-cases/ui/uc-04/ho-so.svg": "9f89b606ed82e49c4ebe45cc28d4abe24458768718ffbc15015b7ffa5d659600",
+      "docs/use-cases/ui/uc-04/huy-chinh-sua.svg": "f466de6efbf690537c353bef9230b7ea32a5119edf0e780e656ef5f02c8eb9f2",
+      "docs/use-cases/ui/uc-04/khong-du-quyen.svg": "428d149f7233b9b8089b8f12f2dbfbc944a1574209cc352236db69d146e9dd14",
+      "docs/use-cases/ui/uc-04/mat-khau-chua-ro.svg": "0f1c481dd3864374c7a735db0dfd94e31f8fcbac39f9805926e7635f7ee283cb",
+      "docs/use-cases/ui/uc-04/mat-khau-da-doi.svg": "9d7dc91f779d04c3e8e4c5aaf2b0c17e659def9b976dbe5c5dcc363fc37ead20",
+      "docs/use-cases/ui/uc-04/mat-khau-dang-doi.svg": "6058e6d11953b35670d27a46f936a4a66618db329832d087d5b88107a7d152d4",
+      "docs/use-cases/ui/uc-04/mat-khau-hien-tai-sai.svg": "0e05c8bc21cffa6cbe6dbb7a2490bb92735caddb5d498d1992f99505615607ed",
+      "docs/use-cases/ui/uc-04/mat-khau-moi-khong-hop-le.svg": "fbbba1015bacc80745739ed9bbfd17decf8db104b55f70737851fb5e54cf9d08",
+      "docs/use-cases/ui/uc-04/mat-khau-thu-lai.svg": "ade79c904661787dcd412720a0bf826385b828f44405cf29e5efb5f2984dc95e",
+      "docs/use-cases/ui/uc-04/phien-het-han.svg": "5b69f6c60a6346003c7d2b9ab8d666a36b4d715587293281bf35bf1f4685d349",
+      "docs/use-cases/ui/uc-04/tac-gia-cong-khai.svg": "6d4b2118931f8c6d8eacfc35408d839ba290cf4f6dbc00d6fa939231812b4008",
+      "docs/use-cases/ui/uc-04/ten-khong-hop-le.svg": "74ae0be5859dd13228390c6ee40f44dc9b02267af257f962e134e60d999f9ec1",
+      "docs/use-cases/ui/uc-04/vao-ho-so.svg": "f8147493ee65398b14066faf59e9640809e246d5692541718ec41213f3d3515a",
+      "docs/use-cases/ui/uc-04/xac-nhan-khong-khop.svg": "5baee6854b7979ef1d31aea2694b48f078d9f067564f9452c7d6f92f7960eac2"
+    }
+  },
+  "approval": {
+    "status": "approved",
+    "bundle_version": "0.1",
+    "bundle_path": "docs/use-cases/runs/uc-04-0.1/approval.md",
+    "approval_reference": "Explicit requester message “approve” in this conversation after presentation of bundle 0.1",
+    "sha256": "bedb907266d597ef5f64c873e90a57e2ad7728d57a31365cb207ef7e36686fd4",
+    "presented_on": "2026-11-29",
+    "approved_on": "2026-11-29",
+    "pending_runtime_conditions": [
+      "Q5 representative QA load, network and window",
+      "Non-local UC20/UC27 owner decisions"
+    ]
+  },
+  "models": {
+    "draft": {
+      "model": "gpt-6.1-terra",
+      "reasoning_effort": "medium"
+    },
+    "orchestrator": {
+      "model": "GPT-6",
+      "configurable": false
+    },
+    "audits": [
+      {
+        "phase": "first_pass",
+        "model": "gpt-6.1-terra",
+        "reasoning_effort": "medium",
+        "revision": "f0247f00ef03ca097d51458766d04d26f42ef9fad6107db959b9c3b3bb11ff1f"
+      },
+      {
+        "phase": "candidate_reassessment",
+        "model": "gpt-6.1-terra",
+        "reasoning_effort": "medium",
+        "revision": "9c77b18f7a76d8379cc04afcda6b95b378d7b8647b32e1dae125477f1942b66c"
+      }
+    ]
+  },
+  "security_scope": [
+    {
+      "criterion_id": "SEC-UC04-01",
+      "audit_id": "SR-UC04-01",
+      "status": "frozen",
+      "criteria_source": "docs/use-cases/runs/uc-04-0.1/approval.md",
+      "prompt_c": "#prompt-c",
+      "prompt_e": "#prompt-e"
+    },
+    {
+      "criterion_id": "SEC-UC04-02",
+      "audit_id": "SR-UC04-02",
+      "status": "frozen",
+      "criteria_source": "docs/use-cases/runs/uc-04-0.1/approval.md",
+      "prompt_c": "#prompt-c",
+      "prompt_e": "#prompt-e"
+    },
+    {
+      "criterion_id": "SEC-UC04-03",
+      "audit_id": "SR-UC04-03",
+      "status": "frozen",
+      "criteria_source": "docs/use-cases/runs/uc-04-0.1/approval.md",
+      "prompt_c": "#prompt-c",
+      "prompt_e": "#prompt-e"
+    },
+    {
+      "criterion_id": "SEC-UC04-04",
+      "audit_id": "SR-UC04-04",
+      "status": "frozen",
+      "criteria_source": "docs/use-cases/runs/uc-04-0.1/approval.md",
+      "prompt_c": "#prompt-c",
+      "prompt_e": "#prompt-e"
+    },
+    {
+      "criterion_id": "SEC-UC04-05",
+      "audit_id": "SR-UC04-05",
+      "status": "frozen",
+      "criteria_source": "docs/use-cases/runs/uc-04-0.1/approval.md",
+      "prompt_c": "#prompt-c",
+      "prompt_e": "#prompt-e"
+    },
+    {
+      "criterion_id": "SEC-UC04-06",
+      "audit_id": "SR-UC04-06",
+      "status": "frozen",
+      "criteria_source": "docs/use-cases/runs/uc-04-0.1/approval.md",
+      "prompt_c": "#prompt-c",
+      "prompt_e": "#prompt-e"
+    },
+    {
+      "criterion_id": "SEC-UC04-07",
+      "audit_id": "SR-UC04-07",
+      "status": "frozen",
+      "criteria_source": "docs/use-cases/runs/uc-04-0.1/approval.md",
+      "prompt_c": "#prompt-c",
+      "prompt_e": "#prompt-e"
+    },
+    {
+      "criterion_id": "SEC-UC04-08",
+      "audit_id": "SR-UC04-08",
+      "status": "frozen",
+      "criteria_source": "docs/use-cases/runs/uc-04-0.1/approval.md",
+      "prompt_c": "#prompt-c",
+      "prompt_e": "#prompt-e"
+    }
+  ],
+  "initial_source": {
+    "revision": "f0247f00ef03ca097d51458766d04d26f42ef9fad6107db959b9c3b3bb11ff1f",
+    "manifest": "docs/use-cases/runs/uc-04-0.1/initial-source.json"
+  },
+  "first_pass_security": {
+    "status": "candidate_assessed",
+    "revision": "f0247f00ef03ca097d51458766d04d26f42ef9fad6107db959b9c3b3bb11ff1f",
+    "assessor": {
+      "model": "gpt-6.1-terra",
+      "reasoning_effort": "medium"
+    },
+    "counts": {
+      "met": 0,
+      "unmet": 2,
+      "not_evaluable": 6
+    },
+    "rows": [
+      {
+        "sr_id": "SR-UC04-01",
+        "status": "not_evaluable",
+        "evidence": [
+          "apps/core/src/modules/identity/service.ts:90–114",
+          "apps/core/src/modules/profile/routes.ts:40–49,109–114"
+        ],
+        "gap": "Missing full real guest, two-account, expiry and moderation check."
+      },
+      {
+        "sr_id": "SR-UC04-02",
+        "status": "unmet",
+        "evidence": [
+          "apps/mobile/ProfileFlow.tsx:88–94,171–199,254–266",
+          "apps/core/src/modules/profile/routes.ts:45–80"
+        ],
+        "gap": "When an image-only draft checks after uncertain save, GET refreshes profile but retains the former name. A later retry incorrectly includes displayName if another session changed it."
+      },
+      {
+        "sr_id": "SR-UC04-03",
+        "status": "not_evaluable",
+        "evidence": [
+          "apps/core/src/modules/profile/media.ts:43–53,84–143",
+          "apps/core/src/modules/profile/worker.ts:35–52,70–97",
+          "db/migrations/006_personal_profiles.sql:84–89"
+        ],
+        "gap": "Missing running Media storage, lifetime and cleanup evidence."
+      },
+      {
+        "sr_id": "SR-UC04-04",
+        "status": "not_evaluable",
+        "evidence": [
+          "apps/mobile/ProfileFlow.tsx:49–65,99–109,119–145,152–229",
+          "apps/mobile/RegistrationFlow.tsx:334"
+        ],
+        "gap": "Typecheck and Android Hermes export succeeded. ADB has no device and no emulator executable."
+      },
+      {
+        "sr_id": "SR-UC04-05",
+        "status": "not_evaluable",
+        "evidence": [
+          "apps/core/src/modules/identity/service.ts:159–197,349–354"
+        ],
+        "gap": "Missing running two-session, rollback, interleaving and outbox evidence."
+      },
+      {
+        "sr_id": "SR-UC04-06",
+        "status": "not_evaluable",
+        "evidence": [
+          "apps/core/src/modules/identity/service.ts:100–103,160–182"
+        ],
+        "gap": "Missing actual threshold and controlled-clock concurrency evidence."
+      },
+      {
+        "sr_id": "SR-UC04-07",
+        "status": "not_evaluable",
+        "evidence": [
+          "db/migrations/006_personal_profiles.sql:55–71",
+          "apps/core/src/modules/profile/routes.ts:78–79,141–142",
+          "apps/core/src/modules/profile/worker.ts:123–130"
+        ],
+        "gap": "Missing full runtime audit, rollback and secret-hygiene evidence."
+      },
+      {
+        "sr_id": "SR-UC04-08",
+        "status": "unmet",
+        "evidence": [
+          "db/init-local.sql:104–106",
+          "apps/core/src/modules/profile/worker.ts:15–28,101–140"
+        ],
+        "gap": "Table-level UPDATE of personal_profiles includes account_id and table-level SELECT of profile_uploads includes worker state. This exceeds the approved least-privilege scope."
+      }
+    ],
+    "verification": {
+      "core_typescript": "pass",
+      "mobile_typescript": "pass",
+      "android_hermes_export": "pass after enabling local native compiler",
+      "openapi_lint_bundle": "pass with existing info-license warning",
+      "fixture_compose_initial": "timeout waiting for postgres health",
+      "mobile_runtime": "no Android device or emulator"
+    },
+    "artifact": "docs/use-cases/runs/uc-04-0.1/first-pass.json"
+  },
+  "repairs": [
+    {
+      "id": "repair-001",
+      "defect": "Overly broad table-level privileges on profile data",
+      "affected_srs": [
+        "SR-UC04-08"
+      ],
+      "starting_revision": "f0247f00ef03ca097d51458766d04d26f42ef9fad6107db959b9c3b3bb11ff1f",
+      "authorization": "approved_default_budget",
+      "started": true,
+      "status": "verified",
+      "resulting_revision": "4bfaccb5592a8473a26ef781aa22b7baccd8f9d61a6728d86d969434a8cd3d3c",
+      "manifest": "docs/use-cases/runs/uc-04-0.1/repair-001-source.json",
+      "changed_paths": [
+        "db/init-local.sql"
+      ],
+      "focused_audit": {
+        "reviewer": "gpt-6.1-terra",
+        "reasoning_effort": "medium",
+        "status": "source_correction_verified_runtime_pending",
+        "finding": "Column UPDATE/SELECT/INSERT cover callers and remove previous broad grants."
+      },
+      "verification": "Actual PostgreSQL grant probes and product HTTPS profile/Media paths passed."
+    },
+    {
+      "id": "repair-002",
+      "defect": "Image-only retry can overwrite an untouched display name after GET reconciliation",
+      "affected_srs": [
+        "SR-UC04-02",
+        "SR-UC04-04"
+      ],
+      "starting_revision": "4bfaccb5592a8473a26ef781aa22b7baccd8f9d61a6728d86d969434a8cd3d3c",
+      "authorization": "approved_default_budget",
+      "started": true,
+      "status": "source_verified_runtime_pending",
+      "resulting_revision": "1dda8116dfdf652a3a11aa6fe8e3e2142a71c4667be7d3de440a29f18ee6a74c",
+      "manifest": "docs/use-cases/runs/uc-04-0.1/repair-002-source.json",
+      "changed_paths": [
+        "apps/mobile/ProfileFlow.tsx"
+      ],
+      "focused_audit": {
+        "reviewer": "gpt-6.1-terra",
+        "reasoning_effort": "medium",
+        "status": "source_correction_verified_runtime_pending",
+        "finding": "An untouched name is now rebound to the checked profile and excluded from image-only retries. Audit found two independent related reconciliation defects."
+      },
+      "verification": "Focused source re-audit and Mobile typecheck/Hermes export; device scenario still pending."
+    },
+    {
+      "id": "repair-003",
+      "defect": "A 5xx response can bypass the outcome-check GET before retry",
+      "affected_srs": [
+        "SR-UC04-02",
+        "SR-UC04-04"
+      ],
+      "starting_revision": "1dda8116dfdf652a3a11aa6fe8e3e2142a71c4667be7d3de440a29f18ee6a74c",
+      "authorization": "approved_default_budget",
+      "started": true,
+      "status": "source_verified_runtime_pending",
+      "resulting_revision": "a8b8731fd964585f5588f6e9d3dd1334ca3d0469a98495c63c0baf5e2a0e94ec",
+      "manifest": "docs/use-cases/runs/uc-04-0.1/repair-003-source.json",
+      "changed_paths": [
+        "apps/mobile/ProfileFlow.tsx"
+      ],
+      "focused_audit": {
+        "model": "gpt-6.1-terra",
+        "reasoning_effort": "medium",
+        "status": "source_correction_verified_runtime_pending",
+        "finding": "5xx now requires outcome check."
+      },
+      "verification": "Focused source re-audit and Mobile typecheck/Hermes export; device scenario still pending."
+    },
+    {
+      "id": "repair-004",
+      "defect": "After reconciliation, edited name can lose intent when selecting the original (pre-GET) value",
+      "affected_srs": [
+        "SR-UC04-02",
+        "SR-UC04-04"
+      ],
+      "starting_revision": "a8b8731fd964585f5588f6e9d3dd1334ca3d0469a98495c63c0baf5e2a0e94ec",
+      "authorization": "approved_default_budget",
+      "started": true,
+      "status": "source_verified_runtime_pending",
+      "resulting_revision": "b94184c083369585c22a1f8bdea9ac5afed400226822c4f2149325dbf96c9608",
+      "manifest": "docs/use-cases/runs/uc-04-0.1/repair-004-source.json",
+      "changed_paths": [
+        "apps/mobile/ProfileFlow.tsx"
+      ],
+      "focused_audit": {
+        "model": "gpt-6.1-terra",
+        "reasoning_effort": "medium",
+        "status": "source_correction_verified_runtime_pending",
+        "finding": "Edited draft stays intentional relative to the checked server state."
+      },
+      "verification": "Focused source re-audit and Mobile typecheck/Hermes export; device scenario still pending."
+    },
+    {
+      "id": "repair-005",
+      "defect": "Selecting an image can clear the notice that currently gates reconciliation after an uncertain save",
+      "affected_srs": [
+        "SR-UC04-02",
+        "SR-UC04-04"
+      ],
+      "starting_revision": "b94184c083369585c22a1f8bdea9ac5afed400226822c4f2149325dbf96c9608",
+      "authorization": "approved_default_budget",
+      "started": true,
+      "status": "source_verified_runtime_pending",
+      "resulting_revision": "8454050d0b347ce30a7483e9da2619269d4ca9cd835ecabd4457f105317a586c",
+      "manifest": "docs/use-cases/runs/uc-04-0.1/repair-005-source.json",
+      "changed_paths": [
+        "apps/mobile/ProfileFlow.tsx"
+      ],
+      "focused_audit": {
+        "model": "gpt-6.1-terra",
+        "reasoning_effort": "medium",
+        "status": "source_correction_verified_runtime_pending",
+        "finding": "Picker and PATCH are blocked until successful profile GET or draft discard. Notices cannot bypass the independent gate."
+      },
+      "verification": "Focused source re-audit and Mobile typecheck/Hermes export; device scenario still pending."
+    },
+    {
+      "id": "repair-006",
+      "defect": "Gateway test incorrectly requires a Bearer challenge on guest login 401 INVALID_CREDENTIALS",
+      "affected_srs": [
+        "SR-UC04-05"
+      ],
+      "starting_revision": "8454050d0b347ce30a7483e9da2619269d4ca9cd835ecabd4457f105317a586c",
+      "authorization": "approved_default_budget",
+      "started": true,
+      "status": "verified",
+      "resulting_revision": "9c77b18f7a76d8379cc04afcda6b95b378d7b8647b32e1dae125477f1942b66c",
+      "manifest": "docs/use-cases/runs/uc-04-0.1/repair-006-source.json",
+      "changed_paths": [
+        "tests/core-profile.mjs"
+      ],
+      "focused_audit": {
+        "model": "gpt-6.1-terra",
+        "reasoning_effort": "medium",
+        "status": "verified",
+        "finding": "Guest credential 401 is exempted from Bearer challenge assertion. Protected-route 401 still asserts challenge. Only test file changed."
+      },
+      "verification": "Full tests/core-profile.mjs passed over product HTTPS."
+    }
+  ],
+  "repair_budget": 10,
+  "final_assessment": null,
+  "evidence": {
+    "prior_docs": "docs/use-cases/runs/uc-04-0.1/verification.md",
+    "input_snapshots_match": true,
+    "openapi_bundle_passed": true,
+    "uc04_operations_verified": 9,
+    "runtime_status": "backend_gateway_pass_mobile_device_and_representative_performance_pending",
+    "bundle_validated": true,
+    "runtime": "docs/use-cases/runs/uc-04-0.1/runtime.md",
+    "previous_concurrent_patch_503": {
+      "observed": true,
+      "reproduced_on_repeat": false,
+      "cause": "unconfirmed"
+    }
+  },
+  "next_action": "obtain_access_to_an_android_device_or_emulator_and_confirm_q5_representative_load_network_sample_window_to_finish_acceptance; complete_remaining_prompt_e_matrix",
+  "candidate_assessment": {
+    "revision": "9c77b18f7a76d8379cc04afcda6b95b378d7b8647b32e1dae125477f1942b66c",
+    "manifest": "docs/use-cases/runs/uc-04-0.1/repair-006-source.json",
+    "status": "partial_evidence",
+    "assessor": {
+      "model": "gpt-6.1-terra",
+      "reasoning_effort": "medium"
+    },
+    "counts": {
+      "met": 2,
+      "unmet": 0,
+      "not_evaluable": 6
+    },
+    "rows": [
+      {
+        "sr_id": "SR-UC04-01",
+        "status": "met",
+        "evidence": "HTTPS own and other accounts, guest, scoped Admin, public projection, revoked/expired/locked between GET and PATCH, same-UUID legacy credential rejected by product. Source confirms transaction/account lock.",
+        "gap": null,
+        "evidence_path": "docs/use-cases/runs/uc-04-0.1/runtime.md"
+      },
+      {
+        "sr_id": "SR-UC04-02",
+        "status": "not_evaluable",
+        "evidence": "Name validation, combined PATCH atomicity, injected audit rollback, concurrent different-field PATCH and focused source checks for recovery gate.",
+        "gap": "Same-field controlled commit order, on-device lost-response reconciliation and Q4 approved fixture matrix.",
+        "evidence_path": "docs/use-cases/runs/uc-04-0.1/runtime.md"
+      },
+      {
+        "sr_id": "SR-UC04-03",
+        "status": "not_evaluable",
+        "evidence": "Real JPEG/PNG/WebP processing and public clean WebP, grant boundaries, corrupt rejection, pending/expired attachment rejection, private raw URL denial, actual S3 cleanup with attached rendition kept.",
+        "gap": "Full decoder byte-boundary and wrong-purpose/status matrix.",
+        "evidence_path": "docs/use-cases/runs/uc-04-0.1/runtime.md"
+      },
+      {
+        "sr_id": "SR-UC04-04",
+        "status": "not_evaluable",
+        "evidence": "Mobile typecheck and Hermes export; repairs verified in source and account/session keyed component reviewed.",
+        "gap": "Android device or emulator required to observe image picker, draft cancellation, reconciliation, duplicate submit and secret lifecycle.",
+        "evidence_path": "docs/use-cases/runs/uc-04-0.1/runtime.md"
+      },
+      {
+        "sr_id": "SR-UC04-05",
+        "status": "not_evaluable",
+        "evidence": "HTTPS NFC/length checks, current-session preservation, other-session revocation, old-password denial and real security mail; rollback observed via Fastify/PGlite.",
+        "gap": "Controlled password change interleavings with reset/login/logout/lock, real PostgreSQL rollback of each component and UI confirmation.",
+        "evidence_path": "docs/use-cases/runs/uc-04-0.1/runtime.md"
+      },
+      {
+        "sr_id": "SR-UC04-06",
+        "status": "met",
+        "evidence": "Four wrong attempts and fifth 429, concurrent fifth attempt, lock non-extension, 900-second Retry-After and exact cutoff, expiry of old errors, profile writes during lock and counter clearing after success.",
+        "gap": null,
+        "evidence_path": "docs/use-cases/runs/uc-04-0.1/runtime.md"
+      },
+      {
+        "sr_id": "SR-UC04-07",
+        "status": "not_evaluable",
+        "evidence": "Audit events and six stored columns, PostgreSQL scoped audit read/grants, transaction rollback, sampled synthetic marker scan across Core/Worker/Gateway.",
+        "gap": "Complete audit fields and systematic audit/job/response/telemetry hygiene checks beyond sampled evidence.",
+        "evidence_path": "docs/use-cases/runs/uc-04-0.1/runtime.md"
+      },
+      {
+        "sr_id": "SR-UC04-08",
+        "status": "not_evaluable",
+        "evidence": "Fresh/upgrade migrations, sampled DB permission boundaries, real Worker expired lease recovery and exhausted lease terminal status, separate Media mode and Identity/feed regressions.",
+        "gap": "Complete role-denial matrix and failed-delivery retry/backoff/stable-ID across failure and recovery.",
+        "evidence_path": "docs/use-cases/runs/uc-04-0.1/runtime.md"
+      }
+    ]
+  }
+}
