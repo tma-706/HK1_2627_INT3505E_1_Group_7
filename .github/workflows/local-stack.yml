@@ -38,10 +38,10 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Build and type-check Core, lint and bundle OpenAPI v1
-        run: docker compose --progress plain build mock core object-store-init object-store
       - name: Generate the local outbox key
         run: node -e "require('node:fs').appendFileSync(process.env.GITHUB_ENV, 'LF_IDENTITY_OUTBOX_KEY='+require('node:crypto').randomBytes(32).toString('hex')+'\n')"
+      - name: Build and type-check Core, lint and bundle OpenAPI v1
+        run: docker compose --progress plain build mock core object-store-init object-store
       - name: Migrate PostgreSQL, provision the private bucket and start HTTPS
         run: |
           sh infra/nginx/generate-local-tls.sh
