@@ -1,7 +1,7 @@
 import type { PublicPost } from '@lost-found/public-feed';
 import type { IdentityRequests, PasswordSession } from './identity-api.generated';
 
-function gateway(path: string) {
+export function gateway(path: string) {
   const origin = process.env.EXPO_PUBLIC_GATEWAY_URL?.trim().replace(/\/+$/, '');
   if (!origin || !/^https:\/\/[^/?#@]+$/i.test(origin)) throw new Error('Gateway HTTPS chưa được cấu hình.');
   return `${origin}/api/v1/${path}`;

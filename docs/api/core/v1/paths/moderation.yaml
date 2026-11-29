@@ -466,9 +466,11 @@
     description: >-
       Phiên hiệu lực và quyền quản trị tương ứng với thao tác. Core kiểm lại quyền mỗi lần gọi. Yêu cầu quyền
       tra cứu tài khoản. Dùng q để tìm email hoặc tên cho phép hiển thị, lọc trạng thái, sắp xếp theo thời điểm
-      tạo và ID giảm dần.
+      tạo và ID giảm dần. Ghi audit truy cập quản trị trước khi trả kết quả, gồm người thao tác và kết quả
+      truy cập, không chép dữ liệu hồ sơ hay từ khóa chứa dữ liệu cá nhân vào audit.
     operationId: listAdminAccounts
     x-use-cases:
+      - UC04
       - UC27
     x-access: admin
     security:

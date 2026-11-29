@@ -526,8 +526,9 @@
       - Tài khoản và phiên
     summary: Xem hồ sơ của tôi
     description: >-
-      Tài khoản đã xác thực email, có phiên hiệu lực. Core kiểm lại chính sách khóa và quyền theo tài nguyên.
-      Lấy chủ thể từ phiên. Email và ảnh hồ sơ thuộc bản riêng tư.
+      Lấy chủ thể từ CoreSession còn hiệu lực của tài khoản đã xác thực email và không bị khóa.
+      Trả MyProfile của chính chủ, gồm email chỉ đọc. Ảnh trả về là bản đã xử lý.
+      Quyền quản trị tài khoản được kiểm riêng ở listAdminAccounts.
     operationId: getMyProfile
     x-use-cases:
       - UC04
@@ -564,9 +565,11 @@
       - Tài khoản và phiên
     summary: Cập nhật hồ sơ của tôi
     description: >-
-      Tài khoản đã xác thực email, có phiên hiệu lực. Core kiểm lại chính sách khóa và quyền theo tài nguyên.
-      Chỉ nhận tên hiển thị và ID ảnh avatar của chính chủ. Giá trị null xóa avatar. ID ảnh phải thuộc loại
-      avatar và sẵn sàng.
+      Chủ thể lấy từ CoreSession. Core kiểm lại phiên, xác thực email và trạng thái khóa tại lúc ghi.
+      Chỉ cập nhật các trường được gửi. Avatar phải thuộc chính chủ, có purpose avatar và ở trạng thái ready.
+      Giá trị null xóa avatar. Tên, tham chiếu avatar và audit thành công được ghi cùng giao dịch.
+      Khi hai thiết bị lưu thành công, lần commit sau quyết định giá trị của các trường mà nó gửi.
+      Nếu mất phản hồi, Mobile đọc lại hồ sơ trước khi quyết định gửi lại.
     operationId: updateMyProfile
     x-use-cases:
       - UC04
@@ -583,7 +586,7 @@
             displayName: Lan
     responses:
       '200':
-        description: Thao tác hoàn tất.
+        description: Toàn bộ thay đổi đã có hiệu lực, trả hồ sơ sau khi lưu.
         headers:
           Cache-Control:
             description: Phản hồi riêng tư hoặc chứa dữ liệu xác thực.
@@ -602,28 +605,37 @@
               avatarUrl: null
       '400':
         $ref: ../components/responses.yaml#/invalidRequest
+        description: Tên không hợp lệ được giải thích trong Problem.errors tại trường displayName.
       '401':
         $ref: ../components/responses.yaml#/unauthorized
       '403':
         $ref: ../components/responses.yaml#/forbidden
       '404':
         $ref: ../components/responses.yaml#/concealed
+        description: ID upload không tồn tại hoặc nằm ngoài phạm vi sở hữu.
       '409':
         $ref: ../components/responses.yaml#/conflict
+        description: Upload của chính chủ sai mục đích hoặc chưa ở trạng thái ready.
       '503':
         $ref: ../components/responses.yaml#/unavailable
+        description: Không thể hoàn tất giao dịch lưu. Hồ sơ giữ nguyên.
 /me/password:
   put:
     tags:
       - Tài khoản và phiên
     summary: Đổi mật khẩu của tôi
     description: >-
-      Tài khoản đã xác thực email, có phiên hiệu lực. Core kiểm lại chính sách khóa và quyền theo tài nguyên.
-      Xác minh mật khẩu hiện tại trước khi đổi. Chính sách mật khẩu và ảnh hưởng đến các phiên khác được theo
-      dõi trong ghi chú.
+      Chủ thể lấy từ CoreSession. Core kiểm lại phiên, xác thực email và trạng thái khóa tại lúc ghi.
+      Xác minh mật khẩu hiện tại và từ chối mật khẩu mới trùng mật khẩu hiện tại sau chuẩn hóa NFC.
+      Mật khẩu chỉ được lưu dạng băm. Một giao dịch ghi hash mới, thu hồi mọi phiên khác của tài khoản,
+      giữ phiên đang gọi, ghi audit và lưu việc gửi email bảo mật UC20. Worker gửi thư không chứa mật khẩu.
+      Core đếm các lần xác minh mật khẩu hiện tại sai theo tài khoản trong cửa sổ trượt 15 phút.
+      Lần sai thứ năm khóa riêng thao tác này trong 15 phút. Khi khóa còn hiệu lực, trả 429 kể cả khi mật khẩu
+      đúng. Các lượt bị chặn không gia hạn khóa. Thành công xóa bộ đếm. Xử lý đồng thời giữ một mốc hết khóa.
     operationId: changeMyPassword
     x-use-cases:
       - UC04
+      - UC20
     x-access: member
     security:
       - CoreSession: []
@@ -634,11 +646,11 @@
           schema:
             $ref: ../components/schemas/PasswordChange.yaml
           example:
-            currentPassword: fictional-secret-123
-            newPassword: fictional-secret-123
+            currentPassword: fictional-current-password-123
+            newPassword: fictional-new-password-456
     responses:
       '204':
-        description: Thao tác hoàn tất, phản hồi rỗng.
+        description: Mật khẩu mới đã có hiệu lực và các phiên khác đã bị thu hồi. Phản hồi rỗng.
         headers:
           Cache-Control:
             description: Phản hồi riêng tư hoặc chứa dữ liệu xác thực.
@@ -654,6 +666,33 @@
         $ref: ../components/responses.yaml#/forbidden
       '422':
         $ref: ../components/responses.yaml#/unprocessable
+        description: Problem.errors nêu lỗi currentPassword khi mật khẩu hiện tại sai, hoặc newPassword khi mật khẩu mới trùng mật khẩu hiện tại.
+      '429':
+        description: Thao tác đổi mật khẩu bị khóa tạm thời. Retry-After cho biết số giây còn lại.
+        headers:
+          Retry-After:
+            description: Số giây còn lại, làm tròn lên.
+            required: true
+            schema:
+              type: integer
+              minimum: 1
+              maximum: 900
+              example: 900
+          Cache-Control:
+            description: Phản hồi riêng tư.
+            required: true
+            schema:
+              type: string
+              const: no-store
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../components/schemas/Problem.yaml
+            example:
+              type: urn:campus-lost-found:problem:password-change-temporarily-locked
+              title: Thao tác đổi mật khẩu bị khóa tạm thời.
+              status: 429
+              code: PASSWORD_CHANGE_TEMPORARILY_LOCKED
       '503':
         $ref: ../components/responses.yaml#/unavailable
 /auth/appeal-sessions:

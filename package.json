@@ -5,6 +5,7 @@
   "scripts": {
     "generate:feed": "node packages/public-feed/generate-types.mjs",
     "generate:identity": "node apps/mobile/generate-identity-types.mjs",
+    "generate:profile": "node apps/mobile/generate-profile-types.mjs",
     "check:clients": "npm run check --workspaces --if-present"
   },
   "devDependencies": {

@@ -31,3 +31,7 @@ npm run android --workspace @lost-found/mobile
 ```
 
 Sau khi xác thực, màn đăng ký bàn giao sang điểm tích hợp đăng nhập UC02. Hộp thư local giữ email tổng hợp trong môi trường chạy thử.
+
+Với UC04, dùng địa chỉ HTTPS mà Mobile truy cập được cho `LF_PUBLIC_GATEWAY_ORIGIN` và `LF_S3_PUBLIC_ENDPOINT`. Bản Expo development build cần các module chọn ảnh, đọc tệp và checksum. `npm run generate:profile` sinh kiểu Mobile từ OpenAPI. Chạy `node tests/core-profile.mjs` với `COMPOSE_PROJECT_NAME`, `LF_TEST_GATEWAY_URL` và `LF_TEST_MAILBOX_URL` của stack kiểm thử riêng.
+
+Chế độ mặc định dùng phiên Identity cho upload avatar. Đặt `LF_MEDIA_LEGACY_FIXTURES=1` riêng trên stack hồi quy Media cũ. `LF_AVATAR_RETENTION_HOURS` cấu hình thời gian lưu ảnh tạm chưa gắn trong local, mặc định 24 giờ.

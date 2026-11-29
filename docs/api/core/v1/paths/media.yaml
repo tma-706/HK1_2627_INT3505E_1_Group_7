@@ -197,6 +197,45 @@
         $ref: ../components/responses.yaml#/unprocessable
       '503':
         $ref: ../components/responses.yaml#/unavailable
+/avatars/{avatarId}:
+  get:
+    tags:
+      - Ảnh và upload
+    summary: Đọc ảnh đại diện đã công bố
+    description: Trả bản WebP đã xử lý của ảnh đang được gắn vào hồ sơ.
+    operationId: getPublicAvatar
+    x-use-cases:
+      - UC04
+    x-access: guest
+    security: []
+    parameters:
+      - name: avatarId
+        in: path
+        required: true
+        description: Định danh công khai của lần gắn ảnh.
+        schema:
+          type: string
+          format: uuid
+    responses:
+      '200':
+        description: Ảnh WebP đã loại EXIF/GPS.
+        headers:
+          Cache-Control:
+            required: true
+            schema:
+              type: string
+              const: no-store
+          X-Content-Type-Options:
+            required: true
+            schema:
+              type: string
+              const: nosniff
+        content:
+          image/webp: {}
+      '404':
+        $ref: ../components/responses.yaml#/concealed
+      '503':
+        $ref: ../components/responses.yaml#/unavailable
 /me/uploads:
   post:
     tags:
@@ -205,7 +244,8 @@
     description: >-
       Tài khoản đã xác thực email, có phiên hiệu lực. Core kiểm lại chính sách khóa và quyền theo tài nguyên.
       Cấp upload gắn với mục đích và chủ thể. Với phản hồi kiểm bài Lost đủ điều kiện. Với bằng chứng kiểm quyết
-      định của chủ thể. Giới hạn kích thước và media type của mục đích phụ còn mở. Client gửi toàn bộ formFields
+      định của chủ thể. Với avatar, JPEG, PNG và WebP được chấp nhận đến 10.000.000 byte. Core trả 400
+      khi định dạng khai báo không hợp lệ và 422 khi kích thước vượt giới hạn avatar. Client gửi toàn bộ formFields
       qua HTTPS đến uploadUrl, thêm tệp và giữ version nhận được. Khóa idempotency được ràng buộc với chủ thể,
       đích, mục đích và nội dung.
     operationId: createAuxiliaryUpload
@@ -399,7 +439,9 @@
       áp dụng cho quyết định của chính chủ thể. Chỉ chủ thể sở hữu lượt upload. Với Bearer giới hạn khiếu nại,
       chỉ xử lý lượt đúng quyết định khiếu nại của chủ thể. Core chốt đúng phiên bản object, kiểm metadata và
       tạo một job trong cùng giao dịch. Gửi lại xác nhận trả trạng thái hiện hành. Worker xác minh kích thước,
-      định dạng, checksum và xử lý ảnh, chỉ đưa bản đã che hợp lệ vào tài nguyên công khai.
+      định dạng, checksum và xử lý ảnh, chỉ đưa bản đã che hợp lệ vào tài nguyên công khai. Với avatar, yêu cầu
+      CoreSession của chủ upload, giải mã tệp để kiểm tra ảnh và loại EXIF/GPS trước khi đặt ready.
+      Việc xác nhận upload chưa thay đổi hồ sơ.
     operationId: confirmUpload
     x-use-cases:
       - UC04
@@ -501,7 +543,9 @@
       Phiên Bearer của người bị ảnh hưởng hoặc Bearer giới hạn cho khiếu nại do Core cấp sau xác minh. Quyền chỉ
       áp dụng cho quyết định của chính chủ thể. Chỉ chủ thể sở hữu lượt upload. Với Bearer giới hạn khiếu nại,
       chỉ xử lý lượt đúng quyết định khiếu nại của chủ thể. Preview ngắn hạn thuộc bản đã xử lý hoặc bản xem
-      trước do tác giả được xem. Ảnh gốc và metadata không thuộc hình công khai.
+      trước do tác giả được xem. Ảnh gốc và metadata không thuộc hình công khai. Với avatar, yêu cầu
+      CoreSession của chủ upload. Trạng thái ready xác nhận đã có bản xử lý sạch EXIF/GPS.
+      Tệp avatar sai định dạng, vượt 10.000.000 byte hoặc hỏng có status rejected và failureCode nêu lý do.
     operationId: getUploadStatus
     x-use-cases:
       - UC04

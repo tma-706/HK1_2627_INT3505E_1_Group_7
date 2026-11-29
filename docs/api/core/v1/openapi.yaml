@@ -142,6 +142,8 @@ paths:
     $ref: ./paths/media.yaml#/~1me~1posts~1{postId}~1uploads
   /me/uploads:
     $ref: ./paths/media.yaml#/~1me~1uploads
+  /avatars/{avatarId}:
+    $ref: ./paths/media.yaml#/~1avatars~1{avatarId}
   /me/moderation-appeals/uploads:
     $ref: ./paths/media.yaml#/~1me~1moderation-appeals~1uploads
   /uploads/{uploadId}/confirmations:

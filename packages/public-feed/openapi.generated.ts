@@ -64,6 +64,11 @@ export interface components {
             author: {
                 /** @example Lan */
                 displayName: string;
+                /**
+                 * Format: uri
+                 * @description URL công khai của ảnh đại diện đã loại EXIF/GPS. Bỏ trường này khi tác giả chưa có ảnh.
+                 */
+                avatarUrl?: string;
             };
             /**
              * Format: uri

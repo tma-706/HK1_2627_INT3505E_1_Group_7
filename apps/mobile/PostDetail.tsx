@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, Button, ScrollView, StyleSheet, Text } from 'react-native';
+import { ActivityIndicator, Button, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import type { PublicPost } from '@lost-found/public-feed';
 import { loadPost } from './identity-api';
+import { AuthorAvatar } from './ProfileFlow';
 
 type Result = { kind: 'loading' | 'missing' | 'error' } | { kind: 'ready'; post: PublicPost };
 
@@ -48,6 +49,8 @@ export default function PostDetail({ postId, token, intent, onBack, onLogin }: {
           <Text style={styles.kind}>{result.post.type === 'found' ? 'Bài báo nhặt đồ' : 'Bài báo mất đồ'}</Text>
           <Text accessibilityRole="header" style={styles.heading}>{result.post.title}</Text>
           <Text style={styles.body}>{result.post.description}</Text>
+          <View style={styles.author}><AuthorAvatar uri={result.post.author.avatarUrl} name={result.post.author.displayName} small />
+            <Text style={styles.body}>{result.post.author.displayName}</Text></View>
           {token
             ? <Text accessibilityRole="alert">{intent && intent !== result.post.type
               ? 'Thao tác đã chọn không phù hợp với loại bài hiện tại.'
@@ -62,6 +65,7 @@ export default function PostDetail({ postId, token, intent, onBack, onLogin }: {
 }
 
 const styles = StyleSheet.create({
+  author: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   screen: { flex: 1, backgroundColor: '#F8FAFC' },
   content: { padding: 24, gap: 16 },
   heading: { fontSize: 23, color: '#10192C', fontWeight: '700' },

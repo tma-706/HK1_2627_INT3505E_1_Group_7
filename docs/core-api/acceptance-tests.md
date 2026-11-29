@@ -40,6 +40,18 @@ Kiểm cú pháp và tham chiếu bằng lệnh bundle/lint ở [hướng dẫn 
 5. **Ranh giới giao dịch và cửa sổ.** Ép giao dịch tiếp nhận thất bại sau khi ghi việc gửi. Kiểm biên nhận, lượt tiếp nhận, token và việc gửi cùng rollback. Dùng đồng hồ để lượt đầu đủ 15 phút trong khi cả ba lượt gửi lại chưa đủ 15 phút. Yêu cầu mới vẫn trả `429`. Khi cả cửa sổ trống, lượt tiếp theo được tính là lượt đầu.
 6. **Phạm vi credential.** Dùng mã biên nhận UC03 và token xác thực email UC01 ở `resetPassword`. Cả hai bị từ chối và mật khẩu giữ nguyên. Kiểm mở liên kết reset không thay đổi mật khẩu hay tiêu thụ token.
 
+<a name="uc04"></a>
+
+## UC04 · Quản lý hồ sơ cá nhân
+
+Dùng hai tài khoản tổng hợp, hai phiên cùng chủ thể, một Admin có quyền tra cứu, một Admin thiếu quyền, đồng hồ điều khiển và hộp thư kiểm thử. Nguồn tiêu chí là [UC04](../use-cases/uc-04.md).
+
+1. **Quyền và đầu ra công khai.** Kiểm GET/PATCH hồ sơ theo chủ phiên, thử gửi ID tài khoản khác và ID upload của người khác. Kiểm `401` khi phiên hết hạn hoặc đã thu hồi và `403` khi còn phiên nhưng không đủ điều kiện. Kiểm bảng tin và chi tiết bài chỉ trả tên và URL avatar đã xử lý trong `author`. Kiểm Admin có quyền tra cứu tạo bản ghi audit, Admin thiếu quyền nhận `403`.
+2. **Tên và ảnh.** Thử tên 2 và 50 ký tự, tên ngắn, dài, rỗng, toàn khoảng trắng và từng loại dữ liệu cá nhân bị cấm. Tên sai trả `400` kèm lý do cho `displayName`. Thử JPEG, PNG và WebP hợp lệ, kể cả ảnh có EXIF/GPS, cùng tệp đúng 10.000.000 byte và tệp vượt 1 byte. Thử tệp giả MIME, hỏng và sai checksum. Đọc trạng thái upload và xác minh bản công khai không còn EXIF/GPS. Gửi tên hợp lệ cùng ID ảnh lỗi, chưa sẵn sàng hoặc sai mục đích và kiểm cả tên lẫn ảnh cũ đều giữ nguyên.
+3. **Giao dịch và Mobile.** Gây lỗi trước commit khi lưu cả hai trường và kiểm hồ sơ giữ nguyên. Gửi đồng thời từ hai phiên để kiểm lần commit sau thắng với trường trùng và trường bị bỏ qua giữ giá trị hiện hành. Kiểm hủy sau khi chọn ảnh, đổi trạng thái phiên/tài khoản giữa lúc mở biểu mẫu và lúc lưu, và mất phản hồi trước/sau commit.
+4. **Mật khẩu và phiên.** Kiểm Mobile yêu cầu hai lần nhập khớp, chính sách 15–128 ký tự, từ chối mật khẩu mới trùng sau NFC và bốn lần nhập sai đầu trả `422`. Kiểm lần sai thứ năm trả `429` và `Retry-After: 900`. Thử mật khẩu đúng khi đang khóa, tại mốc hết khóa, yêu cầu sai đồng thời ở ngưỡng và lần sai đã đúng 15 phút trước. Trong thời gian khóa vẫn lưu tên hoặc ảnh được. Sau `204`, kiểm phiên đang gọi còn dùng được, phiên khác đã bị thu hồi, mật khẩu cũ không đăng nhập được và email UC20 đến hộp thư với nội dung không chứa mật khẩu. Kiểm audit, lưu trữ và telemetry không chứa mật khẩu thô.
+5. **Hiệu năng.** Đo p95 ≤ 3 giây từ thao tác “Lưu” tới khi hiển thị kết quả với sửa tên, sửa ảnh và sửa cả hai. Ghi thời gian upload/xử lý còn lại sau lúc bấm, thời gian PATCH, cửa sổ đo, tải và điều kiện mạng. Xác nhận cấu hình tải trước khi dùng kết quả làm bằng chứng nghiệm thu.
+
 ## Smoke test mock
 
 Chạy mock trước, rồi thực hiện các lệnh sau. Kết quả lần lượt là `200`, `200`, `401` và `404`.

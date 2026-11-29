@@ -2,6 +2,8 @@ import { setTimeout as delay } from 'node:timers/promises';
 import pg from 'pg';
 import { loadOutboxKey } from './modules/identity/credentials.js';
 import { createEmailWorker, mailpitSender } from './modules/identity/email-jobs.js';
+import { createMediaStorage } from './modules/media/storage.js';
+import { createAvatarCleanup, createAvatarWorker, createPasswordChangeMailer } from './modules/profile/worker.js';
 
 const key = loadOutboxKey(process.env.LF_IDENTITY_OUTBOX_KEY);
 const mailUrl = new URL(process.env.LF_TEST_MAIL_API_URL ?? '');
@@ -17,6 +19,10 @@ const db = new pg.Pool({ connectionTimeoutMillis: 1500, query_timeout: 2500, sta
 db.on('error', () => console.error('Idle email worker database connection failed'));
 const verificationWorker = createEmailWorker(db, key, mailpitSender(mailUrl, linkUrl));
 const resetWorker = createEmailWorker(db, key, mailpitSender(mailUrl, resetUrl, 'passwordReset'), undefined, 'passwordReset');
+const avatarStorage = process.env.LF_S3_ENDPOINT ? createMediaStorage(true) : undefined;
+const processAvatar = avatarStorage && createAvatarWorker(db, avatarStorage);
+const cleanupAvatar = avatarStorage && createAvatarCleanup(db, avatarStorage, Number(process.env.LF_AVATAR_RETENTION_HOURS ?? 24));
+const processChangeMail = createPasswordChangeMailer(db, mailUrl);
 let stopping = false;
 process.once('SIGINT', () => { stopping = true; });
 process.once('SIGTERM', () => { stopping = true; });
@@ -24,10 +30,11 @@ process.once('SIGTERM', () => { stopping = true; });
 try {
   while (!stopping) {
     try {
-      const outcomes = await Promise.allSettled([verificationWorker.processNext(), resetWorker.processNext()]);
+      const outcomes = await Promise.allSettled([verificationWorker.processNext(), resetWorker.processNext(),
+        processChangeMail(), ...(processAvatar ? [processAvatar()] : []), ...(cleanupAvatar ? [cleanupAvatar()] : [])]);
       for (const result of outcomes) {
-        if (result.status === 'rejected') console.error('Identity email worker could not process a job');
-        else if (result.value !== 'idle') console.info(`Identity email job: ${result.value}`);
+        if (result.status === 'rejected') console.error('Worker could not process a job');
+        else if (result.value !== 'idle') console.info(`Worker job: ${result.value}`);
       }
       if (outcomes.some(result => result.status === 'rejected')) await delay(1500);
       else if (outcomes.every(result => result.status === 'fulfilled' && result.value === 'idle')) await delay(500);
@@ -37,5 +44,6 @@ try {
     }
   }
 } finally {
+  avatarStorage?.close();
   await db.end();
 }

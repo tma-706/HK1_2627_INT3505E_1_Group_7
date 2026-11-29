@@ -9,8 +9,9 @@ import {
 } from './identity-api';
 import type { PasswordSession } from './identity-api.generated';
 import PostDetail from './PostDetail';
+import ProfileFlow from './ProfileFlow';
 
-type Screen = 'feed' | 'register' | 'checkMail' | 'resend' | 'verify' | 'verified' | 'login' | 'detail' | 'admin'
+type Screen = 'feed' | 'register' | 'checkMail' | 'resend' | 'verify' | 'verified' | 'login' | 'detail' | 'admin' | 'profile'
   | 'resetRequest' | 'resetMail' | 'resetPassword' | 'resetExpired' | 'resetInvalid' | 'resetDone';
 type Feedback = { kind: 'invalid' | 'expired' | 'retry' | 'forbidden' | 'credentials'; message: string };
 export type FeedActions = {
@@ -18,6 +19,7 @@ export type FeedActions = {
   openLogin: () => void;
   openPost: (postId: string) => void;
   openAdmin?: () => void;
+  openProfile?: () => void;
   logout?: () => void;
   pending: boolean;
   message?: string;
@@ -178,7 +180,7 @@ export default function RegistrationFlow({ feed }: { feed: (actions: FeedActions
     if (!session) return;
     const timer = setTimeout(() => {
       setSession(undefined);
-      if (screen === 'admin') navigate('login');
+      if (screen === 'admin' || screen === 'profile') navigate('login');
     }, Math.max(0, Date.parse(session.expiresAt) - Date.now()));
     return () => clearTimeout(timer);
   }, [navigate, screen, session]);
@@ -323,10 +325,20 @@ export default function RegistrationFlow({ feed }: { feed: (actions: FeedActions
       navigate('detail');
     },
     openAdmin: session?.role === 'admin' ? () => navigate('admin') : undefined,
+    openProfile: session ? () => navigate('profile') : undefined,
     logout: session ? logout : undefined,
     pending,
     message: feedback?.message,
   });
+
+  if (screen === 'profile') return session ? <ProfileFlow key={session.accessToken} token={session.accessToken}
+    onBack={openFeed}
+    onLogin={() => { setSession(undefined); navigate('login'); }}
+    onVerifyPassword={() => {
+      void run(signal => revoke(session.accessToken, signal), response => {
+        if (response.status === 204 || response.status === 401) { setSession(undefined); navigate('login'); }
+      });
+    }} /> : null;
   if (screen === 'detail' && postId) return (
     <PostDetail key={postId} postId={postId} token={session?.accessToken} intent={postIntent}
       onBack={openFeed} onLogin={type => { setPostIntent(type); navigate('login'); }} />

@@ -34,6 +34,12 @@ SELECT NOT EXISTS (SELECT FROM public.schema_migrations WHERE version = '005') A
     INSERT INTO public.schema_migrations VALUES ('005');
 \endif
 
+SELECT NOT EXISTS (SELECT FROM public.schema_migrations WHERE version = '006') AS apply_migration \gset
+\if :apply_migration
+    \ir migrations/006_personal_profiles.sql
+    INSERT INTO public.schema_migrations VALUES ('006');
+\endif
+
 SELECT 'CREATE ROLE core_reader LOGIN' WHERE NOT EXISTS (
     SELECT FROM pg_roles WHERE rolname = 'core_reader'
 ) \gexec
@@ -87,6 +93,33 @@ GRANT SELECT (token_digest, account_id, expires_at, consumed_at, revoked_at)
     ON public.identity_password_reset_tokens TO identity_worker;
 GRANT SELECT, UPDATE (encrypted_token, state, attempts, next_attempt_at, lease_id, lease_until, terminal_reason)
     ON public.identity_password_reset_jobs TO identity_worker;
+
+SELECT 'CREATE ROLE profile_audit_reader NOLOGIN' WHERE NOT EXISTS (
+    SELECT FROM pg_roles WHERE rolname = 'profile_audit_reader'
+) \gexec
+GRANT USAGE ON SCHEMA public TO profile_audit_reader;
+GRANT SELECT ON public.profile_audit TO profile_audit_reader;
+GRANT SELECT ON public.public_profile_authors, public.attached_avatar_renditions TO core_reader;
+GRANT SELECT ON public.account_lookup_permissions TO core_identity;
+REVOKE UPDATE ON public.personal_profiles FROM core_identity;
+GRANT SELECT, INSERT, UPDATE (display_name, avatar_upload_id, avatar_public_id)
+    ON public.personal_profiles TO core_identity;
+REVOKE SELECT, INSERT ON public.profile_uploads FROM core_identity;
+GRANT SELECT (upload_id, account_id, idempotency_key, content_type, size_bytes, sha256, form_fields,
+    upload_expires_at, confirmation_expires_at, updated_at, status, failure_code),
+    INSERT (upload_id, account_id, idempotency_key, content_type, size_bytes, sha256, form_fields,
+    upload_expires_at, confirmation_expires_at, updated_at),
+    UPDATE (source_version, status, updated_at, next_attempt_at)
+    ON public.profile_uploads TO core_identity;
+GRANT SELECT, INSERT, UPDATE, DELETE ON public.password_change_windows TO core_identity;
+GRANT INSERT ON public.profile_audit, public.password_change_mail_jobs TO core_identity;
+GRANT SELECT, UPDATE (state, attempts, next_attempt_at, lease_id, lease_until)
+    ON public.password_change_mail_jobs TO identity_worker;
+GRANT SELECT (upload_id, content_type, size_bytes, sha256, source_version, rendition_key,
+    status, updated_at, next_attempt_at, lease_id, lease_until, attempts, confirmation_expires_at, cleaned_at),
+    UPDATE (rendition_key, status, failure_code, updated_at, next_attempt_at, lease_id, lease_until, attempts, cleaned_at)
+    ON public.profile_uploads TO identity_worker;
+GRANT SELECT ON public.attached_avatar_renditions TO identity_worker;
 
 \ir fixtures/public-posts.sql
 COMMIT;

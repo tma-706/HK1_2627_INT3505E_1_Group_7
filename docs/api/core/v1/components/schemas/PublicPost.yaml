@@ -78,6 +78,10 @@ properties:
         maxLength: 100
         examples:
           - Lan
+      avatarUrl:
+        type: string
+        format: uri
+        description: URL công khai của ảnh đại diện đã loại EXIF/GPS. Bỏ trường này khi tác giả chưa có ảnh.
   shareUrl:
     type: string
     format: uri

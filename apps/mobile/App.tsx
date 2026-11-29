@@ -3,6 +3,7 @@ import { ActivityIndicator, Button, FlatList, Pressable, StyleSheet, Text, View 
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { loadPublicPosts, type PublicPost } from '@lost-found/public-feed';
 import RegistrationFlow, { type FeedActions } from './RegistrationFlow';
+import { AuthorAvatar } from './ProfileFlow';
 
 export default function App() {
   return (
@@ -12,7 +13,7 @@ export default function App() {
   );
 }
 
-function Feed({ openRegistration, openLogin, openPost, openAdmin, logout, pending, message }: FeedActions) {
+function Feed({ openRegistration, openLogin, openPost, openAdmin, openProfile, logout, pending, message }: FeedActions) {
   const [posts, setPosts] = useState<PublicPost[]>();
   const [error, setError] = useState('');
   const [attempt, setAttempt] = useState(0);
@@ -61,17 +62,25 @@ function Feed({ openRegistration, openLogin, openPost, openAdmin, logout, pendin
                 <Text style={styles.kind}>{item.type === 'found' ? 'Tìm thấy' : 'Thất lạc'}</Text>
                 <Text accessibilityRole="header" style={styles.title}>{item.title}</Text>
                 <Text style={styles.body}>{item.description}</Text>
+                <View style={styles.author}><AuthorAvatar uri={item.author.avatarUrl} name={item.author.displayName} small />
+                  <Text style={styles.body}>{item.author.displayName}</Text></View>
               </Pressable>
             )}
           />
         ) : (
           <ActivityIndicator accessibilityLabel="Đang tải bảng tin" style={styles.notice} />
         )}
+        {openProfile && <View style={styles.tabs}>
+          <Text accessibilityLabel="Bảng tin hiện tại" style={styles.kind}>Bảng tin</Text>
+          <Button title="Hồ sơ" onPress={openProfile} disabled={pending} />
+        </View>}
       </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
+  author: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  tabs: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-around', backgroundColor: '#FFFFFF' },
   screen: { flex: 1, backgroundColor: '#f0f5f2' },
   header: { paddingHorizontal: 24, paddingTop: 24, paddingBottom: 20 },
   actions: { flexDirection: 'row', gap: 12, marginTop: 8 },
