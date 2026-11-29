@@ -131,3 +131,22 @@ Sau khi xác thực, màn đăng ký bàn giao sang điểm tích hợp đăng n
 Với UC04, dùng địa chỉ HTTPS mà Mobile truy cập được cho `LF_PUBLIC_GATEWAY_ORIGIN` và `LF_S3_PUBLIC_ENDPOINT`. Bản Expo development build cần các module chọn ảnh, đọc tệp và checksum. `npm run generate:profile` sinh kiểu Mobile từ OpenAPI. Chạy `npm ci --prefix apps/core` để cài dependency tạo ảnh kiểm thử, rồi chạy `node tests/core-profile.mjs` với `COMPOSE_PROJECT_NAME`, `LF_TEST_GATEWAY_URL` và `LF_TEST_MAILBOX_URL` của stack kiểm thử riêng.
 
 Chế độ mặc định dùng phiên Identity cho upload avatar. Đặt `LF_MEDIA_LEGACY_FIXTURES=1` riêng trên stack hồi quy Media cũ. `LF_AVATAR_RETENTION_HOURS` cấu hình thời gian lưu ảnh tạm chưa gắn trong local, mặc định 24 giờ.
+
+### Dùng chung Gateway và media giữa host và Android Emulator
+
+Giữ origin mặc định của Core và media ở `https://127.0.0.1:8443` và `https://127.0.0.1:8444`. Với AVD đang chạy, chuyển tiếp các cổng sau để cả Mobile và các bài kiểm Node trên host dùng được URL avatar và upload do Core trả về. Nếu đang kết nối nhiều thiết bị, chọn AVD bằng `adb -s <serial>`.
+
+```sh
+adb reverse tcp:8443 tcp:8443
+adb reverse tcp:8444 tcp:8444
+adb reverse tcp:8025 tcp:8025
+adb reverse tcp:8081 tcp:8081
+
+export EXPO_PUBLIC_GATEWAY_URL=https://127.0.0.1:8443
+export EXPO_PUBLIC_MAILBOX_URL=http://127.0.0.1:8025
+export LF_ANDROID_GATEWAY_CA="$PWD/.local/tls/gateway-ca.crt"
+(cd apps/mobile && npx expo prebuild --platform android)
+npm run android -w @lost-found/mobile
+```
+
+Kiểm hai bài fixture từ bảng tin, mở chi tiết và đăng nhập bằng tài khoản tổng hợp đã xác thực. Từ bảng tin, mở **Hồ sơ**, đổi tên hiển thị, lưu và mở lại để kiểm giá trị đã lưu. Gateway và media tiếp tục xác minh TLS bằng CA local đã nạp vào bản debug.

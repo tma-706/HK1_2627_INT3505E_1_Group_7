@@ -49,3 +49,24 @@ Stack Core dùng SeaweedFS 4.55 với bucket `campus-private` trên volume riên
 Đã chạy [bộ kiểm ảnh mẫu](../../README.md#kiểm-tra-kho-ảnh-riêng) trên Docker Engine 29.8.1 và Compose 5.5.1 từ volume PostgreSQL và SeaweedFS rỗng. POST hợp lệ trả `204` và version ID. Policy hết hạn, sai key, sai loại ảnh và sai dung lượng đều bị kho từ chối. Chủ lượt lấy được ảnh đúng byte qua URL xem trước. Người dùng khác nhận `404`, khách nhận `401` từ Core, và kho trả `403` khi đọc object không có chữ ký. Bộ kiểm cũng kiểm việc gửi lại cùng khóa idempotency, giữ đúng phiên bản đã ký và không cấp preview cho dữ liệu sai SHA-256. Bài kiểm bảng tin chạy đạt trên cùng stack.
 
 CI chạy các ca này trong job Core. Luồng đã tích hợp dùng ảnh đại diện tạm và phiên thử nghiệm được nạp trực tiếp vào PostgreSQL. Các mục đích upload gắn với bài đăng, phản hồi, khiếu nại, và xử lý ảnh qua Worker phụ thuộc vào các module nghiệp vụ tương ứng.
+
+## Tích hợp Found và Lost qua Core thật
+
+Dùng Docker Engine 29.8.1, Compose 5.5.1, Core Node.js 22.23.4, PostgreSQL 17.12, Nginx 1.30.8 và SeaweedFS 4.55 để chạy hồi quy local.
+
+- `docker compose up --build --wait --wait-timeout 90` chạy migration và khởi động stack Core. Core trả `200` ở `/ready`. Gateway trả `502` khi dừng Core và trở lại `200` sau khi Core chạy lại với cùng container Nginx.
+- `sh tests/core-feed.sh` đạt kiểm TLS, schema, dữ liệu fixture, bộ lọc, phân trang và CORS. `node tests/core-identity.mjs` và `node tests/core-profile.mjs` đạt UC01–04 với `NODE_EXTRA_CA_CERTS` trỏ đến CA local. Chạy lại bài kiểm feed sau UC04 cũng đạt.
+- `node tests/core-media.mjs` đạt kiểm upload và preview riêng tư trên stack hồi quy Media riêng, với `LF_MEDIA_LEGACY_FIXTURES=1` và `LF_MEDIA_UPLOAD_SECONDS=10`.
+
+Dùng stack UC01–04 và cấu hình Android Emulator trong [README](../../README.md#dùng-chung-gateway-và-media-giữa-host-và-android-emulator). Dùng hai tài khoản tổng hợp đã xác thực làm tác giả và người tương tác. Dùng tài khoản thứ ba để kiểm giới hạn truy cập. Giữ cả hai kịch bản chạy qua HTTPS Gateway.
+
+Trên Android Emulator 37.3.10.0, API 36, bản debug Expo 58.1.0 build bằng `./gradlew :app:assembleDebug -PreactNativeArchitectures=arm64-v8a` và cài bằng `adb install -r`. Cả hai bài fixture hiển thị. Đăng nhập từ chi tiết bài Found và Lost đều quay về đúng bài. Màn Hồ sơ lưu tên hiển thị mới và giữ giá trị khi mở lại. Log Nginx ghi nhận `200` cho đăng nhập, chi tiết bài, đọc hồ sơ và cập nhật hồ sơ, cùng `204` khi đăng xuất.
+
+Trên stack hiện tại, ba tài khoản đã xác thực đọc được hồ sơ của chính mình và hai bài fixture. Cả yêu cầu tạo nháp Found và Lost nhận `404` từ Fastify vì chưa có route. Hai kịch bản dừng ở bước tạo nháp.
+
+- **Tạo và đăng bài.** Core còn thiếu `createPostDraft`, `getMyPostDraft`, `updatePostDraft`, `createDraftTextRedactionReview` và `publishPostDraft`. Found cần thêm `setDraftVerificationQuestions` với 1–3 câu hỏi. Bản xuất bản cần text review đủ điều kiện và ảnh đã xử lý nếu đính kèm. Worker còn thiếu xử lý ảnh bài đăng và tác vụ matching sau xuất bản. Mobile còn thiếu màn tạo nháp, xem trước nội dung đã che, nhập câu hỏi Found và xuất bản.
+- **Found.** Người dùng thứ hai cần `getClaimQuestions` và `submitClaim`. Tác giả cần `listPostClaims`, `getClaim` và `decideClaim` với `approve`. Mobile hiện đưa khách từ chi tiết bài đến đăng nhập. Còn thiếu màn trả lời câu hỏi, danh sách claim và màn duyệt.
+- **Lost.** Người dùng thứ hai cần `submitFinderResponse`. Tác giả cần `listFinderResponses`, `getFinderResponse` và `decideFinderResponse` với `accept`. Mobile còn thiếu form phản hồi, danh sách và màn chấp nhận. Upload ảnh phản hồi phụ thuộc mục đích upload tương ứng trong Media.
+- **Chat và thông báo.** Hai luồng cần Core ghi quyền mở hội thoại cùng quyết định, các operation REST `listConversations`, `getConversation`, `listMessages`, `sendMessage`, cùng `listMyNotifications` và `setNotificationReadState`. Worker hiện xử lý email danh tính, email đổi mật khẩu và ảnh đại diện. Còn thiếu xử lý sự kiện tương tác và tin nhắn để phân phối thông báo theo ID sự kiện. Mobile còn thiếu danh sách hội thoại, màn đọc/gửi tin và hộp thông báo với thao tác đánh dấu đã đọc.
+
+Khi các chức năng này có mặt, kiểm tài khoản thứ ba bị từ chối khi đọc tương tác riêng, duyệt thay tác giả, truy cập/gửi vào hội thoại hoặc đổi trạng thái thông báo của người nhận. Gửi lại quyết định và phát lại cùng ID sự kiện, rồi kiểm chỉ có một hội thoại và một thông báo trên mỗi sự kiện cho từng người nhận. Lặp thao tác đánh dấu đã đọc và kiểm trạng thái vẫn là đã đọc. Mỗi luồng đạt khi đi hết các bước trên Mobile với Core thật.

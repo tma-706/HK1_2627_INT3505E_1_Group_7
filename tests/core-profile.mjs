@@ -117,14 +117,19 @@ assert.equal(published.headers.get('content-type'), 'image/webp');
 assert.equal(published.headers.get('x-content-type-options'), 'nosniff');
 assert.equal((await sharp(Buffer.from(await published.arrayBuffer())).metadata()).exif, undefined);
 const post = `profile-fixture-${randomUUID()}`;
+const description = `Profile synthetic fixture ${post}`;
 sql(`INSERT INTO public.posts (post_id,type,title,description,category_id,area_id,occurred_at,published_at,
   status,visibility,author_display_name,share_url,author_account_id)
-  VALUES ('${post}','lost','Profile fixture','Profile synthetic fixture','wallets','gym',now(),now(),
+  VALUES ('${post}','lost','Profile fixture','${description}','wallets','gym',now(),now(),
   'open','visible','Fixture','https://example.test/profiles','${owner.accountId}');`);
-const { author } = await (await api(`posts/${post}`, 200)).json();
-assert.deepEqual(author, { displayName: 'Mai Anh', avatarUrl: updated.avatarUrl });
-const feed = await (await api('posts?q=Profile%20synthetic%20fixture', 200)).json();
-assert.deepEqual(feed.items[0].author, author);
+try {
+  const { author } = await (await api(`posts/${post}`, 200)).json();
+  assert.deepEqual(author, { displayName: 'Mai Anh', avatarUrl: updated.avatarUrl });
+  const { items } = await (await api(`posts?q=${encodeURIComponent(description)}`, 200)).json();
+  assert.deepEqual(items.map(({ postId, author }) => ({ postId, author })), [{ postId: post, author }]);
+} finally {
+  sql(`DELETE FROM public.posts WHERE post_id = '${post}';`);
+}
 await patch(token, { avatarUploadId: null });
 assert.equal((await fetch(updated.avatarUrl)).status, 404);
 const replacement = await prepare(token, await samples.clone().png().toBuffer(), 'image/png', 'ready');

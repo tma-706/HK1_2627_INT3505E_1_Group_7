@@ -7,6 +7,17 @@ trap 'rm -f "$body"' EXIT
 
 url="https://127.0.0.1:${LF_HTTPS_PORT:-8443}/api/v1/posts"
 
+tls_status=0
+curl --disable --noproxy '*' --silent --max-time 5 \
+  --cacert .local/tls/gateway-ca.crt --output /dev/null \
+  --resolve "gateway.invalid:${LF_HTTPS_PORT:-8443}:127.0.0.1" \
+  "https://gateway.invalid:${LF_HTTPS_PORT:-8443}/api/v1/posts" || tls_status=$?
+if [ "$tls_status" -ne 60 ]; then
+  echo "Expected TLS certificate verification to reject the wrong hostname, got curl exit $tls_status" >&2
+  exit 1
+fi
+echo 'Gateway certificate rejected for a hostname outside its SAN'
+
 request() {
   curl --disable --noproxy '*' --silent --show-error --max-time 5 \
     --cacert .local/tls/gateway-ca.crt --get --output "$body" \
