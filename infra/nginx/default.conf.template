@@ -3,6 +3,13 @@ map "$request_method:$uri:$http_origin" $feed_admin_origin {
     "GET:/api/v1/posts:${LF_ADMIN_ORIGIN}" "${LF_ADMIN_ORIGIN}";
 }
 
+map $uri $gateway_log_path {
+    default $uri;
+    ~^/api/v1/email-request-status/ /api/v1/email-request-status;
+}
+
+log_format gateway '$request_method $gateway_log_path $status $request_time';
+
 upstream feed_api {
     zone feed_api 64k;
     resolver 127.0.0.11 valid=2s ipv6=off;
@@ -12,6 +19,7 @@ upstream feed_api {
 server {
     listen 443 ssl;
     server_name localhost 127.0.0.1;
+    access_log /var/log/nginx/access.log gateway;
 
     ssl_certificate /etc/nginx/tls/localhost.crt;
     ssl_certificate_key /etc/nginx/tls/localhost.key;

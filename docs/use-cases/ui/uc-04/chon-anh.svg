@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="390" height="760" viewBox="0 0 390 760" role="img" aria-labelledby="title">
+<title id="title">Chọn ảnh từ thiết bị</title>
+<g font-family="Inter, Roboto, Segoe UI, sans-serif">
+<rect x="0" y="0" width="390" height="760" rx="0" fill="#FFFFFF" stroke="none"/>
+<rect x="0" y="0" width="390" height="105" rx="0" fill="#FFFFFF" stroke="none"/>
+<text x="24" y="29" font-size="13" font-weight="700" fill="#10192C" text-anchor="start">9:41</text>
+<path d="M 314 25 h 3 m 3 0 h 3 m 3 0 h 3 m 8 1 q 5 -7 11 0 m 7 -5 h 16 v 8 h -16 z" fill="none" stroke="#10192C" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 34 64 l -8 8 8 8" fill="none" stroke="#506279" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="54" y="80" font-size="23" font-weight="700" fill="#10192C" text-anchor="start">Chọn ảnh</text>
+<rect x="0" y="104" width="390" height="1" rx="0" fill="#D8E3F2" stroke="none"/>
+<text x="24" y="140" font-size="17" font-weight="700" fill="#10192C" text-anchor="start">Ảnh gần đây</text>
+<rect x="24" y="165" width="110" height="110" rx="8" fill="#D8E9FF" stroke="none"/>
+<circle cx="100" cy="192" r="13" fill="#F5FBFF"/>
+<path d="M 31 267 L 59 217 L 80 239 L 99 227 L 127 267 Z" fill="#5978A3"/>
+<rect x="140" y="165" width="110" height="110" rx="8" fill="#DFF0E5" stroke="none"/>
+<circle cx="216" cy="192" r="13" fill="#F5D1AE"/>
+<path d="M 147 267 L 175 217 L 196 239 L 215 227 L 243 267 Z" fill="#5A9479"/>
+<rect x="256" y="165" width="110" height="110" rx="8" fill="#F2E4FF" stroke="none"/>
+<circle cx="332" cy="192" r="13" fill="#FFD87C"/>
+<path d="M 263 267 L 291 217 L 312 239 L 331 227 L 359 267 Z" fill="#8479A0"/>
+<rect x="24" y="281" width="110" height="110" rx="8" fill="#FCE7CF" stroke="none"/>
+<circle cx="100" cy="308" r="13" fill="#F5FBFF"/>
+<path d="M 31 383 L 59 333 L 80 355 L 99 343 L 127 383 Z" fill="#5978A3"/>
+<rect x="140" y="281" width="110" height="110" rx="8" fill="#D8E9FF" stroke="none"/>
+<circle cx="216" cy="308" r="13" fill="#F5D1AE"/>
+<path d="M 147 383 L 175 333 L 196 355 L 215 343 L 243 383 Z" fill="#5A9479"/>
+<rect x="256" y="281" width="110" height="110" rx="8" fill="#DFF0E5" stroke="none"/>
+<circle cx="332" cy="308" r="13" fill="#FFD87C"/>
+<path d="M 263 383 L 291 333 L 312 355 L 331 343 L 359 383 Z" fill="#8479A0"/>
+<rect x="24" y="397" width="110" height="110" rx="8" fill="#F2E4FF" stroke="none"/>
+<circle cx="100" cy="424" r="13" fill="#F5FBFF"/>
+<path d="M 31 499 L 59 449 L 80 471 L 99 459 L 127 499 Z" fill="#5978A3"/>
+<rect x="140" y="397" width="110" height="110" rx="8" fill="#FCE7CF" stroke="none"/>
+<circle cx="216" cy="424" r="13" fill="#F5D1AE"/>
+<path d="M 147 499 L 175 449 L 196 471 L 215 459 L 243 499 Z" fill="#5A9479"/>
+<rect x="256" y="397" width="110" height="110" rx="8" fill="#D8E9FF" stroke="none"/>
+<circle cx="332" cy="424" r="13" fill="#FFD87C"/>
+<path d="M 263 499 L 291 449 L 312 471 L 331 459 L 359 499 Z" fill="#8479A0"/>
+<rect x="24" y="513" width="110" height="110" rx="8" fill="#DFF0E5" stroke="none"/>
+<circle cx="100" cy="540" r="13" fill="#F5FBFF"/>
+<path d="M 31 615 L 59 565 L 80 587 L 99 575 L 127 615 Z" fill="#5978A3"/>
+<rect x="140" y="513" width="110" height="110" rx="8" fill="#F2E4FF" stroke="none"/>
+<circle cx="216" cy="540" r="13" fill="#F5D1AE"/>
+<path d="M 147 615 L 175 565 L 196 587 L 215 575 L 243 615 Z" fill="#5A9479"/>
+<rect x="256" y="513" width="110" height="110" rx="8" fill="#FCE7CF" stroke="none"/>
+<circle cx="332" cy="540" r="13" fill="#FFD87C"/>
+<path d="M 263 615 L 291 565 L 312 587 L 331 575 L 359 615 Z" fill="#8479A0"/>
+<rect x="139" y="747" width="112" height="4" rx="2" fill="#18233A" stroke="none"/>
+</g>
+</svg>

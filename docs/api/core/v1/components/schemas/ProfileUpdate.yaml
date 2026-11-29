@@ -3,11 +3,13 @@ additionalProperties: false
 properties:
   displayName:
     type: string
-    minLength: 1
-    maxLength: 100
+    minLength: 2
+    maxLength: 50
+    description: Từ 2 đến 50 ký tự Unicode. Core từ chối tên chỉ có khoảng trắng hoặc chứa email, số điện thoại, số giấy tờ hay liên kết.
     examples:
       - Lan
   avatarUploadId:
+    description: ID upload avatar đã xử lý của chính chủ. Bỏ qua để giữ ảnh hiện tại hoặc gửi null để xóa ảnh.
     anyOf:
       - type: string
         minLength: 1

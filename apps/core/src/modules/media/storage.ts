@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { GetObjectCommand, HeadObjectCommand, ListObjectsV2Command, S3Client, S3ServiceException } from '@aws-sdk/client-s3';
+import { DeleteObjectCommand, GetObjectCommand, HeadObjectCommand, ListObjectsV2Command, ListObjectVersionsCommand, PutObjectCommand, S3Client, S3ServiceException } from '@aws-sdk/client-s3';
 import { createPresignedPost } from '@aws-sdk/s3-presigned-post';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 
@@ -16,7 +16,7 @@ function required(name: string): string {
   return value;
 }
 
-export function createMediaStorage() {
+export function createMediaStorage(worker = false) {
   const bucket = required('LF_S3_BUCKET');
   const endpoint = required('LF_S3_ENDPOINT');
   const publicEndpoint = new URL(required('LF_S3_PUBLIC_ENDPOINT'));
@@ -29,8 +29,8 @@ export function createMediaStorage() {
   }
   const config = {
     credentials: {
-      accessKeyId: required('LF_S3_ACCESS_KEY'),
-      secretAccessKey: required('LF_S3_SECRET_KEY'),
+      accessKeyId: required(worker ? 'LF_S3_WORKER_ACCESS_KEY' : 'LF_S3_ACCESS_KEY'),
+      secretAccessKey: required(worker ? 'LF_S3_WORKER_SECRET_KEY' : 'LF_S3_SECRET_KEY'),
     },
     region: process.env.LF_S3_REGION ?? 'us-east-1',
     forcePathStyle: true,
@@ -38,8 +38,25 @@ export function createMediaStorage() {
   };
   const internal = new S3Client({ ...config, endpoint });
   const external = new S3Client({ ...config, endpoint: publicEndpoint.href });
+  const timeout = () => ({ abortSignal: AbortSignal.timeout(4000) });
+
+  async function read(key: string, limit: number, version?: string) {
+    const { Body } = await internal.send(new GetObjectCommand({
+      Bucket: bucket, Key: key, VersionId: version,
+    }), timeout());
+    if (!Body || !('destroy' in Body)) throw new Error('Expected a Node.js object stream');
+    const chunks: Buffer[] = [];
+    let size = 0;
+    for await (const chunk of Body) {
+      size += chunk.length;
+      if (size > limit) return null;
+      chunks.push(chunk);
+    }
+    return Buffer.concat(chunks, size);
+  }
 
   return {
+    uploadEndpoint: new URL(bucket, publicEndpoint).href,
     close() {
       internal.destroy();
       external.destroy();
@@ -59,6 +76,50 @@ export function createMediaStorage() {
       });
       const { expiration } = JSON.parse(Buffer.from(post.fields.Policy, 'base64').toString('utf8'));
       return { fields: post.fields, url: post.url, expiration: new Date(expiration as string) };
+    },
+    async confirmVersion(image: ImageObject, claimed?: string) {
+      try {
+        const head = await internal.send(new HeadObjectCommand({
+          Bucket: bucket, Key: image.object_key, VersionId: claimed,
+        }), timeout());
+        if (!head.VersionId || head.VersionId === 'null' || (claimed && head.VersionId !== claimed) ||
+          head.ContentLength !== image.size_bytes || head.ContentType !== image.content_type ||
+          head.Metadata?.sha256 !== image.sha256) return null;
+        return head.VersionId;
+      } catch (error) {
+        if (error instanceof S3ServiceException && [400, 404].includes(error.$metadata.httpStatusCode ?? 0)) return null;
+        throw error;
+      }
+    },
+    async readSource(image: ImageObject, sourceVersion: string) {
+      const data = await read(image.object_key, image.size_bytes, sourceVersion);
+      return data?.length === image.size_bytes && createHash('sha256').update(data).digest('hex') === image.sha256
+        ? data : null;
+    },
+    async writeAvatar(key: string, data: Buffer) {
+      await internal.send(new PutObjectCommand({
+        Bucket: bucket, Key: key, Body: data, ContentType: 'image/webp', CacheControl: 'no-store',
+      }), timeout());
+    },
+    readAvatar(key: string) {
+      return read(key, 2_000_000);
+    },
+    async removeVersions(prefix: string, exact: boolean) {
+      let keyMarker: string | undefined;
+      let versionMarker: string | undefined;
+      do {
+        const page = await internal.send(new ListObjectVersionsCommand({
+          Bucket: bucket, Prefix: prefix, MaxKeys: 100, KeyMarker: keyMarker, VersionIdMarker: versionMarker,
+        }), timeout());
+        for (const entry of [...(page.Versions ?? []), ...(page.DeleteMarkers ?? [])]) {
+          if (!entry.Key || !entry.VersionId || (exact ? entry.Key !== prefix : !entry.Key.startsWith(prefix))) continue;
+          await internal.send(new DeleteObjectCommand({
+            Bucket: bucket, Key: entry.Key, VersionId: entry.VersionId,
+          }), timeout());
+        }
+        keyMarker = page.IsTruncated ? page.NextKeyMarker : undefined;
+        versionMarker = page.NextVersionIdMarker;
+      } while (keyMarker);
     },
     async preview(image: ImageObject, availableUntil: Date) {
       const object = { Bucket: bucket, Key: image.object_key };

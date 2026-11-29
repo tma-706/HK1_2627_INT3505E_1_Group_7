@@ -28,16 +28,18 @@ jobs:
         if: always()
         run: docker compose down
 
-  core-posts-and-private-media:
+  core-integrated:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     env:
       COMPOSE_FILE: compose.yaml:compose.core.yaml
-      LF_MEDIA_UPLOAD_SECONDS: 10
+      COMPOSE_PROJECT_NAME: campus-core-ci
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - name: Generate the local outbox key
+        run: node -e "require('node:fs').appendFileSync(process.env.GITHUB_ENV, 'LF_IDENTITY_OUTBOX_KEY='+require('node:crypto').randomBytes(32).toString('hex')+'\n')"
       - name: Build and type-check Core, lint and bundle OpenAPI v1
         run: docker compose --progress plain build mock core object-store-init object-store
       - name: Migrate PostgreSQL, provision the private bucket and start HTTPS
@@ -46,6 +48,15 @@ jobs:
           docker compose up --wait --wait-timeout 90
       - name: Verify the PostgreSQL feed through Nginx HTTPS
         run: sh tests/core-feed.sh
+      - name: Install Core dependencies for the profile test fixture
+        run: npm ci --prefix apps/core --no-audit --no-fund
+      - name: Verify account, session, password reset and profile flows over HTTPS
+        run: |
+          export NODE_EXTRA_CA_CERTS="$PWD/.local/tls/gateway-ca.crt"
+          node tests/core-identity.mjs
+          node tests/core-profile.mjs
+      - name: Enable fixture sessions for the standalone media regression
+        run: LF_MEDIA_LEGACY_FIXTURES=1 LF_MEDIA_UPLOAD_SECONDS=10 docker compose up --wait --wait-timeout 90 core nginx
       - name: Verify private image uploads and authorized reads over HTTPS
         run: NODE_EXTRA_CA_CERTS="$PWD/.local/tls/gateway-ca.crt" node tests/core-media.mjs
       - name: Show stack logs on failure

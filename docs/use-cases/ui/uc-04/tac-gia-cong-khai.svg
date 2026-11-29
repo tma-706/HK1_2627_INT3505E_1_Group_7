@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="390" height="760" viewBox="0 0 390 760" role="img" aria-labelledby="title">
+<title id="title">Tác giả trên bài công khai</title>
+<g font-family="Inter, Roboto, Segoe UI, sans-serif">
+<rect x="0" y="0" width="390" height="760" rx="0" fill="#FFFFFF" stroke="none"/>
+<rect x="0" y="0" width="390" height="105" rx="0" fill="#FFFFFF" stroke="none"/>
+<text x="24" y="29" font-size="13" font-weight="700" fill="#10192C" text-anchor="start">9:41</text>
+<path d="M 314 25 h 3 m 3 0 h 3 m 3 0 h 3 m 8 1 q 5 -7 11 0 m 7 -5 h 16 v 8 h -16 z" fill="none" stroke="#10192C" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 34 64 l -8 8 8 8" fill="none" stroke="#506279" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="54" y="80" font-size="23" font-weight="700" fill="#10192C" text-anchor="start">Chi tiết bài</text>
+<rect x="0" y="104" width="390" height="1" rx="0" fill="#D8E3F2" stroke="none"/>
+<rect x="24" y="131" width="342" height="206" rx="16" fill="#EAF3FA" stroke="none"/>
+<rect x="110" y="182" width="168" height="107" rx="11" fill="#3F5577" stroke="none"/>
+<rect x="111" y="198" width="166" height="67" rx="4" fill="#4F6F94" stroke="none"/>
+<rect x="228" y="222" width="61" height="23" rx="5" fill="#809BC0" stroke="none"/>
+<circle cx="245" cy="234" r="4" fill="#D3E6F5"/>
+<text x="24" y="385" font-size="23" font-weight="700" fill="#10192C" text-anchor="start">Ví vải màu xanh</text>
+<text x="24" y="414" font-size="15" font-weight="400" fill="#506279" text-anchor="start">Khu vực thư viện</text>
+<rect x="24" y="456" width="342" height="84" rx="12" fill="#FFFFFF" stroke="#D8E3F2"/>
+<circle cx="64" cy="498" r="23" fill="#DDF4EA"/>
+<text x="64" y="502.83" font-size="14" font-weight="700" fill="#176346" text-anchor="middle">MA</text>
+<text x="100" y="489" font-size="14" font-weight="400" fill="#506279" text-anchor="start">Người đăng</text>
+<text x="100" y="515" font-size="16" font-weight="700" fill="#10192C" text-anchor="start">Mai Anh</text>
+<rect x="139" y="747" width="112" height="4" rx="2" fill="#18233A" stroke="none"/>
+</g>
+</svg>

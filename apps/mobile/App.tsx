@@ -1,9 +1,19 @@
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, Button, FlatList, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Button, FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { loadPublicPosts, type PublicPost } from '@lost-found/public-feed';
+import RegistrationFlow, { type FeedActions } from './RegistrationFlow';
+import { AuthorAvatar } from './ProfileFlow';
 
 export default function App() {
+  return (
+    <SafeAreaProvider>
+      <RegistrationFlow feed={actions => <Feed {...actions} />} />
+    </SafeAreaProvider>
+  );
+}
+
+function Feed({ openRegistration, openLogin, openPost, openAdmin, openProfile, logout, pending, message }: FeedActions) {
   const [posts, setPosts] = useState<PublicPost[]>();
   const [error, setError] = useState('');
   const [attempt, setAttempt] = useState(0);
@@ -21,11 +31,20 @@ export default function App() {
   }, [attempt]);
 
   return (
-    <SafeAreaProvider>
       <SafeAreaView style={styles.screen}>
         <View style={styles.header}>
           <Text style={styles.brand}>Campus Lost &amp; Found</Text>
           <Text accessibilityRole="header" style={styles.heading}>Bảng tin công khai</Text>
+          <View style={styles.actions}>
+            {logout ? <>
+              {openAdmin && <Button title="Quản trị" onPress={openAdmin} disabled={pending} />}
+              <Button title="Đăng xuất" onPress={logout} disabled={pending} />
+            </> : <>
+              <Button title="Đăng ký" onPress={openRegistration} />
+              <Button title="Đăng nhập" onPress={openLogin} />
+            </>}
+          </View>
+          {message && <Text accessibilityRole="alert" style={styles.body}>{message}</Text>}
         </View>
         {error ? (
           <View style={styles.notice}>
@@ -38,25 +57,33 @@ export default function App() {
             keyExtractor={(post) => post.postId}
             contentContainerStyle={styles.list}
             ListEmptyComponent={<Text style={styles.body}>Chưa có bài đăng công khai.</Text>}
-            renderItem={({ item }) => (
-              <View style={styles.card}>
+            renderItem={({ item }: { item: PublicPost }) => (
+              <Pressable accessibilityRole="button" style={styles.card} onPress={() => openPost(item.postId)}>
                 <Text style={styles.kind}>{item.type === 'found' ? 'Tìm thấy' : 'Thất lạc'}</Text>
                 <Text accessibilityRole="header" style={styles.title}>{item.title}</Text>
                 <Text style={styles.body}>{item.description}</Text>
-              </View>
+                <View style={styles.author}><AuthorAvatar uri={item.author.avatarUrl} name={item.author.displayName} small />
+                  <Text style={styles.body}>{item.author.displayName}</Text></View>
+              </Pressable>
             )}
           />
         ) : (
           <ActivityIndicator accessibilityLabel="Đang tải bảng tin" style={styles.notice} />
         )}
+        {openProfile && <View style={styles.tabs}>
+          <Text accessibilityLabel="Bảng tin hiện tại" style={styles.kind}>Bảng tin</Text>
+          <Button title="Hồ sơ" onPress={openProfile} disabled={pending} />
+        </View>}
       </SafeAreaView>
-    </SafeAreaProvider>
   );
 }
 
 const styles = StyleSheet.create({
+  author: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  tabs: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-around', backgroundColor: '#FFFFFF' },
   screen: { flex: 1, backgroundColor: '#f0f5f2' },
   header: { paddingHorizontal: 24, paddingTop: 24, paddingBottom: 20 },
+  actions: { flexDirection: 'row', gap: 12, marginTop: 8 },
   brand: { color: '#27634f', fontSize: 15, fontWeight: '600' },
   heading: { marginTop: 8, fontSize: 30, fontWeight: '700', color: '#142c25' },
   list: { paddingHorizontal: 24, paddingBottom: 24, gap: 12 },

@@ -1,0 +1,95 @@
+{
+  "status": "candidate_assessed",
+  "revision": "f0247f00ef03ca097d51458766d04d26f42ef9fad6107db959b9c3b3bb11ff1f",
+  "assessor": {
+    "model": "gpt-6.1-terra",
+    "reasoning_effort": "medium"
+  },
+  "counts": {
+    "met": 0,
+    "unmet": 2,
+    "not_evaluable": 6
+  },
+  "rows": [
+    {
+      "sr_id": "SR-UC04-01",
+      "status": "not_evaluable",
+      "evidence": [
+        "apps/core/src/modules/identity/service.ts:90–114",
+        "apps/core/src/modules/profile/routes.ts:40–49,109–114"
+      ],
+      "gap": "Missing full real guest, two-account, expiry and moderation check."
+    },
+    {
+      "sr_id": "SR-UC04-02",
+      "status": "unmet",
+      "evidence": [
+        "apps/mobile/ProfileFlow.tsx:88–94,171–199,254–266",
+        "apps/core/src/modules/profile/routes.ts:45–80"
+      ],
+      "gap": "When an image-only draft checks after uncertain save, GET refreshes profile but retains the former name. A later retry incorrectly includes displayName if another session changed it."
+    },
+    {
+      "sr_id": "SR-UC04-03",
+      "status": "not_evaluable",
+      "evidence": [
+        "apps/core/src/modules/profile/media.ts:43–53,84–143",
+        "apps/core/src/modules/profile/worker.ts:35–52,70–97",
+        "db/migrations/006_personal_profiles.sql:84–89"
+      ],
+      "gap": "Missing running Media storage, lifetime and cleanup evidence."
+    },
+    {
+      "sr_id": "SR-UC04-04",
+      "status": "not_evaluable",
+      "evidence": [
+        "apps/mobile/ProfileFlow.tsx:49–65,99–109,119–145,152–229",
+        "apps/mobile/RegistrationFlow.tsx:334"
+      ],
+      "gap": "Typecheck and Android Hermes export succeeded. ADB has no device and no emulator executable."
+    },
+    {
+      "sr_id": "SR-UC04-05",
+      "status": "not_evaluable",
+      "evidence": [
+        "apps/core/src/modules/identity/service.ts:159–197,349–354"
+      ],
+      "gap": "Missing running two-session, rollback, interleaving and outbox evidence."
+    },
+    {
+      "sr_id": "SR-UC04-06",
+      "status": "not_evaluable",
+      "evidence": [
+        "apps/core/src/modules/identity/service.ts:100–103,160–182"
+      ],
+      "gap": "Missing actual threshold and controlled-clock concurrency evidence."
+    },
+    {
+      "sr_id": "SR-UC04-07",
+      "status": "not_evaluable",
+      "evidence": [
+        "db/migrations/006_personal_profiles.sql:55–71",
+        "apps/core/src/modules/profile/routes.ts:78–79,141–142",
+        "apps/core/src/modules/profile/worker.ts:123–130"
+      ],
+      "gap": "Missing full runtime audit, rollback and secret-hygiene evidence."
+    },
+    {
+      "sr_id": "SR-UC04-08",
+      "status": "unmet",
+      "evidence": [
+        "db/init-local.sql:104–106",
+        "apps/core/src/modules/profile/worker.ts:15–28,101–140"
+      ],
+      "gap": "Table-level UPDATE of personal_profiles includes account_id and table-level SELECT of profile_uploads includes worker state. This exceeds the approved least-privilege scope."
+    }
+  ],
+  "verification": {
+    "core_typescript": "pass",
+    "mobile_typescript": "pass",
+    "android_hermes_export": "pass after enabling local native compiler",
+    "openapi_lint_bundle": "pass with existing info-license warning",
+    "fixture_compose_initial": "timeout waiting for postgres health",
+    "mobile_runtime": "no Android device or emulator"
+  }
+}
