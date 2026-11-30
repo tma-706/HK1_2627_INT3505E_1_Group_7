@@ -2,6 +2,13 @@
 
 Xem [hướng dẫn Core API](../core-api/README.md) để chạy mock và kiểm tra hợp đồng. Tra cứu [phạm vi UC01–UC30, các quyết định cần chốt và ánh xạ operation](../core-api/scope.md) trước khi triển khai. Đặc tả REST ở [OpenAPI v1](v1/openapi.yaml).
 
+## UC11 · Xem bảng tin
+
+- Nguồn nghiệp vụ là UC-11 và các tiêu chí chấp nhận trong yêu cầu rà soát. Baseline là Core REST v1 tại commit `3e4d034`, với OpenAPI `3.1.0` và `info.version` `1.0.0`. Bản sửa nằm trong diff hiện tại. [UC-11](../../use-cases/uc-11.md) · [OpenAPI v1](v1/openapi.yaml)
+- `listPublicPosts` trước đây cho phép bỏ `type` để lấy cả hai loại và chưa quy định cách gọi riêng cho Bảng tin. UC11 chọn `type=found` cho mọi trang. Core đã hỗ trợ bộ lọc này, thứ tự `publishedAt DESC, postId DESC` và cursor gắn với truy vấn. Core kiểm trạng thái Open + Visible ở mỗi trang và trả cùng bản công khai cho khách và thành viên. [Hợp đồng bài đăng](v1/paths/posts.yaml#L1364)
+- SEC áp dụng cho bản dữ liệu công khai đã che, kiểm điều kiện công khai lại trên mỗi trang, ràng buộc cursor theo bộ lọc và `Cache-Control: no-store`. PERF giữ mặc định 20 và tối đa 50 bài mỗi trang. Chưa có ngưỡng độ trễ UC11 được chốt trong nguồn rà soát. [Nghiệm thu UC11](../core-api/acceptance-tests.md#uc11--bảng-tin)
+- Giữ `/api/v1`, `info.version` `1.0.0`, operation ID, schema chia sẻ và mã HTTP. UC12 tiếp tục dùng `type=lost`, `type=found` hoặc bỏ `type`. Gói Mobile hiện gọi `/posts` thiếu bộ lọc và chỉ trả `items` của trang đầu. Để đạt UC11, Mobile cần gửi `type=found`, chuyển tiếp `nextCursor` và hiển thị trạng thái tải trang tương ứng.
+
 ## UC01 – Đăng ký và xác thực email
 
 - Nguồn nghiệp vụ là mô tả UC-01 trong yêu cầu cập nhật, gồm luồng chính, ngoại lệ và tiêu chí chấp nhận. Bản hợp đồng dùng để so sánh là `/api/v1`, `info.version` `1.0.0`, commit `00a9b3d`. Bản cập nhật nằm trong diff hiện tại và dùng các operation tại [accounts.yaml](v1/paths/accounts.yaml).

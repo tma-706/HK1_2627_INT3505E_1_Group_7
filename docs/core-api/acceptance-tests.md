@@ -5,13 +5,20 @@ Kiểm cú pháp và tham chiếu bằng lệnh bundle/lint ở [hướng dẫn 
 | UC | Thao tác và dữ liệu | Kết quả mong đợi |
 | --- | --- | --- |
 | UC01–04 | Tạo tài khoản, xác minh email, cấp và thu hồi phiên, đọc/sửa hồ sơ, đổi và đặt lại mật khẩu. Dùng hai tài khoản và đồng hồ điều khiển. | Phiên hợp lệ chỉ đọc/sửa dữ liệu đúng chủ thể. Phiên đã thu hồi bị từ chối. Kiểm hạn xác minh 15 phút, hạn reset 30 phút, token dùng một lần, gửi lại tối đa 3 lượt/15 phút và cửa sổ khóa theo baseline. |
-| UC11–14 | Dựng bài công khai, bài đóng, bài ẩn và bài của người khác. Gọi feed, tìm kiếm, chi tiết, trang sau và URL chia sẻ. | Feed, chi tiết và URL chia sẻ áp dụng cùng điều kiện Open + Visible và cùng bản đã che. Cursor đúng truy vấn tiếp tục đúng thứ tự, cursor sai phạm vi trả lỗi hợp đồng. |
+| UC11–14 | Dựng bài công khai, bài đóng, bài ẩn và bài của người khác. Gọi Bảng tin, tìm kiếm, chi tiết, trang sau và URL chia sẻ. | Các luồng công khai áp dụng điều kiện Open + Visible và cùng bản đã che. Bảng tin áp dụng thêm `type=found` trên mọi trang. Cursor đúng truy vấn tiếp tục đúng thứ tự, cursor sai phạm vi trả lỗi hợp đồng. |
 | UC05–07, UC09, UC23–24 | Tạo draft, xin grant, xác nhận hai lần, gửi khóa lặp với payload khác, chỉnh che rồi xuất bản. Thử revision cũ và ảnh của tài nguyên khác. | Cùng grant hợp lệ được trả lại theo baseline. Payload khác với cùng khóa trả 409. Xác nhận lặp giữ cùng nguồn và kết quả hiện hành. Chỉ xuất bản khi nội dung đúng revision và đủ điều kiện. Bản công khai không chứa EXIF/GPS hoặc phần cần che. |
 | UC15–19 | Tạo claim hoặc phản hồi, đi qua mốc quota, duyệt hai yêu cầu đồng thời, rồi thử xem/gửi chat từ hai bên và người ngoài. | Chỉ một quyết định có hiệu lực và quyền chat được ghi cùng trạng thái. Người ngoài bị từ chối. Khi bài đóng hoặc đã trao trả, thao tác đọc/gửi theo trạng thái và quyền của hai bên. |
 | UC10 | Tạo yêu cầu xác nhận trao trả. Thử một bên xác nhận, hai bên xác nhận, hủy song phương và thời hạn bằng đồng hồ kiểm thử. | Chỉ chuyển Returned khi có hai xác nhận phù hợp. Hủy hợp lệ cập nhật đồng bộ trạng thái. Hàng xem xét ở mốc 7 ngày và xử lý xác nhận muộn theo chính sách đã chốt cho sprint. |
 | UC20–21, UC25 | Phát lại cùng sự kiện. Đọc/đánh dấu thông báo bằng tài khoản khác. Cho adapter gợi ý trả dữ liệu cũ sau khi bài đổi revision hoặc bị ẩn. | Xử lý lặp giữ nhất quán inbox và gửi. Chủ thể khác không đọc được inbox. Gợi ý và dữ liệu phản hồi tuân thủ quyền, trạng thái và phiên bản hiện hành. |
 | UC22, UC26–30 | Thử báo cáo trùng, đạt ngưỡng báo cáo hợp lệ, duyệt cùng lúc, truy cập bằng scope sai, đổi credential khiếu nại và xét lại. | Áp dụng ngưỡng và phạm vi báo cáo theo hợp đồng. Scope giới hạn chỉ dùng được cho khiếu nại liên quan. Quyết định, biện pháp và audit có kết quả nhất quán. |
 | Các UC có xử lý nền | Mô phỏng rollback, giao việc lặp, lỗi tạm thời và kết quả đến muộn. | Thay đổi và outbox cùng commit hoặc rollback. Xử lý lặp giữ nhất quán kết quả. Việc đến muộn kiểm lại trạng thái và revision trước khi ghi. |
+
+## UC11 · Bảng tin
+
+1. Dùng dữ liệu mẫu có ít nhất hai bài nhặt đủ điều kiện, một bài mất đủ điều kiện và các bài nhặt lần lượt có trạng thái “Chờ xác nhận trao trả”, “Đã đóng”, “Đã trao trả”, “Đã ẩn” và “Đã gỡ”. Gọi `GET /api/v1/posts?type=found&limit=1` với khách và người dùng đã đăng nhập. Cả hai nhận `200`, `Cache-Control: no-store` và cùng danh sách công khai đã che. Chỉ bài nhặt đủ điều kiện xuất hiện trên mọi trang.
+2. Dùng hai bài đủ điều kiện trùng `publishedAt` để kiểm thứ tự phụ theo `postId` giảm dần. Tải trang kế bằng `nextCursor`, giữ cả `type=found` và `limit=1`. Với dữ liệu ổn định, kiểm không lặp hoặc bỏ sót bài. Trang cuối trả `nextCursor: null`. Đổi hoặc bỏ `type` với cursor cũ trả `400`.
+3. Chuyển một bài nhặt nằm sau cursor sang trạng thái ẩn trước khi tải trang kế. Core loại bài đó khỏi kết quả. Khi chỉ còn bài mất hoặc bài nhặt không đủ điều kiện, trang đầu trả `200` với `items: []` và `nextCursor: null`. Mobile hiển thị danh sách trống cho kết quả này. Khi Core trả `503`, Mobile hiển thị lỗi tải.
+4. Kiểm hồi quy UC12 bằng `type=lost` và truy vấn bỏ `type`. Kết quả đầu chỉ có bài mất đủ điều kiện. Kết quả sau gồm cả hai loại đủ điều kiện.
 
 ## UC01
 

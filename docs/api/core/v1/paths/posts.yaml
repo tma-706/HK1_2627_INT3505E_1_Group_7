@@ -1367,11 +1367,11 @@
       - Bài đăng
     summary: Xem bảng tin và tìm bài công khai
     description: >-
-      Guest và người dùng đã đăng nhập. Thao tác này sử dụng dữ liệu công khai hoặc dữ liệu xác thực ở đầu vào.
-      Chỉ Open và Visible. Không có lọc theo trạng thái. Tìm kiếm theo từ khóa và bộ lọc cho phép, độc lập với
-      matching AI. Mỗi trang áp lại bộ lọc quyền; bài mới xuất hiện khi tải lại trang đầu.
+      Khách và người dùng đã đăng nhập cùng đọc bản công khai. Core chỉ trả bài đang Open và Visible ở mỗi trang.
+      Bảng tin UC11 gửi type=found ở trang đầu và mọi trang tiếp theo. Tìm kiếm UC12 có thể gửi type=found,
+      type=lost hoặc bỏ type để truy vấn cả hai loại. Tìm kiếm theo từ khóa và bộ lọc công khai độc lập với matching AI.
       Cursor gắn với q, type, categoryId, areaId, from, to, sort và limit hiệu lực. Dùng cursor với bộ lọc,
-      thứ tự hoặc kích thước trang khác trả 400. Khi đổi tham số, bắt đầu lại từ trang đầu.
+      thứ tự hoặc kích thước trang khác trả 400. Khi đổi tham số hoặc tải lại trang đầu, bỏ cursor.
     operationId: listPublicPosts
     x-use-cases:
       - UC04
@@ -1394,7 +1394,7 @@
         name: type
         schema:
           $ref: ../components/schemas/PostType.yaml
-        description: Loại bài lost hoặc found.
+        description: Bảng tin UC11 luôn gửi found. Tìm kiếm UC12 nhận lost hoặc found. Bỏ tham số để truy vấn cả hai loại.
       - in: query
         name: categoryId
         schema:
@@ -1439,30 +1439,37 @@
         description: Thời điểm công khai giảm dần rồi postId giảm dần.
     responses:
       '200':
-        description: Thao tác hoàn tất.
+        description: Trang kết quả công khai. Khi không còn bài, nextCursor là null. Truy vấn không có bài phù hợp trả items rỗng.
         content:
           application/json:
             schema:
               $ref: ../components/schemas/PublicPostPage.yaml
-            example:
-              items:
-                - postId: item-123
-                  type: lost
-                  title: Ví vải màu xanh
-                  description: Ví vải màu xanh được tìm thấy gần thư viện.
-                  categoryId: item-123
-                  occurredAt: '2026-11-24T05:00:00Z'
-                  areaId: item-123
-                  status: open
-                  visibility: visible
-                  publishedAt: '2026-11-24T05:00:00Z'
-                  photos:
-                    - imageId: item-123
-                      url: https://example.test/resource
-                  author:
-                    displayName: Lan
-                  shareUrl: https://example.test/posts/item-123
-              nextCursor: null
+            examples:
+              foundFeed:
+                summary: Bảng tin với type=found
+                value:
+                  items:
+                    - postId: item-123
+                      type: found
+                      title: Ví vải màu xanh
+                      description: Ví vải màu xanh được tìm thấy gần thư viện.
+                      categoryId: item-123
+                      occurredAt: '2026-11-24T04:00:00Z'
+                      areaId: library
+                      status: open
+                      visibility: visible
+                      publishedAt: '2026-11-24T05:00:00Z'
+                      photos: []
+                      author:
+                        displayName: Lan
+                      shareUrl: https://example.test/posts/item-123
+                      custody: heldByFinder
+                  nextCursor: null
+              emptyFeed:
+                summary: Bảng tin không có bài đủ điều kiện
+                value:
+                  items: []
+                  nextCursor: null
         headers:
           Cache-Control:
             description: Phản hồi có thể thay đổi theo phiên, quyền hoặc trạng thái tài nguyên.
