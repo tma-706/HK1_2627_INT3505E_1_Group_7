@@ -1,0 +1,17 @@
+type: object
+description: >-
+  Tọa độ WGS84 theo độ thập phân. Dùng tên trường latitude và longitude.
+  Thứ tự các trường JSON không mang ý nghĩa. Giá trị thể hiện vị trí do tác giả khai báo.
+additionalProperties: false
+required:
+  - latitude
+  - longitude
+properties:
+  latitude:
+    type: number
+    minimum: -90
+    maximum: 90
+  longitude:
+    type: number
+    minimum: -180
+    maximum: 180

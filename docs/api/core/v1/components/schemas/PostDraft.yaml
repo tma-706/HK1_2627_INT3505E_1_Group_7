@@ -7,7 +7,7 @@ required:
   - description
   - categoryId
   - occurredAt
-  - areaId
+  - location
   - photoUploadIds
   - verificationQuestions
   - updatedAt
@@ -44,8 +44,14 @@ properties:
   areaId:
     type: string
     minLength: 1
+    description: Mã khu vực công khai do Core gán khi bản nháp có vị trí hợp lệ.
     examples:
-      - item-123
+      - vnu-xuan-thuy
+  location:
+    description: Vị trí riêng của bản nháp. Null nếu chưa chọn vị trí hoặc đã xóa lựa chọn.
+    anyOf:
+      - $ref: ./PostLocation.yaml
+      - type: 'null'
   photoUploadIds:
     type: array
     items:
@@ -74,3 +80,41 @@ properties:
     format: date-time
     examples:
       - '2026-11-24T05:00:00Z'
+allOf:
+  - if:
+      properties:
+        location:
+          type: 'null'
+      required:
+        - location
+    then:
+      additionalProperties: true
+      not:
+        properties:
+          areaId: {}
+        required:
+          - areaId
+    else:
+      additionalProperties: true
+      properties:
+        areaId: {}
+      required:
+        - areaId
+  - if:
+      properties:
+        type:
+          const: found
+    then:
+      additionalProperties: true
+      properties:
+        location:
+          anyOf:
+            - $ref: ./FoundPostLocation.yaml
+            - type: 'null'
+    else:
+      additionalProperties: true
+      properties:
+        location:
+          anyOf:
+            - $ref: ./LostPostLocation.yaml
+            - type: 'null'

@@ -23,11 +23,11 @@ properties:
     format: date-time
     examples:
       - '2026-11-24T05:00:00Z'
-  areaId:
-    type: string
-    minLength: 1
-    examples:
-      - item-123
+  location:
+    description: >-
+      Thay toàn bộ vị trí bằng giá trị phù hợp với loại bài khi trường nhận dạng chưa bị khóa.
+      Bỏ trường để giữ nguyên giá trị, kể cả khi bài cũ chưa có tọa độ.
+    $ref: ./PostLocation.yaml
   custody:
     type: string
     enum:

@@ -48,6 +48,7 @@ properties:
   areaId:
     type: string
     minLength: 1
+    description: Mã khu vực công khai của revision đã xuất bản. Bài cũ có thể giữ mã lịch sử.
     examples:
       - item-123
   status:

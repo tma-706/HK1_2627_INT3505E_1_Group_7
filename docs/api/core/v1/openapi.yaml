@@ -62,6 +62,8 @@ paths:
     $ref: ./paths/posts.yaml#/~1me~1posts
   /me/posts/{postId}:
     $ref: ./paths/posts.yaml#/~1me~1posts~1{postId}
+  /me/posts/{postId}/location:
+    $ref: ./paths/posts.yaml#/~1me~1posts~1{postId}~1location
   /me/posts/{postId}/interaction-history:
     $ref: ./paths/posts.yaml#/~1me~1posts~1{postId}~1interaction-history
   /posts/{postId}:
@@ -273,6 +275,16 @@ components:
       $ref: ./components/schemas/PostDraft.yaml
     PostDraftUpdate:
       $ref: ./components/schemas/PostDraftUpdate.yaml
+    PostCoordinates:
+      $ref: ./components/schemas/PostCoordinates.yaml
+    FoundPostLocation:
+      $ref: ./components/schemas/FoundPostLocation.yaml
+    LostPostLocation:
+      $ref: ./components/schemas/LostPostLocation.yaml
+    PostLocation:
+      $ref: ./components/schemas/PostLocation.yaml
+    MyPostLocation:
+      $ref: ./components/schemas/MyPostLocation.yaml
     PublicPost:
       $ref: ./components/schemas/PublicPost.yaml
     MyPost:

@@ -6,7 +6,9 @@
     description: >-
       Tài khoản đã xác thực email, có phiên hiệu lực. Core kiểm lại chính sách khóa và quyền theo tài nguyên.
       Chủ thể của phiên sở hữu bản nháp. Bản nháp Found có cách bảo quản và ghi chú tùy chọn chỉ Finder tạo bài
-      được đọc. Giữ cùng một loại bài trong suốt vòng đời.
+      được đọc. Giữ cùng một loại bài trong suốt vòng đời. Có thể bỏ location để lưu nháp chưa chọn vị trí.
+      Nếu gửi location, Core kiểm điểm Found hoặc tâm Lost trong vùng phục vụ VNU Xuân Thủy, kiểm bán kính Lost
+      theo cấu hình và tự gán areaId. Vị trí không đạt quy tắc vùng phục vụ trả 422.
     operationId: createPostDraft
     x-use-cases:
       - UC05
@@ -20,14 +22,28 @@
         application/json:
           schema:
             $ref: ../components/schemas/PostDraftCreate.yaml
-          example:
-            type: lost
-            title: Ví vải màu xanh
-            description: Ví vải màu xanh được tìm thấy gần thư viện.
-            categoryId: item-123
-            occurredAt: '2026-11-24T05:00:00Z'
-            areaId: item-123
-            photoUploadIds: []
+          examples:
+            lostWithoutLocation:
+              value:
+                type: lost
+                title: Ví vải màu xanh
+                description: Tôi để quên ví vải màu xanh gần thư viện.
+                categoryId: item-123
+                occurredAt: '2026-11-24T05:00:00Z'
+                photoUploadIds: []
+            foundWithPoint:
+              value:
+                type: found
+                title: Chùm chìa khóa
+                description: Tôi nhặt được một chùm chìa khóa gần thư viện.
+                categoryId: item-124
+                occurredAt: '2026-11-24T05:00:00Z'
+                custody: heldByFinder
+                location:
+                  kind: point
+                  point:
+                    latitude: 21.037
+                    longitude: 105.782
     responses:
       '201':
         description: Tài nguyên đã được tạo.
@@ -55,7 +71,7 @@
               description: Ví vải màu xanh được tìm thấy gần thư viện.
               categoryId: item-123
               occurredAt: '2026-11-24T05:00:00Z'
-              areaId: item-123
+              location: null
               photoUploadIds: []
               verificationQuestions: []
               updatedAt: '2026-11-24T05:00:00Z'
@@ -65,6 +81,8 @@
         $ref: ../components/responses.yaml#/unauthorized
       '403':
         $ref: ../components/responses.yaml#/forbidden
+      '422':
+        $ref: ../components/responses.yaml#/unprocessable
       '503':
         $ref: ../components/responses.yaml#/unavailable
 /post-drafts/{draftId}:
@@ -84,7 +102,8 @@
     summary: Xem bản nháp của tôi
     description: >-
       Tài khoản đã xác thực email, có phiên hiệu lực. Core kiểm lại chính sách khóa và quyền theo tài nguyên.
-      Chỉ tác giả có quyền xem dữ liệu bản nháp, gồm ghi chú Found và câu hỏi của chính bài.
+      Chỉ tác giả có quyền xem dữ liệu bản nháp, gồm vị trí, ghi chú Found và câu hỏi của chính bài.
+      location là null và areaId vắng mặt khi chưa chọn vị trí.
     operationId: getMyPostDraft
     x-use-cases:
       - UC05
@@ -114,7 +133,13 @@
               description: Ví vải màu xanh được tìm thấy gần thư viện.
               categoryId: item-123
               occurredAt: '2026-11-24T05:00:00Z'
-              areaId: item-123
+              areaId: vnu-xuan-thuy
+              location:
+                kind: circle
+                center:
+                  latitude: 21.037
+                  longitude: 105.782
+                radiusM: 30
               photoUploadIds: []
               verificationQuestions: []
               updatedAt: '2026-11-24T05:00:00Z'
@@ -135,7 +160,9 @@
     description: >-
       Tài khoản đã xác thực email, có phiên hiệu lực. Core kiểm lại chính sách khóa và quyền theo tài nguyên.
       Chỉ tác giả sửa bản nháp còn sử dụng. Điều chỉnh nội dung làm mất hiệu lực lần xem trước che văn bản cho
-      bản nội dung cũ.
+      bản nội dung cũ. Bỏ location để giữ nguyên. Gửi null để xóa location và areaId của bản nháp.
+      Nếu đặt vị trí mới, Core kiểm kiểu vị trí theo loại bài, vùng phục vụ và bán kính, rồi tự gán areaId.
+      Vị trí sai cấu trúc trả 400. Vị trí không đạt điều kiện nghiệp vụ trả 422.
     operationId: updatePostDraft
     x-use-cases:
       - UC05
@@ -149,8 +176,18 @@
         application/json:
           schema:
             $ref: ../components/schemas/PostDraftUpdate.yaml
-          example:
-            title: Ví vải màu xanh
+          examples:
+            setLostCircle:
+              value:
+                location:
+                  kind: circle
+                  center:
+                    latitude: 21.037
+                    longitude: 105.782
+                  radiusM: 30
+            clearDraftLocation:
+              value:
+                location: null
     responses:
       '200':
         description: Thao tác hoàn tất.
@@ -172,7 +209,13 @@
               description: Ví vải màu xanh được tìm thấy gần thư viện.
               categoryId: item-123
               occurredAt: '2026-11-24T05:00:00Z'
-              areaId: item-123
+              areaId: vnu-xuan-thuy
+              location:
+                kind: circle
+                center:
+                  latitude: 21.037
+                  longitude: 105.782
+                radiusM: 30
               photoUploadIds: []
               verificationQuestions: []
               updatedAt: '2026-11-24T05:00:00Z'
@@ -208,8 +251,10 @@
     description: >-
       Tài khoản đã xác thực email, có phiên hiệu lực. Core kiểm lại chính sách khóa và quyền theo tài nguyên.
       Kiểm textReviewId gắn đúng nội dung. Chỉ công khai dữ liệu đã che đạt yêu cầu và ảnh đã xử lý đúng bản
-      nháp. Found phải có 1–3 câu hỏi, Lost không có câu hỏi. Một bản nháp chỉ xuất bản một lần. Sau khi công
-      khai, đưa bài vào matching.
+      nháp. Found phải có 1–3 câu hỏi, Lost không có câu hỏi. Core kiểm lại vị trí đã lưu theo loại bài,
+      vùng phục vụ và bán kính. Thiếu vị trí hoặc vị trí không còn hợp lệ trả 422. Core ghi vị trí riêng
+      và areaId cùng revision được xuất bản. Một bản nháp chỉ xuất bản một lần. Sau khi công khai, đưa bài
+      đủ điều kiện vào matching.
     operationId: publishPostDraft
     x-use-cases:
       - UC05
@@ -256,7 +301,7 @@
               description: Ví vải màu xanh được tìm thấy gần thư viện.
               categoryId: item-123
               occurredAt: '2026-11-24T05:00:00Z'
-              areaId: item-123
+              areaId: vnu-xuan-thuy
               status: open
               visibility: visible
               publishedAt: '2026-11-24T05:00:00Z'
@@ -277,7 +322,28 @@
       '409':
         $ref: ../components/responses.yaml#/conflict
       '422':
-        $ref: ../components/responses.yaml#/unprocessable
+        description: Dữ liệu không đạt điều kiện xuất bản.
+        headers:
+          Cache-Control:
+            description: Phản hồi riêng tư.
+            required: true
+            schema:
+              type: string
+              const: no-store
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../components/schemas/Problem.yaml
+            examples:
+              missingLocation:
+                value:
+                  type: urn:campus-lost-found:problem:business-rule-violation
+                  title: Bản nháp chưa có vị trí hợp lệ để xuất bản.
+                  status: 422
+                  code: BUSINESS_RULE_VIOLATION
+                  errors:
+                    - field: location
+                      code: LOCATION_REQUIRED
       '503':
         $ref: ../components/responses.yaml#/unavailable
 /post-drafts/{draftId}/verification-questions:
@@ -580,7 +646,7 @@
       Tài khoản đã xác thực email, có phiên hiệu lực. Core kiểm lại chính sách khóa và quyền theo tài nguyên.
       Chỉ tác giả xem được bài đã xuất bản của mình ở mọi giá trị status và visibility. Trả status và visibility
       ở hai trường riêng, cùng bộ đếm chờ xét duyệt theo quy tắc của danh sách. Bản chi tiết dùng ảnh đã xử
-      lý theo quyền truy cập của bài. Xem dữ liệu gốc qua tài nguyên riêng.
+      lý theo quyền truy cập của bài. Đọc tọa độ và bán kính qua getMyPostLocation.
       Với phiên đủ quyền chức năng, bài thuộc tác giả khác và bài không tồn tại trả cùng
       lỗi 404 RESOURCE_NOT_FOUND.
     operationId: getMyPost
@@ -619,6 +685,65 @@
               newResponseCount: 0
               acceptedInteractionId: null
               custody: heldByFinder
+      '400':
+        $ref: ../components/responses.yaml#/invalidRequest
+      '401':
+        $ref: ../components/responses.yaml#/unauthorized
+      '403':
+        $ref: ../components/responses.yaml#/forbidden
+      '404':
+        $ref: ../components/responses.yaml#/concealed
+      '503':
+        $ref: ../components/responses.yaml#/unavailable
+/me/posts/{postId}/location:
+  parameters:
+    - name: postId
+      in: path
+      required: true
+      description: ID bài đã xuất bản.
+      schema:
+        type: string
+        minLength: 1
+  get:
+    tags:
+      - Bài đăng
+    summary: Xem vị trí riêng của bài của tôi
+    description: >-
+      Tài khoản đã xác thực email, có phiên hiệu lực. Chỉ tác giả xem được vị trí của revision đã xuất bản,
+      kể cả khi bài không còn hiển thị công khai. Bài cũ chưa có tọa độ trả location null.
+      Với phiên đủ quyền chức năng, bài ngoài quyền và bài không tồn tại cùng trả 404 RESOURCE_NOT_FOUND.
+    operationId: getMyPostLocation
+    x-use-cases:
+      - UC08
+      - UC09
+    x-access: member
+    security:
+      - CoreSession: []
+    responses:
+      '200':
+        description: Vị trí riêng của bài đã xuất bản.
+        headers:
+          Cache-Control:
+            description: Phản hồi riêng tư.
+            required: true
+            schema:
+              type: string
+              const: no-store
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas/MyPostLocation.yaml
+            examples:
+              foundPoint:
+                value:
+                  location:
+                    kind: point
+                    point:
+                      latitude: 21.037
+                      longitude: 105.782
+              legacyWithoutLocation:
+                value:
+                  location: null
       '400':
         $ref: ../components/responses.yaml#/invalidRequest
       '401':
@@ -709,8 +834,13 @@
     description: >-
       Tài khoản đã xác thực email, có phiên hiệu lực. Core kiểm lại chính sách khóa và quyền theo tài nguyên.
       Chỉ tác giả. Có tương tác đang chờ hoặc đã chấp nhận thì khóa danh mục, nội dung nhận dạng, thời gian, khu
-      vực và ảnh liên quan. Nội dung văn bản thay đổi phải kèm textReviewId cho đúng bản sửa, ảnh thêm hoặc thay
-      phải sẵn sàng và thuộc bài. Giữ nguyên quyết định ẩn/gỡ và đưa bài đủ điều kiện vào matching sau thay đổi.
+      vực và ảnh liên quan. Khóa vị trí bao gồm ghim, tâm, bán kính và areaId dẫn xuất. Core kiểm lại khóa trong
+      giao dịch, trả 409 IDENTIFICATION_FIELDS_LOCKED nếu xung đột. Bỏ location để giữ nguyên, kể cả khi bài
+      cũ chưa có tọa độ. Gửi location để thay toàn bộ vị trí theo loại bài, vùng phục vụ và bán kính.
+      Core tự gán areaId. Vị trí sai cấu trúc trả 400, không đạt điều kiện nghiệp vụ trả 422.
+      Nội dung văn bản thay đổi phải kèm textReviewId cho đúng bản sửa, ảnh thêm hoặc thay phải sẵn sàng và
+      thuộc bài. Giữ revision công khai hiện hành đến khi bản sửa đạt kiểm tra. Giữ nguyên publishedAt và
+      quyết định ẩn/gỡ. Đưa bài đủ điều kiện vào matching sau thay đổi.
     operationId: updatePost
     x-use-cases:
       - UC09
@@ -728,7 +858,12 @@
           schema:
             $ref: ../components/schemas/PostUpdate.yaml
           example:
-            title: Ví vải màu xanh
+            location:
+              kind: circle
+              center:
+                latitude: 21.037
+                longitude: 105.782
+              radiusM: 30
     responses:
       '200':
         description: Thao tác hoàn tất.
@@ -797,6 +932,7 @@
     description: >-
       Guest và người dùng đã đăng nhập. Thao tác này sử dụng dữ liệu công khai hoặc dữ liệu xác thực ở đầu vào.
       Chỉ Open và Visible, kèm ảnh và mô tả đã che, khu vực được phép, tên hiển thị và avatar đã xử lý nếu có.
+      areaId chỉ mô tả khu vực công khai của revision hiện hành. Phản hồi loại tọa độ và bán kính riêng.
       shareUrl trỏ trang công khai và áp cùng quy tắc với API, kể cả sau khi bài bị ẩn hoặc đóng.
       Mobile chuyển khách sang UC02 khi khách chọn thao tác yêu cầu phiên. Sau đăng nhập, Mobile tải lại
       chi tiết công khai trước khi tiếp tục. Operation của thao tác được chọn kiểm CoreSession, loại bài,
@@ -1225,6 +1361,8 @@
       Guest và người dùng đã đăng nhập. Thao tác này sử dụng dữ liệu công khai hoặc dữ liệu xác thực ở đầu vào.
       Chỉ Open và Visible. Không có lọc theo trạng thái. Tìm kiếm theo từ khóa và bộ lọc cho phép, độc lập với
       matching AI. Mỗi trang áp lại bộ lọc quyền; bài mới xuất hiện khi tải lại trang đầu.
+      Cursor gắn với q, type, categoryId, areaId, from, to, sort và limit hiệu lực. Dùng cursor với bộ lọc,
+      thứ tự hoặc kích thước trang khác trả 400. Khi đổi tham số, bắt đầu lại từ trang đầu.
     operationId: listPublicPosts
     x-use-cases:
       - UC04
@@ -1263,7 +1401,9 @@
           minLength: 1
           examples:
             - item-123
-        description: Khu vực ở mức công khai.
+        description: >-
+          So khớp chính xác mã khu vực công khai của revision đã xuất bản, gồm mã hiện hành và mã lịch sử.
+          Bỏ tham số để nhận mọi bài đủ điều kiện. V1 lọc khu vực theo mã.
       - in: query
         name: from
         schema:

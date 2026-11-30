@@ -27,7 +27,7 @@ properties:
     type: string
     minLength: 1
     examples:
-      - Cùng danh mục và gần khu vực được báo.
+      - Cùng danh mục và cùng khu vực Xuân Thủy.
   feedback:
     anyOf:
       - type: string

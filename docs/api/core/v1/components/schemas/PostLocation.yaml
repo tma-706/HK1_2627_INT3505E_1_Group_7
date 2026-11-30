@@ -1,0 +1,4 @@
+description: Vị trí riêng theo loại bài. Tọa độ và bán kính chỉ thuộc dữ liệu chính chủ.
+oneOf:
+  - $ref: ./FoundPostLocation.yaml
+  - $ref: ./LostPostLocation.yaml

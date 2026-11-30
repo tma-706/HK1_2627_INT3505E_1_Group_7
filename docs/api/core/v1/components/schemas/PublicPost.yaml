@@ -47,6 +47,9 @@ properties:
   areaId:
     type: string
     minLength: 1
+    description: >-
+      Mã khu vực công khai ở mức khuôn viên do Core quản lý. Bài cũ có thể giữ mã lịch sử.
+      Dữ liệu công khai không bao gồm tọa độ hoặc bán kính riêng.
     examples:
       - item-123
   status:

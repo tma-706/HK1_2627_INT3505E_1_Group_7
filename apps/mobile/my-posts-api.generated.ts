@@ -18,7 +18,10 @@ export interface components {
              * @example 2026-11-24T05:00:00Z
              */
             occurredAt: string;
-            /** @example item-123 */
+            /**
+             * @description Mã khu vực công khai của revision đã xuất bản. Bài cũ có thể giữ mã lịch sử.
+             * @example item-123
+             */
             areaId: string;
             /** @description Trạng thái xử lý của bài, độc lập với visibility. */
             status: components["schemas"]["PostStatus"];

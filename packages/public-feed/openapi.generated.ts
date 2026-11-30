@@ -48,7 +48,10 @@ export interface components {
              * @example 2026-11-24T05:00:00Z
              */
             occurredAt: string;
-            /** @example item-123 */
+            /**
+             * @description Mã khu vực công khai ở mức khuôn viên do Core quản lý. Bài cũ có thể giữ mã lịch sử. Dữ liệu công khai không bao gồm tọa độ hoặc bán kính riêng.
+             * @example item-123
+             */
             areaId: string;
             /** @constant */
             status: "open";

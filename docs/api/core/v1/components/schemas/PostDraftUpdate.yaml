@@ -24,11 +24,13 @@ properties:
     format: date-time
     examples:
       - '2026-11-24T05:00:00Z'
-  areaId:
-    type: string
-    minLength: 1
-    examples:
-      - item-123
+  location:
+    description: >-
+      Thay toàn bộ vị trí bằng giá trị phù hợp với loại bản nháp.
+      Gửi null để xóa vị trí hiện tại. Bỏ trường để giữ nguyên.
+    anyOf:
+      - $ref: ./PostLocation.yaml
+      - type: 'null'
   photoUploadIds:
     type: array
     description: >-
