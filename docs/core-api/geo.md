@@ -34,3 +34,37 @@
 ## Điều kiện trước rollout
 
 Nhóm sản phẩm và Core duyệt polygon, khung camera và bán kính Lost tối đa sau khi thử màn chọn vị trí. Xác nhận các mốc UX trên thiết bị và duyệt chính sách lưu trước khi bật dọn tự động. Nghiệm thu migration và quyền truy cập trên Core thực. Các ví dụ tọa độ trong OpenAPI phục vụ minh họa payload. [Tiêu chí nghiệm thu GEO](acceptance-tests.md#geo-v1)
+
+## Đợt nền tảng trên Core và Mobile
+
+- Migration `008` thêm danh mục và phần vị trí riêng của bản công bố hiện hành. Checkout hiện lưu mỗi bài đã xuất bản bằng một hàng `posts`. Bảng `published_post_locations` gắn với hàng đó, có một vị trí hoặc không có hàng tương ứng. Các mã khu vực cũ giữ nguyên. Đối chiếu mã chưa ánh xạ bằng truy vấn quản trị `SELECT DISTINCT p.area_id FROM public.posts p LEFT JOIN public.geo_areas a USING (area_id) WHERE a.area_id IS NULL;` và dùng nhãn “Khu vực cũ” nếu cần hiển thị.
+- `campus-geo.ts` chứa cấu hình tổng hợp `geo-v1-dev-1` và `validatePostLocation`. Core xác định mã khu vực và phiên bản cấu hình từ vị trí hợp lệ. Khi có cấu hình được duyệt, cập nhật nguồn, polygon, camera, bán kính và phiên bản cùng nhau. Core và Mobile dùng cùng mô-đun quy tắc.
+- UC05–06 mở `PostLocationPicker` với loại bài, campus và vị trí đã xác nhận hiện tại. `onConfirm` trả payload `point` hoặc `circle` cho biểu mẫu trong bộ nhớ. Mount vùng chọn theo ngữ cảnh của bài và phiên. Core kiểm lại vị trí khi ghi, gán `areaId`, và cập nhật bản chiếu cùng vị trí trong giao dịch công bố. Khi có mô hình revision, lưu vị trí theo revision rồi chuyển truy vấn đọc sang con trỏ revision đã công bố, với dữ liệu hiện có được gắn vào revision đầu tiên của bài. Khi UC09 thay bản công bố, chuyển revision cùng vị trí và `areaId` trong cùng giao dịch.
+- Sau khi UC08 Q3 được duyệt, nối `readPublishedPostLocation` bằng phiên đã kiểm quyền thành viên. Helper nhận account ID xác thực, trả `undefined` cho bài ngoài quyền hoặc thiếu ID, và trả `{ location: null }` cho bài cũ. Endpoint cần áp dụng mã lỗi và `no-store` theo hợp đồng. Mount `PostLocationViewer` theo bài và phiên sau khi tải riêng thành công, bỏ yêu cầu và xóa vùng khi đóng hoặc đổi ngữ cảnh. Theo dõi Q3 trong [UC08](../use-cases/uc-08.md#diem-cho-duyet).
+
+### Màn thử Android
+
+Từ thư mục gốc, cài dependency rồi chạy các lệnh sau trong `apps/mobile` với Android SDK, JDK 17 và thiết bị hoặc emulator Android.
+
+```sh
+cd apps/mobile
+EXPO_PUBLIC_GEO_DEV=1 npx expo prebuild --platform android
+EXPO_PUBLIC_GEO_DEV=1 npx expo run:android
+```
+
+Màn mở ở chế độ bản đồ giả lập. Chọn Found, Lost hoặc các mẫu chỉ đọc. Dùng các nút GPS để thử từ chối, ngoài vùng, hết thời gian, thất bại và vị trí trong vùng. Chạm trong khuôn viên, giả lập lỗi nền rồi thử lại để thấy lựa chọn được giữ. Chế độ SDK chờ quá hạn giả lập nền không báo tải xong.
+
+Để chạy nền thật, đặt `GOOGLE_MAPS_ANDROID_API_KEY` trong môi trường build hoặc `apps/mobile/.env.local`. Dùng khóa giới hạn theo ứng dụng `vn.campus.lostfound`, SHA-1 chứng thư ký và Maps SDK for Android. Chạy lại prebuild và build với khóa rồi chọn “SDK Android”. Khi thay hoặc bỏ khóa, tạo lại thư mục native sinh bởi Expo để cập nhật manifest. [Cấu hình SDK Android trong Expo](https://docs.expo.dev/versions/v58.0.0/sdk/map-view/)
+
+### Lệnh kiểm tra
+
+```sh
+npm --prefix apps/core run build
+npm run check:clients
+node --test tests/geo.test.mjs
+sh tests/core-feed.sh
+NODE_EXTRA_CA_CERTS=.local/tls/gateway-ca.crt node tests/core-geo.mjs
+NODE_EXTRA_CA_CERTS=.local/tls/gateway-ca.crt node tests/core-my-posts.mjs
+```
+
+Các kiểm tra HTTP dùng stack Core local. Đặt `COMPOSE_PROJECT_NAME`, `LF_TEST_GATEWAY_URL`, `LF_TEST_MAILBOX_URL` và `LF_HTTPS_PORT` theo stack thử nghiệm. `core-geo.mjs` kiểm đường đọc tầng dữ liệu dưới role Core Identity, quyền role feed và DTO công khai. Nghiệm thu endpoint UC08 GEO và đo UX trên thiết bị thuộc lượt kiểm sau khi có cấu hình và duyệt tương ứng.

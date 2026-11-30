@@ -4,11 +4,14 @@ import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { loadPublicPosts, type PublicPost } from '@lost-found/public-feed';
 import RegistrationFlow, { type FeedActions } from './RegistrationFlow';
 import { AuthorAvatar } from './ProfileFlow';
+import GeoDevScreen from './geo/GeoDevScreen';
 
 export default function App() {
   return (
     <SafeAreaProvider>
-      <RegistrationFlow feed={actions => <Feed {...actions} />} />
+      {__DEV__ && process.env.EXPO_PUBLIC_GEO_DEV === '1'
+        ? <GeoDevScreen />
+        : <RegistrationFlow feed={actions => <Feed {...actions} />} />}
     </SafeAreaProvider>
   );
 }

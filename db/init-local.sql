@@ -46,6 +46,12 @@ SELECT NOT EXISTS (SELECT FROM public.schema_migrations WHERE version = '007') A
     INSERT INTO public.schema_migrations VALUES ('007');
 \endif
 
+SELECT NOT EXISTS (SELECT FROM public.schema_migrations WHERE version = '008') AS apply_migration \gset
+\if :apply_migration
+    \ir migrations/008_geo.sql
+    INSERT INTO public.schema_migrations VALUES ('008');
+\endif
+
 SELECT 'CREATE ROLE core_reader LOGIN' WHERE NOT EXISTS (
     SELECT FROM pg_roles WHERE rolname = 'core_reader'
 ) \gexec
@@ -136,6 +142,7 @@ GRANT SELECT (post_id, type, title, description, category_id, area_id, occurred_
 GRANT SELECT (interaction_kind, interaction_id, post_id, status, author_readable)
     ON public.post_interactions TO core_identity;
 GRANT SELECT ON public.post_interaction_events TO core_identity;
+GRANT SELECT (post_id, latitude, longitude, radius_m) ON public.published_post_locations TO core_identity;
 
 \ir fixtures/public-posts.sql
 COMMIT;
