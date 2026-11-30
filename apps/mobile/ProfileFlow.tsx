@@ -26,8 +26,8 @@ export function AuthorAvatar({ uri, name, small = false }: { uri?: string | null
     : <View style={frame}><Text style={style.initial}>{name.trim().slice(0, 1).toUpperCase()}</Text></View>;
 }
 
-export default function ProfileFlow({ token, onBack, onLogin, onVerifyPassword }: {
-  token: string; onBack: () => void; onLogin: () => void; onVerifyPassword: () => void;
+export default function ProfileFlow({ token, onBack, onLogin, onVerifyPassword, onMyPosts }: {
+  token: string; onBack: () => void; onLogin: () => void; onVerifyPassword: () => void; onMyPosts: () => void;
 }) {
   const [screen, setScreen] = useState<Screen>('profile');
   const [profile, setProfile] = useState<Profile>();
@@ -268,6 +268,7 @@ export default function ProfileFlow({ token, onBack, onLogin, onVerifyPassword }
       {!terminal && screen === 'profile' && <>
         <AuthorAvatar uri={profile.avatarUrl} name={profile.displayName} />
         <Text style={style.heading}>{profile.displayName}</Text><Text style={style.body}>{profile.email}</Text>
+        <Action label="Bài viết của tôi" onPress={onMyPosts} />
         <Action label="Chỉnh sửa hồ sơ" onPress={() => {
           initialName.current = profile.displayName;
           nameEdited.current = false;

@@ -40,13 +40,22 @@ SELECT NOT EXISTS (SELECT FROM public.schema_migrations WHERE version = '006') A
     INSERT INTO public.schema_migrations VALUES ('006');
 \endif
 
+SELECT NOT EXISTS (SELECT FROM public.schema_migrations WHERE version = '007') AS apply_migration \gset
+\if :apply_migration
+    \ir migrations/007_my_posts.sql
+    INSERT INTO public.schema_migrations VALUES ('007');
+\endif
+
 SELECT 'CREATE ROLE core_reader LOGIN' WHERE NOT EXISTS (
     SELECT FROM pg_roles WHERE rolname = 'core_reader'
 ) \gexec
 ALTER ROLE core_reader PASSWORD :'core_password';
 GRANT CONNECT ON DATABASE campus TO core_reader;
 GRANT USAGE ON SCHEMA public TO core_reader;
-GRANT SELECT ON public.posts TO core_reader;
+REVOKE SELECT ON public.posts FROM core_reader;
+GRANT SELECT (post_id, type, title, description, category_id, area_id, occurred_at, published_at,
+    status, visibility, author_display_name, author_account_id, share_url, custody)
+    ON public.posts TO core_reader;
 
 \getenv media_password MEDIA_DB_PASSWORD
 SELECT 'CREATE ROLE core_media LOGIN' WHERE NOT EXISTS (
@@ -120,6 +129,13 @@ GRANT SELECT (upload_id, content_type, size_bytes, sha256, source_version, rendi
     UPDATE (rendition_key, status, failure_code, updated_at, next_attempt_at, lease_id, lease_until, attempts, cleaned_at)
     ON public.profile_uploads TO identity_worker;
 GRANT SELECT ON public.attached_avatar_renditions TO identity_worker;
+
+GRANT SELECT (post_id, type, title, description, category_id, area_id, occurred_at,
+    published_at, status, visibility, custody, author_account_id, private_note)
+    ON public.posts TO core_identity;
+GRANT SELECT (interaction_kind, interaction_id, post_id, status, author_readable)
+    ON public.post_interactions TO core_identity;
+GRANT SELECT ON public.post_interaction_events TO core_identity;
 
 \ir fixtures/public-posts.sql
 COMMIT;

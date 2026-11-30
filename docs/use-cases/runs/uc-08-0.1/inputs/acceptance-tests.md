@@ -1,0 +1,75 @@
+# Nghiệm thu Core API
+
+Kiểm cú pháp và tham chiếu bằng lệnh bundle/lint ở [hướng dẫn chạy](README.md). Dùng mock cho smoke test request/response. Khi có backend, chạy lại các kịch bản dưới đây trên dữ liệu tổng hợp, theo phiên bản OpenAPI đã chốt cho cụm và lưu kết quả theo UC, `operationId` và commit triển khai.
+
+| UC | Thao tác và dữ liệu | Kết quả mong đợi |
+| --- | --- | --- |
+| UC01–04 | Tạo tài khoản, xác minh email, cấp và thu hồi phiên, đọc/sửa hồ sơ, đổi và đặt lại mật khẩu. Dùng hai tài khoản và đồng hồ điều khiển. | Phiên hợp lệ chỉ đọc/sửa dữ liệu đúng chủ thể. Phiên đã thu hồi bị từ chối. Kiểm hạn xác minh 15 phút, hạn reset 30 phút, token dùng một lần, gửi lại tối đa 3 lượt/15 phút và cửa sổ khóa theo baseline. |
+| UC11–14 | Dựng bài công khai, bài đóng, bài ẩn và bài của người khác. Gọi feed, tìm kiếm, chi tiết, trang sau và URL chia sẻ. | Feed, chi tiết và URL chia sẻ áp dụng cùng điều kiện Open + Visible và cùng bản đã che. Cursor đúng truy vấn tiếp tục đúng thứ tự, cursor sai phạm vi trả lỗi hợp đồng. |
+| UC05–07, UC09, UC23–24 | Tạo draft, xin grant, xác nhận hai lần, gửi khóa lặp với payload khác, chỉnh che rồi xuất bản. Thử revision cũ và ảnh của tài nguyên khác. | Cùng grant hợp lệ được trả lại theo baseline. Payload khác với cùng khóa trả 409. Xác nhận lặp giữ cùng nguồn và kết quả hiện hành. Chỉ xuất bản khi nội dung đúng revision và đủ điều kiện. Bản công khai không chứa EXIF/GPS hoặc phần cần che. |
+| UC15–19 | Tạo claim hoặc phản hồi, đi qua mốc quota, duyệt hai yêu cầu đồng thời, rồi thử xem/gửi chat từ hai bên và người ngoài. | Chỉ một quyết định có hiệu lực và quyền chat được ghi cùng trạng thái. Người ngoài bị từ chối. Khi bài đóng hoặc đã trao trả, thao tác đọc/gửi theo trạng thái và quyền của hai bên. |
+| UC10 | Tạo yêu cầu xác nhận trao trả. Thử một bên xác nhận, hai bên xác nhận, hủy song phương và thời hạn bằng đồng hồ kiểm thử. | Chỉ chuyển Returned khi có hai xác nhận phù hợp. Hủy hợp lệ cập nhật đồng bộ trạng thái. Hàng xem xét ở mốc 7 ngày và xử lý xác nhận muộn theo chính sách đã chốt cho sprint. |
+| UC20–21, UC25 | Phát lại cùng sự kiện. Đọc/đánh dấu thông báo bằng tài khoản khác. Cho adapter gợi ý trả dữ liệu cũ sau khi bài đổi revision hoặc bị ẩn. | Xử lý lặp giữ nhất quán inbox và gửi. Chủ thể khác không đọc được inbox. Gợi ý và dữ liệu phản hồi tuân thủ quyền, trạng thái và phiên bản hiện hành. |
+| UC22, UC26–30 | Thử báo cáo trùng, đạt ngưỡng báo cáo hợp lệ, duyệt cùng lúc, truy cập bằng scope sai, đổi credential khiếu nại và xét lại. | Áp dụng ngưỡng và phạm vi báo cáo theo hợp đồng. Scope giới hạn chỉ dùng được cho khiếu nại liên quan. Quyết định, biện pháp và audit có kết quả nhất quán. |
+| Các UC có xử lý nền | Mô phỏng rollback, giao việc lặp, lỗi tạm thời và kết quả đến muộn. | Thay đổi và outbox cùng commit hoặc rollback. Xử lý lặp giữ nhất quán kết quả. Việc đến muộn kiểm lại trạng thái và revision trước khi ghi. |
+
+## UC01
+
+| Kịch bản | Kết quả mong đợi |
+| --- | --- |
+| Gửi đăng ký hợp lệ, rồi gửi lại với email cho cùng kết quả chuẩn hóa. Lặp lại với hai yêu cầu đồng thời. | Core chỉ tạo một tài khoản chưa xác thực và một việc gửi thư ban đầu. Cả hai yêu cầu trả biên nhận `202` với `status: received`. |
+| Dùng đồng hồ điều khiển và ba liên kết riêng để xác thực ngay trước, đúng tại và sau mốc hết hạn 15 phút. | Token còn hạn trả `204` và kích hoạt tài khoản. Token hết hạn trả `410`, giữ tài khoản chưa xác thực và khách có thể yêu cầu gửi lại. Token đã dùng không kích hoạt lần nữa. |
+| Sau đăng ký, gửi bốn yêu cầu gửi lại cho cùng email đã chuẩn hóa trong 15 phút. | Ba yêu cầu đầu trả `202`. Yêu cầu thứ tư trả `429` kèm `Retry-After` và không xếp việc gửi thư mới. |
+| Giả lập lỗi gửi thư liên tiếp ở Worker. | Worker thử lại tối đa ba lần sau lần đầu rồi ghi thất bại. Các lần thử lại không trừ lượt gửi lại của khách. Biên nhận vẫn là `received` và tài khoản vẫn chưa xác thực. |
+| Thử đăng nhập bằng mật khẩu đúng trước và sau khi xác thực email. | Trước khi xác thực, Core không cấp phiên và thao tác yêu cầu đăng nhập bị từ chối. Sau khi xác thực, Core có thể cấp phiên nếu đáp ứng các điều kiện của UC02. |
+
+## UC02
+
+1. **Tiêu chí 1.** Đăng nhập với tài khoản đã xác thực ở hai vai trò `member` và `admin`. Kiểm `200`, vai trò và phiên trong phản hồi. Dùng phiên để thử thao tác hợp quyền và thao tác thiếu quyền với từng tài khoản, kể cả Admin thiếu quyền quản trị tương ứng.
+2. **Tiêu chí 2–3.** Dùng hai email tổng hợp, một thuộc tài khoản đã xác thực với mật khẩu sai và một chưa đăng ký. Hai chuỗi có cùng kết quả công khai. Bốn lần đầu trả `401 INVALID_CREDENTIALS`. Lần thứ năm trong 15 phút trả `429 LOGIN_TEMPORARILY_LOCKED` và `Retry-After: 900`. Mobile báo khóa. Kiểm các biến thể hoa/thường của email, dữ liệu sai định dạng không tính lượt, lần sai đã đủ 15 phút rời cửa sổ, đăng nhập thành công đặt lại chuỗi và các yêu cầu đồng thời tại ngưỡng giữ đúng một mốc hết khóa.
+3. **Tiêu chí 4.** Dùng đồng hồ kiểm soát để thử mật khẩu đúng ngay trước, đúng tại và sau mốc hết khóa. Khi còn khóa, `429` báo thời gian còn lại và giữ mốc cũ. Tại hoặc sau mốc, tài khoản đủ điều kiện đăng nhập được. Thử Admin có và thiếu quyền mở khóa tạm. Kiểm audit và xác nhận mở khóa tạm vẫn giữ khóa quản trị đang có hiệu lực.
+4. **Tiêu chí 5.** Từ chi tiết bài công khai, Khách chọn thao tác cần định danh, chuyển đến UC02 rồi quay lại đúng bài. Thử claim với bài Found, phản hồi với bài Lost và trường hợp sai loại hoặc thiếu quyền. Khi bài bị ẩn hoặc đóng trong lúc đăng nhập, tải lại chi tiết trả `404` và Mobile dừng thao tác. Kiểm quyết định cuối ở endpoint được bảo vệ.
+5. **Tiêu chí 6.** Dùng mật khẩu đúng của tài khoản chưa xác thực và chưa khóa tạm. Core trả `403` chung và thao tác cần `CoreSession` vẫn bị chặn. Hoàn tất UC01 rồi thử lại để kiểm điều kiện cấp phiên.
+
+## UC03
+
+1. **Tiêu chí 1, 6.** Gửi yêu cầu với email của tài khoản đủ điều kiện và email chưa đăng ký. Cùng nhận `202`, `Location` và biên nhận `received`. Tra cứu hai biên nhận nhận `200` cùng cấu trúc và trạng thái. Kiểm chỉ hộp thư của tài khoản đủ điều kiện nhận liên kết, hạn 30 phút tính từ lúc Core cấp token. Kiểm API, giao diện và log theo luồng để xác nhận bí mật không bị lộ.
+2. **Tiêu chí 2–4.** Dùng đồng hồ điều khiển và token riêng cho các mốc ngay trước, đúng tại và sau 30 phút. Với token còn hạn, `204` xác nhận mật khẩu mới có hiệu lực. Với token hết hạn hoặc đã dùng, `410` yêu cầu liên kết mới và giữ mật khẩu đang có hiệu lực. Thử mở biểu mẫu trước hạn rồi gửi sau hạn. Với hai yêu cầu đồng thời cùng token, chỉ một yêu cầu trả `204`, yêu cầu còn lại trả `410`. Khi giao dịch cập nhật thất bại, mật khẩu và trạng thái token giữ nguyên.
+3. **Tiêu chí 5.** Gửi lượt đầu và ba lượt gửi lại cho cùng email chuẩn hóa trong 15 phút. Lượt gửi lại thứ tư trả `429` và `Retry-After` làm tròn lên đến lúc lượt gửi lại cũ nhất đủ 15 phút. Kiểm đúng mốc hết chờ, các yêu cầu đồng thời tại ngưỡng, email chưa đăng ký và các biến thể email cho cùng kết quả chuẩn hóa. Kiểm yêu cầu bị từ chối không tạo việc gửi mới hoặc kéo dài thời gian chờ.
+4. **Ngoại lệ UC20.** Giả lập lỗi gửi tạm thời rồi thành công, và lỗi liên tiếp đến hết lượt. Worker dùng cùng việc gửi và token, thử lại tối đa ba lần sau lần đầu. Kiểm trạng thái thất bại nội bộ khi hết lượt, biên nhận vẫn `received`, hạn token và hạn mức gửi lại của khách không đổi.
+5. **Ranh giới giao dịch và cửa sổ.** Ép giao dịch tiếp nhận thất bại sau khi ghi việc gửi. Kiểm biên nhận, lượt tiếp nhận, token và việc gửi cùng rollback. Dùng đồng hồ để lượt đầu đủ 15 phút trong khi cả ba lượt gửi lại chưa đủ 15 phút. Yêu cầu mới vẫn trả `429`. Khi cả cửa sổ trống, lượt tiếp theo được tính là lượt đầu.
+6. **Phạm vi credential.** Dùng mã biên nhận UC03 và token xác thực email UC01 ở `resetPassword`. Cả hai bị từ chối và mật khẩu giữ nguyên. Kiểm mở liên kết reset không thay đổi mật khẩu hay tiêu thụ token.
+
+<a name="uc04"></a>
+
+## UC04 · Quản lý hồ sơ cá nhân
+
+Dùng hai tài khoản tổng hợp, hai phiên cùng chủ thể, một Admin có quyền tra cứu, một Admin thiếu quyền, đồng hồ điều khiển và hộp thư kiểm thử. Nguồn tiêu chí là [UC04](../use-cases/uc-04.md).
+
+1. **Quyền và đầu ra công khai.** Kiểm GET/PATCH hồ sơ theo chủ phiên, thử gửi ID tài khoản khác và ID upload của người khác. Kiểm `401` khi phiên hết hạn hoặc đã thu hồi và `403` khi còn phiên nhưng không đủ điều kiện. Kiểm bảng tin và chi tiết bài chỉ trả tên và URL avatar đã xử lý trong `author`. Kiểm Admin có quyền tra cứu tạo bản ghi audit, Admin thiếu quyền nhận `403`.
+2. **Tên và ảnh.** Thử tên 2 và 50 ký tự, tên ngắn, dài, rỗng, toàn khoảng trắng và từng loại dữ liệu cá nhân bị cấm. Tên sai trả `400` kèm lý do cho `displayName`. Thử JPEG, PNG và WebP hợp lệ, kể cả ảnh có EXIF/GPS, cùng tệp đúng 10.000.000 byte và tệp vượt 1 byte. Thử tệp giả MIME, hỏng và sai checksum. Đọc trạng thái upload và xác minh bản công khai không còn EXIF/GPS. Gửi tên hợp lệ cùng ID ảnh lỗi, chưa sẵn sàng hoặc sai mục đích và kiểm cả tên lẫn ảnh cũ đều giữ nguyên.
+3. **Giao dịch và Mobile.** Gây lỗi trước commit khi lưu cả hai trường và kiểm hồ sơ giữ nguyên. Gửi đồng thời từ hai phiên để kiểm lần commit sau thắng với trường trùng và trường bị bỏ qua giữ giá trị hiện hành. Kiểm hủy sau khi chọn ảnh, đổi trạng thái phiên/tài khoản giữa lúc mở biểu mẫu và lúc lưu, và mất phản hồi trước/sau commit.
+4. **Mật khẩu và phiên.** Kiểm Mobile yêu cầu hai lần nhập khớp, chính sách 15–128 ký tự, từ chối mật khẩu mới trùng sau NFC và bốn lần nhập sai đầu trả `422`. Kiểm lần sai thứ năm trả `429` và `Retry-After: 900`. Thử mật khẩu đúng khi đang khóa, tại mốc hết khóa, yêu cầu sai đồng thời ở ngưỡng và lần sai đã đúng 15 phút trước. Trong thời gian khóa vẫn lưu tên hoặc ảnh được. Sau `204`, kiểm phiên đang gọi còn dùng được, phiên khác đã bị thu hồi, mật khẩu cũ không đăng nhập được và email UC20 đến hộp thư với nội dung không chứa mật khẩu. Kiểm audit, lưu trữ và telemetry không chứa mật khẩu thô.
+5. **Hiệu năng.** Đo p95 ≤ 3 giây từ thao tác “Lưu” tới khi hiển thị kết quả với sửa tên, sửa ảnh và sửa cả hai. Ghi thời gian upload/xử lý còn lại sau lúc bấm, thời gian PATCH, cửa sổ đo, tải và điều kiện mạng. Xác nhận cấu hình tải trước khi dùng kết quả làm bằng chứng nghiệm thu.
+
+## UC08
+
+- Với phiên của A, gọi `listMyPosts` khi A có cả Lost và Found đã xuất bản, có bản nháp và B cũng có bài. Chỉ nhận bài đã xuất bản của A. Kiểm cả bốn giá trị `status` và ba giá trị `visibility`, gồm bài Hidden và Removed trong danh sách và chi tiết chính chủ. Lọc từng `type`. Tài khoản chưa có bài hoặc bộ lọc không khớp nhận `200` với `items: []` và `nextCursor: null`.
+- Tạo nhiều bài trùng `publishedAt` và nhiều sự kiện trùng `occurredAt`. Kiểm thứ tự theo cặp khóa, mặc định 20, tối đa 50, và duyệt hết trang bằng cursor. Cursor của tài khoản khác, bộ lọc khác hoặc bài khác mà người gọi sở hữu trả `400`. Quyền được kiểm lại trên mỗi trang.
+- Trên bài Found và Lost, tạo tương tác `pending` thuộc quyền tác giả, tương tác đã xử lý và tương tác ngoài quyền đọc. Chỉ đếm các mục `pending` thuộc quyền trên đúng bài. Trường không áp dụng bằng 0. Danh sách và chi tiết trả cùng số đếm khi dữ liệu giống nhau.
+- Mở chi tiết, lịch sử và đánh dấu thông báo UC20 đã đọc, rồi kiểm bộ đếm giữ nguyên. Sửa hoặc gửi lại trên cùng ID khi trạng thái vẫn là `pending` tính một mục. Tải lại từ phiên khác của tác giả sau khi tương tác vào `pending`, được duyệt, bị từ chối, bị rút, hết hạn hoặc bị thay thế theo vòng đời tương ứng. Số đếm phản ánh đúng trạng thái đã ghi, gồm cả các mục chuyển `superseded` cùng quyết định chấp nhận. [Quy tắc bộ đếm](../api/core/v1-notes.md#uc08--bài-viết-của-tôi)
+- Gọi `getMyPost` và `listMyPostInteractionHistory` bằng phiên đủ quyền chức năng của B với ID bài của A và ID không tồn tại. Cả hai trường hợp trả cùng `404 RESOURCE_NOT_FOUND` và `no-store`, kể cả khi lịch sử được gọi kèm cursor. Kiểm `401` kèm Bearer challenge khi thiếu phiên hoặc phiên hết hiệu lực, và `403` khi phiên thiếu quyền chức năng.
+- Trên bài của A, chuẩn bị sự kiện thuộc và ngoài phạm vi đọc. Chỉ nhận sự kiện hợp lệ của bài đã chọn với bốn trường đã định. Bài chưa có sự kiện phù hợp trả `200` với trang rỗng. Phản hồi riêng tư của ba operation có `Cache-Control: no-store`.
+- Đo từ lúc yêu cầu trang 20 bài đến khi Mobile hiển thị trang. Đối chiếu mục tiêu đề xuất PR-05 p95 ≤ 2 giây và tải 200 phiên hoạt động đồng thời theo PR-01. Kiểm tính đúng của phân trang với ít nhất 1.000 bài thuộc một người dùng theo PR-09. [Điều kiện đo](../api/core/v1-notes.md#uc08--bài-viết-của-tôi)
+
+## Smoke test mock
+
+Chạy mock trước, rồi thực hiện các lệnh sau. Kết quả lần lượt là `200`, `200`, `401` và `404`.
+
+```sh
+base=http://127.0.0.1:4010/api/v1
+curl -i "$base/posts?limit=20"
+curl -i "$base/me/profile" -H 'Authorization: Bearer demo-core-session'
+curl -i "$base/me/profile"
+curl -i "$base/posts/item-123" -H 'Prefer: code=404'
+```

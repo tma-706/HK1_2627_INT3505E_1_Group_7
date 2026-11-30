@@ -1,0 +1,118 @@
+{
+  "candidate_revision": "7954af8e486b5db5dec56892e3bc72fd4660038be7380fc38d2e03d459d2e0e7",
+  "auditor": {
+    "model": "GPT-6.1 Terra",
+    "reasoning": "medium"
+  },
+  "rows": [
+    {
+      "sr": "SR-UC08-01",
+      "status": "met",
+      "evidence": [
+        "apps/core/src/modules/posts/my-posts.ts:101",
+        "apps/core/src/modules/identity/service.ts:90",
+        "tests/core-my-posts.mjs:108",
+        "tests/core-my-posts.mjs:192",
+        "runtime.md"
+      ],
+      "observation": "Shared Identity/CoreSession check for all three routes. Real HTTPS tested valid, missing, expired, revoked and moderation-locked sessions and the Bearer challenge."
+    },
+    {
+      "sr": "SR-UC08-02",
+      "status": "met",
+      "evidence": [
+        "apps/core/src/modules/posts/my-posts.ts:124",
+        "apps/core/src/modules/posts/my-posts.ts:152",
+        "tests/core-my-posts.mjs:109",
+        "runtime.md"
+      ],
+      "observation": "Owner and publication scope, independent state axes, hidden/removed owner reads, empty list and concealed 404 including cursor. Published-only table excludes drafts and legacy owner-null posts are filtered out."
+    },
+    {
+      "sr": "SR-UC08-03",
+      "status": "not_evaluable",
+      "evidence": [
+        "apps/core/src/modules/posts/my-posts.ts:31",
+        "db/migrations/007_my_posts.sql:13",
+        "tests/core-my-posts.mjs:177",
+        "runtime.md"
+      ],
+      "observation": "Synthetic committed transitions, readable pending counts, stable IDs and second session verified. Product interaction/return/moderation writers, Worker changes and UC20 read-state calls are absent."
+    },
+    {
+      "sr": "SR-UC08-04",
+      "status": "not_evaluable",
+      "evidence": [
+        "apps/core/src/modules/posts/my-posts.ts:162",
+        "tests/core-my-posts.mjs:136",
+        "runtime.md"
+      ],
+      "observation": "Synthetic history scopes to current permission, has exactly four fields, and covers ordering and empty results. History produced by product writers could not be observed."
+    },
+    {
+      "sr": "SR-UC08-05",
+      "status": "met",
+      "evidence": [
+        "apps/core/src/modules/posts/my-posts.ts:49",
+        "apps/core/src/modules/posts/my-posts.ts:120",
+        "tests/core-my-posts.mjs:136",
+        "runtime.md"
+      ],
+      "observation": "Signed query-bound keyset, tied timestamps, reauthorization and 1,001 posts verified. Android appended more than 20 items."
+    },
+    {
+      "sr": "SR-UC08-06",
+      "status": "met",
+      "evidence": [
+        "db/init-local.sql:55",
+        "db/init-local.sql:130",
+        "infra/nginx/default.conf.template:6",
+        "runtime.md"
+      ],
+      "observation": "Clean and upgrade migration, explicit minimal feed grants, Core/Gateway route templates, private response headers and actual 503/recovery. Feed, Identity and Profile regressions pass."
+    },
+    {
+      "sr": "SR-UC08-07",
+      "status": "met",
+      "evidence": [
+        "apps/mobile/MyPostsFlow.tsx:98",
+        "apps/mobile/MyPostsFlow.tsx:186",
+        "apps/mobile/RegistrationFlow.tsx:344",
+        "runtime.md"
+      ],
+      "observation": "Android demonstrates stale 200/503/401 after tab change, stale 401 from a previous account after another account rendered, active 401 recovery, retry and scroll restoration. Earlier isolation runtime applies because repair-003 only changes diagnostic sample lifetime. The exact candidate also passed sign-in, list, detail and back. Delayed refresh/open-other-post/exit combinations are supported by the same active-request guard and were not separately observed. Exact-candidate Android also verified history 503 with detail held and retry, concealed post followed by list reload, and the 403 access-denied screen."
+    },
+    {
+      "sr": "SR-UC08-08",
+      "status": "not_evaluable",
+      "evidence": [
+        "apps/core/src/modules/posts/my-posts.ts:39",
+        "apps/mobile/MyPostsFlow.tsx:53",
+        "tests/core-my-posts.mjs:121",
+        "runtime.md"
+      ],
+      "observation": "Found note is returned only in authorized detail and placeholder was observed on Android. Actual object authorization, rendition source and expiring URL are unobservable before post-photo producer integration."
+    }
+  ],
+  "counts": {
+    "met": 5,
+    "unmet": 0,
+    "not_evaluable": 3
+  },
+  "constraints": {
+    "met": [
+      "Node 22 + TypeScript/Fastify/pg",
+      "Ordered PostgreSQL migration with clean and upgrade evidence",
+      "OpenAPI-generated Expo types, HTTPS Gateway and isolated PostgreSQL synthetic fixtures",
+      "Core, Mobile and regression verification in runtime.md"
+    ],
+    "pending": [
+      "UC05–06 publication and processed photo producers",
+      "UC10/15–18 and Worker production interaction transitions and event history",
+      "UC20 activity read-state integration",
+      "Q2 representative PR-01/05 measurement"
+    ]
+  },
+  "runtime_core_image": "sha256:5701f9f17ee5f786ffd4cc64848cc7ac8ddbabee6ff53321d1d1c8170238a2fd",
+  "runtime": "runtime.md"
+}

@@ -10,8 +10,9 @@ import {
 import type { PasswordSession } from './identity-api.generated';
 import PostDetail from './PostDetail';
 import ProfileFlow from './ProfileFlow';
+import MyPostsFlow from './MyPostsFlow';
 
-type Screen = 'feed' | 'register' | 'checkMail' | 'resend' | 'verify' | 'verified' | 'login' | 'detail' | 'admin' | 'profile'
+type Screen = 'feed' | 'register' | 'checkMail' | 'resend' | 'verify' | 'verified' | 'login' | 'detail' | 'admin' | 'profile' | 'myPosts'
   | 'resetRequest' | 'resetMail' | 'resetPassword' | 'resetExpired' | 'resetInvalid' | 'resetDone';
 type Feedback = { kind: 'invalid' | 'expired' | 'retry' | 'forbidden' | 'credentials'; message: string };
 export type FeedActions = {
@@ -66,6 +67,8 @@ export default function RegistrationFlow({ feed }: { feed: (actions: FeedActions
   const requestingReset = screen === 'resetRequest' || screen === 'resetMail';
   const deadlines = requestingReset ? resetRetryByEmail : screen === 'login' ? loginRetryByEmail : retryByEmail;
   const remaining = Math.max(0, Math.ceil(((deadlines[normalizedEmail] ?? 0) - now) / 1000));
+
+  const resumeMyPosts = useRef(false);
 
   const cancel = useCallback(() => {
     active.current?.abort();
@@ -180,7 +183,11 @@ export default function RegistrationFlow({ feed }: { feed: (actions: FeedActions
     if (!session) return;
     const timer = setTimeout(() => {
       setSession(undefined);
-      if (screen === 'admin' || screen === 'profile') navigate('login');
+      if (screen === 'myPosts') {
+        resumeMyPosts.current = true;
+        navigate('login');
+        setFeedback({ kind: 'expired', message: 'Phiên đã hết hạn. Hãy đăng nhập lại để tiếp tục.' });
+      } else if (screen === 'admin' || screen === 'profile') navigate('login');
     }, Math.max(0, Date.parse(session.expiresAt) - Date.now()));
     return () => clearTimeout(timer);
   }, [navigate, screen, session]);
@@ -241,7 +248,9 @@ export default function RegistrationFlow({ feed }: { feed: (actions: FeedActions
             delete next[normalizedEmail];
             return next;
           });
-          navigate(postId && postIntent ? 'detail' : issued.role === 'admin' ? 'admin' : 'feed');
+          const next = resumeMyPosts.current ? 'myPosts' : postId && postIntent ? 'detail' : issued.role === 'admin' ? 'admin' : 'feed';
+          resumeMyPosts.current = false;
+          navigate(next);
         } else if (response.status === 429 && Number.isSafeInteger(retryAfter) && retryAfter >= 1 && retryAfter <= 900) {
           const receivedAt = Date.now();
           setNow(receivedAt);
@@ -274,6 +283,7 @@ export default function RegistrationFlow({ feed }: { feed: (actions: FeedActions
   }
 
   function openFeed() {
+    resumeMyPosts.current = false;
     setPostId(undefined);
     setPostIntent(undefined);
     navigate('feed');
@@ -331,8 +341,17 @@ export default function RegistrationFlow({ feed }: { feed: (actions: FeedActions
     message: feedback?.message,
   });
 
+  if (screen === 'myPosts') return session ? <MyPostsFlow key={session.accessToken} token={session.accessToken}
+    onBack={() => navigate('profile')}
+    onLogin={() => {
+      resumeMyPosts.current = true;
+      setSession(undefined);
+      navigate('login');
+    }} /> : null;
+
   if (screen === 'profile') return session ? <ProfileFlow key={session.accessToken} token={session.accessToken}
     onBack={openFeed}
+    onMyPosts={() => navigate('myPosts')}
     onLogin={() => { setSession(undefined); navigate('login'); }}
     onVerifyPassword={() => {
       void run(signal => revoke(session.accessToken, signal), response => {

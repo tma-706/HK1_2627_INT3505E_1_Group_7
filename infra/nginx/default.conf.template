@@ -5,6 +5,8 @@ map "$request_method:$uri:$http_origin" $feed_admin_origin {
 
 map $uri $gateway_log_path {
     default $uri;
+    ~^/api/v1/me/posts/[^/]+/interaction-history/?$ "/api/v1/me/posts/:postId/interaction-history";
+    ~^/api/v1/me/posts/ "/api/v1/me/posts/:postId";
     ~^/api/v1/email-request-status/ /api/v1/email-request-status;
 }
 

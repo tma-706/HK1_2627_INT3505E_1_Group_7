@@ -479,8 +479,12 @@
     summary: Xem danh sách bài của tôi
     description: >-
       Tài khoản đã xác thực email, có phiên hiệu lực. Core kiểm lại chính sách khóa và quyền theo tài nguyên.
-      Chỉ trả bài do chủ thể tạo. Sắp xếp theo thời điểm công khai và ID giảm dần. Bộ đếm tương tác mới theo
-      loại bài, quy tắc đặt lại bộ đếm còn mở.
+      Chỉ trả bài đã xuất bản do chủ thể của phiên tạo, gồm cả bài Hidden hoặc Removed. Bỏ type để lấy cả
+      Lost và Found. Mỗi mục trả riêng status, visibility và số tương tác đang chờ xét duyệt theo loại bài.
+      Đọc danh sách, chi tiết, lịch sử hoặc thay đổi trạng thái đọc thông báo UC20 giữ nguyên bộ đếm.
+      Core kiểm quyền ở mỗi trang. Cursor gắn với chủ thể, bộ lọc type và thứ tự publishedAt giảm dần
+      rồi postId giảm dần.
+      Khi không có bài phù hợp, trả 200 với items rỗng và nextCursor null.
     operationId: listMyPosts
     x-use-cases:
       - UC08
@@ -509,25 +513,46 @@
           application/json:
             schema:
               $ref: ../components/schemas/MyPostPage.yaml
-            example:
-              items:
-                - postId: item-123
-                  type: lost
-                  title: Ví vải màu xanh
-                  description: Ví vải màu xanh được tìm thấy gần thư viện.
-                  categoryId: item-123
-                  occurredAt: '2026-11-24T05:00:00Z'
-                  areaId: item-123
-                  status: open
-                  visibility: visible
-                  publishedAt: '2026-11-24T05:00:00Z'
-                  photos:
-                    - imageId: item-123
-                      url: https://example.test/resource
-                  newClaimCount: 0
-                  newResponseCount: 0
-                  acceptedInteractionId: null
-              nextCursor: null
+            examples:
+              myPosts:
+                summary: Bài Lost và Found có tương tác chờ xét duyệt
+                value:
+                  items:
+                    - postId: lost-123
+                      type: lost
+                      title: Bình nước màu xanh
+                      description: Tôi để quên bình nước màu xanh gần sân thể thao.
+                      categoryId: bottle
+                      occurredAt: '2026-11-24T05:00:00Z'
+                      areaId: sports-center
+                      status: open
+                      visibility: visible
+                      publishedAt: '2026-11-24T06:00:00Z'
+                      photos: []
+                      newClaimCount: 0
+                      newResponseCount: 2
+                      acceptedInteractionId: null
+                    - postId: found-456
+                      type: found
+                      title: Ví vải màu xanh
+                      description: Ví vải màu xanh được tìm thấy gần thư viện.
+                      categoryId: wallet
+                      occurredAt: '2026-11-24T04:00:00Z'
+                      areaId: library
+                      status: open
+                      visibility: hidden
+                      publishedAt: '2026-11-24T05:00:00Z'
+                      photos: []
+                      newClaimCount: 1
+                      newResponseCount: 0
+                      acceptedInteractionId: null
+                      custody: heldByFinder
+                  nextCursor: null
+              empty:
+                summary: Không có bài phù hợp
+                value:
+                  items: []
+                  nextCursor: null
       '400':
         $ref: ../components/responses.yaml#/invalidRequest
       '401':
@@ -553,8 +578,11 @@
     summary: Xem chi tiết bài của tôi
     description: >-
       Tài khoản đã xác thực email, có phiên hiệu lực. Core kiểm lại chính sách khóa và quyền theo tài nguyên.
-      Chỉ tác giả. Trạng thái xử lý và kiểm duyệt nằm ở hai trường riêng. Bản chi tiết dùng ảnh đã xử lý, quy
-      trình xem dữ liệu gốc có tài nguyên riêng.
+      Chỉ tác giả xem được bài đã xuất bản của mình ở mọi giá trị status và visibility. Trả status và visibility
+      ở hai trường riêng, cùng bộ đếm chờ xét duyệt theo quy tắc của danh sách. Bản chi tiết dùng ảnh đã xử
+      lý theo quyền truy cập của bài. Xem dữ liệu gốc qua tài nguyên riêng.
+      Với phiên đủ quyền chức năng, bài thuộc tác giả khác và bài không tồn tại trả cùng
+      lỗi 404 RESOURCE_NOT_FOUND.
     operationId: getMyPost
     x-use-cases:
       - UC08
@@ -576,22 +604,21 @@
             schema:
               $ref: ../components/schemas/MyPost.yaml
             example:
-              postId: item-123
-              type: lost
+              postId: found-456
+              type: found
               title: Ví vải màu xanh
               description: Ví vải màu xanh được tìm thấy gần thư viện.
-              categoryId: item-123
-              occurredAt: '2026-11-24T05:00:00Z'
-              areaId: item-123
+              categoryId: wallet
+              occurredAt: '2026-11-24T04:00:00Z'
+              areaId: library
               status: open
-              visibility: visible
+              visibility: hidden
               publishedAt: '2026-11-24T05:00:00Z'
-              photos:
-                - imageId: item-123
-                  url: https://example.test/resource
-              newClaimCount: 0
+              photos: []
+              newClaimCount: 1
               newResponseCount: 0
               acceptedInteractionId: null
+              custody: heldByFinder
       '400':
         $ref: ../components/responses.yaml#/invalidRequest
       '401':
@@ -619,7 +646,11 @@
     summary: Xem lịch sử tương tác của bài
     description: >-
       Tài khoản đã xác thực email, có phiên hiệu lực. Core kiểm lại chính sách khóa và quyền theo tài nguyên.
-      Chỉ tác giả. Trả sự kiện tối thiểu thuộc phạm vi quyền, theo thời điểm và ID giảm dần.
+      Chỉ tác giả của bài đã xuất bản. Kiểm lại quyền ở mỗi trang và chỉ trả sự kiện của tương tác gắn với
+      bài đó mà tác giả có quyền xem. Mỗi sự kiện chỉ gồm eventId, interactionId, type và occurredAt.
+      Cursor gắn với chủ thể, postId và thứ tự occurredAt giảm dần rồi eventId giảm dần. Khi không có sự
+      kiện phù hợp, trả 200 với items rỗng và nextCursor null. Với phiên đủ quyền chức năng, bài thuộc tác
+      giả khác và bài không tồn tại trả cùng lỗi 404 RESOURCE_NOT_FOUND, kể cả khi yêu cầu có cursor.
     operationId: listMyPostInteractionHistory
     x-use-cases:
       - UC08
@@ -645,10 +676,10 @@
               $ref: ../components/schemas/MyPostInteractionHistory.yaml
             example:
               items:
-                - eventId: item-123
-                  interactionId: item-123
+                - eventId: event-789
+                  interactionId: claim-789
                   type: claimSubmitted
-                  occurredAt: '2026-11-24T05:00:00Z'
+                  occurredAt: '2026-11-24T06:30:00Z'
               nextCursor: null
       '400':
         $ref: ../components/responses.yaml#/invalidRequest

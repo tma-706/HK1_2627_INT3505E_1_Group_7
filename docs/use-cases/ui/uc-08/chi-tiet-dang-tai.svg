@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="390" height="760" viewBox="0 0 390 760" role="img" aria-labelledby="title">
+<title id="title">Đang tải chi tiết</title>
+<g font-family="Inter, Roboto, Segoe UI, sans-serif">
+<rect x="0" y="0" width="390" height="760" rx="0" fill="#F8FAFC" stroke="none"/>
+<rect x="0" y="0" width="390" height="98" rx="0" fill="#FFFFFF" stroke="none"/>
+<text x="24" y="28" font-size="13" font-weight="700" fill="#10192C" text-anchor="start">9:41</text>
+<path d="M326 27 v-3 m4 3 v-5 m4 5 v-7 m5 2 q5 -4 10 0 m-8 2 q3 -2 6 0 m6 -4 h13 v8 h-13 z" fill="none" stroke="#10192C" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="119" y="743" width="152" height="4" rx="2" fill="#BBC7D9" stroke="none"/>
+<path d="M33 65 l-7 7 7 7 m-7-7 h16" fill="none" stroke="#10192C" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="57" y="80" font-size="23" font-weight="700" fill="#10192C" text-anchor="start">Chi tiết bài viết</text>
+<rect x="0" y="97" width="390" height="1" rx="0" fill="#D8E3F2" stroke="none"/>
+<circle cx="195" cy="277" r="29" fill="#EEF5FF" stroke="none"/>
+<path d="M195 266 a11 11 0 1 1 -11 11" fill="none" stroke="#1E4BDD" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="195" y="331" font-size="19" font-weight="700" fill="#10192C" text-anchor="middle">Đang tải chi tiết</text>
+</g>
+</svg>

@@ -1,0 +1,365 @@
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { ActivityIndicator, BackHandler, FlatList, Image, Pressable, StatusBar, StyleSheet, Text, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import {
+  getMyPost, listMyPostHistory, listMyPosts, MyPostsError, type HistoryEvent, type MyPost, type PostType,
+} from './my-posts-api';
+
+type Mode = 'initial' | 'refresh' | 'more';
+type Failure = { mode: Mode; status: number; cursor: string | null };
+type Page<T> = { items: T[]; cursor: string | null; busy?: Mode; error?: Failure };
+type Request = { controller: AbortController; deadline?: ReturnType<typeof setTimeout> };
+const emptyPage = <T,>(): Page<T> => ({ items: [], cursor: null });
+
+const statuses: Record<MyPost['status'], string> = {
+  open: 'Đang mở', pendingReturnConfirmation: 'Chờ xác nhận trao trả', closed: 'Đã đóng', returned: 'Đã trao trả',
+};
+const visibilities: Record<MyPost['visibility'], string> = {
+  visible: 'Đang hiển thị', hidden: 'Đã ẩn', removed: 'Đã gỡ',
+};
+const eventLabels: Record<HistoryEvent['type'], string> = {
+  claimSubmitted: 'Đã gửi yêu cầu nhận đồ', claimReviewed: 'Đã xét duyệt yêu cầu nhận đồ',
+  responseSubmitted: 'Đã gửi phản hồi tìm thấy', responseReviewed: 'Đã xét duyệt phản hồi tìm thấy',
+  returnUpdated: 'Đã cập nhật việc trao trả',
+};
+
+function mergeById<T>(current: T[], incoming: T[], key: (item: T) => string) {
+  const seen = new Set(current.map(key));
+  const combined = current.slice();
+  for (const item of incoming) {
+    const id = key(item);
+    if (!seen.has(id)) { seen.add(id); combined.push(item); }
+  }
+  return combined;
+}
+
+function Action({ label, onPress }: { label: string; onPress: () => void }) {
+  return <Pressable accessibilityRole="button" onPress={onPress} style={styles.action}>
+    <Text style={styles.actionText}>{label}</Text>
+  </Pressable>;
+}
+
+function Notice({ message, action, onPress }: { message: string; action?: string; onPress?: () => void }) {
+  return <View style={styles.notice}>
+    <Text accessibilityRole="alert" style={styles.text}>{message}</Text>
+    {action && onPress && <Action label={action} onPress={onPress} />}
+  </View>;
+}
+
+function Loading() {
+  return <ActivityIndicator style={styles.loading} color="#1E4BDD" accessibilityLabel="Đang tải" />;
+}
+
+function PostPhoto({ photo }: { photo?: MyPost['photos'][number] }) {
+  const [failed, setFailed] = useState(false);
+  return photo?.url.startsWith('https://') && !failed
+    ? <Image source={{ uri: photo.url }} accessibilityLabel={photo.altText ?? 'Ảnh đồ vật'}
+        resizeMode="cover" style={styles.photo} onError={() => setFailed(true)} />
+    : <View style={[styles.photo, styles.placeholder]}><Text style={styles.muted}>Ảnh</Text></View>;
+}
+
+function PostFacts({ post }: { post: MyPost }) {
+  const count = post.type === 'found' ? post.newClaimCount : post.newResponseCount;
+  return <>
+    <Text style={styles.muted}>Đăng {new Date(post.publishedAt).toLocaleDateString('vi-VN')}</Text>
+    <Text style={styles.muted}>Xử lý · {statuses[post.status]}</Text>
+    <Text style={styles.muted}>Hiển thị · {visibilities[post.visibility]}</Text>
+    <Text style={styles.count}>{count} {post.type === 'found' ? 'yêu cầu nhận đồ' : 'phản hồi'} chờ duyệt</Text>
+  </>;
+}
+
+function pageMessage(failure: Failure, history = false) {
+  if (failure.status === 400) {
+    return failure.mode === 'more' ? 'Trang này không còn khả dụng. Hãy tải lại từ đầu.'
+      : history ? 'Không thể mở lịch sử.' : 'Không thể mở danh sách bài viết.';
+  }
+  if (failure.mode === 'refresh') return 'Chưa làm mới được danh sách.';
+  if (failure.mode === 'more') return history ? 'Chưa tải thêm được lịch sử.' : 'Chưa tải thêm được bài viết.';
+  return history ? 'Chưa tải được lịch sử.' : 'Chưa tải được bài viết.';
+}
+
+export default function MyPostsFlow({ token, onBack, onLogin }: {
+  token: string; onBack: () => void; onLogin: () => void;
+}) {
+  const [type, setType] = useState<PostType>('lost');
+  const [list, setList] = useState<Page<MyPost>>(emptyPage);
+  const [selected, setSelected] = useState<string>();
+  const [detail, setDetail] = useState<MyPost>();
+  const [detailError, setDetailError] = useState<number>();
+  const [history, setHistory] = useState<Page<HistoryEvent>>(emptyPage);
+  const [terminal, setTerminal] = useState<401 | 403>();
+  const [renderMeasure, setRenderMeasure] = useState<number>();
+  const listRef = useRef<FlatList<MyPost>>(null);
+  const active = useRef<Request | null>(null);
+  const context = useRef<{ type: PostType; post?: string; terminal?: 401 | 403 }>({ type: 'lost' });
+  const offset = useRef(0);
+  const restoreOffset = useRef<number | undefined>(undefined);
+
+  function cancel() {
+    const current = active.current;
+    active.current = null;
+    if (current) {
+      clearTimeout(current.deadline);
+      current.controller.abort();
+    }
+  }
+
+  function closeAccess(status: 401 | 403) {
+    cancel();
+    context.current.terminal = status;
+    setList(emptyPage());
+    setDetail(undefined);
+    setDetailError(undefined);
+    setHistory(emptyPage());
+    setRenderMeasure(undefined);
+    setTerminal(status);
+  }
+
+  function request<T>(load: (signal: AbortSignal) => Promise<T>, success: (value: T) => void, failure: (status: number) => void) {
+    cancel();
+    const current: Request = { controller: new AbortController() };
+    active.current = current;
+    function settle(callback: () => void) {
+      if (active.current !== current) return;
+      clearTimeout(current.deadline);
+      active.current = null;
+      callback();
+    }
+    current.deadline = setTimeout(() => {
+      settle(() => failure(0));
+      current.controller.abort();
+    }, 12_000);
+    void load(current.controller.signal).then(
+      value => settle(() => success(value)),
+      error => settle(() => {
+        const status = error instanceof MyPostsError ? error.status : 0;
+        if (status === 401) closeAccess(status);
+        else failure(status);
+      }),
+    );
+  }
+
+  function loadList(filter: PostType, mode: Mode, cursor: string | null = null) {
+    if (context.current.terminal || context.current.type !== filter || context.current.post) return;
+    if (mode === 'more' && (active.current || !cursor)) return;
+    setRenderMeasure(undefined);
+    setList(previous => ({ ...(mode === 'initial' ? emptyPage<MyPost>() : previous), busy: mode, error: undefined }));
+    const startedAt = performance.now();
+    request(signal => listMyPosts(token, filter, cursor, signal), page => {
+      setList(previous => ({
+        items: mergeById(mode === 'more' ? previous.items : [], page.items, item => item.postId),
+        cursor: page.nextCursor,
+      }));
+      if (__DEV__) setRenderMeasure(startedAt);
+    }, status => {
+      if (status === 403) closeAccess(status);
+      else setList(previous => ({
+        ...previous, busy: undefined, cursor: status === 400 ? null : previous.cursor, error: { status, mode, cursor },
+      }));
+    });
+  }
+
+  function loadHistory(id: string, mode: Mode, cursor: string | null = null) {
+    if (context.current.terminal || context.current.post !== id) return;
+    if (mode === 'more' && (active.current || !cursor)) return;
+    setHistory(previous => ({ ...(mode === 'initial' ? emptyPage<HistoryEvent>() : previous),
+      busy: mode, error: undefined }));
+    request(signal => listMyPostHistory(token, id, cursor, signal), page => {
+      setHistory(previous => ({
+        items: mergeById(mode === 'more' ? previous.items : [], page.items, item => item.eventId),
+        cursor: page.nextCursor,
+      }));
+    }, status => {
+      if (status === 403 || status === 404) denyDetail(status);
+      else setHistory(previous => ({
+        ...previous, busy: undefined, cursor: status === 400 ? null : previous.cursor, error: { mode, status, cursor },
+      }));
+    });
+  }
+
+  function denyDetail(status: number) {
+    setDetail(undefined);
+    setHistory(emptyPage());
+    setDetailError(status);
+  }
+
+  function openDetail(id: string) {
+    if (context.current.terminal || context.current.post === id && active.current) return;
+    context.current.post = id;
+    setSelected(id);
+    setRenderMeasure(undefined);
+    setList(previous => ({ ...previous, busy: undefined }));
+    setDetail(undefined);
+    setDetailError(undefined);
+    setHistory(emptyPage());
+    request(signal => getMyPost(token, id, signal), post => {
+      setDetail(post);
+      loadHistory(id, 'initial');
+    }, denyDetail);
+  }
+
+  function selectTab(filter: PostType) {
+    if (context.current.type === filter) return;
+    offset.current = 0;
+    restoreOffset.current = undefined;
+    context.current.type = filter;
+    setType(filter);
+    loadList(filter, 'initial');
+  }
+
+  function back() {
+    if (terminal === 401) { onLogin(); return; }
+    if (terminal === 403 || !context.current.post) { cancel(); onBack(); return; }
+    cancel();
+    context.current.post = undefined;
+    restoreOffset.current = offset.current;
+    setSelected(undefined);
+    setDetail(undefined);
+    setHistory(emptyPage());
+    setDetailError(undefined);
+    if (detailError === 404 || !list.items.length && !list.error) {
+      restoreOffset.current = undefined;
+      offset.current = 0;
+      loadList(type, 'initial');
+    }
+  }
+
+  useLayoutEffect(() => {
+    loadList('lost', 'initial');
+    return cancel;
+  // The parent remounts the flow when the authenticated session changes.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  useEffect(() => {
+    const subscription = BackHandler.addEventListener('hardwareBackPress', () => { back(); return true; });
+    return () => subscription.remove();
+  });
+
+  useEffect(() => {
+    if (selected || terminal || renderMeasure === undefined) return;
+    const frame = requestAnimationFrame(() => {
+      console.info('My posts page render diagnostic', Math.round(performance.now() - renderMeasure));
+      setRenderMeasure(previous => previous === renderMeasure ? undefined : previous);
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [renderMeasure, selected, terminal]);
+
+  function retryList(error: Failure) {
+    if (error.status === 400 && error.mode === 'initial') { back(); return; }
+    if (error.status === 400) { loadList(type, 'initial'); return; }
+    loadList(type, error.mode, error.cursor);
+  }
+
+  function retryHistory(error: Failure) {
+    if (!selected) return;
+    if (error.status === 400) loadHistory(selected, 'initial');
+    else loadHistory(selected, error.mode, error.cursor);
+  }
+
+  return <SafeAreaView style={styles.screen}>
+    <StatusBar barStyle="dark-content" />
+    <View style={styles.header}>
+      {terminal !== 401 && <Action label="Quay lại" onPress={back} />}
+      <Text accessibilityRole="header" style={styles.heading}>{selected && !terminal ? 'Chi tiết bài viết' : 'Bài viết của tôi'}</Text>
+    </View>
+    {terminal ? terminal === 401
+      ? <Notice message="Phiên đã hết hạn. Hãy đăng nhập lại để tiếp tục." action="Đăng nhập" onPress={onLogin} />
+      : <Notice message="Không thể truy cập." action="Về hồ sơ" onPress={back} />
+      : <>
+        <View style={selected ? styles.hidden : styles.content} accessibilityElementsHidden={Boolean(selected)}
+          importantForAccessibility={selected ? 'no-hide-descendants' : 'auto'}>
+          <View style={styles.tabs}>
+            {(['lost', 'found'] as const).map(value => <Pressable key={value} accessibilityRole="tab"
+              accessibilityState={{ selected: type === value }} onPress={() => selectTab(value)}
+              style={[styles.tab, type === value && styles.tabActive]}>
+              <Text style={[styles.text, type === value && styles.count]}>{value === 'lost' ? 'Bài mất' : 'Bài nhặt'}</Text>
+            </Pressable>)}
+          </View>
+          <FlatList ref={listRef} key={type} data={list.items} keyExtractor={post => post.postId}
+            contentContainerStyle={styles.list}
+            scrollEventThrottle={16}
+            onScroll={event => { if (!context.current.post && restoreOffset.current === undefined) offset.current = event.nativeEvent.contentOffset.y; }}
+            onLayout={() => {
+              if (!context.current.post && restoreOffset.current !== undefined) {
+                listRef.current?.scrollToOffset({ offset: restoreOffset.current, animated: false });
+                restoreOffset.current = undefined;
+              }
+            }}
+            refreshing={list.busy === 'refresh'} onRefresh={() => loadList(type, 'refresh')}
+            onEndReachedThreshold={0.25}
+            onEndReached={() => { if (!list.error && !list.busy) loadList(type, 'more', list.cursor); }}
+            ListHeaderComponent={list.error?.mode === 'refresh'
+              ? <Notice message={pageMessage(list.error)} action="Thử lại" onPress={() => retryList(list.error!)} /> : undefined}
+            ListEmptyComponent={list.busy === 'initial' ? <Loading /> : list.error?.mode === 'initial'
+              ? <Notice message={pageMessage(list.error)} action={list.error.status === 400 ? 'Về hồ sơ' : 'Thử lại'}
+                  onPress={() => retryList(list.error!)} />
+              : !list.error && !list.busy ? <Notice message={type === 'lost' ? 'Chưa có bài mất.' : 'Chưa có bài nhặt.'} /> : undefined}
+            ListFooterComponent={list.busy === 'more' ? <Loading /> : list.error?.mode === 'more'
+              ? <Notice message={pageMessage(list.error)} action={list.error.status === 400 ? 'Tải lại từ đầu' : 'Thử lại'}
+                  onPress={() => retryList(list.error!)} /> : undefined}
+            renderItem={({ item }) => <Pressable accessibilityRole="button" style={styles.row} onPress={() => openDetail(item.postId)}>
+              <PostPhoto key={item.photos?.[0]?.url} photo={item.photos?.[0]} />
+              <View style={styles.facts}><Text style={styles.title}>{item.title}</Text><PostFacts post={item} /></View>
+            </Pressable>} />
+        </View>
+        {selected && (detailError !== undefined
+          ? <Notice message={detailError === 404 ? 'Bài viết không khả dụng.'
+            : detailError === 403 ? 'Không thể truy cập.'
+            : detailError === 400 ? 'Không thể mở bài viết.' : 'Chưa tải được chi tiết bài viết.'}
+            action={detailError === 400 || detailError === 403 || detailError === 404 ? 'Quay lại danh sách' : 'Thử lại'}
+            onPress={detailError === 400 || detailError === 403 || detailError === 404 ? back : () => openDetail(selected)} />
+          : !detail ? <Loading /> : <FlatList key={selected} data={history.items} keyExtractor={event => event.eventId}
+            contentContainerStyle={styles.list} onEndReachedThreshold={0.25}
+            onEndReached={() => { if (!history.error && !history.busy) loadHistory(selected, 'more', history.cursor); }}
+            ListHeaderComponent={<>
+              <View style={styles.card}>
+                <PostPhoto key={detail.photos?.[0]?.url} photo={detail.photos?.[0]} />
+                <Text accessibilityRole="header" style={styles.heading}>{detail.title}</Text>
+                <PostFacts post={detail} />
+                <Text style={styles.text}>{detail.description}</Text>
+                {detail.privateNote != null && <Text style={styles.text}>Ghi chú riêng · {detail.privateNote}</Text>}
+              </View>
+              <Text accessibilityRole="header" style={styles.title}>Lịch sử tương tác</Text>
+            </>}
+            ListEmptyComponent={history.busy === 'initial' ? <Loading /> : history.error?.mode === 'initial'
+              ? <Notice message={pageMessage(history.error, true)} action="Tải lại lịch sử"
+                  onPress={() => retryHistory(history.error!)} />
+              : !history.busy ? <Notice message="Chưa có sự kiện." /> : undefined}
+            ListFooterComponent={history.busy === 'more' ? <Loading /> : history.error?.mode === 'more'
+              ? <Notice message={pageMessage(history.error, true)}
+                  action={history.error.status === 400 ? 'Tải lại từ đầu' : 'Thử tải thêm lần nữa'}
+                  onPress={() => retryHistory(history.error!)} /> : undefined}
+            renderItem={({ item }) => <View style={styles.event}>
+              <Text style={styles.text}>{eventLabels[item.type]}</Text>
+              <Text style={styles.muted}>{new Date(item.occurredAt).toLocaleString('vi-VN')}</Text>
+            </View>} />)}
+      </>}
+  </SafeAreaView>;
+}
+
+const styles = StyleSheet.create({
+  screen: { flex: 1, backgroundColor: '#F1F5FC' },
+  content: { flex: 1 },
+  hidden: { display: 'none' },
+  header: { paddingHorizontal: 16, backgroundColor: '#fff', flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 56 },
+  heading: { flexShrink: 1, color: '#132450', fontSize: 23, fontWeight: '700' },
+  tabs: { paddingHorizontal: 16, flexDirection: 'row', backgroundColor: '#fff' },
+  tab: { flex: 1, minHeight: 48, paddingVertical: 10, alignItems: 'center', justifyContent: 'center', borderBottomWidth: 2, borderColor: 'transparent' },
+  tabActive: { borderColor: '#1E4BDD' },
+  action: { minHeight: 48, paddingHorizontal: 8, justifyContent: 'center' },
+  actionText: { color: '#1E4BDD', fontSize: 15, fontWeight: '600' },
+  list: { padding: 16, gap: 12, flexGrow: 1 },
+  row: { flexDirection: 'row', alignItems: 'flex-start', gap: 12, borderRadius: 12, backgroundColor: '#fff', padding: 12 },
+  card: { backgroundColor: '#fff', padding: 16, gap: 8, borderRadius: 12, marginBottom: 16 },
+  facts: { flex: 1, gap: 4 },
+  photo: { width: 62, height: 62, borderRadius: 8 },
+  placeholder: { backgroundColor: '#EBF2FF', alignItems: 'center', justifyContent: 'center' },
+  title: { color: '#132450', fontSize: 17, fontWeight: '700' },
+  text: { color: '#233656', fontSize: 15 },
+  muted: { color: '#516382', fontSize: 14 },
+  count: { color: '#1E4BDD', fontWeight: '600', fontSize: 14 },
+  event: { padding: 12, gap: 4, backgroundColor: '#fff', borderRadius: 12 },
+  notice: { alignItems: 'center', padding: 16, gap: 4 },
+  loading: { margin: 20 },
+});

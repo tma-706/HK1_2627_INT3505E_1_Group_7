@@ -5,6 +5,7 @@ import { registerIdentityRoutes } from './modules/identity/routes.js';
 import { createIdentityService } from './modules/identity/service.js';
 import { registerMedia } from './modules/media/routes.js';
 import { createMediaStorage } from './modules/media/storage.js';
+import { registerMyPosts } from './modules/posts/my-posts.js';
 import { registerPosts } from './modules/posts/feed.js';
 import { registerAvatarUploads, registerPublicAvatars } from './modules/profile/media.js';
 import { registerProfile } from './modules/profile/routes.js';
@@ -41,6 +42,7 @@ if (identityDb && identity) {
   });
   app.register(scope => registerIdentityRoutes(scope, identity));
   app.register(scope => registerProfile(scope, identity, origin.origin, cursorSecret));
+  app.register(scope => registerMyPosts(scope, identity, cursorSecret));
 }
 
 const media = process.env.LF_S3_ENDPOINT ? createMediaStorage() : undefined;

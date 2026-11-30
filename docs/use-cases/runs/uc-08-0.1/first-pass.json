@@ -1,0 +1,97 @@
+{
+  "revision": "9c7fbc9f16fcfbe34eb4a8b5c9570bc76d0d24620c931438e9011a3e0b9d9271",
+  "auditor": {
+    "model": "GPT-6.1 Terra",
+    "reasoning": "medium"
+  },
+  "rows": [
+    {
+      "sr": "SR-UC08-01",
+      "status": "met",
+      "evidence": [
+        "apps/core/src/modules/posts/my-posts.ts:101",
+        "apps/core/src/modules/identity/service.ts:90",
+        "tests/core-my-posts.mjs:108",
+        "tests/core-my-posts.mjs:192"
+      ],
+      "observation": "Identity withSession and HTTPS checks cover valid, missing, expired, revoked and moderation-locked sessions."
+    },
+    {
+      "sr": "SR-UC08-02",
+      "status": "met",
+      "evidence": [
+        "apps/core/src/modules/posts/my-posts.ts:124",
+        "apps/core/src/modules/posts/my-posts.ts:152",
+        "tests/core-my-posts.mjs:109"
+      ],
+      "observation": "A/B scope, owner states, empty results and identical concealed errors. The published-only table excludes drafts and the owner predicate excludes legacy rows without an owner."
+    },
+    {
+      "sr": "SR-UC08-03",
+      "status": "not_evaluable",
+      "evidence": [
+        "apps/core/src/modules/posts/my-posts.ts:31",
+        "db/migrations/007_my_posts.sql:13",
+        "tests/core-my-posts.mjs:177"
+      ],
+      "observation": "Shared readable predicate and synthetic pending transitions verified. The writer, Worker and UC20 path do not exist on this checkout."
+    },
+    {
+      "sr": "SR-UC08-04",
+      "status": "not_evaluable",
+      "evidence": [
+        "apps/core/src/modules/posts/my-posts.ts:162",
+        "tests/core-my-posts.mjs:136"
+      ],
+      "observation": "Synthetic events verify scope, ordering, empty and exact fields. No history produced by product writers was available."
+    },
+    {
+      "sr": "SR-UC08-05",
+      "status": "met",
+      "evidence": [
+        "apps/core/src/modules/posts/my-posts.ts:49",
+        "apps/core/src/modules/posts/my-posts.ts:120",
+        "tests/core-my-posts.mjs:136"
+      ],
+      "observation": "Scoped keyset tested over 1,001 ordered items, tied timestamps, current authorization and invalid cursor context."
+    },
+    {
+      "sr": "SR-UC08-06",
+      "status": "unmet",
+      "evidence": [
+        "db/init-local.sql:55",
+        "db/migrations/007_my_posts.sql:1",
+        "apps/core/src/api.ts:17",
+        "infra/nginx/default.conf.template:6"
+      ],
+      "observation": "core_reader inherits SELECT on new private_note via its table grant. Verified on the migration-upgrade database using PostgreSQL privilege metadata. Headers and path-template logging verified for observed responses. Candidate 503 not observed."
+    },
+    {
+      "sr": "SR-UC08-07",
+      "status": "not_evaluable",
+      "evidence": [
+        "apps/mobile/MyPostsFlow.tsx:98",
+        "apps/mobile/MyPostsFlow.tsx:186",
+        "apps/mobile/RegistrationFlow.tsx:344"
+      ],
+      "observation": "Source shows cancellation and session-keyed remount. Real-device delayed-response, scroll and recovery evidence absent at audit time."
+    },
+    {
+      "sr": "SR-UC08-08",
+      "status": "not_evaluable",
+      "evidence": [
+        "apps/core/src/modules/posts/my-posts.ts:39",
+        "apps/mobile/MyPostsFlow.tsx:53",
+        "tests/core-my-posts.mjs:121"
+      ],
+      "observation": "Private-note projection passed via HTTPS. Post image producer and authorization runtime evidence unavailable."
+    }
+  ],
+  "counts": {
+    "met": 3,
+    "unmet": 1,
+    "not_evaluable": 4
+  },
+  "constraints": "Core TypeScript/Fastify/pg and Expo generated types. Successful Core and client builds, Redocly Docker lint/bundle with existing license warning, clean migration 007, and Core HTTPS/feed/Identity/Profile checks. Upgrade 006 to 007 preserved three legacy fixtures. Mobile and producer runtime gaps recorded in rows.",
+  "runtime_core_image": "sha256:26dd5c0aca532f74fc295c8fb71df8d4f8f0dbd7b2ed24556efbad41626b7bbd"
+}
