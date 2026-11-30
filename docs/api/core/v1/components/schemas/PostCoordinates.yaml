@@ -1,6 +1,6 @@
 type: object
 description: >-
-  Tọa độ WGS84 theo độ thập phân. Dùng tên trường latitude và longitude.
+  Tọa độ hữu hạn WGS84 theo độ thập phân. Dùng tên trường latitude và longitude.
   Thứ tự các trường JSON không mang ý nghĩa. Giá trị thể hiện vị trí do tác giả khai báo.
 additionalProperties: false
 required:

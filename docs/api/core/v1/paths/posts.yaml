@@ -8,7 +8,7 @@
       Chủ thể của phiên sở hữu bản nháp. Bản nháp Found có cách bảo quản và ghi chú tùy chọn chỉ Finder tạo bài
       được đọc. Giữ cùng một loại bài trong suốt vòng đời. Có thể bỏ location để lưu nháp chưa chọn vị trí.
       Nếu gửi location, Core kiểm điểm Found hoặc tâm Lost trong vùng phục vụ VNU Xuân Thủy, kiểm bán kính Lost
-      theo cấu hình và tự gán areaId. Vị trí không đạt quy tắc vùng phục vụ trả 422.
+      theo cấu hình và tự gán areaId. Điểm trên biên hợp lệ. Vị trí không đạt quy tắc vùng phục vụ trả 422.
     operationId: createPostDraft
     x-use-cases:
       - UC05
@@ -711,6 +711,7 @@
     description: >-
       Tài khoản đã xác thực email, có phiên hiệu lực. Chỉ tác giả xem được vị trí của revision đã xuất bản,
       kể cả khi bài không còn hiển thị công khai. Bài cũ chưa có tọa độ trả location null.
+      Phản hồi thành công chứa vị trí riêng và dùng Cache-Control no-store.
       Với phiên đủ quyền chức năng, bài ngoài quyền và bài không tồn tại cùng trả 404 RESOURCE_NOT_FOUND.
     operationId: getMyPostLocation
     x-use-cases:
@@ -741,6 +742,14 @@
                     point:
                       latitude: 21.037
                       longitude: 105.782
+              lostCircle:
+                value:
+                  location:
+                    kind: circle
+                    center:
+                      latitude: 21.037
+                      longitude: 105.782
+                    radiusM: 60
               legacyWithoutLocation:
                 value:
                   location: null
@@ -1402,8 +1411,8 @@
           examples:
             - item-123
         description: >-
-          So khớp chính xác mã khu vực công khai của revision đã xuất bản, gồm mã hiện hành và mã lịch sử.
-          Bỏ tham số để nhận mọi bài đủ điều kiện. V1 lọc khu vực theo mã.
+          So khớp chính xác mã khu vực công khai của revision đã xuất bản, gồm vnu-xuan-thuy và các mã
+          lịch sử như library hoặc gym. Bỏ tham số để nhận mọi bài đủ điều kiện, kể cả bài thiếu tọa độ riêng.
       - in: query
         name: from
         schema:

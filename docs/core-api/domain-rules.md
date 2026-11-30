@@ -18,6 +18,11 @@ Các quy tắc dưới đây tóm tắt baseline để triển khai và nghiệm
 - Cursor tiếp tục từ cặp khóa sắp xếp, ràng buộc với route, filter, sort và chủ thể khi có. Mặc định `limit=20`, tối đa 50 là thiết kế v1. `nextCursor: null` là hết. Làm mới bằng cách bỏ cursor. Các trang không hứa snapshot trọn bộ, trả mục còn truy cập được sau mốc cursor. Cursor sai phạm vi hoặc không còn dùng được trả `400` theo schema lỗi chung.
 - Feed và tìm kiếm dùng chung `GET /api/v1/posts`. Thứ tự mới nhất theo `publishedAt DESC, postId DESC`. Range tìm kiếm hiện đề xuất `occurredAt >= from`, `occurredAt < to`. Dùng định dạng RFC 3339 cho mốc nhập. Trang chia sẻ giữ cùng điều kiện Open + Visible, kể cả khi một URL cũ được truy cập lại.
 
+## Vị trí và khu vực
+
+- Core gán mã khu vực công khai sau khi kiểm vị trí. Feed, tìm kiếm, chi tiết và chia sẻ chỉ dùng dữ liệu khu vực công khai. Lọc theo mã chính xác, kể cả mã lịch sử. Tác giả đọc điểm Found hoặc vùng Lost qua operation chính chủ của revision đã xuất bản. Bài lịch sử vẫn đọc được khi thiếu tọa độ.
+- Xuất bản bài mới cần vị trí hợp lệ. Sửa vị trí ghi cùng revision, chịu khóa trường nhận dạng và giữ bản đã xuất bản cho đến khi thay đổi được ghi nhận. GPS thiết bị chỉ phục vụ camera. Dữ liệu riêng tuân theo quy tắc truy cập, cache và lưu giữ của [GEO v1](geo.md).
+
 ## Vòng đời và tính nhất quán
 
 | Tài nguyên | Chuyển trạng thái và điều kiện |
@@ -30,6 +35,6 @@ Các quy tắc dưới đây tóm tắt baseline để triển khai và nghiệm
 | Ảnh | Pending Upload → Processing → Awaiting Redaction khi cần chỉnh → Ready. Rejected do nội dung, Expired do hết cửa sổ xác nhận, Failed do xử lý hạ tầng. Chốt phiên bản nguồn khi xác nhận. `202` mới nhận việc có Location. Gửi lại sau khi chốt trả `200` với trạng thái hiện hành. Điều chỉnh che tạo bản xử lý mới. Ảnh công khai dùng bản đã che, loại EXIF/GPS, làm phẳng vùng che và gắn đúng tài nguyên. |
 | Khiếu nại | Submitted → In Review → Decided. Chỉ quyết định Hide/Remove/Lock của chính chủ thể trong 7 ngày từ thông báo. Quyết định mới và thay đổi biện pháp ghi cùng nhau, bảo toàn quyết định trước. Kết quả chuyển cho người khiếu nại. Mục tiêu phản hồi 5 ngày làm việc. |
 
-- Trường nhận dạng gồm danh mục, mô tả nhận dạng, thời gian, khu vực và ảnh liên quan bị khóa khi có claim/phản hồi Pending hoặc đã chấp nhận. Tác giả không thể đổi Lost/Found hay công khai lại bài đã ẩn/gỡ. Câu hỏi Found khóa ngay tại claim đầu tiên dù claim sau đó kết thúc. Update xác minh cùng phiên bản văn bản mà tác giả đã xem trước.
+- Trường nhận dạng gồm danh mục, mô tả nhận dạng, thời gian, mã khu vực, ghim/tâm và bán kính GEO, và ảnh liên quan bị khóa khi có claim/phản hồi Pending hoặc đã chấp nhận. Tác giả không thể đổi Lost/Found hay công khai lại bài đã ẩn/gỡ. Câu hỏi Found khóa ngay tại claim đầu tiên dù claim sau đó kết thúc. Update xác minh cùng phiên bản văn bản mà tác giả đã xem trước.
 - Upload grant dùng khóa idempotency theo chủ thể, đích, mục đích và nội dung. Cùng khóa và cùng dữ liệu trong cửa sổ hiệu lực trả lượt cũ và hạn ban đầu. Payload khác trả `409 UPLOAD_GRANT_CONFLICT`. Hết quyền ghi hoặc xác nhận, client đọc trạng thái trước khi xin lượt mới với khóa mới. Core chỉ chốt một phiên bản nguồn và một job. Worker đọc đúng phiên bản và kiểm dữ liệu thực tế trước khi tạo bản dẫn xuất. Tạm dùng `10 MB = 10.000.000 byte` cho ảnh bài, cần xác nhận trước khi triển khai. Quyền ghi và cửa sổ xác nhận được trả qua timestamp, độ dài chưa cam kết.
 - Các quyết định cạnh tranh trên cùng bài hoặc cùng hồ sơ phải có một kết quả ghi thắng. Nếu phản hồi mất, client đọc lại tài nguyên trước khi thử quyết định lần nữa. Với cửa sổ quota được chứng minh, `Retry-After` trả số giây còn lại đến khi có thể thử lại. Core ghi thay đổi và sự kiện cần phát một cách bền vững trước khi gửi thông báo hoặc chạy tác vụ phụ.

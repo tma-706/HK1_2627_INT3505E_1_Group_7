@@ -15,7 +15,7 @@ Mô hình dưới đây là thiết kế logic để viết migration theo từn
 
 ## Migration và dữ liệu mẫu
 
-- Thiết kế theo PostgreSQL. Chốt cách dùng PostGIS cùng hợp đồng dữ liệu vị trí trước khi tạo các trường hoặc chỉ mục không gian dùng trong nghiệp vụ.
+- GEO v1 dùng PostgreSQL thuần. Mã khu vực bắt buộc trên bản chiếu bài đã xuất bản. Tọa độ WGS84 và bán kính theo mét thuộc phần riêng của draft hoặc revision. Giữ B-tree hiện tại cho feed và đánh giá chỉ mục theo truy vấn thực. [Kiểu dữ liệu, migration và rollback GEO](geo.md#danh-mục-lưu-trữ-và-migration)
 - Đưa migration ràng buộc và dữ liệu tham chiếu cần thiết vào cùng thay đổi triển khai. Kiểm cả khởi tạo sạch và nâng cấp từ dữ liệu đã có khi một migration thay đổi cấu trúc hoặc cách hiểu dữ liệu.
 - Dựng fixture tổng hợp gồm tác giả bài Found, người báo Lost, hai người gửi tương tác, một người ngoài và tài khoản kiểm duyệt có scope xác định. Thêm bài Open + Visible, bài đã ẩn hoặc đóng, ảnh gốc/bản đã che và phiên đã thu hồi. Khởi tạo đồng hồ có kiểm soát cho quota và các mốc trao trả.
 - Ví dụ cho HTTP nằm trong [bộ đặc tả v1](../api/core/v1/openapi.yaml). Seed database và lệnh migration đi cùng bản triển khai của cụm.

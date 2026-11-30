@@ -73,3 +73,13 @@ curl -i "$base/me/profile" -H 'Authorization: Bearer demo-core-session'
 curl -i "$base/me/profile"
 curl -i "$base/posts/item-123" -H 'Prefer: code=404'
 ```
+
+## GEO v1
+
+Nguồn kỳ vọng là [GEO v1](geo.md) và [OpenAPI bài đăng](../api/core/v1/paths/posts.yaml). Chạy các kịch bản dữ liệu và quyền trên Core thực. Dùng test double cho lỗi SDK và kiểm mốc UX trên thiết bị Android.
+
+1. **GEO-01 · Migration và tương thích.** Chạy chuỗi migration trên DB sạch và DB đã áp dụng đến 007, với bài cũ có mã `library`, `gym` và mã chưa biết. Chạy lại migration. Mã và thứ tự bài cũ giữ nguyên, GET chính chủ trả `location: null`, lọc từng mã cho đúng bài Open + Visible. Sau khi ghi vị trí mới, rollback ứng dụng rồi bật lại và kiểm dữ liệu đã ghi vẫn đọc được. Dùng lại cursor sau khi đổi `areaId` phải nhận `400`.
+2. **GEO-02 · Ghi, xuất bản và sửa.** Kiểm tọa độ trên biên, ngoài biên, sai miền, vị trí sai loại bài, bán kính bằng 0, bằng mức tối đa và vượt tối đa. Vòng Lost có tâm hợp lệ vẫn được chấp nhận khi giao biên. Nháp lưu được khi thiếu vị trí; xuất bản bài mới thiếu vị trí hợp lệ bị từ chối. Sửa trường khác của bài cũ giữ mã và vị trí vắng. Đọc vị trí đã xuất bản trong lúc revision sửa chưa đạt kiểm tra. Tạo claim/phản hồi cạnh tranh với cập nhật và kiểm khóa `409 IDENTIFICATION_FIELDS_LOCKED` trong giao dịch.
+3. **GEO-03 · Quyền và dữ liệu tối thiểu.** Tác giả đọc điểm Found hoặc vùng Lost của revision đã xuất bản qua `getMyPostLocation` với `no-store`, kể cả bài ẩn/gỡ. Tài khoản đủ quyền chức năng nhận cùng `404` khi hỏi bài ngoài quyền hoặc ID vắng. Kiểm feed, tìm kiếm, chi tiết, chia sẻ, thông báo, giải thích gợi ý và telemetry đều loại tọa độ/bán kính riêng. Kiểm GPS mẫu không được lưu vào DB hoặc cache ứng dụng. Nếu bật tác vụ dọn, dùng đồng hồ kiểm soát để kiểm mốc đã duyệt và vị trí revision hiện hành.
+4. **GEO-04 · GPS, Maps và Core.** Giả lập GPS bị từ chối, hết thời gian, ngoài vùng và Maps tải lỗi. Kiểm camera mặc định, chọn thủ công, thử lại và giữ giá trị đang nhập. Khi chỉ Maps lỗi, Core còn lưu nháp thiếu vị trí. Khi Core cũng mất kết nối, Mobile báo chưa lưu và giữ biểu mẫu. Kiểm mốc thử GPS 5 giây và Maps 8 giây trên thiết bị.
+5. **GEO-05 · Tín hiệu khoảng cách UC21.** Với điểm Found ở trong, trên biên và ngoài vòng Lost, kiểm tín hiệu lần lượt bằng 0, xấp xỉ 0 theo dung sai phép tính và dương. Kiểm thiếu tọa độ ở mỗi phía cho tín hiệu chưa xác định. Giữ trọng số khu vực 20/100. Chỉ dùng nhãn “gần” sau khi ngưỡng được duyệt.

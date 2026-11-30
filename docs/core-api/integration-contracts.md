@@ -11,4 +11,10 @@ Endpoint và schema HTTP ở [OpenAPI v1](../api/core/v1/openapi.yaml). Các gia
 | Đối sánh và gợi ý câu hỏi | Dữ liệu đã xử lý được phép dùng, kèm định danh và phiên bản. Core nhận danh sách đề xuất hoặc trạng thái không khả dụng. | Giả lập không có kết quả, phụ thuộc lỗi, bài đã ẩn/đóng và revision cũ. Core kiểm lại quyền và trạng thái trước khi trả gợi ý. |
 | Gửi email và thông báo | ID việc, người nhận, mục đích hoặc loại sự kiện và dữ liệu tối thiểu cần gửi. Core giữ trạng thái inbox và quyền xem theo chủ thể. | Giả lập lỗi gửi tạm thời, giao lặp và kênh bị tắt. Phản hồi endpoint xin email xác thực/reset giữ cùng dạng biên nhận theo hợp đồng. |
 
-Dùng fixture tổng hợp cho adapter và giữ thông tin truy cập môi trường trong cấu hình cục bộ. Xem [phạm vi](scope.md) để biết quyết định cần chốt về vị trí, realtime, thời hạn media và tùy chọn thông báo.
+Dùng fixture tổng hợp cho adapter và giữ thông tin truy cập môi trường trong cấu hình cục bộ. Xem [phạm vi](scope.md) cho realtime, thời hạn media và tùy chọn thông báo.
+
+## GEO v1
+
+Mobile gọi Google Maps SDK Android để hiển thị nền. GPS thiết bị chỉ chỉnh camera. Core kiểm vùng bằng cấu hình campus có phiên bản và xử lý lưu nháp, xuất bản, sửa và đọc vị trí độc lập với SDK. Test double mô phỏng GPS bị từ chối, ngoài vùng, hết thời gian và Maps lỗi; kiểm cả khi Core còn hoặc mất kết nối. [Khóa, timeout và fallback](geo.md#bản-đồ-và-vận-hành)
+
+Trong thực nghiệm UC21, Core/Worker tin cậy tính khoảng cách từ revision cho phép dùng. Giao diện nội bộ với Matching dùng tín hiệu đã xử lý, kèm ID và revision, có trạng thái chưa xác định khi thiếu tọa độ. Core kiểm lại revision và quyền trước khi áp dụng. [Quyền riêng tư và Matching](geo.md#quyền-riêng-tư-lưu-giữ-và-matching)

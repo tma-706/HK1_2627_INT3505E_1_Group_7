@@ -5,6 +5,7 @@ Core API thực thi nghiệp vụ, phân quyền theo tài nguyên và quản l�
 Bắt đầu với [phạm vi triển khai](scope.md) và [hợp đồng REST v1](../api/core/v1/openapi.yaml). Chốt use case và phiên bản hợp đồng cho từng đợt trước khi triển khai. Đặc tả hiện là baseline thiết kế `1.0.0` cho `/api/v1`.
 
 - [Phạm vi và ánh xạ use case](scope.md)
+- [GEO v1 · Vị trí VNU Xuân Thủy](geo.md)
 - [Quy tắc nghiệp vụ và phân quyền](domain-rules.md)
 - [Mô hình dữ liệu và dữ liệu mẫu](data-model.md)
 - [Giao diện tích hợp và hành vi lỗi](integration-contracts.md)

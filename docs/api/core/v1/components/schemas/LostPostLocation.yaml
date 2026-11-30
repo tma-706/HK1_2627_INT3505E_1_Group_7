@@ -1,6 +1,6 @@
 type: object
 description: >-
-  Vùng nghi ngờ do tác giả xác nhận. Tâm phải nằm trong vùng phục vụ VNU Xuân Thủy.
+  Vùng nghi ngờ do tác giả xác nhận. Tâm phải nằm trong hoặc trên biên vùng phục vụ VNU Xuân Thủy.
   Vùng tròn có thể giao qua biên vùng phục vụ.
 additionalProperties: false
 required:

@@ -5,6 +5,7 @@ info:
   description: >-
     Hợp đồng REST thiết kế cho UC01–UC30 ngày 24/11/2026. URL nghiệp vụ qua gateway dùng /api/v1. Hợp đồng thực
     nghiệm 0.3.0 và readiness nằm trong openapi.json.
+    Xem [GEO v1](../../../core-api/geo.md) cho vị trí riêng, mã khu vực và tương thích dữ liệu cũ.
 servers:
   - url: /api/v1
     description: Tiền tố API nghiệp vụ tại gateway HTTPS.

@@ -1,6 +1,6 @@
 # UC08 · Giao diện Bài viết của tôi
 
-**UI 0.1 · Đã duyệt ngày 30/11/2026** · [Đặc tả UC08 0.1 · Đã duyệt](uc-08.md)
+**UI 0.2 · Chờ duyệt phần GEO** · [Đặc tả UC08 0.2](uc-08.md)
 
 Phạm vi phê duyệt gồm luồng giao diện và 26 khung minh họa. [Ghi nhận phê duyệt](uc-08.md#diem-cho-duyet)
 
@@ -196,3 +196,13 @@ Phạm vi phê duyệt gồm luồng giao diện và 26 khung minh họa. [Ghi n
 ![Phiên không còn hiệu lực](ui/uc-08/phien-het-han.svg)
 
 **Màn** SCR-03 hoặc chi tiết bài · **Bước** E1. Xóa nội dung của phiên cũ. Nút Đăng nhập chuyển sang UC02, sau đó tải lại cho phiên hiện hành. [SCN-UC08-06](uc-08.md#scn-uc08-06) · [SCN-UC08-08](uc-08.md#scn-uc08-08)
+
+
+<a name="chi-tiet-vi-tri-rieng"></a>
+## Chi tiết · Vị trí riêng
+
+**Màn** Chi tiết bài viết · Chưa có SCR ID · **Bước** A5, E6. Sau khi chi tiết mở thành công, “Xem vị trí riêng” mở một vùng trong cùng màn và tải theo yêu cầu. Hiện trạng thái chờ trong vùng đó. Found hiện vĩ độ và kinh độ của điểm; Lost hiện vĩ độ và kinh độ của tâm cùng bán kính theo mét. Bài lịch sử thiếu tọa độ hiện “Bài này chưa có vị trí đã xác nhận”. Khi lỗi tạm thời, cho thử lại trong vùng và giữ phần chi tiết, lịch sử. Với lỗi quyền hoặc phiên, dùng các trạng thái E1–E3 hiện có. Đóng vùng vị trí hoặc rời bài sẽ xóa dữ liệu của vùng. [SCN-UC08-10](uc-08.md#scn-uc08-10) · [GEO v1](../core-api/geo.md)
+
+![Các trạng thái của vùng vị trí riêng](ui/uc-08/chi-tiet-vi-tri-rieng.svg)
+
+Minh họa cục bộ phần bổ sung 0.2 dùng dữ liệu tổng hợp và kiểu trình bày của màn chi tiết hiện có. Các khung 0.1 đã duyệt vẫn là nguồn cho phần chi tiết và lịch sử. Cần kiểm cuộn, cỡ chữ động và trình đọc màn hình trên Mobile. [Hồ sơ phê duyệt 0.1](runs/uc-08-0.1/approval.md)

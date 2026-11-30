@@ -19,8 +19,8 @@
       giờ; ưu tiên danh mục cùng hoặc liên quan. Trọng số ảnh/mô tả/khu vực/thời gian là 35/30/20/15. Trả tối đa
       5 gợi ý không trùng, điểm tối thiểu 65/100, giảm dần theo điểm rồi ID. Dữ liệu dùng giải thích phải được
       phép công khai hoặc đã xử lý. Không trả tọa độ hoặc bán kính riêng trong lời giải thích.
-      Cùng areaId chỉ có nghĩa là cùng khu vực công khai. Ngưỡng diễn giải khoảng cách và cách tính khi
-      thiếu tọa độ chờ thực nghiệm. AI không quyết định sở hữu hay tự gửi claim.
+      Cùng areaId chỉ có nghĩa là cùng khu vực công khai. Thiếu tọa độ thì tín hiệu khoảng cách chưa xác định.
+      Ngưỡng “gần” và cách dùng tín hiệu trong điểm tổng chờ thực nghiệm. AI không quyết định sở hữu hay tự gửi claim.
     operationId: listMatchSuggestions
     x-use-cases:
       - UC21

@@ -47,10 +47,11 @@ Xem [hướng dẫn Core API](../core-api/README.md) để chạy mock và kiể
 
 ## UC05–06, UC08–09, UC11–14 và UC21 · Vị trí VNU Xuân Thủy
 
-- Nguồn nghiệp vụ là [phạm vi vị trí Xuân Thủy](../core-api/scope.md#quy-tac-vi-tri-vnu-xuan-thuy). Giữ `/api/v1`, `info.version: 1.0.0` và OpenAPI 3.1.0. `PostDraftCreate`, `PostDraftUpdate` và `PostUpdate` nhận vị trí riêng qua `location`. Core gán `areaId`. Nháp chưa có vị trí trả `location: null` và bỏ `areaId`. Bài mới cần vị trí hợp lệ khi xuất bản. [Operation bài đăng](v1/paths/posts.yaml)
+- Nguồn nghiệp vụ là [GEO v1](../../core-api/geo.md) và hợp đồng vị trí tại `d27ca283`, được làm rõ trong diff hiện tại. Giữ `/api/v1`, `info.version: 1.0.0` và OpenAPI 3.1.0. `PostDraftCreate`, `PostDraftUpdate` và `PostUpdate` nhận vị trí riêng qua `location`. Core gán `areaId`. Nháp chưa có vị trí trả `location: null` và bỏ `areaId`. Bài mới cần vị trí hợp lệ khi xuất bản. [Operation bài đăng](v1/paths/posts.yaml)
 - `getMyPostLocation` là GET chính chủ của revision đã xuất bản, với `no-store` và `404` chung cho bài vắng hoặc ngoài quyền. Bài cũ thiếu tọa độ trả `location: null`. Hình dạng mặc định của `MyPost` và `PublicPost` được giữ nguyên. Mobile chọn vị trí trên bản đồ và dùng test double cho GPS hoặc Maps lỗi. Core kiểm vùng theo cấu hình, độc lập với nhà cung cấp bản đồ.
 - Kiểm kê hiện tại thấy client Mobile có feed, chi tiết công khai và đọc bài chính chủ. Lát cắt tạo nháp, xuất bản và sửa bài chưa có triển khai Core/Mobile. Hợp đồng ghi mới thay trường đầu vào `areaId`, vì vậy nếu phát hiện client ghi cũ cần hỗ trợ thì phải có giai đoạn tương thích trước rollout. Triển khai contract trên Core trước khi phát hành màn ghi mới và GET vị trí trên Mobile.
-- Tìm kiếm tiếp tục so khớp `areaId` chính xác và phân trang theo `publishedAt DESC, postId DESC` với cursor ràng buộc truy vấn. UC21 giữ trọng số khu vực 20/100. Giá trị giới hạn bán kính, ranh giới vận hành, cách tính tín hiệu thiếu tọa độ và ngưỡng diễn giải “gần” chờ thực nghiệm. [API AI](v1/paths/ai.yaml)
+- Tìm kiếm so khớp `areaId` hiện hành và lịch sử, giữ thứ tự `publishedAt DESC, postId DESC` và ràng buộc cursor với truy vấn. Migration giữ nguyên mã bài cũ và để vị trí vắng. Mã `vnu-xuan-thuy` dùng cho vị trí campus do Core xác thực. Mô tả và ví dụ GEO làm rõ hợp đồng v1 hiện có. Các đường dẫn, operation ID, mã HTTP và hình dạng payload giữ nguyên so với `d27ca283`. [Migration GEO](../../core-api/geo.md#danh-mục-lưu-trữ-và-migration)
+- UC21 giữ trọng số khu vực 20/100 và coi khoảng cách chưa xác định khi thiếu tọa độ. Cách chấm điểm, ngưỡng “gần”, polygon campus, bán kính tối đa và các mốc lưu giữ theo [GEO v1](../../core-api/geo.md). [API AI](v1/paths/ai.yaml)
 
 ## UC08 · Bài viết của tôi
 
