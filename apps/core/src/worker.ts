@@ -4,6 +4,7 @@ import { loadOutboxKey } from './modules/identity/credentials.js';
 import { createEmailWorker, mailpitSender } from './modules/identity/email-jobs.js';
 import { createMediaStorage } from './modules/media/storage.js';
 import { createAvatarCleanup, createAvatarWorker, createPasswordChangeMailer } from './modules/profile/worker.js';
+import { createDraftImageWorker } from './modules/posts/draft-image-worker.js';
 
 const key = loadOutboxKey(process.env.LF_IDENTITY_OUTBOX_KEY);
 const mailUrl = new URL(process.env.LF_TEST_MAIL_API_URL ?? '');
@@ -21,6 +22,7 @@ const verificationWorker = createEmailWorker(db, key, mailpitSender(mailUrl, lin
 const resetWorker = createEmailWorker(db, key, mailpitSender(mailUrl, resetUrl, 'passwordReset'), undefined, 'passwordReset');
 const avatarStorage = process.env.LF_S3_ENDPOINT ? createMediaStorage(true) : undefined;
 const processAvatar = avatarStorage && createAvatarWorker(db, avatarStorage);
+const processDraftImage = avatarStorage && createDraftImageWorker(db, avatarStorage);
 const cleanupAvatar = avatarStorage && createAvatarCleanup(db, avatarStorage, Number(process.env.LF_AVATAR_RETENTION_HOURS ?? 24));
 const processChangeMail = createPasswordChangeMailer(db, mailUrl);
 let stopping = false;
@@ -31,7 +33,8 @@ try {
   while (!stopping) {
     try {
       const outcomes = await Promise.allSettled([verificationWorker.processNext(), resetWorker.processNext(),
-        processChangeMail(), ...(processAvatar ? [processAvatar()] : []), ...(cleanupAvatar ? [cleanupAvatar()] : [])]);
+        processChangeMail(), ...(processAvatar ? [processAvatar()] : []), ...(cleanupAvatar ? [cleanupAvatar()] : []),
+        ...(processDraftImage ? [processDraftImage()] : [])]);
       for (const result of outcomes) {
         if (result.status === 'rejected') console.error('Worker could not process a job');
         else if (result.value !== 'idle') console.info(`Worker job: ${result.value}`);

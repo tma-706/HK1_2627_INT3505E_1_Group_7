@@ -6,6 +6,7 @@
     "generate:feed": "node packages/public-feed/generate-types.mjs",
     "generate:identity": "node apps/mobile/generate-identity-types.mjs",
     "generate:profile": "node apps/mobile/generate-profile-types.mjs",
+    "generate:found-post": "node apps/mobile/generate-found-post-types.mjs",
     "generate:my-posts": "node apps/mobile/generate-my-posts-types.mjs",
     "check:clients": "npm run check --workspaces --if-present"
   },

@@ -104,6 +104,14 @@ export function createMediaStorage(worker = false) {
     readAvatar(key: string) {
       return read(key, 2_000_000);
     },
+    signPostPreview(key: string, contentType: string, availableUntil: Date, version?: string) {
+      const expiresIn = Math.min(60, Math.floor((+availableUntil - Date.now()) / 1000));
+      if (expiresIn < 1) return null;
+      return getSignedUrl(external, new GetObjectCommand({
+        Bucket: bucket, Key: key, VersionId: version,
+        ResponseCacheControl: 'private, no-store', ResponseContentType: contentType,
+      }), { expiresIn });
+    },
     async removeVersions(prefix: string, exact: boolean) {
       let keyMarker: string | undefined;
       let versionMarker: string | undefined;

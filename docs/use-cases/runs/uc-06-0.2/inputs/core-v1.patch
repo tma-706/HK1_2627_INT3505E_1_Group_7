@@ -1,0 +1,342 @@
+diff --git a/docs/api/core/v1/components/schemas/PostDraftCreate.yaml b/docs/api/core/v1/components/schemas/PostDraftCreate.yaml
+index 1d681a5..126c60d 100644
+--- a/docs/api/core/v1/components/schemas/PostDraftCreate.yaml
++++ b/docs/api/core/v1/components/schemas/PostDraftCreate.yaml
+@@ -49,7 +49,6 @@ oneOf:
+       - type
+       - title
+       - description
+-      - categoryId
+       - occurredAt
+       - custody
+     properties:
+@@ -71,6 +70,7 @@ oneOf:
+       categoryId:
+         type: string
+         minLength: 1
++        description: Trường tương thích cho client cũ. Khi bỏ qua, Core gán mã hệ thống uncategorized.
+         examples:
+           - item-123
+       occurredAt:
+diff --git a/docs/api/core/v1/components/schemas/TextRedactionReview.yaml b/docs/api/core/v1/components/schemas/TextRedactionReview.yaml
+index fd3d6d3..97f2d57 100644
+--- a/docs/api/core/v1/components/schemas/TextRedactionReview.yaml
++++ b/docs/api/core/v1/components/schemas/TextRedactionReview.yaml
+@@ -33,6 +33,41 @@ properties:
+       - manual
+   publishable:
+     type: boolean
++    description: Văn bản đã đạt điều kiện che. Core kiểm các điều kiện xuất bản khác riêng.
++  verificationQuestionWarnings:
++    type: array
++    maxItems: 3
++    description: >-
++      Chỉ có trong getDraftTextRedactionReview của bản nháp Found khi bản xem trước hiện hành đã đủ dữ liệu
++      để đối chiếu câu hỏi. Mảng rỗng nghĩa là đã kiểm và chưa phát hiện câu hỏi quá dễ.
++      Mỗi câu hỏi có tối đa một mục cảnh báo.
++    items:
++      type: object
++      additionalProperties: false
++      required:
++        - questionId
++        - code
++        - publicFields
++      properties:
++        questionId:
++          type: string
++          minLength: 1
++        code:
++          type: string
++          const: VERIFICATION_QUESTION_TOO_EASY
++        publicFields:
++          type: array
++          minItems: 1
++          uniqueItems: true
++          items:
++            type: string
++            enum:
++              - title
++              - description
++              - occurredAt
++              - areaId
++              - photos
++              - custody
+   reviewedAt:
+     type: string
+     format: date-time
+diff --git a/docs/api/core/v1/paths/ai.yaml b/docs/api/core/v1/paths/ai.yaml
+index 230632f..6069adb 100644
+--- a/docs/api/core/v1/paths/ai.yaml
++++ b/docs/api/core/v1/paths/ai.yaml
+@@ -16,7 +16,9 @@
+     description: >-
+       Tài khoản đã xác thực email, có phiên hiệu lực. Core kiểm lại chính sách khóa và quyền theo tài nguyên.
+       Chỉ tác giả. Hai bài phải Open và Visible. Matching chạy khi xuất bản, khi sửa hợp lệ và rà định kỳ 24
+-      giờ; ưu tiên danh mục cùng hoặc liên quan. Trọng số ảnh/mô tả/khu vực/thời gian là 35/30/20/15. Trả tối đa
++      giờ; ưu tiên danh mục cùng hoặc liên quan khi cả hai bài đã được phân loại. Mã uncategorized là tín hiệu
++      danh mục chưa xác định nên cặp bài vẫn đủ điều kiện đối sánh theo quy tắc chung. Trọng số ảnh/mô tả/khu
++      vực/thời gian là 35/30/20/15. Trả tối đa
+       5 gợi ý không trùng, điểm tối thiểu 65/100, giảm dần theo điểm rồi ID. Dữ liệu dùng giải thích phải được
+       phép công khai hoặc đã xử lý. Không trả tọa độ hoặc bán kính riêng trong lời giải thích.
+       Cùng areaId chỉ có nghĩa là cùng khu vực công khai. Thiếu tọa độ thì tín hiệu khoảng cách chưa xác định.
+@@ -236,6 +238,14 @@
+     description: >-
+       Tài khoản đã xác thực email, có phiên hiệu lực. Core kiểm lại chính sách khóa và quyền theo tài nguyên.
+       Chỉ tác giả. Bản xem trước luôn được gắn với đúng dữ liệu đầu vào.
++      Với bản nháp Found, Core kiểm câu hỏi đã lưu trên cùng snapshot với nội dung dự kiến công khai.
++      Khi bản che văn bản hiện hành đạt yêu cầu, vị trí hợp lệ, có 1–3 câu hỏi và mọi ảnh đính kèm đã ready,
++      phản hồi kèm verificationQuestionWarnings. Đối chiếu câu hỏi với tiêu đề, mô tả và ảnh sau khi che,
++      mã khu vực, thời gian và hình thức bảo quản sẽ công khai. Cảnh báo khi có thể đọc hoặc suy ra
++      câu trả lời trực tiếp từ các thông tin đó. Chỉ gửi mã cảnh báo và trường liên quan cho tác giả.
++      Kết quả gắn với dữ liệu đã kiểm. Mobile đọc lại bản xem trước trước khi xác nhận xuất bản nếu câu hỏi
++      hoặc dữ liệu dự kiến công khai thay đổi. Cảnh báo có tính tư vấn, tác giả có thể sửa câu hỏi hoặc xác
++      nhận xuất bản nếu các điều kiện nghiệp vụ đều đạt.
+     operationId: getDraftTextRedactionReview
+     x-use-cases:
+       - UC05
+@@ -258,13 +268,28 @@
+           application/json:
+             schema:
+               $ref: ../components/schemas/TextRedactionReview.yaml
+-            example:
+-              reviewId: item-123
+-              titlePreview: Ví vải màu xanh
+-              descriptionPreview: Ví vải màu xanh được tìm thấy gần thư viện.
+-              mode: assisted
+-              publishable: true
+-              reviewedAt: '2026-11-24T05:00:00Z'
++            examples:
++              textPreview:
++                value:
++                  reviewId: item-123
++                  titlePreview: Ví vải màu xanh
++                  descriptionPreview: Ví vải màu xanh được tìm thấy gần thư viện.
++                  mode: assisted
++                  publishable: true
++                  reviewedAt: '2026-11-24T05:00:00Z'
++              foundWithEasyQuestion:
++                summary: Bản xem trước khi câu hỏi hỏi màu ví được ghi trong tiêu đề và mô tả
++                value:
++                  reviewId: item-123
++                  titlePreview: Ví vải màu xanh
++                  descriptionPreview: Ví vải màu xanh được tìm thấy gần thư viện.
++                  mode: assisted
++                  publishable: true
++                  reviewedAt: '2026-11-24T05:00:00Z'
++                  verificationQuestionWarnings:
++                    - questionId: item-124
++                      code: VERIFICATION_QUESTION_TOO_EASY
++                      publicFields: [title, description]
+       '400':
+         $ref: ../components/responses.yaml#/invalidRequest
+       '401':
+@@ -714,8 +739,9 @@
+     summary: Gợi ý câu hỏi xác minh
+     description: >-
+       Tài khoản đã xác thực email, có phiên hiệu lực. Core kiểm lại chính sách khóa và quyền theo tài nguyên.
+-      Chỉ Finder của bản nháp Found chủ động yêu cầu. Đầu vào AI là danh mục, mô tả công khai đã xử lý và ảnh đã
+-      che. Khi AI không khả dụng dùng câu mẫu theo danh mục. Câu hỏi mở, có thể kiểm chứng trực tiếp, không lặp
++      Chỉ Finder của bản nháp Found chủ động yêu cầu. Đầu vào AI là mô tả công khai đã xử lý, ảnh đã che và
++      danh mục nếu đã phân loại. Khi AI không khả dụng dùng câu mẫu theo danh mục có sẵn hoặc câu mẫu chung.
++      Câu hỏi mở, có thể kiểm chứng trực tiếp, không lặp
+       lại thông tin công khai, không yêu cầu đủ số giấy tờ và không tạo đáp án.
+     operationId: suggestVerificationQuestions
+     x-use-cases:
+diff --git a/docs/api/core/v1/paths/categories.yaml b/docs/api/core/v1/paths/categories.yaml
+index aa6fead..f3adc24 100644
+--- a/docs/api/core/v1/paths/categories.yaml
++++ b/docs/api/core/v1/paths/categories.yaml
+@@ -10,7 +10,6 @@
+     operationId: listCategories
+     x-use-cases:
+       - UC05
+-      - UC06
+       - UC12
+       - UC28
+     x-access: guest
+diff --git a/docs/api/core/v1/paths/media.yaml b/docs/api/core/v1/paths/media.yaml
+index 2ef7162..f35aa54 100644
+--- a/docs/api/core/v1/paths/media.yaml
++++ b/docs/api/core/v1/paths/media.yaml
+@@ -613,6 +613,7 @@
+       vùng che.
+     operationId: setPhotoRedactionRegions
+     x-use-cases:
++      - UC06
+       - UC24
+     x-access: member
+     security:
+diff --git a/docs/api/core/v1/paths/posts.yaml b/docs/api/core/v1/paths/posts.yaml
+index ad671dc..ecd8e43 100644
+--- a/docs/api/core/v1/paths/posts.yaml
++++ b/docs/api/core/v1/paths/posts.yaml
+@@ -6,7 +6,10 @@
+     description: >-
+       Tài khoản đã xác thực email, có phiên hiệu lực. Core kiểm lại chính sách khóa và quyền theo tài nguyên.
+       Chủ thể của phiên sở hữu bản nháp. Bản nháp Found có cách bảo quản và ghi chú tùy chọn chỉ Finder tạo bài
+-      được đọc. Giữ cùng một loại bài trong suốt vòng đời. Có thể bỏ location để lưu nháp chưa chọn vị trí.
++      được đọc. Ghi chú riêng chỉ dùng cho dữ liệu chính chủ và bị loại khỏi mọi đầu vào gửi AI bên thứ ba.
++      Giữ cùng một loại bài trong suốt vòng đời. Có thể bỏ location để lưu nháp chưa chọn vị trí.
++      Luồng đăng Found gửi thông tin đồ nhặt mà không cần categoryId. Nếu trường vắng, Core gán
++      mã hệ thống uncategorized cho nháp và bản xuất bản để đáp ứng các schema đọc hiện có.
+       Nếu gửi location, Core kiểm điểm Found hoặc tâm Lost trong vùng phục vụ VNU Xuân Thủy, kiểm bán kính Lost
+       theo cấu hình và tự gán areaId. Điểm trên biên hợp lệ. Vị trí không đạt quy tắc vùng phục vụ trả 422.
+     operationId: createPostDraft
+@@ -36,9 +39,9 @@
+                 type: found
+                 title: Chùm chìa khóa
+                 description: Tôi nhặt được một chùm chìa khóa gần thư viện.
+-                categoryId: item-124
+                 occurredAt: '2026-11-24T05:00:00Z'
+                 custody: heldByFinder
++                privateNote: Đã cất chùm chìa khóa trong ngăn kéo.
+                 location:
+                   kind: point
+                   point:
+@@ -160,7 +163,8 @@
+     description: >-
+       Tài khoản đã xác thực email, có phiên hiệu lực. Core kiểm lại chính sách khóa và quyền theo tài nguyên.
+       Chỉ tác giả sửa bản nháp còn sử dụng. Điều chỉnh nội dung làm mất hiệu lực lần xem trước che văn bản cho
+-      bản nội dung cũ. Bỏ location để giữ nguyên. Gửi null để xóa location và areaId của bản nháp.
++      bản nội dung cũ. Với Found, thay đổi nội dung dự kiến công khai làm mất hiệu lực cảnh báo câu hỏi đã đọc.
++      Bỏ location để giữ nguyên. Gửi null để xóa location và areaId của bản nháp.
+       Nếu đặt vị trí mới, Core kiểm kiểu vị trí theo loại bài, vùng phục vụ và bán kính, rồi tự gán areaId.
+       Vị trí sai cấu trúc trả 400. Vị trí không đạt điều kiện nghiệp vụ trả 422.
+     operationId: updatePostDraft
+@@ -250,11 +254,16 @@
+     summary: Xuất bản bản nháp
+     description: >-
+       Tài khoản đã xác thực email, có phiên hiệu lực. Core kiểm lại chính sách khóa và quyền theo tài nguyên.
+-      Kiểm textReviewId gắn đúng nội dung. Chỉ công khai dữ liệu đã che đạt yêu cầu và ảnh đã xử lý đúng bản
+-      nháp. Found phải có 1–3 câu hỏi, Lost không có câu hỏi. Core kiểm lại vị trí đã lưu theo loại bài,
+-      vùng phục vụ và bán kính. Thiếu vị trí hoặc vị trí không còn hợp lệ trả 422. Core ghi vị trí riêng
+-      và areaId cùng revision được xuất bản. Một bản nháp chỉ xuất bản một lần. Sau khi công khai, đưa bài
+-      đủ điều kiện vào matching.
++      Chỉ tác giả xác nhận xuất bản. Core kiểm textReviewId thuộc bản nháp và còn khớp nội dung, bản che
++      văn bản đạt yêu cầu và từng ảnh được chọn đã ở trạng thái ready, đúng bản nháp và đúng phiên bản xử lý.
++      Bản che còn rủi ro cao hoặc ảnh chưa đạt điều kiện công khai trả 422. Found phải có 1–3 câu hỏi hợp lệ,
++      nếu sai số lượng hoặc câu hỏi không hợp lệ thì trả 422. Lost không có câu hỏi.
++      Cảnh báo câu hỏi dễ từ bản xem trước có tính tư vấn.
++      Core kiểm lại vị trí đã lưu theo loại bài, vùng phục vụ và bán kính. Thiếu vị trí hoặc vị trí không còn
++      hợp lệ trả 422. Revision xuất bản lưu vị trí riêng, công khai mã khu vực areaId, thời gian occurredAt
++      và bản ảnh đã xử lý. Ghi chú Found được giữ riêng và chỉ trả cho tác giả.
++      Mỗi bản nháp chỉ xuất bản một lần. Core ghi bài ở trạng thái open và visibility visible cùng sự kiện
++      đưa bài đủ điều kiện vào UC21. Matching xử lý bất đồng bộ sau khi giao dịch xuất bản hoàn tất.
+     operationId: publishPostDraft
+     x-use-cases:
+       - UC05
+@@ -294,23 +303,44 @@
+           application/json:
+             schema:
+               $ref: ../components/schemas/MyPost.yaml
+-            example:
+-              postId: item-123
+-              type: lost
+-              title: Ví vải màu xanh
+-              description: Ví vải màu xanh được tìm thấy gần thư viện.
+-              categoryId: item-123
+-              occurredAt: '2026-11-24T05:00:00Z'
+-              areaId: vnu-xuan-thuy
+-              status: open
+-              visibility: visible
+-              publishedAt: '2026-11-24T05:00:00Z'
+-              photos:
+-                - imageId: item-123
+-                  url: https://example.test/resource
+-              newClaimCount: 0
+-              newResponseCount: 0
+-              acceptedInteractionId: null
++            examples:
++              publishedLost:
++                value:
++                  postId: item-123
++                  type: lost
++                  title: Ví vải màu xanh
++                  description: Ví vải màu xanh được tìm thấy gần thư viện.
++                  categoryId: item-123
++                  occurredAt: '2026-11-24T05:00:00Z'
++                  areaId: vnu-xuan-thuy
++                  status: open
++                  visibility: visible
++                  publishedAt: '2026-11-24T05:00:00Z'
++                  photos:
++                    - imageId: item-123
++                      url: https://example.test/resource
++                  newClaimCount: 0
++                  newResponseCount: 0
++                  acceptedInteractionId: null
++              publishedFound:
++                summary: Phản hồi riêng cho tác giả của bài Found vừa xuất bản
++                value:
++                  postId: item-124
++                  type: found
++                  title: Chùm chìa khóa
++                  description: Tôi nhặt được một chùm chìa khóa gần thư viện.
++                  categoryId: uncategorized
++                  occurredAt: '2026-11-24T05:00:00Z'
++                  areaId: vnu-xuan-thuy
++                  status: open
++                  visibility: visible
++                  publishedAt: '2026-11-24T05:05:00Z'
++                  photos: []
++                  newClaimCount: 0
++                  newResponseCount: 0
++                  acceptedInteractionId: null
++                  custody: heldByFinder
++                  privateNote: Đã cất chùm chìa khóa trong ngăn kéo.
+       '400':
+         $ref: ../components/responses.yaml#/invalidRequest
+       '401':
+@@ -322,7 +352,7 @@
+       '409':
+         $ref: ../components/responses.yaml#/conflict
+       '422':
+-        description: Dữ liệu không đạt điều kiện xuất bản.
++        description: Dữ liệu không đạt điều kiện xuất bản về vị trí, câu hỏi xác minh hoặc che dữ liệu.
+         headers:
+           Cache-Control:
+             description: Phản hồi riêng tư.
+@@ -344,6 +374,33 @@
+                   errors:
+                     - field: location
+                       code: LOCATION_REQUIRED
++              invalidVerificationQuestions:
++                value:
++                  type: urn:campus-lost-found:problem:business-rule-violation
++                  title: Bài Found cần từ 1 đến 3 câu hỏi xác minh hợp lệ.
++                  status: 422
++                  code: BUSINESS_RULE_VIOLATION
++                  errors:
++                    - field: verificationQuestions
++                      code: INVALID_VERIFICATION_QUESTIONS
++              textNotPublishable:
++                value:
++                  type: urn:campus-lost-found:problem:business-rule-violation
++                  title: Bản văn bản chưa đạt điều kiện công khai.
++                  status: 422
++                  code: BUSINESS_RULE_VIOLATION
++                  errors:
++                    - field: textReviewId
++                      code: TEXT_NOT_PUBLISHABLE
++              photosNotReady:
++                value:
++                  type: urn:campus-lost-found:problem:business-rule-violation
++                  title: Ảnh đã chọn chưa đạt điều kiện công khai.
++                  status: 422
++                  code: BUSINESS_RULE_VIOLATION
++                  errors:
++                    - field: photoUploadIds
++                      code: PHOTOS_NOT_READY
+       '503':
+         $ref: ../components/responses.yaml#/unavailable
+ /post-drafts/{draftId}/verification-questions:
+@@ -364,7 +421,8 @@
+     description: >-
+       Tài khoản đã xác thực email, có phiên hiệu lực. Core kiểm lại chính sách khóa và quyền theo tài nguyên.
+       Tác giả Found thay toàn bộ 1–3 câu hỏi. Hệ thống lưu câu hỏi, không có trường đáp án đúng và Finder tự
+-      đánh giá câu trả lời khi duyệt.
++      đánh giá câu trả lời khi duyệt. Sau khi thay câu hỏi, Mobile đọc lại cảnh báo qua bản xem trước
++      hiện hành trước khi tác giả xác nhận xuất bản.
+     operationId: setDraftVerificationQuestions
+     x-use-cases:
+       - UC06

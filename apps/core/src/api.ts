@@ -7,6 +7,9 @@ import { registerMedia } from './modules/media/routes.js';
 import { createMediaStorage } from './modules/media/storage.js';
 import { registerMyPosts } from './modules/posts/my-posts.js';
 import { registerPosts } from './modules/posts/feed.js';
+import { registerPostDrafts } from './modules/posts/drafts.js';
+import { registerDraftUploads, draftPhotoHandlers } from './modules/posts/draft-images.js';
+import { registerPublicPostPhotos } from './modules/posts/post-photos.js';
 import { registerAvatarUploads, registerPublicAvatars } from './modules/profile/media.js';
 import { registerProfile } from './modules/profile/routes.js';
 
@@ -42,7 +45,8 @@ if (identityDb && identity) {
   });
   app.register(scope => registerIdentityRoutes(scope, identity));
   app.register(scope => registerProfile(scope, identity, origin.origin, cursorSecret));
-  app.register(scope => registerMyPosts(scope, identity, cursorSecret));
+  app.register(scope => registerMyPosts(scope, identity, cursorSecret, origin.origin));
+  app.register(scope => registerPostDrafts(scope, identity, origin.origin));
 }
 
 const media = process.env.LF_S3_ENDPOINT ? createMediaStorage() : undefined;
@@ -60,9 +64,11 @@ if (media && mediaDb) {
   });
   app.register(scope => registerMedia(scope, mediaDb, media));
 } else if (media && identity) {
-  app.register(scope => registerAvatarUploads(scope, identity, media));
+  app.register(scope => registerAvatarUploads(scope, identity, media, draftPhotoHandlers(identity, media)));
+  app.register(scope => registerDraftUploads(scope, identity, media));
   registerPublicAvatars(app, db, media);
 }
+registerPublicPostPhotos(app, db, media);
 
 app.get('/ready', async (_request, reply) => {
   try {

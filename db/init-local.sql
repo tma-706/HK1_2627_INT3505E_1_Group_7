@@ -144,5 +144,21 @@ GRANT SELECT (interaction_kind, interaction_id, post_id, status, author_readable
 GRANT SELECT ON public.post_interaction_events TO core_identity;
 GRANT SELECT (post_id, latitude, longitude, radius_m) ON public.published_post_locations TO core_identity;
 
+SELECT NOT EXISTS (SELECT FROM public.schema_migrations WHERE version = '009') AS apply_migration \gset
+\if :apply_migration
+    \ir migrations/009_found_publication.sql
+    INSERT INTO public.schema_migrations VALUES ('009');
+\endif
+
+GRANT SELECT, INSERT, UPDATE ON public.post_drafts, public.draft_text_reviews, public.draft_photo_uploads TO core_identity;
+GRANT SELECT, INSERT, DELETE ON public.draft_verification_questions TO core_identity;
+GRANT INSERT ON public.posts, public.published_post_locations, public.published_verification_questions,
+    public.published_post_photos, public.post_match_outbox TO core_identity;
+GRANT SELECT ON public.public_post_renditions TO core_reader, core_identity;
+GRANT SELECT (upload_id, content_type, size_bytes, sha256, source_version, status, regions, next_attempt_at,
+    attempts, lease_id, lease_until) ON public.draft_photo_uploads TO identity_worker;
+GRANT UPDATE (status, rendition_key, redaction_mode, failure_code, updated_at, next_attempt_at, attempts,
+    lease_id, lease_until, public_clues) ON public.draft_photo_uploads TO identity_worker;
+
 \ir fixtures/public-posts.sql
 COMMIT;

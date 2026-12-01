@@ -10,7 +10,6 @@
     operationId: listCategories
     x-use-cases:
       - UC05
-      - UC06
       - UC12
       - UC28
     x-access: guest

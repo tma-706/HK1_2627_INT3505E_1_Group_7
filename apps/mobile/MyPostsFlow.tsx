@@ -78,10 +78,10 @@ function pageMessage(failure: Failure, history = false) {
   return history ? 'Chưa tải được lịch sử.' : 'Chưa tải được bài viết.';
 }
 
-export default function MyPostsFlow({ token, onBack, onLogin }: {
-  token: string; onBack: () => void; onLogin: () => void;
+export default function MyPostsFlow({ token, onBack, onLogin, initialType = 'lost', initialPostId }: {
+  token: string; onBack: () => void; onLogin: () => void; initialType?: PostType; initialPostId?: string;
 }) {
-  const [type, setType] = useState<PostType>('lost');
+  const [type, setType] = useState<PostType>(initialType);
   const [list, setList] = useState<Page<MyPost>>(emptyPage);
   const [selected, setSelected] = useState<string>();
   const [detail, setDetail] = useState<MyPost>();
@@ -91,7 +91,7 @@ export default function MyPostsFlow({ token, onBack, onLogin }: {
   const [renderMeasure, setRenderMeasure] = useState<number>();
   const listRef = useRef<FlatList<MyPost>>(null);
   const active = useRef<Request | null>(null);
-  const context = useRef<{ type: PostType; post?: string; terminal?: 401 | 403 }>({ type: 'lost' });
+  const context = useRef<{ type: PostType; post?: string; terminal?: 401 | 403 }>({ type: initialType });
   const offset = useRef(0);
   const restoreOffset = useRef<number | undefined>(undefined);
 
@@ -225,7 +225,8 @@ export default function MyPostsFlow({ token, onBack, onLogin }: {
   }
 
   useLayoutEffect(() => {
-    loadList('lost', 'initial');
+    if (initialPostId) openDetail(initialPostId);
+    else loadList(initialType, 'initial');
     return cancel;
   // The parent remounts the flow when the authenticated session changes.
   // eslint-disable-next-line react-hooks/exhaustive-deps

@@ -1,0 +1,62 @@
+{
+  "revision": "049daa05d13d543b14fddaca01ce48f41ab91c77a925a9a8ff22444a3eeb77e8",
+  "model": "gpt-6.1-terra",
+  "reasoning": "medium",
+  "orchestrator_addendum": "Confirmed PostgreSQL INSERT requires its own RLS policy on the posts table.",
+  "counts": {
+    "met": 0,
+    "unmet": 4,
+    "not_evaluable": 4
+  },
+  "rows": [
+    {
+      "sr": "SR-UC06-01",
+      "status": "not_evaluable",
+      "evidence": "CoreSession wrapper and transactional Identity checks are present, and Fastify injection with an Identity double returned 401/Bearer and 403. Real session runtime is unavailable."
+    },
+    {
+      "sr": "SR-UC06-02",
+      "status": "not_evaluable",
+      "evidence": "Draft, upload and review queries are owner-scoped. Need the PostgreSQL A/B 404 and cache scenarios."
+    },
+    {
+      "sr": "SR-UC06-03",
+      "status": "unmet",
+      "evidence": "Initial reviewer identified free-form legacy category IDs. The published API has no existing active-catalog implementation. Found omitted categoryId, validation and GEO boundaries passed local checks."
+    },
+    {
+      "sr": "SR-UC06-04",
+      "status": "not_evaluable",
+      "evidence": "S3 grant and version logic and source SHA-256 are present. Synthetic sharp fixture passed automatic redaction and full-cover fallback with EXIF stripped. Real S3 replay/avatar regression remains unverified."
+    },
+    {
+      "sr": "SR-UC06-05",
+      "status": "unmet",
+      "evidence": "Ready photo metadata did not include any photo warning assessment, and publish did not independently evaluate warning inputs."
+    },
+    {
+      "sr": "SR-UC06-06",
+      "status": "unmet",
+      "evidence": "Source has atomic publish, but migration 008 enables RLS and only declares a SELECT policy on posts. INSERT by core_identity needs a policy. Concurrent commit and rollback still require PostgreSQL."
+    },
+    {
+      "sr": "SR-UC06-07",
+      "status": "not_evaluable",
+      "evidence": "Public image lookup filters open and visible via the public view. Need DB role permissions and runtime photo/DTO revocation checks."
+    },
+    {
+      "sr": "SR-UC06-08",
+      "status": "unmet",
+      "evidence": "Compiler rejects the Lost/Found location union at the Found-only create call. GEO packages already missing, and device recovery tests need runtime."
+    }
+  ],
+  "checks": [
+    "Core build passed",
+    "OpenAPI lint passed with existing warnings and bundle passed",
+    "GEO 6/6",
+    "Fastify app with synthetic identity passed authorization refusal and data validators",
+    "sharp worker with storage/DB doubles passed mask and metadata checks",
+    "Mobile check failed at Found location type and missing GEO packages",
+    "Docker and WSL availability checks denied by OS"
+  ]
+}

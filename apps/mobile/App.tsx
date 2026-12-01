@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, Button, FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Button, FlatList, Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { loadPublicPosts, type PublicPost } from '@lost-found/public-feed';
 import RegistrationFlow, { type FeedActions } from './RegistrationFlow';
@@ -16,7 +16,7 @@ export default function App() {
   );
 }
 
-function Feed({ openRegistration, openLogin, openPost, openAdmin, openProfile, logout, pending, message }: FeedActions) {
+function Feed({ openRegistration, openLogin, openPost, openAdmin, openProfile, openFoundPost, logout, pending, message }: FeedActions) {
   const [posts, setPosts] = useState<PublicPost[]>();
   const [error, setError] = useState('');
   const [attempt, setAttempt] = useState(0);
@@ -64,6 +64,8 @@ function Feed({ openRegistration, openLogin, openPost, openAdmin, openProfile, l
               <Pressable accessibilityRole="button" style={styles.card} onPress={() => openPost(item.postId)}>
                 <Text style={styles.kind}>{item.type === 'found' ? 'Tìm thấy' : 'Thất lạc'}</Text>
                 <Text accessibilityRole="header" style={styles.title}>{item.title}</Text>
+                {item.photos[0]?.url.startsWith('https://') && <Image source={{ uri: item.photos[0].url }}
+                  style={styles.postPhoto} accessibilityLabel={item.photos[0].altText ?? 'Ảnh đồ nhặt'} />}
                 <Text style={styles.body}>{item.description}</Text>
                 <View style={styles.author}><AuthorAvatar uri={item.author.avatarUrl} name={item.author.displayName} small />
                   <Text style={styles.body}>{item.author.displayName}</Text></View>
@@ -75,6 +77,7 @@ function Feed({ openRegistration, openLogin, openPost, openAdmin, openProfile, l
         )}
         {openProfile && <View style={styles.tabs}>
           <Text accessibilityLabel="Bảng tin hiện tại" style={styles.kind}>Bảng tin</Text>
+          {openFoundPost && <Button title="Đăng bài nhặt" onPress={openFoundPost} disabled={pending} />}
           <Button title="Hồ sơ" onPress={openProfile} disabled={pending} />
         </View>}
       </SafeAreaView>
@@ -93,6 +96,7 @@ const styles = StyleSheet.create({
   card: { backgroundColor: '#fff', padding: 18, borderRadius: 14, gap: 7 },
   kind: { color: '#27634f', fontSize: 13, fontWeight: '700' },
   title: { color: '#142c25', fontSize: 19, fontWeight: '700' },
+  postPhoto: { height: 150, width: '100%', borderRadius: 8 },
   body: { color: '#365048', fontSize: 15, lineHeight: 22 },
   notice: { marginHorizontal: 24, marginTop: 12, gap: 12 },
 });

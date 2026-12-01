@@ -59,6 +59,16 @@ Dùng hai tài khoản tổng hợp, hai phiên cùng chủ thể, một Admin c
 4. **Mật khẩu và phiên.** Kiểm Mobile yêu cầu hai lần nhập khớp, chính sách 15–128 ký tự, từ chối mật khẩu mới trùng sau NFC và bốn lần nhập sai đầu trả `422`. Kiểm lần sai thứ năm trả `429` và `Retry-After: 900`. Thử mật khẩu đúng khi đang khóa, tại mốc hết khóa, yêu cầu sai đồng thời ở ngưỡng và lần sai đã đúng 15 phút trước. Trong thời gian khóa vẫn lưu tên hoặc ảnh được. Sau `204`, kiểm phiên đang gọi còn dùng được, phiên khác đã bị thu hồi, mật khẩu cũ không đăng nhập được và email UC20 đến hộp thư với nội dung không chứa mật khẩu. Kiểm audit, lưu trữ và telemetry không chứa mật khẩu thô.
 5. **Hiệu năng.** Đo p95 ≤ 3 giây từ thao tác “Lưu” tới khi hiển thị kết quả với sửa tên, sửa ảnh và sửa cả hai. Ghi thời gian upload/xử lý còn lại sau lúc bấm, thời gian PATCH, cửa sổ đo, tải và điều kiện mạng. Xác nhận cấu hình tải trước khi dùng kết quả làm bằng chứng nghiệm thu.
 
+## UC06
+
+| Ca | Thao tác | Kết quả mong đợi |
+| --- | --- | --- |
+| UC06-01 | Lưu nháp Found bỏ `categoryId` và chưa có câu hỏi. Thử xuất bản, thử lưu 4 câu qua UC07, rồi lưu 1 hoặc 3 câu hợp lệ và thử lại. | Tạo nháp thành công và Core gán mã `uncategorized`. Yêu cầu xuất bản trả `422` cho trường `verificationQuestions` khi bản nháp thiếu câu hỏi. UC07 từ chối mảng 4 câu. Xuất bản với 1 hoặc 3 câu hợp lệ thành công khi các điều kiện khác đều đạt. |
+| UC06-02 | Đọc bản xem trước với câu hỏi về màu ví lộ trong mô tả hoặc ảnh đã che, khu vực nhặt trùng khu vực công khai, hoặc thời gian trùng thời gian hiển thị. Sửa thành câu hỏi về chi tiết chỉ thấy khi mở ví và đọc lại. | Tác giả thấy `VERIFICATION_QUESTION_TOO_EASY` theo đúng ID câu hỏi và trường nguồn trước khi xác nhận. Khi chi tiết chỉ có trong phần đã che, tọa độ riêng hoặc ghi chú riêng, cảnh báo theo nguồn đó vắng mặt. Bản xem trước đủ điều kiện và không phát hiện câu hỏi dễ trả mảng rỗng. |
+| UC06-03 | Giữ nguyên câu hỏi dễ rồi xác nhận đăng với bản nháp hợp lệ. Sau đó thử với bản còn rủi ro cao hoặc ảnh chưa `ready`. Mô phỏng AI che lỗi, che thủ công và xuất bản lại. | Cảnh báo tư vấn cho phép đăng. Văn bản hoặc ảnh chưa đạt trả `422` và chưa tạo bài. Sau khi che thủ công đạt yêu cầu, dữ liệu công khai dùng bản đã xử lý. |
+| UC06-04 | Đăng Found với một chuỗi mẫu duy nhất trong `privateNote`. Đọc bản nháp và bài bằng phiên tác giả, thử lại bằng người dùng khác, rồi kiểm feed, chi tiết, chia sẻ và payload adapter AI. | Chỉ tác giả thấy chuỗi mẫu. Các phản hồi công khai và dữ liệu gửi AI bên thứ ba đều bỏ ghi chú. Phiên ngoài phạm vi nhận phản hồi che giấu tài nguyên. |
+| UC06-05 | Gửi hai yêu cầu xác nhận xuất bản cùng bản nháp có mã `uncategorized`, rồi kiểm tra bài và hàng đợi UC21. | Chỉ một bài được tạo với `status: open` và `visibility: visible`. Core ghi bền vững sự kiện UC21 cùng revision đã xuất bản. Yêu cầu tranh chấp trả `409`. Cặp bài đủ điều kiện tiếp tục được xét khi thiếu tín hiệu danh mục. |
+
 ## UC08
 
 - Với phiên của A, gọi `listMyPosts` khi A có cả Lost và Found đã xuất bản, có bản nháp và B cũng có bài. Chỉ nhận bài đã xuất bản của A. Kiểm cả bốn giá trị `status` và ba giá trị `visibility`, gồm bài Hidden và Removed trong danh sách và chi tiết chính chủ. Lọc từng `type`. Tài khoản chưa có bài hoặc bộ lọc không khớp nhận `200` với `items: []` và `nextCursor: null`.

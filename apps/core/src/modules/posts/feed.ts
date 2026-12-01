@@ -2,6 +2,7 @@ import { createHmac, timingSafeEqual } from 'node:crypto';
 import type { FastifyInstance, FastifyReply } from 'fastify';
 import type { Pool } from 'pg';
 import { avatarUrl } from '../profile/http.js';
+import { readPublicPhotos, type postPhoto } from './post-photos.js';
 
 interface FeedQuery {
   q?: string;
@@ -41,8 +42,8 @@ const publicColumns = `post_id AS "postId", type, title, description, category_i
   share_url AS "shareUrl", custody`;
 const publicCondition = "status = 'open' AND visibility = 'visible'";
 
-function publicPost({ custody, avatarPublicId, ...post }: FeedRow, origin: string) {
-  return { ...post, ...(custody ? { custody } : {}), photos: [],
+function publicPost({ custody, avatarPublicId, ...post }: FeedRow, origin: string, photos: ReturnType<typeof postPhoto>[] = []) {
+  return { ...post, ...(custody ? { custody } : {}), photos,
     author: { ...post.author, ...(avatarPublicId ? { avatarUrl: avatarUrl(origin, avatarPublicId) } : {}) } };
 }
 
@@ -69,7 +70,9 @@ export function registerPosts(app: FastifyInstance, db: Pool, cursorSecret: stri
         SELECT ${publicColumns} FROM public.posts
         LEFT JOIN public.public_profile_authors author ON author.account_id = posts.author_account_id
         WHERE ${publicCondition} AND post_id = $1`, [request.params.postId]);
-      return rows[0] ? publicPost(rows[0], origin) : problem(reply, 404);
+      if (!rows[0]) return problem(reply, 404);
+      const photos = await readPublicPhotos(db, [rows[0].postId], origin);
+      return publicPost(rows[0], origin, photos.get(rows[0].postId));
     } catch {
       request.log.error('Public detail database query failed');
       return problem(reply, 503);
@@ -142,7 +145,8 @@ export function registerPosts(app: FastifyInstance, db: Pool, cursorSecret: stri
         const payload = Buffer.from(JSON.stringify([last.publishedAt, last.postId])).toString('base64url');
         nextCursor = payload + '.' + sign(payload).toString('base64url');
       }
-      return { items: page.map(post => publicPost(post, origin)), nextCursor };
+      const photos = await readPublicPhotos(db, page.map(post => post.postId), origin);
+      return { items: page.map(post => publicPost(post, origin, photos.get(post.postId))), nextCursor };
     } catch {
       request.log.error('Public feed database query failed');
       return problem(reply, 503);

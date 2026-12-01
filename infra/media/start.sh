@@ -21,12 +21,12 @@ cat > "$config" <<JSON
     {
       "name": "core-media",
       "credentials": [{"accessKey": "$LF_S3_ACCESS_KEY", "secretKey": "$LF_S3_SECRET_KEY"}],
-      "actions": ["List:campus-private", "Read:campus-private/uploads/*", "Write:campus-private/uploads/*", "Read:campus-private/renditions/avatar/*"]
+      "actions": ["List:campus-private", "Read:campus-private/uploads/*", "Write:campus-private/uploads/*", "Read:campus-private/renditions/avatar/*", "Read:campus-private/renditions/posts/*"]
     },
     {
       "name": "avatar-worker",
       "credentials": [{"accessKey": "$LF_S3_WORKER_ACCESS_KEY", "secretKey": "$LF_S3_WORKER_SECRET_KEY"}],
-      "actions": ["List:campus-private", "Read:campus-private/uploads/profile/*", "Write:campus-private/uploads/profile/*", "Write:campus-private/renditions/avatar/*"]
+      "actions": ["List:campus-private", "Read:campus-private/uploads/profile/*", "Write:campus-private/uploads/profile/*", "Write:campus-private/renditions/avatar/*", "Read:campus-private/uploads/posts/*", "Write:campus-private/renditions/posts/*"]
     }
   ]
 }

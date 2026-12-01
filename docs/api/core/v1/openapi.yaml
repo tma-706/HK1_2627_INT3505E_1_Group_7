@@ -69,6 +69,8 @@ paths:
     $ref: ./paths/posts.yaml#/~1me~1posts~1{postId}~1interaction-history
   /posts/{postId}:
     $ref: ./paths/posts.yaml#/~1posts~1{postId}
+  /posts/{postId}/photos/{imageId}:
+    $ref: ./paths/media.yaml#/~1posts~1{postId}~1photos~1{imageId}
   /posts/{postId}/closures:
     $ref: ./paths/posts.yaml#/~1posts~1{postId}~1closures
   /posts/{postId}/reopenings:

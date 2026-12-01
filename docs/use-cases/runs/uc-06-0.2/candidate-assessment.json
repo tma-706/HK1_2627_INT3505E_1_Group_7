@@ -1,0 +1,130 @@
+{
+  "revision": "9962d9d8d34b5500a83d66b053dde2d617e08d71d5ced327ab4c5280bcb844b5",
+  "model": "gpt-6.1-terra",
+  "reasoning": "medium",
+  "counts": {
+    "met": 0,
+    "unmet": 0,
+    "not_evaluable": 8
+  },
+  "rows": [
+    {
+      "sr": "SR-UC06-01",
+      "status": "not_evaluable",
+      "evidence": "CoreSession and no-store present. Fastify refusal verified with an Identity double.",
+      "gap": "Real expired/session/account-status acceptance through Gateway."
+    },
+    {
+      "sr": "SR-UC06-02",
+      "status": "not_evaluable",
+      "evidence": "Owner predicates on draft/review/upload and stale review GET returns 404.",
+      "gap": "Real two-account and absent-resource fixtures."
+    },
+    {
+      "sr": "SR-UC06-03",
+      "status": "not_evaluable",
+      "evidence": "Found optional category is correct for the pinned API. Offline date, input and GEO tests passed.",
+      "gap": "Real PostgreSQL/HTTP boundaries and publish validation."
+    },
+    {
+      "sr": "SR-UC06-04",
+      "status": "not_evaluable",
+      "evidence": "Versioned source checks and private/processed rendition paths present. sharp test passed full-cover and fixture paths.",
+      "gap": "Real object store, retry, avatar and output-confirmation regressions."
+    },
+    {
+      "sr": "SR-UC06-05",
+      "status": "not_evaluable",
+      "evidence": "Current revision and attached rendition clues are checked; publication reevaluates warning count transactionally.",
+      "gap": "Real preview/publish checks and production detector/OCR quality."
+    },
+    {
+      "sr": "SR-UC06-06",
+      "status": "not_evaluable",
+      "evidence": "Added INSERT RLS policy and draft-row lock, unique link and transactional outbox are present.",
+      "gap": "Real migration, concurrent 201/409, DB rollback and outbox rows."
+    },
+    {
+      "sr": "SR-UC06-07",
+      "status": "not_evaluable",
+      "evidence": "Visibility-filtered rendition view and no-store route preserve the public boundary in source.",
+      "gap": "Owner/public DTO and post-hide byte-access retest on candidate."
+    },
+    {
+      "sr": "SR-UC06-08",
+      "status": "not_evaluable",
+      "evidence": "Found point type and session/draft recovery guards corrected.",
+      "gap": "Mobile device, missed-response, late-response, session-change and GEO dependencies."
+    }
+  ],
+  "category_finding": "Auditor withdrew the initial finding: the pinned UC06 compatibility request has no active category catalog membership requirement.",
+  "repairs": [
+    {
+      "id": "repair-001",
+      "srs": [
+        "SR-UC06-06",
+        "SR-UC06-07"
+      ],
+      "result": "source verified; dependent runtime evidence remains open"
+    },
+    {
+      "id": "repair-002",
+      "srs": [
+        "SR-UC06-04",
+        "SR-UC06-05"
+      ],
+      "result": "source verified; dependent runtime evidence remains open"
+    },
+    {
+      "id": "repair-003",
+      "srs": [
+        "SR-UC06-03",
+        "SR-UC06-08"
+      ],
+      "result": "source verified; dependent runtime evidence remains open"
+    },
+    {
+      "id": "repair-004",
+      "srs": [
+        "SR-UC06-02",
+        "SR-UC06-05"
+      ],
+      "result": "source verified; dependent runtime evidence remains open"
+    },
+    {
+      "id": "repair-005",
+      "srs": [
+        "SR-UC06-08"
+      ],
+      "result": "source verified; dependent runtime evidence remains open"
+    },
+    {
+      "id": "repair-006",
+      "srs": [
+        "SR-UC06-03"
+      ],
+      "result": "source verified; dependent runtime evidence remains open"
+    },
+    {
+      "id": "repair-007",
+      "srs": [
+        "SR-UC06-04",
+        "SR-UC06-07"
+      ],
+      "result": "source verified; dependent runtime evidence remains open"
+    },
+    {
+      "id": "repair-008",
+      "srs": [
+        "SR-UC06-05"
+      ],
+      "result": "source verified; dependent runtime evidence remains open"
+    }
+  ],
+  "limits": [
+    "Docker named-pipe denied for both local contexts",
+    "Existing Gateway serves prior image (feed 200, post-drafts 404)",
+    "Mobile check reports missing existing GEO dependencies",
+    "Production image detector and Matching consumer are outside this candidate evidence."
+  ]
+}

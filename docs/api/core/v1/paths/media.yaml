@@ -1,3 +1,46 @@
+/posts/{postId}/photos/{imageId}:
+  parameters:
+    - name: postId
+      in: path
+      required: true
+      schema:
+        type: string
+        minLength: 1
+    - name: imageId
+      in: path
+      required: true
+      schema:
+        type: string
+        minLength: 1
+  get:
+    tags:
+      - Ảnh và upload
+    summary: Đọc bản ảnh công khai đã xử lý
+    description: Chỉ trả ảnh thuộc bài đang mở, còn hiển thị và gắn với bản đang công khai.
+    operationId: getPublicPostPhoto
+    x-use-cases:
+      - UC06
+      - UC13
+    x-access: guest
+    security: []
+    responses:
+      '200':
+        description: Bản WebP đã xử lý, loại bỏ metadata riêng tư.
+        headers:
+          Cache-Control:
+            required: true
+            schema:
+              type: string
+              const: no-store
+        content:
+          image/webp:
+            schema:
+              type: string
+              format: binary
+      '404':
+        $ref: ../components/responses.yaml#/concealed
+      '503':
+        $ref: ../components/responses.yaml#/unavailable
 /post-drafts/{draftId}/uploads:
   parameters:
     - name: draftId
@@ -613,6 +656,7 @@
       vùng che.
     operationId: setPhotoRedactionRegions
     x-use-cases:
+      - UC06
       - UC24
     x-access: member
     security:

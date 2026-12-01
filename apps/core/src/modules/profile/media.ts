@@ -3,6 +3,7 @@ import type { FastifyInstance } from 'fastify';
 import type { Pool } from 'pg';
 import type { IdentityService } from '../identity/service.js';
 import type { createMediaStorage, ImageObject } from '../media/storage.js';
+import type { draftPhotoHandlers } from '../posts/draft-images.js';
 import { api, bearer, problem, sessionProblem, uuid } from './http.js';
 
 export type AvatarStorage = ReturnType<typeof createMediaStorage>;
@@ -32,7 +33,8 @@ function statusView(upload: Upload, now: Date) {
     failureCode: upload.failure_code, redactionMode: null, previewUrl: null };
 }
 
-export async function registerAvatarUploads(app: FastifyInstance, identity: IdentityService, storage: AvatarStorage) {
+export async function registerAvatarUploads(app: FastifyInstance, identity: IdentityService, storage: AvatarStorage,
+  postPhotos?: ReturnType<typeof draftPhotoHandlers>) {
   app.addHook('onRequest', async (_, reply) => { reply.header('Cache-Control', 'no-store'); });
   app.setErrorHandler((error, request, reply) => {
     const status = (error as { statusCode?: number }).statusCode;
@@ -82,6 +84,7 @@ export async function registerAvatarUploads(app: FastifyInstance, identity: Iden
   });
 
   app.get<{ Params: { uploadId: string } }>(`${api}/uploads/:uploadId`, async (request, reply) => {
+    if (postPhotos && request.params.uploadId.startsWith('post-')) return postPhotos.status.call(app, request, reply);
     const result = await identity.withSession(bearer(request.headers.authorization), false, async (client, account, _, at) => {
       if (!uuid.test(request.params.uploadId)) return null;
       const { rows: [upload] } = await client.query<Upload>(`SELECT ${uploadColumns}
@@ -93,6 +96,7 @@ export async function registerAvatarUploads(app: FastifyInstance, identity: Iden
   });
 
   app.post<{ Params: { uploadId: string } }>(`${api}/uploads/:uploadId/confirmations`, { bodyLimit: 8192 }, async (request, reply) => {
+    if (postPhotos && request.params.uploadId.startsWith('post-')) return postPhotos.confirm.call(app, request, reply);
     const result = await identity.withSession(bearer(request.headers.authorization), true, async (client, account, session, at) => {
       const id = request.params.uploadId;
       if (!uuid.test(id)) return { code: 404 } as const;

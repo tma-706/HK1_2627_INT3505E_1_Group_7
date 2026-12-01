@@ -3,6 +3,7 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { PoolClient } from 'pg';
 import type { IdentityService } from '../identity/service.js';
 import { api, bearer, problem, sessionProblem } from '../profile/http.js';
+import { readPublicPhotos, type postPhoto } from './post-photos.js';
 
 type PostType = 'lost' | 'found';
 type Position = [string, string];
@@ -36,9 +37,9 @@ const interactionColumns = `
   (SELECT i.interaction_id FROM public.post_interactions i
     WHERE ${authorReadable} AND i.status IN ('approved', 'accepted')) AS "acceptedInteractionId"`;
 
-function postDto({ custody, privateNote, pendingCount, ...post }: PostRow) {
+function postDto({ custody, privateNote, pendingCount, ...post }: PostRow, photos: ReturnType<typeof postPhoto>[] = []) {
   return {
-    ...post, photos: [],
+    ...post, photos,
     newClaimCount: post.type === 'found' ? pendingCount : 0,
     newResponseCount: post.type === 'lost' ? pendingCount : 0,
     ...(custody !== null ? { custody } : {}),
@@ -91,7 +92,7 @@ function page<Row, Item>(rows: Row[], limit: number, dto: (row: Row) => Item, cu
 
 type Result = { status: 400 | 404 } | { value: unknown };
 
-export async function registerMyPosts(app: FastifyInstance, identity: IdentityService, secret: string) {
+export async function registerMyPosts(app: FastifyInstance, identity: IdentityService, secret: string, origin: string) {
   app.addHook('onRequest', async (_request, reply) => { reply.header('Cache-Control', 'no-store'); });
   app.addHook('onResponse', async (request, reply) => {
     request.log.info({ route: request.routeOptions.url, status: reply.statusCode,
@@ -131,7 +132,8 @@ export async function registerMyPosts(app: FastifyInstance, identity: IdentitySe
         ORDER BY published_at DESC, post_id DESC LIMIT $5
       ) p ORDER BY p.published_at DESC, p.post_id DESC
     `, [id, type, after?.[0], after?.[1], limit + 1]);
-    return { value: page(rows, limit, postDto, row => codec.encode(row.publishedAt, row.postId)) };
+    const photos = await readPublicPhotos(client, rows.slice(0, limit).map(row => row.postId), origin);
+    return { value: page(rows, limit, row => postDto(row, photos.get(row.postId)), row => codec.encode(row.publishedAt, row.postId)) };
   }));
 
   app.get<{ Params: { postId: string } }>(`${api}/me/posts/:postId`, (request, reply) =>
@@ -142,7 +144,9 @@ export async function registerMyPosts(app: FastifyInstance, identity: IdentitySe
         SELECT ${postColumns}, p.private_note AS "privateNote", ${interactionColumns}
         FROM public.posts p WHERE p.author_account_id = $1 AND p.post_id = $2
       `, [id, postId]);
-      return rows[0] ? { value: postDto(rows[0]) } : { status: 404 };
+      if (!rows[0]) return { status: 404 };
+      const photos = await readPublicPhotos(client, [postId], origin);
+      return { value: postDto(rows[0], photos.get(postId)) };
     }));
 
   app.get<{ Params: { postId: string }; Querystring: Query }>(`${api}/me/posts/:postId/interaction-history`,

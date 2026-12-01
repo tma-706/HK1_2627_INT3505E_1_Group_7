@@ -11,8 +11,9 @@ import type { PasswordSession } from './identity-api.generated';
 import PostDetail from './PostDetail';
 import ProfileFlow from './ProfileFlow';
 import MyPostsFlow from './MyPostsFlow';
+import FoundPostFlow from './FoundPostFlow';
 
-type Screen = 'feed' | 'register' | 'checkMail' | 'resend' | 'verify' | 'verified' | 'login' | 'detail' | 'admin' | 'profile' | 'myPosts'
+type Screen = 'feed' | 'register' | 'checkMail' | 'resend' | 'verify' | 'verified' | 'login' | 'detail' | 'admin' | 'profile' | 'myPosts' | 'foundPost'
   | 'resetRequest' | 'resetMail' | 'resetPassword' | 'resetExpired' | 'resetInvalid' | 'resetDone';
 type Feedback = { kind: 'invalid' | 'expired' | 'retry' | 'forbidden' | 'credentials'; message: string };
 export type FeedActions = {
@@ -21,6 +22,7 @@ export type FeedActions = {
   openPost: (postId: string) => void;
   openAdmin?: () => void;
   openProfile?: () => void;
+  openFoundPost?: () => void;
   logout?: () => void;
   pending: boolean;
   message?: string;
@@ -69,6 +71,8 @@ export default function RegistrationFlow({ feed }: { feed: (actions: FeedActions
   const remaining = Math.max(0, Math.ceil(((deadlines[normalizedEmail] ?? 0) - now) / 1000));
 
   const resumeMyPosts = useRef(false);
+  const resumeFound = useRef<{ accountId: string; draftId?: string } | null>(null);
+  const [myFoundPost, setMyFoundPost] = useState<{ accountId: string; postId?: string }>();
 
   const cancel = useCallback(() => {
     active.current?.abort();
@@ -187,6 +191,8 @@ export default function RegistrationFlow({ feed }: { feed: (actions: FeedActions
         resumeMyPosts.current = true;
         navigate('login');
         setFeedback({ kind: 'expired', message: 'Phiên đã hết hạn. Hãy đăng nhập lại để tiếp tục.' });
+      } else if (screen === 'foundPost') {
+        navigate('login');
       } else if (screen === 'admin' || screen === 'profile') navigate('login');
     }, Math.max(0, Date.parse(session.expiresAt) - Date.now()));
     return () => clearTimeout(timer);
@@ -248,7 +254,10 @@ export default function RegistrationFlow({ feed }: { feed: (actions: FeedActions
             delete next[normalizedEmail];
             return next;
           });
-          const next = resumeMyPosts.current ? 'myPosts' : postId && postIntent ? 'detail' : issued.role === 'admin' ? 'admin' : 'feed';
+          if (resumeFound.current?.accountId !== issued.accountId) resumeFound.current = null;
+          if (myFoundPost?.accountId !== issued.accountId) setMyFoundPost(undefined);
+          const next = resumeFound.current ? 'foundPost' : resumeMyPosts.current ? 'myPosts'
+            : postId && postIntent ? 'detail' : issued.role === 'admin' ? 'admin' : 'feed';
           resumeMyPosts.current = false;
           navigate(next);
         } else if (response.status === 429 && Number.isSafeInteger(retryAfter) && retryAfter >= 1 && retryAfter <= 900) {
@@ -284,6 +293,8 @@ export default function RegistrationFlow({ feed }: { feed: (actions: FeedActions
 
   function openFeed() {
     resumeMyPosts.current = false;
+    resumeFound.current = null;
+    setMyFoundPost(undefined);
     setPostId(undefined);
     setPostIntent(undefined);
     navigate('feed');
@@ -336,13 +347,28 @@ export default function RegistrationFlow({ feed }: { feed: (actions: FeedActions
     },
     openAdmin: session?.role === 'admin' ? () => navigate('admin') : undefined,
     openProfile: session ? () => navigate('profile') : undefined,
+    openFoundPost: session ? () => { resumeFound.current = null; navigate('foundPost'); } : undefined,
     logout: session ? logout : undefined,
     pending,
     message: feedback?.message,
   });
 
+  if (screen === 'foundPost') return session ? <FoundPostFlow key={session.accessToken} token={session.accessToken}
+    resumeId={resumeFound.current?.accountId === session.accountId ? resumeFound.current.draftId : undefined}
+    onBack={openFeed} onDraftKnown={draftId => { resumeFound.current = { accountId: session.accountId, draftId }; }}
+    onLogin={draftId => {
+      resumeFound.current = { accountId: session.accountId, draftId };
+      setSession(undefined);
+      navigate('login');
+    }} onMyPosts={id => {
+      resumeFound.current = null;
+      setMyFoundPost({ accountId: session.accountId, postId: id });
+      navigate('myPosts');
+    }} /> : null;
+
   if (screen === 'myPosts') return session ? <MyPostsFlow key={session.accessToken} token={session.accessToken}
-    onBack={() => navigate('profile')}
+    initialType={myFoundPost ? 'found' : undefined} initialPostId={myFoundPost?.postId}
+    onBack={() => { if (myFoundPost) openFeed(); else navigate('profile'); }}
     onLogin={() => {
       resumeMyPosts.current = true;
       setSession(undefined);
@@ -351,7 +377,7 @@ export default function RegistrationFlow({ feed }: { feed: (actions: FeedActions
 
   if (screen === 'profile') return session ? <ProfileFlow key={session.accessToken} token={session.accessToken}
     onBack={openFeed}
-    onMyPosts={() => navigate('myPosts')}
+    onMyPosts={() => { setMyFoundPost(undefined); navigate('myPosts'); }}
     onLogin={() => { setSession(undefined); navigate('login'); }}
     onVerifyPassword={() => {
       void run(signal => revoke(session.accessToken, signal), response => {
