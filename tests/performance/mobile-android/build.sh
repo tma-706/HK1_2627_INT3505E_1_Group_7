@@ -19,7 +19,7 @@ cp "$root/.local/tls/gateway-ca.crt" "$release_src/res/raw/lost_found_emulator_c
 cat > "$release_src/res/xml/lost_found_emulator_tls.xml" <<'XML'
 <network-security-config>
     <domain-config cleartextTrafficPermitted="false">
-        <domain>10.0.2.2</domain>
+        <domain includeSubdomains="false">10.0.2.2</domain>
         <trust-anchors><certificates src="@raw/lost_found_emulator_ca" /></trust-anchors>
     </domain-config>
 </network-security-config>

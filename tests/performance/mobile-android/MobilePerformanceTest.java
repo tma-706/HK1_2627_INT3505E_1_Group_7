@@ -38,6 +38,7 @@ public class MobilePerformanceTest {
         int repeats = Integer.parseInt(Objects.requireNonNull(args.getString("samples")));
         if (repeats < 1 || repeats > 100) throw new AssertionError("Invalid sample count");
         Configurator.getInstance().setWaitForIdleTimeout(0);
+        device.setCompressedLayoutHierarchy(false);
         Context context = instrumentation.getTargetContext();
         Uri photo = insertPhoto(context);
         try {
@@ -45,13 +46,12 @@ public class MobilePerformanceTest {
             context.startActivity(launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
             String email = Objects.requireNonNull(args.getString("email"));
             String password = Objects.requireNonNull(args.getString("password"));
-            String runKey = Objects.requireNonNull(args.getString("runKey"));
             login(email, password);
 
             for (int index = 0; index <= repeats; index++) {
-                profileSample("uc04-name", "Android " + runKey + " A" + index, false, index);
+                profileSample("uc04-name", "Android Alpha " + index, false, index);
                 profileSample("uc04-photo", null, true, index);
-                profileSample("uc04-name-photo", "Android " + runKey + " B" + index, true, index);
+                profileSample("uc04-name-photo", "Android Beta " + index, true, index);
                 postsSample(index);
             }
         } finally {
