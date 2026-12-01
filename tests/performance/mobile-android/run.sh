@@ -3,7 +3,15 @@ set -euo pipefail
 root=$(git rev-parse --show-toplevel)
 out=$(realpath "$PERF_MOBILE_RESULTS")
 fixture=$(mktemp)
-trap 'rm -f "$fixture"; adb exec-out screencap -p > "$out/screen.png" || true; adb shell uiautomator dump /sdcard/lf-mobile-window.xml >/dev/null 2>&1 && adb pull /sdcard/lf-mobile-window.xml "$out/window.xml" >/dev/null 2>&1 || true' EXIT
+capture() {
+  rm -f "$fixture"
+  adb logcat -d -b crash > "$out/android-crash.log" || true
+  adb exec-out screencap -p > "$out/screen.png" || true
+  if adb shell uiautomator dump /sdcard/lf-mobile-window.xml >/dev/null 2>&1; then
+    adb pull /sdcard/lf-mobile-window.xml "$out/window.xml" >/dev/null 2>&1 || true
+  fi
+}
+trap capture EXIT
 
 node "$root/tests/performance/mobile-android/prepare.mjs" "$fixture"
 email=$(jq -er .email "$fixture")
@@ -13,6 +21,7 @@ adb shell wm size >> "$out/android-build.txt"
 adb shell wm density >> "$out/android-build.txt"
 
 android="$root/apps/mobile/android/app/build/outputs/apk"
+adb logcat -c -b crash
 adb install -r "$android/release/app-release.apk"
 adb install -r -t "$android/androidTest/release/app-release-androidTest.apk"
 instrumentation_status=0

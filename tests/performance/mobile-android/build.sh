@@ -31,7 +31,7 @@ cat > "$release_src/AndroidManifest.xml" <<'XML'
 XML
 
 cp "$test_dir/MobilePerformanceTest.java" app/src/androidTest/java/vn/campus/lostfound/
-cp "$test_dir/android-test.pro" app/mobile-perf-android-test.pro
 cat "$test_dir/android-test.gradle" >> app/build.gradle
 ./gradlew :app:assembleRelease :app:assembleReleaseAndroidTest --build-cache --max-workers=2 \
+    -Pandroid.enableMinifyInReleaseBuilds=false -Pandroid.enableShrinkResourcesInReleaseBuilds=false \
     -PreactNativeArchitectures="${PERF_ANDROID_ABI:-x86_64}" -Dorg.gradle.jvmargs='-Xmx3g -XX:MaxMetaspaceSize=768m'

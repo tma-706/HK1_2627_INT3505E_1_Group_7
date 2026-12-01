@@ -1,10 +1,5 @@
 android {
     testBuildType 'release'
-    buildTypes {
-        release {
-            testProguardFile file('mobile-perf-android-test.pro')
-        }
-    }
     defaultConfig {
         testInstrumentationRunner 'androidx.test.runner.AndroidJUnitRunner'
     }
