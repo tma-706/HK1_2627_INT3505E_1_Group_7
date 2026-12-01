@@ -5,5 +5,8 @@
     "@redocly/cli": "2.82.0",
     "ajv": "8.18.0",
     "ajv-formats": "3.0.1"
+  },
+  "devDependencies": {
+    "@stoplight/spectral-cli": "6.17.1"
   }
 }

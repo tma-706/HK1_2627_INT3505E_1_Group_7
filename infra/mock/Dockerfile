@@ -2,7 +2,7 @@ FROM node:22-bookworm-slim
 
 WORKDIR /app
 COPY infra/mock/package.json infra/mock/package-lock.json ./
-RUN npm ci --no-audit --no-fund
+RUN npm ci --omit=dev --no-audit --no-fund
 
 COPY docs/api/core/v1/ ./contract/
 RUN ./node_modules/.bin/redocly lint contract/openapi.yaml \

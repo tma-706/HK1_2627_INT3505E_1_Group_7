@@ -1,0 +1,118 @@
+name: Core API
+
+on:
+  pull_request:
+    branches: [implementation/final-core-api]
+  push:
+    branches: [implementation/final-core-api]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  unit:
+    name: Unit
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 22.x
+          cache: npm
+          cache-dependency-path: apps/core/package-lock.json
+      - run: npm ci --prefix apps/core --no-audit --no-fund
+      - run: npm run build --prefix apps/core && node --test tests/*.test.mjs
+
+  contract:
+    name: Contract
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: campus_admin
+          POSTGRES_PASSWORD: ci-admin-password
+          POSTGRES_DB: campus
+        ports:
+          - 5432/tcp
+        options: >-
+          --health-cmd "pg_isready -U campus_admin -d campus"
+          --health-interval 3s
+          --health-timeout 3s
+          --health-retries 15
+    env:
+      PGHOST: 127.0.0.1
+      PGDATABASE: campus
+      PGUSER: core_reader
+      PGPASSWORD: ci-reader-password
+      LF_IDENTITY_DB_PASSWORD: ci-identity-password
+      LF_CONTRACT_ADMIN_PASSWORD: ci-admin-password
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 22.x
+          cache: npm
+          cache-dependency-path: |
+            apps/core/package-lock.json
+            infra/mock/package-lock.json
+      - run: npm ci --prefix apps/core --no-audit --no-fund
+      - run: npm ci --prefix infra/mock --omit=dev --no-audit --no-fund
+      - run: npm run build --prefix apps/core
+      - name: Apply product migrations and seed synthetic posts
+        env:
+          POSTGRES_CONTAINER: ${{ job.services.postgres.id }}
+        run: |
+          docker cp db "$POSTGRES_CONTAINER:/tmp/core-db"
+          docker exec \
+            -e "CORE_DB_PASSWORD=$PGPASSWORD" \
+            -e "IDENTITY_DB_PASSWORD=$LF_IDENTITY_DB_PASSWORD" \
+            -e MEDIA_DB_PASSWORD=ci-media-password \
+            -e IDENTITY_WORKER_DB_PASSWORD=ci-worker-password \
+            "$POSTGRES_CONTAINER" psql -X -U campus_admin -d campus -f /tmp/core-db/init-local.sql
+      - name: Check real Core HTTP responses against OpenAPI
+        env:
+          PGPORT: ${{ job.services.postgres.ports['5432'] }}
+        run: |
+          infra/mock/node_modules/.bin/redocly bundle docs/api/core/v1/openapi.yaml --output "$RUNNER_TEMP/core-openapi.json"
+          LF_IDENTITY_OUTBOX_KEY="$(node -p "require('node:crypto').randomBytes(32).toString('hex')")"
+          LF_CURSOR_SECRET="$(node -p "require('node:crypto').randomBytes(32).toString('hex')")"
+          export LF_IDENTITY_OUTBOX_KEY LF_CURSOR_SECRET
+          node apps/core/dist/api.js > "$RUNNER_TEMP/core-contract.log" 2>&1 &
+          core_pid=$!
+          trap 'kill "$core_pid" 2>/dev/null || true' EXIT
+          curl --fail --silent --show-error --retry 20 --retry-all-errors --retry-delay 1 --retry-max-time 30 \
+            --max-time 3 http://127.0.0.1:4010/ready
+          node infra/mock/check-core-contract.mjs "$RUNNER_TEMP/core-openapi.json"
+      - name: Show Core logs on failure
+        if: failure()
+        run: |
+          if [ -f "$RUNNER_TEMP/core-contract.log" ]; then
+            tail -n 80 "$RUNNER_TEMP/core-contract.log"
+          fi
+
+  spectral:
+    name: Spectral
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 22.x
+          cache: npm
+          cache-dependency-path: infra/mock/package-lock.json
+      - run: npm ci --prefix infra/mock --no-audit --no-fund
+      - name: Bundle OpenAPI for reference-aware linting
+        run: infra/mock/node_modules/.bin/redocly bundle docs/api/core/v1/openapi.yaml --output "$RUNNER_TEMP/core-openapi.json"
+      - name: Check API design rules
+        run: infra/mock/node_modules/.bin/spectral lint "$RUNNER_TEMP/core-openapi.json" --ruleset .spectral.yaml --fail-severity error
