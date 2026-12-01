@@ -118,13 +118,13 @@ assert.equal(published.headers.get('x-content-type-options'), 'nosniff');
 assert.equal((await sharp(Buffer.from(await published.arrayBuffer())).metadata()).exif, undefined);
 const post = `profile-fixture-${randomUUID()}`;
 sql(`INSERT INTO public.posts (post_id,type,title,description,category_id,area_id,occurred_at,published_at,
-  status,visibility,author_display_name,share_url,author_account_id)
-  VALUES ('${post}','lost','Profile fixture','Profile synthetic fixture','wallets','gym',now(),now(),
-  'open','visible','Fixture','https://example.test/profiles','${owner.accountId}');`);
+  status,visibility,author_display_name,share_url,author_account_id,custody)
+  VALUES ('${post}','found','Profile fixture','Profile synthetic fixture','wallets','gym',now(),now(),
+  'open','visible','Fixture','https://example.test/profiles','${owner.accountId}','heldByFinder');`);
 const { author } = await (await api(`posts/${post}`, 200)).json();
 assert.deepEqual(author, { displayName: 'Mai Anh', avatarUrl: updated.avatarUrl });
-const feed = await (await api('posts?q=Profile%20synthetic%20fixture', 200)).json();
-assert.deepEqual(feed.items[0].author, author);
+const feed = await (await api('posts?type=found&q=Profile%20synthetic%20fixture', 200)).json();
+assert.deepEqual(feed.items.find(item => item.postId === post)?.author, author);
 await patch(token, { avatarUploadId: null });
 assert.equal((await fetch(updated.avatarUrl)).status, 404);
 const replacement = await prepare(token, await samples.clone().png().toBuffer(), 'image/png', 'ready');

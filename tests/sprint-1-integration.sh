@@ -31,7 +31,7 @@ check() {
 
 summary "### Sprint 1 integration · $level"
 summary ""
-summary "Commit: `$(git rev-parse HEAD)`"
+summary "$(printf 'Commit: `%s`' "$(git rev-parse HEAD)")"
 summary ""
 check 'Contract and fresh DB · HTTPS feed, response schema, fixtures and CORS' sh tests/core-feed.sh
 check 'UC01–03 · Registration, verification, authentication, sessions and reset' node tests/core-identity.mjs
