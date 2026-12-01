@@ -6,12 +6,22 @@ fixture=$(mktemp)
 capture() {
   rm -f "$fixture"
   adb logcat -d -b crash > "$out/android-crash.log" || true
+  adb logcat -d -b events -s am_anr > "$out/android-anr.log" || true
   adb exec-out screencap -p > "$out/screen.png" || true
   if adb shell uiautomator dump /sdcard/lf-mobile-window.xml >/dev/null 2>&1; then
     adb pull /sdcard/lf-mobile-window.xml "$out/window.xml" >/dev/null 2>&1 || true
   fi
 }
 trap capture EXIT
+
+# The stock Messages app can display an unrelated ANR over the test app on a fresh AVD.
+adb shell settings put secure anr_show_background 0
+for app in com.google.android.apps.messaging com.android.messaging; do
+  if adb shell pm path "$app" | grep -q '^package:'; then
+    adb shell am force-stop "$app"
+    adb shell pm disable-user --user 0 "$app"
+  fi
+done
 
 node "$root/tests/performance/mobile-android/prepare.mjs" "$fixture"
 email=$(jq -er .email "$fixture")
