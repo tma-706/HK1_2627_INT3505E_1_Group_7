@@ -40,11 +40,11 @@ const headings = {
   resetDone: 'Đã đặt lại mật khẩu',
 };
 
-function Action({ label, onPress, disabled, secondary = false }: {
-  label: string; onPress: () => void; disabled?: boolean; secondary?: boolean;
+function Action({ label, onPress, disabled, secondary = false, testID }: {
+  label: string; onPress: () => void; disabled?: boolean; secondary?: boolean; testID?: string;
 }) {
   return (
-    <Pressable accessibilityRole="button" accessibilityState={{ disabled: Boolean(disabled) }} disabled={disabled}
+    <Pressable accessibilityRole="button" accessibilityState={{ disabled: Boolean(disabled) }} disabled={disabled} testID={testID}
       onPress={onPress} style={[styles.button, secondary && styles.secondary, disabled && styles.disabled]}>
       <Text style={[styles.buttonText, secondary && styles.secondaryText]}>{label}</Text>
     </Pressable>
@@ -510,7 +510,9 @@ export default function RegistrationFlow({ feed }: { feed: (actions: FeedActions
                 {cooling && <Text accessibilityLiveRegion="polite" style={styles.body}>{screen === 'login'
                   ? `Đăng nhập tạm thời bị khóa. Có thể thử lại sau ${remaining} giây.`
                   : `Bạn có thể gửi lại sau ${remaining} giây.`}</Text>}
-                <Action label={feedback?.kind === 'retry' ? 'Thử lại' : primaryLabel} onPress={() => submitForm()} disabled={pending || cooling} />
+                <Action label={feedback?.kind === 'retry' ? 'Thử lại' : primaryLabel}
+                  testID={process.env.EXPO_PUBLIC_MOBILE_PERF === '1' && screen === 'login' ? 'mobile-perf-login' : undefined}
+                  onPress={() => submitForm()} disabled={pending || cooling} />
                 {screen === 'login' && cooling && <Action secondary label="Đã mở khóa? Thử lại"
                   onPress={() => submitForm(true)} disabled={pending} />}
                 {screen === 'login' && feedback?.kind === 'forbidden' &&

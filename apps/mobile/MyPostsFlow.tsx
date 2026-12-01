@@ -324,7 +324,10 @@ export default function MyPostsFlow({ token, onBack, onLogin, onQuestionLogin, i
             ListFooterComponent={list.busy === 'more' ? <Loading /> : list.error?.mode === 'more'
               ? <Notice message={pageMessage(list.error)} action={list.error.status === 400 ? 'Tải lại từ đầu' : 'Thử lại'}
                   onPress={() => retryList(list.error!)} /> : undefined}
-            renderItem={({ item }) => <Pressable accessibilityRole="button" style={styles.row} onPress={() => openDetail(item.postId)}>
+            renderItem={({ item, index }) => <Pressable accessibilityRole="button" style={styles.row}
+              testID={process.env.EXPO_PUBLIC_MOBILE_PERF === '1' && index === 0 && list.items.length === 20
+                ? 'mobile-perf-post-page-ready' : undefined}
+              onPress={() => openDetail(item.postId)}>
               <PostPhoto key={item.photos?.[0]?.url} photo={item.photos?.[0]} />
               <View style={styles.facts}><Text style={styles.title}>{item.title}</Text><PostFacts post={item} /></View>
             </Pressable>} />

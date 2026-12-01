@@ -4,6 +4,8 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { launchImageLibraryAsync } from 'expo-image-picker';
 import { changePassword, loadProfile, prepareAvatar, ProfileError, saveProfile, type Profile, type ProfileUpdate } from './profile-api';
 
+const perfBuild = process.env.EXPO_PUBLIC_MOBILE_PERF === '1';
+
 type Screen = 'profile' | 'edit' | 'password';
 type Notice = { message: string; field?: string; next?: 'login' | 'leave' };
 type DraftImage = { abort: AbortController; uri: string; result: Promise<string | null> };
@@ -19,10 +21,13 @@ function Action({ label, onPress, disabled = false, secondary = false }: {
 
 export function AuthorAvatar({ uri, name, small = false }: { uri?: string | null; name: string; small?: boolean }) {
   const [failed, setFailed] = useState(false);
+  const [loaded, setLoaded] = useState<string>();
   useEffect(() => { setFailed(false); }, [uri]);
   const frame = [style.avatar, small && style.smallAvatar];
   return uri?.startsWith('https://') && !failed
-    ? <Image accessibilityLabel="Ảnh đại diện" source={{ uri }} style={frame} onError={() => setFailed(true)} />
+    ? <Image accessibilityLabel="Ảnh đại diện" source={{ uri }} style={frame} onError={() => setFailed(true)}
+        onLoad={perfBuild ? () => setLoaded(uri) : undefined}
+        testID={perfBuild && loaded === uri ? 'mobile-perf-avatar-ready' : undefined} />
     : <View style={frame}><Text style={style.initial}>{name.trim().slice(0, 1).toUpperCase()}</Text></View>;
 }
 
