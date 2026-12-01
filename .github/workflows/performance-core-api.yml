@@ -1,0 +1,114 @@
+name: Core API performance
+
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/performance-core-api.yml'
+      - 'tests/performance/core-api-sprint-1/**'
+      - 'apps/core/**'
+      - 'db/**'
+      - 'docs/api/core/v1/**'
+      - 'infra/**'
+      - 'compose.yaml'
+      - 'compose.core.yaml'
+  push:
+    branches: [implementation/core-api]
+    paths:
+      - '.github/workflows/performance-core-api.yml'
+      - 'tests/performance/core-api-sprint-1/**'
+      - 'apps/core/**'
+      - 'db/**'
+      - 'docs/api/core/v1/**'
+      - 'infra/**'
+      - 'compose.yaml'
+      - 'compose.core.yaml'
+  workflow_dispatch:
+    inputs:
+      suite:
+        description: Core API performance suite
+        required: true
+        type: choice
+        default: regression
+        options: [regression, contract, photos, spike, soak, stress, breakpoint]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: core-perf-${{ github.workflow }}-${{ github.ref }}-${{ inputs.suite || 'regression' }}
+  cancel-in-progress: true
+
+jobs:
+  runner-check:
+    name: Check the performance runner
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 22.x
+      - run: node --test tests/performance/core-api-sprint-1/run.test.mjs
+      - run: node tests/performance/core-api-sprint-1/run.mjs --check-config
+
+  performance:
+    name: Core API performance / ${{ matrix.suite }}
+    needs: runner-check
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: ${{ fromJSON((!inputs.suite || inputs.suite == 'regression') && '["uc","cluster","sprint"]' || format('["{0}"]', inputs.suite)) }}
+    env:
+      COMPOSE_FILE: compose.yaml:compose.core.yaml
+      COMPOSE_PROJECT_NAME: lf-perf-${{ github.run_id }}-${{ github.run_attempt }}-${{ matrix.suite }}
+      LF_TEST_GATEWAY_URL: https://127.0.0.1:8443
+      LF_TEST_MAILBOX_URL: http://127.0.0.1:8025
+      LF_TEST_MEDIA_URL: https://127.0.0.1:8444
+      NODE_EXTRA_CA_CERTS: ${{ github.workspace }}/.local/tls/gateway-ca.crt
+      PERF_SUITE: ${{ matrix.suite }}
+      PERF_RESULTS: .local/performance/${{ github.sha }}/${{ github.run_id }}-${{ github.run_attempt }}/${{ matrix.suite }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 22.x
+      - name: Prepare an isolated candidate environment
+        run: |
+          mkdir -p "$PERF_RESULTS"
+          printf 'revision=%s\npr_head=%s\npr_base=%s\n' "$GITHUB_SHA" "$PR_HEAD" "$PR_BASE" > "$PERF_RESULTS/candidate.txt"
+          key=$(openssl rand -hex 32)
+          echo "::add-mask::$key"
+          printf 'LF_IDENTITY_OUTBOX_KEY=%s\n' "$key" >> "$GITHUB_ENV"
+          sh infra/nginx/generate-local-tls.sh
+        env:
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+      - name: Start Core, Worker and their actual dependencies
+        run: |
+          docker compose up -d --build --wait --wait-timeout 150 core worker media-edge
+          docker compose up -d --no-deps --wait --wait-timeout 90 nginx
+          docker compose images --format json > "$PERF_RESULTS/images.json"
+      - name: Run scenario smoke and measure profiles
+        run: |
+          printf 'node tests/performance/core-api-sprint-1/run.mjs %s %s\n' "$PERF_SUITE" "$PERF_RESULTS" > "$PERF_RESULTS/command.txt"
+          node tests/performance/core-api-sprint-1/run.mjs "$PERF_SUITE" "$PERF_RESULTS"
+      - name: Capture container status and clean up
+        if: always()
+        run: |
+          mkdir -p "$PERF_RESULTS"
+          docker compose ps --all --format json > "$PERF_RESULTS/containers.json" || true
+          docker compose down --volumes --remove-orphans
+      - name: Upload performance evidence
+        if: always()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: core-perf-${{ matrix.suite }}-${{ github.sha }}-${{ github.run_attempt }}
+          path: ${{ env.PERF_RESULTS }}
+          if-no-files-found: error
+          retention-days: 14
