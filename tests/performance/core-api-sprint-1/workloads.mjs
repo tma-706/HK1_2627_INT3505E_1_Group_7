@@ -88,7 +88,8 @@ export const signals = {
   'uc23-text': ['http.createDraftTextRedactionReview', 'http.setDraftManualRedaction', 'http.getDraftTextRedactionReview'],
   'uc24-image': ['http.uploadObject', 'http.confirmUpload', 'outcome.imageAwaitingRedaction',
     'outcome.imageRedactionReady', 'outcome.uploadReady', 'http.publishPostDraft', 'http.getPublicPost'],
-  'publish-discover': ['http.publishPostDraft', 'http.getMyPost', 'http.listPublicPosts.p1', 'http.getPublicPost'],
+  'publish-discover': ['http.publishPostDraft', 'outcome.searchVisibleAfterPublication',
+    'http.getMyPost', 'http.listPublicPosts.p1', 'http.getPublicPost'],
   'publish-five-photos': ['http.uploadObject', 'outcome.uploadReady', 'outcome.imageRedactionReady',
     'http.publishPostDraft', 'http.getMyPost', 'http.getPublicPost'],
 };

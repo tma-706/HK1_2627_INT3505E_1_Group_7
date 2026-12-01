@@ -445,11 +445,15 @@ export const journeys = {
       'invalid_photo_rendition_count');
   },
   async 'publish-discover'(c, f) {
-    const title = 'Ví thử xuyên cụm ' + randomUUID();
+    // Use letters so the title cannot be classified as a phone or ID number.
+    const searchKey = randomUUID().replace(/-/g, '').replace(/[0-9]/g, digit => 'ghijklmnop'[Number(digit)]);
+    const title = 'Ví thử xuyên cụm ' + searchKey;
     const published = await c.publish(f.token, 'found', { title });
+    await c.observe('outcome.searchVisibleAfterPublication', () =>
+      c.page('listPublicPosts.p1', 'posts', { type: 'found', q: searchKey, limit: '20' }, undefined,
+        data => check(data.items.some(post => post.postId === published.postId && post.title === title),
+          'publication_missing_from_search')));
     await c.ownerDetail(f.token, published.postId, 'found');
-    await c.page('listPublicPosts.p1', 'posts', { type: 'found', q: title, limit: '20' }, undefined,
-      data => check(data.items.some(post => post.postId === published.postId), 'publication_missing_from_search'));
     await c.publicDetail(published.postId);
   },
 };

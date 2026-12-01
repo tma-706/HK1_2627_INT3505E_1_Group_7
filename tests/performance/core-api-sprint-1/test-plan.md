@@ -32,7 +32,7 @@ Các ca UC chạy load ở mức 1 lượt/s đối với luồng ghi và 4 lư�
 | Profile | Tải và kịch bản | Chỉ số đánh giá |
 | --- | --- | --- |
 | `identity-load` | 20 lượt, 2 lượt/s. Xen kẽ đăng ký, đăng nhập, reset, lưu hồ sơ và đổi mật khẩu. | Chỉ số từng case, p95 tách HTTP 202/204 khỏi thư quan sát được, số lượt/s và lỗi toàn hành trình. |
-| `publication-load` | 28 lượt, 2 lượt/s. Xen kẽ nháp/đăng Lost và Found, ghi câu hỏi, che văn bản/ảnh và `publish-discover`. Ca xuyên cụm dùng ID vừa xuất bản để đọc chính chủ, tìm bằng tiêu đề duy nhất và mở chi tiết như khách. | Chỉ số từng case, `uploadReady`, HTTP publish và p95 toàn hành trình publish → xác minh có trong tìm kiếm. |
+| `publication-load` | 28 lượt, 2 lượt/s. Xen kẽ nháp/đăng Lost và Found, ghi câu hỏi, che văn bản/ảnh và `publish-discover`. Ca xuyên cụm tìm bằng từ khóa riêng ngay sau xuất bản, đọc chính chủ và mở chi tiết như khách. | Chỉ số từng case, `uploadReady`, HTTP publish, thời gian từ 201 đến khi xác nhận có trong kết quả tìm và p95 toàn hành trình. |
 | `discovery-load` | 30 lượt, 6 lượt/s. Xen kẽ bài chính chủ, bảng tin, tìm, chi tiết, chia sẻ. Bảng tin chiếm 2/6 lượt. | p95 của trang đầu/trang tiếp theo và chi tiết, lượt/s, tỷ lệ kết quả/cursor hợp lệ. |
 | `publication-five-photos` | 4 lượt cách nhau 10 s, luân phiên Found và Lost với 5 ảnh PNG tổng hợp 32×24. Found che cả 5 ảnh, Lost kiểm hiển thị chính chủ. | Mốc confirm → ready của từng ảnh, p95 HTTP publish, độ trễ toàn luồng và tỷ lệ 5 ảnh khác ID hiện diện. |
 | `discovery-spike` | 8 s ở 3 lượt/s → 8 s ở 24 lượt/s → phục hồi ở 2 lượt/s trong 6 s. Mô phỏng nhiều lượt mở bảng tin và liên kết cùng lúc. | Chênh lệch p95/lỗi giữa các pha, tải thực, lượt bỏ và kết quả pha phục hồi. |
