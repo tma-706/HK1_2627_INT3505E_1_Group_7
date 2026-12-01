@@ -4,6 +4,7 @@ import { ActivityIndicator, Button, Platform, StyleSheet, Text, View } from 'rea
 import MapView, { Circle, Marker, Polygon, PROVIDER_GOOGLE } from 'react-native-maps';
 import type { CampusGeo, Coordinates, PostLocation } from '../../core/src/modules/posts/campus-geo';
 import { MAP_WAIT_MS } from './location-effects';
+import { SimulatedMap } from './SimulatedMap';
 
 export type CameraHandle = { moveTo: (point: Coordinates) => void };
 
@@ -18,17 +19,18 @@ export type MapSurfaceProps = {
 
 export type MapSurface = ComponentType<MapSurfaceProps>;
 
-function GoogleMap({ campus, location, onPick, onLoaded, onFailure, cameraRef }: MapSurfaceProps) {
-  const available = Platform.OS === 'android' && Constants.expoConfig?.extra?.geoAndroidMapsConfigured === true;
+const androidMapsConfigured = Platform.OS === 'android' && Constants.expoConfig?.extra?.geoAndroidMapsConfigured === true;
+
+export function GoogleMap({ campus, location, onPick, onLoaded, onFailure, cameraRef }: MapSurfaceProps) {
   const attachMap = useCallback((map: MapView | null) => {
     const camera = map ? { moveTo: (center: Coordinates) => map.animateCamera({ center }) } : null;
     if (typeof cameraRef === 'function') cameraRef(camera);
     else if (cameraRef) cameraRef.current = camera;
   }, [cameraRef]);
   useEffect(() => {
-    if (!available) onFailure();
-  }, [available, onFailure]);
-  if (!available) return null;
+    if (!androidMapsConfigured) onFailure();
+  }, [onFailure]);
+  if (!androidMapsConfigured) return null;
   const position = location?.kind === 'point' ? location.point : location?.center;
   return (
     <MapView
@@ -49,7 +51,9 @@ function GoogleMap({ campus, location, onPick, onLoaded, onFailure, cameraRef }:
   );
 }
 
-export function LocationMap({ surface: Surface = GoogleMap, onRetry, ...props }:
+const defaultMapSurface = androidMapsConfigured ? GoogleMap : SimulatedMap;
+
+export function LocationMap({ surface: Surface = defaultMapSurface, onRetry, ...props }:
   Omit<MapSurfaceProps, 'onLoaded' | 'onFailure'> & { surface?: MapSurface; onRetry?: () => void }) {
   const [attempt, setAttempt] = useState(0);
   return <MapAttempt key={attempt} surface={Surface} {...props} retry={() => {

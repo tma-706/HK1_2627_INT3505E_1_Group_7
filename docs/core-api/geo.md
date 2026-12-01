@@ -52,7 +52,9 @@ EXPO_PUBLIC_GEO_DEV=1 npx expo prebuild --platform android
 EXPO_PUBLIC_GEO_DEV=1 npx expo run:android
 ```
 
-Màn mở ở chế độ bản đồ giả lập. Chọn Found, Lost hoặc các mẫu chỉ đọc. Dùng các nút GPS để thử từ chối, ngoài vùng, hết thời gian, thất bại và vị trí trong vùng. Chạm trong khuôn viên, giả lập lỗi nền rồi thử lại để thấy lựa chọn được giữ. Chế độ SDK chờ quá hạn giả lập nền không báo tải xong.
+Trong PowerShell, đặt `$env:EXPO_PUBLIC_GEO_DEV = '1'` trước khi chạy `npx expo prebuild --platform android` và `npx expo run:android`.
+
+Màn mở với bản đồ tương tác giả lập từ tọa độ dev/test, dùng được khi thiếu khóa Google Maps và không cần tải nền qua mạng. Chạm trong viền xanh để đặt ghim Found hoặc tâm vùng Lost. Đổi bán kính để xem vòng tròn thay đổi. Có thể kéo, thu phóng và đưa bản đồ về khung khuôn viên. Mẫu chỉ đọc hiển thị vị trí đã xác nhận. Dùng các nút GPS để thử từ chối, ngoài vùng, hết thời gian, thất bại và vị trí trong vùng. Chế độ SDK chờ quá hạn dùng để thử trạng thái lỗi và nút thử lại.
 
 Để chạy nền thật, đặt `GOOGLE_MAPS_ANDROID_API_KEY` trong môi trường build hoặc `apps/mobile/.env.local`. Dùng khóa giới hạn theo ứng dụng `vn.campus.lostfound`, SHA-1 chứng thư ký và Maps SDK for Android. Chạy lại prebuild và build với khóa rồi chọn “SDK Android”. Khi thay hoặc bỏ khóa, tạo lại thư mục native sinh bởi Expo để cập nhật manifest. [Cấu hình SDK Android trong Expo](https://docs.expo.dev/versions/v58.0.0/sdk/map-view/)
 

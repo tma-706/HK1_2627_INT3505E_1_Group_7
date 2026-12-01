@@ -1,17 +1,19 @@
-import { useEffect, useImperativeHandle, useState } from 'react';
+import { useState } from 'react';
 import { Button, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { sampleCampusGeo, type PostLocation } from '../../core/src/modules/posts/campus-geo';
 import { PostLocationPicker, PostLocationViewer } from './PostLocationFields';
-import type { MapSurfaceProps } from './LocationMap';
+import { GoogleMap } from './LocationMap';
+import { SimulatedMap } from './SimulatedMap';
 import type { GpsSource } from './location-effects';
 
 const campus = sampleCampusGeo;
 const point = { latitude: 21.037, longitude: 105.782 };
+const gpsPoint = { latitude: 21.038, longitude: 105.781 };
 const lost: PostLocation = { kind: 'circle', center: point, radiusM: 60 };
 const found: PostLocation = { kind: 'point', point };
 const gpsDoubles = {
-  'Trong campus': { requestPermission: async () => true, locate: async () => point },
+  'Trong campus': { requestPermission: async () => true, locate: async () => gpsPoint },
   'Từ chối': { requestPermission: async () => false, locate: async () => point },
   'Ngoài campus': { requestPermission: async () => true, locate: async () => ({ latitude: 0, longitude: 0 }) },
   'Hết thời gian': {
@@ -23,33 +25,23 @@ const gpsDoubles = {
   'Lỗi GPS': { requestPermission: async () => true, locate: async () => { throw new Error('GPS unavailable'); } },
 } satisfies Record<string, GpsSource>;
 
-function TestMap({ cameraRef, onLoaded, onFailure, onPick }: MapSurfaceProps) {
-  const [moved, setMoved] = useState(false);
-  useEffect(onLoaded, [onLoaded]);
-  useImperativeHandle(cameraRef, () => ({ moveTo: () => setMoved(true) }), []);
-  return <View style={styles.testMap}>
-    <Text>{moved ? 'Camera đã di chuyển' : 'Camera ở khung campus'}</Text>
-    {onPick && <>
-      <Button title="Chạm trong campus" onPress={() => onPick(point)} />
-      <Button title="Chạm ngoài campus" onPress={() => onPick({ latitude: 0, longitude: 0 })} />
-    </>}
-    <Button title="Giả lập lỗi nền bản đồ" onPress={onFailure} />
-  </View>;
-}
-
 function SlowTestMap() {
   return <Text style={styles.testMap}>Đang giả lập SDK chưa tải nền</Text>;
 }
 
 const modes = ['Chọn Found', 'Chọn Lost', 'Xem Found', 'Xem Lost', 'Xem bài cũ'] as const;
-const sources = ['Bản đồ giả lập', 'SDK Android', 'SDK chờ quá hạn'] as const;
+const sources = {
+  'Bản đồ giả lập': SimulatedMap,
+  'SDK Android': GoogleMap,
+  'SDK chờ quá hạn': SlowTestMap,
+};
 
 export default function GeoDevScreen() {
   const [mode, setMode] = useState<(typeof modes)[number]>('Chọn Found');
-  const [source, setSource] = useState<(typeof sources)[number]>('Bản đồ giả lập');
+  const [source, setSource] = useState<keyof typeof sources>('Bản đồ giả lập');
   const [gps, setGps] = useState<keyof typeof gpsDoubles>('Từ chối');
   const [confirmed, setConfirmed] = useState<PostLocation>();
-  const surface = source === 'Bản đồ giả lập' ? TestMap : source === 'SDK chờ quá hạn' ? SlowTestMap : undefined;
+  const surface = sources[source];
   const type = mode === 'Chọn Found' ? 'found' : mode === 'Chọn Lost' ? 'lost' : undefined;
   return <SafeAreaView style={styles.screen}>
     <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
@@ -71,7 +63,8 @@ export default function GeoDevScreen() {
         }} />)}
       </View>
       <View style={styles.actions}>
-        {sources.map(option => <Button key={option} title={option} onPress={() => setSource(option)} />)}
+        {(Object.keys(sources) as (keyof typeof sources)[]).map(option =>
+          <Button key={option} title={option} onPress={() => setSource(option)} />)}
       </View>
       {source !== 'SDK Android' && <>
         <Text>GPS giả lập · {gps}</Text>

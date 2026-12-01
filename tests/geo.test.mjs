@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { isInCampus, sampleCampusGeo as campus, validatePostLocation } from '../apps/core/dist/modules/posts/campus-geo.js';
 import { findCameraTarget } from '../apps/mobile/geo/location-effects.ts';
+import { createMapProjection } from '../apps/mobile/geo/simulated-map-projection.ts';
 
 const inside = { latitude: 21.037, longitude: 105.782 };
 const outside = { latitude: 21.03499, longitude: 105.782 };
@@ -35,6 +36,26 @@ test('GEO checks Lost radius and allows overlap beyond the campus edge', () => {
   assert.deepEqual(validatePostLocation('lost', circle(edge, campus.maxLostRadiusM), campus)?.location,
     circle(edge, campus.maxLostRadiusM));
   assert.equal(validatePostLocation('lost', circle(outside, 5), campus), undefined);
+});
+
+test('simulated map taps resolve to the rendered coordinates across viewport sizes and zoom levels', () => {
+  const center = { latitude: 21.038, longitude: 105.781 };
+  for (const [width, height, zoom] of [[280, 270, 1], [600, 270, 2.5]]) {
+    const map = createMapProjection(campus.camera, center, width, height, zoom);
+    assert.deepEqual(map.project(center), { x: width / 2, y: height / 2 });
+    for (const position of [inside, outside, ...campus.polygon]) {
+      const { x, y } = map.project(position);
+      assert.deepEqual(map.unproject(x, y), position);
+    }
+    const x = width / 2;
+    const y = height / 2;
+    const radius = 60 * map.pixelsPerMeter;
+    assert.ok(map.unproject(x + radius, y).longitude > center.longitude);
+    assert.ok(map.unproject(x, y - radius).latitude > center.latitude);
+  }
+  const base = createMapProjection(campus.camera, center, 320, 270, 1);
+  const magnified = createMapProjection(campus.camera, center, 320, 270, 2);
+  assert.equal(magnified.pixelsPerMeter, base.pixelsPerMeter * 2);
 });
 
 test('GPS doubles move the camera only with an in-campus fix', async () => {
