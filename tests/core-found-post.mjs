@@ -60,7 +60,8 @@ async function awaitState(uploadId, token, expected) {
 
 assert.equal(sql("SELECT version FROM public.schema_migrations WHERE version = '009'"), '009');
 const [owner, other] = await Promise.all([account(), account()]);
-const body = { type: 'found', title: 'Ví xanh báo nhặt', description: 'Một chiếc ví xanh được tìm thấy ở thư viện.',
+const searchMarker = 'Sprint' + randomUUID().replaceAll('-', '').slice(0, 12);
+const body = { type: 'found', title: 'Ví xanh báo nhặt ' + searchMarker, description: 'Một chiếc ví xanh được tìm thấy ở thư viện.',
   occurredAt: new Date().toISOString(), custody: 'heldByFinder', privateNote: `Private fixture ${randomUUID()}` };
 const created = await api('post-drafts', 201, { method: 'POST', token: owner, body });
 assert.equal(created.headers.get('cache-control'), 'no-store');
@@ -97,6 +98,26 @@ const awaiting = await awaitState(grant.uploadId, owner, 'awaitingRedaction');
 assert.ok(awaiting.previewUrl);
 await api(`uploads/${grant.uploadId}`, 404, { token: other });
 await api(base, 200, { method: 'PATCH', token: owner, body: { photoUploadIds: [grant.uploadId] } });
+async function reviewFoundText() {
+  return (await api(base + '/text-redaction-reviews', 201, { method: 'POST', token: owner,
+    body: { title: body.title, description: body.description },
+  })).json();
+}
+const beforeRedaction = await reviewFoundText();
+function publicationState() {
+  return sql(`
+    SELECT d.published_post_id IS NULL, count(p.post_id), count(o.event_id)
+    FROM public.post_drafts d
+    LEFT JOIN public.posts p ON p.private_note = d.private_note
+    LEFT JOIN public.post_match_outbox o ON o.post_id = p.post_id
+    WHERE d.draft_id = '${draft.draftId}' GROUP BY d.draft_id;
+  `);
+}
+const blocked = await api(base + '/publications', 422, {
+  method: 'POST', token: owner, body: { textReviewId: beforeRedaction.reviewId },
+});
+assert.equal((await blocked.json()).errors[0].code, 'PHOTOS_NOT_READY');
+assert.equal(publicationState(), 't|0|0');
 await api(`uploads/${grant.uploadId}/redaction-regions`, 202, {
   method: 'PUT', token: owner, body: { regions: [{ x: 0, y: 0, width: 1, height: 1 }] },
 });
@@ -104,30 +125,71 @@ const ready = await awaitState(grant.uploadId, owner, 'ready');
 const readyPreview = await fetch(ready.previewUrl, { signal: AbortSignal.timeout(10_000) });
 assert.equal(readyPreview.status, 200);
 
-const { reviewId } = await (await api(base + '/text-redaction-reviews', 201, { method: 'POST', token: owner,
-  body: { title: body.title, description: body.description },
-})).json();
+const { reviewId } = await reviewFoundText();
+const publishRequest = { method: 'POST', token: owner, body: { textReviewId: reviewId } };
 const preview = await (await api(base + '/text-redaction-reviews/' + reviewId, 200, { token: owner })).json();
 assert.equal(preview.verificationQuestionWarnings[0].code, 'VERIFICATION_QUESTION_TOO_EASY');
-const publications = await Promise.all([1, 2].map(() => request(base + '/publications', {
-  method: 'POST', token: owner, body: { textReviewId: reviewId },
-})));
+// Fail after the outbox INSERT to verify that publication and the event both roll back.
+const rollbackTrigger = 'test_publish_rollback_' + randomUUID().replaceAll('-', '');
+sql(`
+  CREATE FUNCTION public.${rollbackTrigger}() RETURNS trigger LANGUAGE plpgsql AS $$
+  BEGIN
+    IF EXISTS (SELECT 1 FROM public.posts WHERE post_id = NEW.post_id AND private_note = '${body.privateNote}') THEN
+      RAISE EXCEPTION 'Synthetic publication rollback check';
+    END IF;
+    RETURN NEW;
+  END;
+  $$;
+  CREATE CONSTRAINT TRIGGER ${rollbackTrigger} AFTER INSERT ON public.post_match_outbox
+  DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION public.${rollbackTrigger}();
+`);
+try {
+  await api(base + '/publications', 503, publishRequest);
+  assert.equal(publicationState(), 't|0|0');
+} finally {
+  sql(`DROP TRIGGER ${rollbackTrigger} ON public.post_match_outbox; DROP FUNCTION public.${rollbackTrigger}();`);
+}
+
+const publications = await Promise.all([1, 2].map(() => request(base + '/publications', publishRequest)));
 assert.deepEqual(publications.map(response => response.status).sort(), [201, 409]);
 const published = await publications.find(response => response.status === 201).json();
 assert.equal(published.privateNote, body.privateNote);
 assert.equal(published.status, 'open');
 assert.equal(published.visibility, 'visible');
-assert.equal(sql(`SELECT count(*) FROM public.post_match_outbox WHERE post_id = '${published.postId}'`), '1');
+assert.equal(publicationState(), 'f|1|1');
+
+const ownerPage = await (await api('me/posts?type=found', 200, { token: owner })).json();
+assert.ok(ownerPage.items.some(item => item.postId === published.postId));
+await api('me/posts/' + published.postId, 404, { token: other });
+await api('me/posts/' + published.postId + '/location', 404, { token: other });
+
+const foundFeed = await (await api('posts?type=found', 200)).json();
+assert.ok(foundFeed.items.some(item => item.postId === published.postId));
+const searchPath = 'posts?' + new URLSearchParams({ type: 'found', q: searchMarker });
+const guestSearch = await (await api(searchPath, 200)).json();
+assert.equal(guestSearch.nextCursor, null);
+assert.deepEqual(guestSearch.items.map(item => item.postId), [published.postId]);
+assert.deepEqual(await (await api(searchPath, 200, { token: other })).json(), guestSearch);
+for (const projection of [foundFeed.items.find(item => item.postId === published.postId), guestSearch.items[0]]) {
+  for (const field of ['privateNote', 'location', 'verificationQuestions']) assert.equal(projection[field], undefined);
+  assert.ok(!JSON.stringify(projection).includes(body.privateNote));
+}
 
 const publicPost = await (await api('posts/' + published.postId, 200)).json();
 assert.equal(publicPost.privateNote, undefined);
 assert.equal(publicPost.location, undefined);
+assert.equal(publicPost.verificationQuestions, undefined);
 assert.equal(publicPost.photos.length, 1);
 const photo = await fetch(publicPost.photos[0].url, { signal: AbortSignal.timeout(10_000) });
 assert.equal(photo.status, 200);
 assert.equal(photo.headers.get('content-type'), 'image/webp');
 assert.equal(photo.headers.get('cache-control'), 'no-store');
-assert.equal((await sharp(Buffer.from(await photo.arrayBuffer())).metadata()).exif, undefined);
+const rendition = sharp(Buffer.from(await photo.arrayBuffer()));
+assert.equal((await rendition.metadata()).exif, undefined);
+const pixels = await rendition.removeAlpha().raw().toBuffer();
+for (let offset = 0; offset < pixels.length; offset += 3) {
+  assert.ok(pixels[offset] < 64, 'Red pixels from the original fixture remain visible');
+}
 sql(`UPDATE public.posts SET visibility = 'hidden' WHERE post_id = '${published.postId}' AND status = 'open'`);
 assert.equal((await fetch(publicPost.photos[0].url, { signal: AbortSignal.timeout(10_000) })).status, 404);
 console.log('UC-06 Gateway draft, verification, versioned media, publication, outbox and public projection passed.');

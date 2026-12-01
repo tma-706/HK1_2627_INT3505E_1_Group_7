@@ -1,0 +1,53 @@
+name: Sprint 1 Integration
+
+on:
+  pull_request:
+    branches: [implementation/final-core-api]
+  push:
+    branches: [implementation/final-core-api]
+
+permissions:
+  contents: read
+
+jobs:
+  integration:
+    name: Core stack integration
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    env:
+      COMPOSE_FILE: compose.yaml:compose.core.yaml
+      COMPOSE_PROJECT_NAME: lf-sprint1-${{ github.run_id }}-${{ github.run_attempt }}
+      NODE_EXTRA_CA_CERTS: ${{ github.workspace }}/.local/tls/gateway-ca.crt
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 22.x
+          cache: npm
+          cache-dependency-path: apps/core/package-lock.json
+      - name: Prepare test dependencies and the local CA
+        env:
+          NODE_EXTRA_CA_CERTS: ''
+        run: |
+          npm ci --prefix apps/core --no-audit --no-fund
+          sh infra/nginx/generate-local-tls.sh
+          outbox_key="$(node -p "require('node:crypto').randomBytes(32).toString('hex')")"
+          echo "::add-mask::$outbox_key"
+          printf 'LF_IDENTITY_OUTBOX_KEY=%s\n' "$outbox_key" >> "$GITHUB_ENV"
+      - name: Build and start the HTTPS stack on a fresh database
+        run: docker compose --progress plain up --build --wait --wait-timeout 120
+      - name: Run Sprint 1 integration checks
+        env:
+          LF_INTEGRATION_LEVEL: ${{ github.event_name == 'pull_request' && 'smoke' || 'acceptance' }}
+        run: sh tests/sprint-1-integration.sh
+      - name: Show stack state and recent logs on failure
+        if: failure()
+        run: |
+          docker compose ps --all
+          docker compose logs --no-color --tail 80 db migrate core nginx worker object-store-init media-edge
+      - name: Remove the disposable stack
+        if: always()
+        run: docker compose down --volumes --remove-orphans
