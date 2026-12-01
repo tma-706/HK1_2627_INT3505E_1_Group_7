@@ -52,7 +52,6 @@ jobs:
       COMPOSE_PROJECT_NAME: lf-mobile-${{ github.run_id }}-${{ github.run_attempt }}
       LF_PUBLIC_GATEWAY_ORIGIN: https://10.0.2.2:8443
       LF_S3_PUBLIC_ENDPOINT: https://10.0.2.2:8444
-      NODE_EXTRA_CA_CERTS: ${{ github.workspace }}/.local/tls/gateway-ca.crt
       PERF_MOBILE_RESULTS: .local/mobile-performance
       PERF_MOBILE_SAMPLES: ${{ inputs.samples || '20' }}
     steps:
@@ -76,6 +75,7 @@ jobs:
           echo "::add-mask::$key"
           printf 'LF_IDENTITY_OUTBOX_KEY=%s\n' "$key" >> "$GITHUB_ENV"
           sh infra/nginx/generate-local-tls.sh
+          printf 'NODE_EXTRA_CA_CERTS=%s/.local/tls/gateway-ca.crt\n' "$GITHUB_WORKSPACE" >> "$GITHUB_ENV"
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' |
             sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
@@ -85,7 +85,9 @@ jobs:
       - name: Build the app and the Android UI Automator APK
         run: |
           npm ci
-          sdkmanager "platforms;android-37.0" "build-tools;37.0.0" "ndk;27.1.12297006"
+          sdk_manager=$(find "${ANDROID_HOME:?}/cmdline-tools" -path '*/bin/sdkmanager' -type f -print -quit)
+          test -x "$sdk_manager"
+          "$sdk_manager" "platforms;android-37.0" "build-tools;37.0.0" "ndk;27.1.12297006"
           bash tests/performance/mobile-android/build.sh
       - name: Start Core and Worker
         run: |
