@@ -60,7 +60,7 @@ async function awaitState(uploadId, token, expected) {
 
 assert.equal(sql("SELECT version FROM public.schema_migrations WHERE version = '009'"), '009');
 const [owner, other] = await Promise.all([account(), account()]);
-const searchMarker = 'Sprint' + randomUUID().replaceAll('-', '').slice(0, 12);
+const searchMarker = 'Sprint' + randomUUID().slice(0, 8).replace(/\d/g, digit => 'ghijklmnop'[Number(digit)]);
 const body = { type: 'found', title: 'Ví xanh báo nhặt ' + searchMarker, description: 'Một chiếc ví xanh được tìm thấy ở thư viện.',
   occurredAt: new Date().toISOString(), custody: 'heldByFinder', privateNote: `Private fixture ${randomUUID()}` };
 const created = await api('post-drafts', 201, { method: 'POST', token: owner, body });
@@ -187,8 +187,10 @@ assert.equal(photo.headers.get('cache-control'), 'no-store');
 const rendition = sharp(Buffer.from(await photo.arrayBuffer()));
 assert.equal((await rendition.metadata()).exif, undefined);
 const pixels = await rendition.removeAlpha().raw().toBuffer();
+const maskColor = [0x12, 0x18, 0x26];
 for (let offset = 0; offset < pixels.length; offset += 3) {
-  assert.ok(pixels[offset] < 64, 'Red pixels from the original fixture remain visible');
+  assert.ok(maskColor.every((channel, index) => Math.abs(pixels[offset + index] - channel) < 16),
+    'The published photo does not contain the expected mask over the entire fixture');
 }
 sql(`UPDATE public.posts SET visibility = 'hidden' WHERE post_id = '${published.postId}' AND status = 'open'`);
 assert.equal((await fetch(publicPost.photos[0].url, { signal: AbortSignal.timeout(10_000) })).status, 404);
