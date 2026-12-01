@@ -7,5 +7,6 @@ android {
 
 dependencies {
     androidTestImplementation 'androidx.test:runner:1.7.0'
+    androidTestImplementation 'com.google.errorprone:error_prone_annotations:2.41.0'
     androidTestImplementation 'androidx.test.uiautomator:uiautomator:2.4.1'
 }
