@@ -76,9 +76,11 @@ export function createEmailWorker(
   }
 
   async function complete(job: Job, state: 'SENT' | 'DEAD', reason?: string) {
-    await db.query(`UPDATE public.${jobs} SET state = $3, terminal_reason = $4,
+    const result = await db.query(`UPDATE public.${jobs} SET state = $3, terminal_reason = $4,
       lease_id = NULL, lease_until = NULL, encrypted_token = NULL
-      WHERE event_id = $1 AND lease_id = $2`, [job.event_id, job.lease_id, state, reason ?? null]);
+      WHERE event_id = $1 AND lease_id = $2 AND lease_until > $5`,
+    [job.event_id, job.lease_id, state, reason ?? null, now()]);
+    return result.rowCount === 1;
   }
 
   return {
@@ -93,30 +95,30 @@ export function createEmailWorker(
         FROM public.${jobs} job
         JOIN public.${tokens} token ON token.token_digest = job.token_digest
         JOIN public.identity_accounts account ON account.account_id = token.account_id
-        WHERE job.event_id = $1 AND job.lease_id = $2`,
-      reset ? [job.event_id, job.lease_id, now()] : [job.event_id, job.lease_id])).rows[0];
+        WHERE job.event_id = $1 AND job.lease_id = $2 AND job.lease_until > $3`,
+      [job.event_id, job.lease_id, now()])).rows[0];
       if (!target) return 'lease_lost';
       if (target.invalidated || target.expires_at <= now()) {
-        await complete(job, 'DEAD', target.invalidated ? (reset ? 'invalidated' : 'verified') : 'expired');
-        return 'closed';
+        const reason = target.invalidated ? (reset ? 'invalidated' : 'verified') : 'expired';
+        return await complete(job, 'DEAD', reason) ? 'closed' : 'lease_lost';
       }
 
       try {
         await send({ email: target.email_normalized, token: decryptToken(job.encrypted_token, outboxKey, job.event_id), eventId: job.event_id });
       } catch {
-        const nextAttempt = new Date(now().getTime() + retryDelayMs * 2 ** (job.attempts - 1));
+        const failedAt = now();
+        const nextAttempt = new Date(failedAt.getTime() + retryDelayMs * 2 ** (job.attempts - 1));
         if (job.attempts >= maxAttempts || nextAttempt >= target.expires_at) {
-          await complete(job, 'DEAD', job.attempts >= maxAttempts ? 'delivery_failed' : 'expired');
-          return 'dead';
+          const reason = job.attempts >= maxAttempts ? 'delivery_failed' : 'expired';
+          return await complete(job, 'DEAD', reason) ? 'dead' : 'lease_lost';
         }
-        await db.query(`UPDATE public.${jobs} SET state = 'PENDING', next_attempt_at = $3,
-          lease_id = NULL, lease_until = NULL WHERE event_id = $1 AND lease_id = $2`,
-        [job.event_id, job.lease_id, nextAttempt]);
-        return 'retry';
+        const result = await db.query(`UPDATE public.${jobs} SET state = 'PENDING', next_attempt_at = $3,
+          lease_id = NULL, lease_until = NULL WHERE event_id = $1 AND lease_id = $2 AND lease_until > $4`,
+        [job.event_id, job.lease_id, nextAttempt, failedAt]);
+        return result.rowCount === 1 ? 'retry' : 'lease_lost';
       }
 
-      await complete(job, 'SENT');
-      return 'sent';
+      return await complete(job, 'SENT') ? 'sent' : 'lease_lost';
     },
   };
 }

@@ -15,6 +15,14 @@ function sql(statement) {
     '-U', 'campus_admin', '-d', 'campus'], { input: statement, encoding: 'utf8' }).trim();
 }
 
+function assertMatchEvent(postId, draftId) {
+  const result = sql(`SELECT count(*) = 1 FROM public.post_match_outbox o
+    JOIN public.post_drafts d ON d.published_post_id = o.post_id AND d.revision = o.revision
+    WHERE o.post_id = '${postId}' AND d.draft_id = '${draftId}' AND o.event_id IS NOT NULL`);
+  assert.equal(result, 't');
+  assert.equal(sql(`SELECT count(*) FROM public.post_match_outbox WHERE post_id = '${postId}'`), '1');
+}
+
 function request(path, { method = 'GET', token, body, headers } = {}) {
   return fetch(new URL('/api/v1/' + path, gateway), {
     method, signal: AbortSignal.timeout(15_000), redirect: 'error',
@@ -109,6 +117,25 @@ const { reviewId } = await (await api(base + '/text-redaction-reviews', 201, { m
 })).json();
 const preview = await (await api(base + '/text-redaction-reviews/' + reviewId, 200, { token: owner })).json();
 assert.equal(preview.verificationQuestionWarnings[0].code, 'VERIFICATION_QUESTION_TOO_EASY');
+
+// The last draft update follows the outbox insert. Fail only this fixture's publish.
+const publishFault = 'qa_publish_' + randomUUID().replaceAll('-', '');
+sql(`BEGIN;
+  CREATE FUNCTION public.${publishFault}() RETURNS trigger LANGUAGE plpgsql AS $$
+    BEGIN RAISE EXCEPTION 'Synthetic publish rollback'; END; $$;
+  CREATE TRIGGER ${publishFault} BEFORE UPDATE OF published_post_id ON public.post_drafts
+    FOR EACH ROW WHEN (NEW.draft_id = '${draft.draftId}'::uuid AND NEW.published_post_id IS NOT NULL)
+    EXECUTE FUNCTION public.${publishFault}();
+  COMMIT;`);
+try {
+  await api(base + '/publications', 503, { method: 'POST', token: owner, body: { textReviewId: reviewId } });
+  assert.equal(sql(`SELECT count(*) FROM public.post_drafts WHERE draft_id = '${draft.draftId}' AND published_post_id IS NULL`), '1');
+  assert.equal(sql(`SELECT count(*) FROM public.posts WHERE author_account_id =
+    (SELECT account_id FROM public.post_drafts WHERE draft_id = '${draft.draftId}')`), '0');
+} finally {
+  sql(`BEGIN; DROP TRIGGER ${publishFault} ON public.post_drafts; DROP FUNCTION public.${publishFault}(); COMMIT;`);
+}
+
 const publications = await Promise.all([1, 2].map(() => request(base + '/publications', {
   method: 'POST', token: owner, body: { textReviewId: reviewId },
 })));
@@ -117,7 +144,8 @@ const published = await publications.find(response => response.status === 201).j
 assert.equal(published.privateNote, body.privateNote);
 assert.equal(published.status, 'open');
 assert.equal(published.visibility, 'visible');
-assert.equal(sql(`SELECT count(*) FROM public.post_match_outbox WHERE post_id = '${published.postId}'`), '1');
+await api(base + '/publications', 409, { method: 'POST', token: owner, body: { textReviewId: reviewId } });
+assertMatchEvent(published.postId, draft.draftId);
 
 const publicPost = await (await api('posts/' + published.postId, 200)).json();
 assert.equal(publicPost.privateNote, undefined);
@@ -171,7 +199,7 @@ const lostPost = await won.json();
 assert.equal(lostPost.description, lostText);
 assert.equal(won.headers.get('location'), '/api/v1/me/posts/' + lostPost.postId);
 assert.equal(won.headers.get('cache-control'), 'no-store');
-assert.equal(sql(`SELECT count(*) FROM public.post_match_outbox WHERE post_id = '${lostPost.postId}'`), '1');
+assertMatchEvent(lostPost.postId, lost.draftId);
 assert.equal(sql(`SET ROLE core_reader; SELECT count(*) FROM public.posts WHERE post_id = '${lostPost.postId}'`), '0');
 assert.equal(sql(`SET ROLE core_reader; SELECT count(*) FROM public.public_post_renditions WHERE post_id = '${lostPost.postId}'`), '0');
 await api('posts/' + lostPost.postId, 404);

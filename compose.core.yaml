@@ -130,6 +130,7 @@ services:
   worker:
     networks: [default, media]
     init: true
+    stop_grace_period: 40s
     build: ./apps/core
     command: ["node", "dist/worker.js"]
     depends_on:
