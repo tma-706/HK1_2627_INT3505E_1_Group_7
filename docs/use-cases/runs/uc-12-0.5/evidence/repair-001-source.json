@@ -1,0 +1,23 @@
+{
+  "base_commit": "f894e266a28f64945dfa8fe887f22afef645ede7",
+  "revision": "sha256:dd9be6531ae72722e9423199904e06415bf3fbb36f1a92aa64a36a2f92bc0387",
+  "files": {
+    "apps/mobile/Feed.tsx": "af8289b30ee3a921b27d7837f86ff2c64d0693c3aa824957953dc83991d159af",
+    "apps/mobile/FoundPostCard.tsx": "5c8e819b7ef7606a483acf046512770458b5f2ad31f6620e742587c8b2a5ef9d",
+    "apps/mobile/FoundPostSearch.tsx": "275c0d4be98be50df51d78a7baaff89c9dd5e3df5b02fa65ace78ec4c6335083",
+    "apps/mobile/PostDetail.tsx": "5db6e2a6ff12c2348be2c2d18779b4798920786718e77774de31122010fc4c7a",
+    "apps/mobile/RegistrationFlow.tsx": "c7294cb28d8a7ec342dc0171c952f88f839651596a7a1eaed162446f35858fd1",
+    "apps/mobile/SearchDateFilter.tsx": "9f163d189db0cf395c2fa1522464d5c3d48f340571436ed852c134366159ac0d",
+    "packages/public-feed/generate-types.mjs": "65408f51a6d3a1129faf7e95177a6c24424c608426bddd3892b6b5d0ebc6c287",
+    "packages/public-feed/index.ts": "01070d3b74853788921aa34c17345c3bf1616421dd3026388fca3347dab7b32a",
+    "packages/public-feed/openapi.generated.ts": "2afb7ac9dec9ab2299ddbc8b25bc292db9c40c7b148f799d949b49eb55fa1b29",
+    "tests/core-uc12.mjs": "dcc4c9aba59ec18edc6c2a9b2e28dd51635551b020bfb4bed31ed8fc84c46eca",
+    "apps/core/src/api.ts": "252cf42abae293b37f41efaabd712213497f29a2f5554fb22d45d6eb08430077",
+    "apps/core/src/modules/posts/feed.ts": "085e82f71cb5bf7e1af37b6deac49fdd1078e990235b0a84d426f814560ab488",
+    "apps/core/src/modules/posts/post-photos.ts": "dee909c55a57073ae5b4b9e9624335aa0f5cc6c9f11d6f406b82175bd084a610",
+    "infra/nginx/default.conf.template": "dcc13f0cb2aaa51087e685fdc89665d4608b3816321eeff49e86ef4784902e17",
+    "compose.yaml": "5b91ba761627a0601549c7a51030d27334a91911056976248206c1e25e421375",
+    "compose.core.yaml": "e2674df53d5d2c2122a9876358c22ad3b5519306d5fb0f1cbc88ebe39e31afda"
+  },
+  "snapshot": ".local/uc12/repair-001-source"
+}

@@ -8,11 +8,12 @@ import { AuthorAvatar } from './ProfileFlow';
 
 type Result = { kind: 'loading' | 'missing' | 'error' } | { kind: 'ready'; post: PublicPost };
 
-export default function PostDetail({ postId, fromFeed, token, intent, onBack, onLogin }: {
+export default function PostDetail({ postId, fromFeed, token, intent, backLabel = 'Quay lại bảng tin', onBack, onLogin }: {
   postId: string;
   fromFeed?: boolean;
   token?: string;
   intent?: PublicPost['type'];
+  backLabel?: string;
   onBack: () => void;
   onLogin: (type: PublicPost['type']) => void;
 }) {
@@ -43,7 +44,7 @@ export default function PostDetail({ postId, fromFeed, token, intent, onBack, on
     <SafeAreaView style={styles.screen}>
       {fromFeed && <StatusBar barStyle="dark-content" />}
       <View style={styles.header}>
-        <Pressable accessibilityRole="button" accessibilityLabel="Quay lại bảng tin" onPress={onBack}
+        <Pressable accessibilityRole="button" accessibilityLabel={backLabel} onPress={onBack}
           style={styles.backButton}>
           <View accessible={false} style={styles.backIcon}>
             <View style={styles.backHead} />

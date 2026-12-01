@@ -37,6 +37,22 @@ server {
         proxy_set_header Host $host;
         proxy_set_header X-Forwarded-Proto $scheme;
         proxy_set_header X-Forwarded-For $remote_addr;
+
+        location ~ ^/api/v1/posts(?:/[^/]+(?:/photos/[^/]+)?)?$ {
+            # Upstream errors can log the raw request URI. Keep the sanitized access log.
+            error_log /dev/null;
+            proxy_intercept_errors on;
+            error_page 502 504 = @public_posts_unavailable;
+            proxy_pass http://feed_api;
+        }
+    }
+
+    location @public_posts_unavailable {
+        add_header Cache-Control no-store always;
+        add_header Access-Control-Allow-Origin $feed_admin_origin always;
+        add_header Vary Origin always;
+        default_type application/problem+json;
+        return 503 '{"type":"urn:campus-lost-found:problem:service-unavailable","title":"Dịch vụ hoặc phụ thuộc tạm thời không khả dụng.","status":503,"code":"SERVICE_UNAVAILABLE"}';
     }
 
     location / {

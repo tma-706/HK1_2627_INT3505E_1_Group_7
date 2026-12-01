@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import {
-  ActivityIndicator, KeyboardAvoidingView, Linking, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View,
+  ActivityIndicator, BackHandler, KeyboardAvoidingView, Linking, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import type { PublicPost } from '@lost-found/public-feed';
@@ -12,13 +12,15 @@ import PostDetail from './PostDetail';
 import ProfileFlow from './ProfileFlow';
 import MyPostsFlow from './MyPostsFlow';
 import FoundPostFlow from './FoundPostFlow';
+import FoundPostSearch from './FoundPostSearch';
 
-type Screen = 'feed' | 'register' | 'checkMail' | 'resend' | 'verify' | 'verified' | 'login' | 'detail' | 'admin' | 'profile' | 'myPosts' | 'foundPost'
+type Screen = 'search' | 'feed' | 'register' | 'checkMail' | 'resend' | 'verify' | 'verified' | 'login' | 'detail' | 'admin' | 'profile' | 'myPosts' | 'foundPost'
   | 'resetRequest' | 'resetMail' | 'resetPassword' | 'resetExpired' | 'resetInvalid' | 'resetDone';
 type Feedback = { kind: 'invalid' | 'expired' | 'retry' | 'forbidden' | 'credentials'; message: string };
 export type FeedActions = {
   openRegistration: () => void;
   openLogin: () => void;
+  openSearch: () => void;
   openPost: (postId: string) => void;
   openAdmin?: () => void;
   openProfile?: () => void;
@@ -49,6 +51,7 @@ function Action({ label, onPress, disabled, secondary = false }: {
 
 export default function RegistrationFlow({ feed }: { feed: (actions: FeedActions) => ReactNode }) {
   const [screen, setScreen] = useState<Screen>('feed');
+  const [searchOpen, setSearchOpen] = useState(false);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [feedback, setFeedback] = useState<Feedback>();
@@ -89,6 +92,7 @@ export default function RegistrationFlow({ feed }: { feed: (actions: FeedActions
     setNow(Date.now());
     verificationToken.current = null;
     resetToken.current = null;
+    if (next === 'feed') setSearchOpen(false);
     setScreen(next);
   }, [cancel]);
 
@@ -291,7 +295,23 @@ export default function RegistrationFlow({ feed }: { feed: (actions: FeedActions
     });
   }
 
+  const returnToSearch = useCallback(() => {
+    setPostId(undefined);
+    setPostIntent(undefined);
+    navigate('search');
+  }, [navigate]);
+
+  useEffect(() => {
+    if (screen !== 'detail' || !searchOpen) return;
+    const back = BackHandler.addEventListener('hardwareBackPress', () => {
+      returnToSearch();
+      return true;
+    });
+    return () => back.remove();
+  }, [returnToSearch, screen, searchOpen]);
+
   function openFeed() {
+    setSearchOpen(false);
     resumeMyPosts.current = false;
     resumeFound.current = null;
     setMyFoundPost(undefined);
@@ -337,186 +357,205 @@ export default function RegistrationFlow({ feed }: { feed: (actions: FeedActions
     });
   }
 
-  if (screen === 'feed') return feed({
-    openRegistration: () => navigate('register'),
-    openLogin: () => navigate('login'),
-    openPost: id => {
-      setPostId(id);
-      setPostIntent(undefined);
-      navigate('detail');
-    },
-    openAdmin: session?.role === 'admin' ? () => navigate('admin') : undefined,
-    openProfile: session ? () => navigate('profile') : undefined,
-    openFoundPost: session ? () => { resumeFound.current = null; navigate('foundPost'); } : undefined,
-    logout: session ? logout : undefined,
-    pending,
-    message: feedback?.message,
-  });
+  return <View style={styles.flex}>
+    {searchOpen && <View style={[StyleSheet.absoluteFill, screen !== 'search' && styles.hiddenSearch]}
+      pointerEvents={screen === 'search' ? 'auto' : 'none'}
+      accessibilityElementsHidden={screen !== 'search'}
+      importantForAccessibility={screen === 'search' ? 'auto' : 'no-hide-descendants'}>
+      <FoundPostSearch visible={screen === 'search'} onBack={openFeed} onOpenPost={id => {
+        setPostId(id);
+        setPostIntent(undefined);
+        navigate('detail');
+      }} />
+    </View>}
+    {screen !== 'search' && renderScreen(screen)}
+  </View>;
 
-  if (screen === 'foundPost') return session ? <FoundPostFlow key={session.accessToken} token={session.accessToken}
-    resumeId={resumeFound.current?.accountId === session.accountId ? resumeFound.current.draftId : undefined}
-    onBack={openFeed} onDraftKnown={draftId => { resumeFound.current = { accountId: session.accountId, draftId }; }}
-    onLogin={draftId => {
-      resumeFound.current = { accountId: session.accountId, draftId };
-      setSession(undefined);
-      navigate('login');
-    }} onMyPosts={id => {
-      resumeFound.current = null;
-      setMyFoundPost({ accountId: session.accountId, postId: id });
-      navigate('myPosts');
-    }} /> : null;
+  function renderScreen(screen: Exclude<Screen, 'search'>) {
+    if (screen === 'feed') return feed({
+      openRegistration: () => navigate('register'),
+      openLogin: () => navigate('login'),
+      openSearch: () => { setSearchOpen(true); navigate('search'); },
+      openPost: id => {
+        setPostId(id);
+        setPostIntent(undefined);
+        navigate('detail');
+      },
+      openAdmin: session?.role === 'admin' ? () => navigate('admin') : undefined,
+      openProfile: session ? () => navigate('profile') : undefined,
+      openFoundPost: session ? () => { resumeFound.current = null; navigate('foundPost'); } : undefined,
+      logout: session ? logout : undefined,
+      pending,
+      message: feedback?.message,
+    });
 
-  if (screen === 'myPosts') return session ? <MyPostsFlow key={session.accessToken} token={session.accessToken}
-    initialType={myFoundPost ? 'found' : undefined} initialPostId={myFoundPost?.postId}
-    onBack={() => { if (myFoundPost) openFeed(); else navigate('profile'); }}
-    onLogin={() => {
-      resumeMyPosts.current = true;
-      setSession(undefined);
-      navigate('login');
-    }} /> : null;
+    if (screen === 'foundPost') return session ? <FoundPostFlow key={session.accessToken} token={session.accessToken}
+      resumeId={resumeFound.current?.accountId === session.accountId ? resumeFound.current.draftId : undefined}
+      onBack={openFeed} onDraftKnown={draftId => { resumeFound.current = { accountId: session.accountId, draftId }; }}
+      onLogin={draftId => {
+        resumeFound.current = { accountId: session.accountId, draftId };
+        setSession(undefined);
+        navigate('login');
+      }} onMyPosts={id => {
+        resumeFound.current = null;
+        setMyFoundPost({ accountId: session.accountId, postId: id });
+        navigate('myPosts');
+      }} /> : null;
 
-  if (screen === 'profile') return session ? <ProfileFlow key={session.accessToken} token={session.accessToken}
-    onBack={openFeed}
-    onMyPosts={() => { setMyFoundPost(undefined); navigate('myPosts'); }}
-    onLogin={() => { setSession(undefined); navigate('login'); }}
-    onVerifyPassword={() => {
-      void run(signal => revoke(session.accessToken, signal), response => {
-        if (response.status === 204 || response.status === 401) { setSession(undefined); navigate('login'); }
-      });
-    }} /> : null;
-  if (screen === 'detail' && postId) return (
-    <PostDetail key={postId} postId={postId} fromFeed token={session?.accessToken} intent={postIntent}
-      onBack={openFeed} onLogin={type => { setPostIntent(type); navigate('login'); }} />
-  );
-  if (screen === 'detail') return null;
-  const form = screen === 'register' || screen === 'resend' || screen === 'login' || screen === 'resetRequest';
-  const primaryLabel = screen === 'register' ? 'Đăng ký' : screen === 'resend' ? 'Gửi lại email'
-    : screen === 'resetRequest' ? 'Gửi yêu cầu' : 'Đăng nhập';
-  const goToLogin = () => navigate('login');
+    if (screen === 'myPosts') return session ? <MyPostsFlow key={session.accessToken} token={session.accessToken}
+      initialType={myFoundPost ? 'found' : undefined} initialPostId={myFoundPost?.postId}
+      onBack={() => { if (myFoundPost) openFeed(); else navigate('profile'); }}
+      onLogin={() => {
+        resumeMyPosts.current = true;
+        setSession(undefined);
+        navigate('login');
+      }} /> : null;
 
-  async function openMailbox() {
-    setMailboxUnavailable(false);
-    const configured = process.env.EXPO_PUBLIC_MAILBOX_URL?.trim();
-    const localOrHttps = configured && /^https:\/\/|^http:\/\/(?:localhost|127\.0\.0\.1|10\.0\.2\.2)(?=[:/]|$)/i.test(configured);
-    const destination = localOrHttps ? configured : Platform.OS === 'ios' ? 'message://' : undefined;
-    if (destination) {
-      try {
-        await Linking.openURL(destination);
-        return;
-      } catch {
-        // Fall back to the manual inbox instructions if the device cannot open this destination.
+    if (screen === 'profile') return session ? <ProfileFlow key={session.accessToken} token={session.accessToken}
+      onBack={openFeed}
+      onMyPosts={() => { setMyFoundPost(undefined); navigate('myPosts'); }}
+      onLogin={() => { setSession(undefined); navigate('login'); }}
+      onVerifyPassword={() => {
+        void run(signal => revoke(session.accessToken, signal), response => {
+          if (response.status === 204 || response.status === 401) { setSession(undefined); navigate('login'); }
+        });
+      }} /> : null;
+    if (screen === 'detail' && postId) return (
+      <PostDetail key={postId} postId={postId} fromFeed token={session?.accessToken} intent={postIntent}
+        backLabel={searchOpen ? 'Quay lại kết quả' : undefined}
+        onBack={searchOpen ? returnToSearch : openFeed} onLogin={type => { setPostIntent(type); navigate('login'); }} />
+    );
+    if (screen === 'detail') return null;
+    const form = screen === 'register' || screen === 'resend' || screen === 'login' || screen === 'resetRequest';
+    const primaryLabel = screen === 'register' ? 'Đăng ký' : screen === 'resend' ? 'Gửi lại email'
+      : screen === 'resetRequest' ? 'Gửi yêu cầu' : 'Đăng nhập';
+    const goToLogin = () => navigate('login');
+
+    async function openMailbox() {
+      setMailboxUnavailable(false);
+      const configured = process.env.EXPO_PUBLIC_MAILBOX_URL?.trim();
+      const localOrHttps = configured && /^https:\/\/|^http:\/\/(?:localhost|127\.0\.0\.1|10\.0\.2\.2)(?=[:/]|$)/i.test(configured);
+      const destination = localOrHttps ? configured : Platform.OS === 'ios' ? 'message://' : undefined;
+      if (destination) {
+        try {
+          await Linking.openURL(destination);
+          return;
+        } catch {
+          // Fall back to the manual inbox instructions if the device cannot open this destination.
+        }
       }
+      setMailboxUnavailable(true);
     }
-    setMailboxUnavailable(true);
-  }
 
-  return (
-    <SafeAreaView style={styles.screen}>
-      <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-        <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.content}>
-          <View style={styles.hero}>
-            <View pointerEvents="none" style={styles.circle} />
-            <View pointerEvents="none" style={styles.smallCircle} />
-            <Text style={styles.brand}>Campus Lost &amp; Found</Text>
-          </View>
-          <View style={styles.card}>
-            <Text accessibilityRole="header" style={styles.heading}>{headings[screen]}</Text>
-            {screen === 'login' && postIntent && <Text style={styles.body}>Đăng nhập để quay lại bài đã chọn.</Text>}
-            {form && <>
-              <Text style={styles.label}>Email</Text>
-              <TextInput accessibilityLabel="Email" value={email} onChangeText={value => edit('email', value)}
-                keyboardType="email-address" autoCapitalize="none" autoCorrect={false} autoComplete="email"
-                style={[styles.input, invalidField === 'email' && styles.invalid]} />
-              {invalidField === 'email' && <Text accessibilityRole="alert" style={styles.alert}>{feedback?.message}</Text>}
-              {(screen === 'register' || screen === 'login') && <>
-                <Text style={styles.label}>Mật khẩu</Text>
-                <TextInput accessibilityLabel="Mật khẩu" value={password} onChangeText={value => edit('password', value)}
-                  secureTextEntry autoCapitalize="none" autoCorrect={false}
-                  autoComplete={screen === 'register' ? 'new-password' : 'current-password'}
+    return (
+      <SafeAreaView style={styles.screen}>
+        <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+          <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.content}>
+            <View style={styles.hero}>
+              <View pointerEvents="none" style={styles.circle} />
+              <View pointerEvents="none" style={styles.smallCircle} />
+              <Text style={styles.brand}>Campus Lost &amp; Found</Text>
+            </View>
+            <View style={styles.card}>
+              <Text accessibilityRole="header" style={styles.heading}>{headings[screen]}</Text>
+              {screen === 'login' && postIntent && <Text style={styles.body}>Đăng nhập để quay lại bài đã chọn.</Text>}
+              {form && <>
+                <Text style={styles.label}>Email</Text>
+                <TextInput accessibilityLabel="Email" value={email} onChangeText={value => edit('email', value)}
+                  keyboardType="email-address" autoCapitalize="none" autoCorrect={false} autoComplete="email"
+                  style={[styles.input, invalidField === 'email' && styles.invalid]} />
+                {invalidField === 'email' && <Text accessibilityRole="alert" style={styles.alert}>{feedback?.message}</Text>}
+                {(screen === 'register' || screen === 'login') && <>
+                  <Text style={styles.label}>Mật khẩu</Text>
+                  <TextInput accessibilityLabel="Mật khẩu" value={password} onChangeText={value => edit('password', value)}
+                    secureTextEntry autoCapitalize="none" autoCorrect={false}
+                    autoComplete={screen === 'register' ? 'new-password' : 'current-password'}
+                    style={[styles.input, invalidField === 'password' && styles.invalid]} />
+                  {invalidField === 'password'
+                    ? <Text accessibilityRole="alert" style={styles.alert}>{feedback?.message}</Text>
+                    : screen === 'register' && <Text style={styles.hint}>Từ 15 đến 128 ký tự.</Text>}
+                </>}
+              </>}
+              {pending && <View style={styles.notice} accessibilityLiveRegion="polite">
+                <ActivityIndicator color="#1E4BDD" /><Text style={styles.body}>{screen === 'verify' ? 'Đang xác thực…'
+                  : screen === 'login' ? 'Đang đăng nhập…' : screen === 'resetPassword' ? (session ? 'Đang đăng xuất…' : 'Đang đặt lại…')
+                    : screen === 'resetMail' ? 'Đang gửi lại…' : 'Đang gửi yêu cầu…'}</Text>
+              </View>}
+              {feedback && !invalidField && <Text accessibilityRole="alert" style={styles.alert}>{feedback.message}</Text>}
+              {form && <>
+                {cooling && <Text accessibilityLiveRegion="polite" style={styles.body}>{screen === 'login'
+                  ? `Đăng nhập tạm thời bị khóa. Có thể thử lại sau ${remaining} giây.`
+                  : `Bạn có thể gửi lại sau ${remaining} giây.`}</Text>}
+                <Action label={feedback?.kind === 'retry' ? 'Thử lại' : primaryLabel} onPress={() => submitForm()} disabled={pending || cooling} />
+                {screen === 'login' && cooling && <Action secondary label="Đã mở khóa? Thử lại"
+                  onPress={() => submitForm(true)} disabled={pending} />}
+                {screen === 'login' && feedback?.kind === 'forbidden' &&
+                  <Action secondary label="Gửi lại email xác thực" onPress={() => navigate('resend')} />}
+                {screen === 'login' && !session && <Action secondary label="Đặt lại mật khẩu" onPress={() => navigate('resetRequest')} />}
+              </>}
+              {screen === 'resetMail' && <>
+                <Text style={[styles.body, styles.notice]}>Yêu cầu đã được tiếp nhận. Nếu có thư đặt lại mật khẩu, hãy mở liên kết trong hộp thư.</Text>
+                {cooling && <Text accessibilityLiveRegion="polite" style={styles.body}>Bạn có thể gửi lại sau {remaining} giây.</Text>}
+                <Action label={feedback?.kind === 'retry' ? 'Thử lại' : 'Gửi lại email'} onPress={() => submitForm()} disabled={pending || cooling} />
+                {(cooling || feedback) && <Action secondary label="Sửa email" onPress={() => navigate('resetRequest')} />}
+              </>}
+              {screen === 'resetPassword' && (session ? <>
+                <Text style={styles.body}>Đăng xuất để tiếp tục đặt lại mật khẩu.</Text>
+                <Action label="Đăng xuất" onPress={logoutForReset} disabled={pending} />
+              </> : <>
+                <Text style={styles.label}>Mật khẩu mới</Text>
+                <TextInput accessibilityLabel="Mật khẩu mới" value={password} onChangeText={value => edit('password', value)}
+                  secureTextEntry autoCapitalize="none" autoCorrect={false} autoComplete="new-password"
                   style={[styles.input, invalidField === 'password' && styles.invalid]} />
                 {invalidField === 'password'
                   ? <Text accessibilityRole="alert" style={styles.alert}>{feedback?.message}</Text>
-                  : screen === 'register' && <Text style={styles.hint}>Từ 15 đến 128 ký tự.</Text>}
+                  : <Text style={styles.hint}>Từ 15 đến 128 ký tự.</Text>}
+                <Action label={feedback?.kind === 'retry' ? 'Thử lại' : 'Đặt lại mật khẩu'} onPress={submitResetPassword} disabled={pending} />
+                {feedback?.kind === 'invalid' && <Action secondary label="Tạo yêu cầu mới" onPress={() => navigate('resetRequest')} />}
+                {feedback?.kind === 'retry' && <Action secondary label="Về đăng nhập" onPress={goToLogin} />}
+              </>)}
+              {(screen === 'resetExpired' || screen === 'resetInvalid') && <>
+                <Text style={[styles.body, styles.notice]}>{screen === 'resetExpired'
+                  ? 'Liên kết đã hết hạn hoặc không còn dùng được.' : 'Liên kết thiếu thông tin đặt lại.'}</Text>
+                <Action label="Tạo yêu cầu mới" onPress={() => navigate('resetRequest')} />
               </>}
-            </>}
-            {pending && <View style={styles.notice} accessibilityLiveRegion="polite">
-              <ActivityIndicator color="#1E4BDD" /><Text style={styles.body}>{screen === 'verify' ? 'Đang xác thực…'
-                : screen === 'login' ? 'Đang đăng nhập…' : screen === 'resetPassword' ? (session ? 'Đang đăng xuất…' : 'Đang đặt lại…')
-                  : screen === 'resetMail' ? 'Đang gửi lại…' : 'Đang gửi yêu cầu…'}</Text>
-            </View>}
-            {feedback && !invalidField && <Text accessibilityRole="alert" style={styles.alert}>{feedback.message}</Text>}
-            {form && <>
-              {cooling && <Text accessibilityLiveRegion="polite" style={styles.body}>{screen === 'login'
-                ? `Đăng nhập tạm thời bị khóa. Có thể thử lại sau ${remaining} giây.`
-                : `Bạn có thể gửi lại sau ${remaining} giây.`}</Text>}
-              <Action label={feedback?.kind === 'retry' ? 'Thử lại' : primaryLabel} onPress={() => submitForm()} disabled={pending || cooling} />
-              {screen === 'login' && cooling && <Action secondary label="Đã mở khóa? Thử lại"
-                onPress={() => submitForm(true)} disabled={pending} />}
-              {screen === 'login' && feedback?.kind === 'forbidden' &&
-                <Action secondary label="Gửi lại email xác thực" onPress={() => navigate('resend')} />}
-              {screen === 'login' && !session && <Action secondary label="Đặt lại mật khẩu" onPress={() => navigate('resetRequest')} />}
-            </>}
-            {screen === 'resetMail' && <>
-              <Text style={[styles.body, styles.notice]}>Yêu cầu đã được tiếp nhận. Nếu có thư đặt lại mật khẩu, hãy mở liên kết trong hộp thư.</Text>
-              {cooling && <Text accessibilityLiveRegion="polite" style={styles.body}>Bạn có thể gửi lại sau {remaining} giây.</Text>}
-              <Action label={feedback?.kind === 'retry' ? 'Thử lại' : 'Gửi lại email'} onPress={() => submitForm()} disabled={pending || cooling} />
-              {(cooling || feedback) && <Action secondary label="Sửa email" onPress={() => navigate('resetRequest')} />}
-            </>}
-            {screen === 'resetPassword' && (session ? <>
-              <Text style={styles.body}>Đăng xuất để tiếp tục đặt lại mật khẩu.</Text>
-              <Action label="Đăng xuất" onPress={logoutForReset} disabled={pending} />
-            </> : <>
-              <Text style={styles.label}>Mật khẩu mới</Text>
-              <TextInput accessibilityLabel="Mật khẩu mới" value={password} onChangeText={value => edit('password', value)}
-                secureTextEntry autoCapitalize="none" autoCorrect={false} autoComplete="new-password"
-                style={[styles.input, invalidField === 'password' && styles.invalid]} />
-              {invalidField === 'password'
-                ? <Text accessibilityRole="alert" style={styles.alert}>{feedback?.message}</Text>
-                : <Text style={styles.hint}>Từ 15 đến 128 ký tự.</Text>}
-              <Action label={feedback?.kind === 'retry' ? 'Thử lại' : 'Đặt lại mật khẩu'} onPress={submitResetPassword} disabled={pending} />
-              {feedback?.kind === 'invalid' && <Action secondary label="Tạo yêu cầu mới" onPress={() => navigate('resetRequest')} />}
-              {feedback?.kind === 'retry' && <Action secondary label="Về đăng nhập" onPress={goToLogin} />}
-            </>)}
-            {(screen === 'resetExpired' || screen === 'resetInvalid') && <>
-              <Text style={[styles.body, styles.notice]}>{screen === 'resetExpired'
-                ? 'Liên kết đã hết hạn hoặc không còn dùng được.' : 'Liên kết thiếu thông tin đặt lại.'}</Text>
-              <Action label="Tạo yêu cầu mới" onPress={() => navigate('resetRequest')} />
-            </>}
-            {screen === 'resetDone' && <>
-              <Text style={[styles.body, styles.notice]}>Mật khẩu mới đã có hiệu lực.</Text>
-              <Action label="Về đăng nhập" onPress={goToLogin} />
-            </>}
-            {requestingReset && <Action secondary label="Quay lại đăng nhập" onPress={goToLogin} />}
-            {screen === 'checkMail' && <>
-              <Text style={[styles.body, styles.notice]}>Yêu cầu đã được tiếp nhận. Hãy kiểm tra hộp thư và mở liên kết xác thực trong email nếu nhận được.</Text>
-              <Action label="Mở hộp thư" onPress={() => void openMailbox()} />
-              {mailboxUnavailable && <Text accessibilityRole="alert" style={styles.body}>Hãy mở ứng dụng email trên thiết bị để kiểm tra hộp thư.</Text>}
-              <Action secondary label="Gửi lại email" onPress={() => navigate('resend')} />
-            </>}
-            {screen === 'verify' && !pending && <>
-              {feedback?.kind === 'retry' && <Action label="Thử lại xác thực" onPress={() => submitVerification(verificationToken.current)} />}
-              <Action secondary label="Gửi lại email" onPress={() => navigate('resend')} />
-              {feedback?.kind === 'retry' && <Action secondary label="Đăng nhập" onPress={goToLogin} />}
-            </>}
-            {screen === 'verified' && <>
-              <Text style={[styles.body, styles.notice]}>Email đã được xác thực. Bạn có thể đăng nhập để tiếp tục.</Text>
-              <Action label="Đăng nhập" onPress={goToLogin} />
-            </>}
-            {screen === 'admin' && <>
-              <Text style={styles.body}>Phiên Admin đã được xác nhận. Các chức năng quản trị đang chờ triển khai.</Text>
-              <Action label="Đăng xuất" onPress={logout} disabled={pending} />
-            </>}
-            {screen === 'login' && postId && postIntent &&
-              <Action label="Quay lại bài" secondary onPress={() => { setPostIntent(undefined); navigate('detail'); }} />}
-            <Action label="Về bảng tin" secondary onPress={openFeed} />
-          </View>
-        </ScrollView>
-      </KeyboardAvoidingView>
-    </SafeAreaView>
-  );
+              {screen === 'resetDone' && <>
+                <Text style={[styles.body, styles.notice]}>Mật khẩu mới đã có hiệu lực.</Text>
+                <Action label="Về đăng nhập" onPress={goToLogin} />
+              </>}
+              {requestingReset && <Action secondary label="Quay lại đăng nhập" onPress={goToLogin} />}
+              {screen === 'checkMail' && <>
+                <Text style={[styles.body, styles.notice]}>Yêu cầu đã được tiếp nhận. Hãy kiểm tra hộp thư và mở liên kết xác thực trong email nếu nhận được.</Text>
+                <Action label="Mở hộp thư" onPress={() => void openMailbox()} />
+                {mailboxUnavailable && <Text accessibilityRole="alert" style={styles.body}>Hãy mở ứng dụng email trên thiết bị để kiểm tra hộp thư.</Text>}
+                <Action secondary label="Gửi lại email" onPress={() => navigate('resend')} />
+              </>}
+              {screen === 'verify' && !pending && <>
+                {feedback?.kind === 'retry' && <Action label="Thử lại xác thực" onPress={() => submitVerification(verificationToken.current)} />}
+                <Action secondary label="Gửi lại email" onPress={() => navigate('resend')} />
+                {feedback?.kind === 'retry' && <Action secondary label="Đăng nhập" onPress={goToLogin} />}
+              </>}
+              {screen === 'verified' && <>
+                <Text style={[styles.body, styles.notice]}>Email đã được xác thực. Bạn có thể đăng nhập để tiếp tục.</Text>
+                <Action label="Đăng nhập" onPress={goToLogin} />
+              </>}
+              {screen === 'admin' && <>
+                <Text style={styles.body}>Phiên Admin đã được xác nhận. Các chức năng quản trị đang chờ triển khai.</Text>
+                <Action label="Đăng xuất" onPress={logout} disabled={pending} />
+              </>}
+              {screen === 'login' && postId && postIntent &&
+                <Action label="Quay lại bài" secondary onPress={() => { setPostIntent(undefined); navigate('detail'); }} />}
+              <Action label="Về bảng tin" secondary onPress={openFeed} />
+            </View>
+          </ScrollView>
+        </KeyboardAvoidingView>
+      </SafeAreaView>
+    );
+  }
 }
 
 const styles = StyleSheet.create({
+  hiddenSearch: { opacity: 0 },
   flex: { flex: 1 }, screen: { flex: 1, backgroundColor: '#F1F5FC' },
   content: { flexGrow: 1, alignItems: 'center', paddingBottom: 32 },
   hero: { width: '100%', minHeight: 180, justifyContent: 'center', alignItems: 'center', overflow: 'hidden', backgroundColor: '#1E4BDD' },

@@ -87,7 +87,12 @@ export interface components {
         };
     };
     responses: never;
-    parameters: never;
+    parameters: {
+        /** @description Cursor mờ dùng với đúng truy vấn, thứ tự và chủ thể ban đầu. Bỏ cursor để tải trang đầu. Cursor không hợp lệ trả 400. */
+        Cursor: string;
+        /** @description Số phần tử tối đa trong trang. Mặc định 20, giới hạn 50 là quyết định thiết kế v1. */
+        Limit: number;
+    };
     requestBodies: never;
     headers: never;
     pathItems: never;
@@ -96,14 +101,39 @@ export type $defs = Record<string, never>;
 export interface operations {
     listPublicPosts: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Cursor mờ dùng với đúng truy vấn, thứ tự và chủ thể ban đầu. Bỏ cursor để tải trang đầu. Cursor không hợp lệ trả 400. */
+                cursor?: components["parameters"]["Cursor"];
+                /** @description Số phần tử tối đa trong trang. Mặc định 20, giới hạn 50 là quyết định thiết kế v1. */
+                limit?: components["parameters"]["Limit"];
+                /** @description So khớp chuỗi con nguyên văn, không phân biệt hoa thường, trên title và description công khai đã xử lý, nối bằng một khoảng trắng. Mobile UC12 cắt khoảng trắng đầu cuối trước khi gửi và bỏ q nếu kết quả cắt là rỗng. */
+                q?: string;
+                /** @description UC11 và UC12 luôn gửi found. Các luồng khác dùng endpoint chung có thể gửi lost hoặc found, hoặc bỏ tham số để truy vấn cả hai loại. */
+                type?: components["schemas"]["PostType"];
+                /** @description Danh mục hiện tại hoặc danh mục lịch sử dùng để lọc. */
+                categoryId?: string;
+                /** @description So khớp chính xác mã khu vực công khai của revision đã xuất bản, gồm vnu-xuan-thuy và các mã lịch sử như library hoặc gym. Bỏ tham số để không lọc theo mã khu vực. */
+                areaId?: string;
+                /** @description Vĩ độ WGS84 của tâm do người tìm chọn. Gửi cùng searchLng, searchRadiusM và type=found. */
+                searchLat?: number;
+                /** @description Kinh độ WGS84 của tâm do người tìm chọn. Gửi cùng searchLat, searchRadiusM và type=found. */
+                searchLng?: number;
+                /** @description Bán kính tìm kiếm tính bằng mét. Gửi cùng searchLat, searchLng và type=found. */
+                searchRadiusM?: number;
+                /** @description Cận dưới bao gồm của occurredAt, thời điểm mất hoặc nhặt đồ ghi trong bài. */
+                from?: string;
+                /** @description Cận trên loại trừ của occurredAt. Phải sau from nếu có cả hai mốc, nếu sai trả 400. */
+                to?: string;
+                /** @description Thời điểm công khai giảm dần rồi postId giảm dần. */
+                sort?: "newest";
+            };
             header?: never;
             path?: never;
             cookie?: never;
         };
         requestBody?: never;
         responses: {
-            /** @description Thao tác hoàn tất. */
+            /** @description Trang kết quả công khai. Khi không còn bài, nextCursor là null. Truy vấn không có bài phù hợp trả items rỗng. */
             200: {
                 headers: {
                     [name: string]: unknown;

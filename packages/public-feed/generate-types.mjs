@@ -6,9 +6,10 @@ import { parse } from 'yaml';
 const directory = new URL('../../docs/api/core/v1/', import.meta.url);
 const specUrl = new URL('openapi.yaml', directory);
 const spec = parse(await readFile(specUrl, 'utf8'));
-const { get } = parse(await readFile(new URL('paths/posts.yaml', directory), 'utf8'))['/posts'];
+const postsUrl = new URL('paths/posts.yaml', directory);
+const { get } = parse(await readFile(postsUrl, 'utf8'))['/posts'];
 const response = get.responses[200].content['application/json'];
-const schema = new URL(response.schema.$ref, new URL('paths/posts.yaml', directory));
+const schema = new URL(response.schema.$ref, postsUrl);
 
 const types = await openapiTS({
   openapi: spec.openapi,
@@ -17,6 +18,11 @@ const types = await openapiTS({
     '/posts': {
       get: {
         operationId: get.operationId,
+        parameters: get.parameters.map(parameter => parameter.$ref
+          ? { $ref: fileURLToPath(new URL(parameter.$ref, postsUrl)) }
+          : parameter.schema?.$ref
+            ? { ...parameter, schema: { $ref: fileURLToPath(new URL(parameter.schema.$ref, postsUrl)) } }
+            : parameter),
         responses: {
           200: {
             description: get.responses[200].description,

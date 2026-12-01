@@ -2,7 +2,7 @@ import { useCallback, useLayoutEffect, useRef, useState } from 'react';
 import { ActivityIndicator, FlatList, Image, Pressable, StatusBar, StyleSheet, Text, View, type ImageSourcePropType } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { loadPublicPosts, PublicFeedError, type PublicPost, type PublicPostPage } from '@lost-found/public-feed';
-import { foundTimeLabel, publicAreaLabel } from './feed-post';
+import FoundPostCard, { mergePosts } from './FoundPostCard';
 import type { FeedActions } from './RegistrationFlow';
 
 type Mode = 'initial' | 'more' | 'refresh';
@@ -18,17 +18,6 @@ type Request = {
   controller: AbortController;
   deadline?: ReturnType<typeof setTimeout>;
 };
-
-function mergePosts(existing: PublicPost[], incoming: PublicPost[]) {
-  const seen = new Set(existing.map(post => post.postId));
-  const items = existing.slice();
-  for (const post of incoming) {
-    if (seen.has(post.postId)) continue;
-    seen.add(post.postId);
-    items.push(post);
-  }
-  return items;
-}
 
 function Action({ label, onPress, disabled }: { label: string; onPress: () => void; disabled?: boolean }) {
   return (
@@ -70,7 +59,7 @@ function Tab({ label, icon, selected, onPress, disabled }: {
 }
 
 export default function Feed({
-  openRegistration, openLogin, openPost, openAdmin, openProfile, openFoundPost, logout, pending, message,
+  openRegistration, openLogin, openSearch, openPost, openAdmin, openProfile, openFoundPost, logout, pending, message,
 }: FeedActions) {
   const [state, setState] = useState<FeedState>({ busy: 'initial' });
   const [notificationsUnavailable, setNotificationsUnavailable] = useState(false);
@@ -161,7 +150,10 @@ export default function Feed({
             </>}
           </View>
         </View>
-        <Text accessibilityRole="header" style={styles.heading}>Bảng tin</Text>
+        <View style={styles.headerRow}>
+          <Text accessibilityRole="header" style={styles.heading}>Bảng tin</Text>
+          <Action label="Tìm bài đăng" onPress={openSearch} />
+        </View>
         {message && <Text accessibilityRole="alert" style={styles.body}>{message}</Text>}
         {notificationsUnavailable && logout && <Text accessibilityRole="alert" style={styles.body}>Thông báo chưa khả dụng.</Text>}
       </View>
@@ -184,22 +176,7 @@ export default function Feed({
           moreError === 'cursor' ? <Notice message="Phiên tải thêm đã hết hiệu lực." label="Tải lại bảng tin" onPress={refresh} /> :
             moreError === 'retry' ? <Notice message="Chưa tải thêm được bài." label="Thử tải thêm" onPress={() => load('more', true)} /> :
               page?.items.length && page.nextCursor === null ? <Text style={styles.empty}>Bạn đã xem hết bài.</Text> : undefined}
-        renderItem={({ item }) => {
-          const photo = item.photos[0];
-          return (
-            <Pressable accessibilityRole="button" style={styles.card} onPress={() => openPost(item.postId)}>
-              {photo?.url.startsWith('https://') && <Image source={{ uri: photo.url }} style={styles.photo}
-                accessibilityLabel={photo.altText ?? 'Ảnh đồ nhặt'} />}
-              <View style={styles.cardBody}>
-                <Text style={styles.title}>{item.title}</Text>
-                <View style={styles.facts}>
-                  <Text style={styles.body}>{publicAreaLabel(item.areaId)}</Text>
-                  <Text style={styles.body}>{foundTimeLabel(item.occurredAt)}</Text>
-                </View>
-              </View>
-            </Pressable>
-          );
-        }}
+        renderItem={({ item }) => <FoundPostCard post={item} onPress={() => openPost(item.postId)} />}
       />
       <View style={styles.tabs} accessibilityRole="tablist">
         <Tab label="Bảng tin" icon="feed" selected onPress={refresh} />
@@ -221,11 +198,6 @@ const styles = StyleSheet.create({
   action: { paddingHorizontal: 8, minWidth: 48, minHeight: 48, justifyContent: 'center', alignSelf: 'flex-start' },
   actionLabel: { color: '#1E4BDD', fontWeight: '700' },
   list: { flexGrow: 1, padding: 12, gap: 10 },
-  card: { backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: '#D5E0F0', borderRadius: 15, overflow: 'hidden' },
-  photo: { width: '100%', aspectRatio: 2, backgroundColor: '#E5EBF3' },
-  cardBody: { padding: 12, gap: 5 },
-  title: { color: '#10192C', fontSize: 17, fontWeight: '800' },
-  facts: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 14, rowGap: 4 },
   body: { color: '#405675', fontSize: 14 },
   notice: { padding: 12, backgroundColor: '#FFFFFF', gap: 4 },
   loading: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', padding: 12, gap: 8 },

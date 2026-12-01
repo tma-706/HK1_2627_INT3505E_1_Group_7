@@ -1,0 +1,491 @@
+{
+  "run_id": "uc-12-0.5",
+  "use_case": "UC-12",
+  "mode": "product",
+  "status": "complete",
+  "checkpoint": "final_runtime_and_independent_audit_verified",
+  "destination": {
+    "branch": "implementation/core-api",
+    "base_commit": "f894e266a28f64945dfa8fe887f22afef645ede7",
+    "worktree": "current_checkout",
+    "source_generation_authorized": true
+  },
+  "proposed_scenarios": {
+    "implementation": [
+      "SCN-UC12-01",
+      "SCN-UC12-02",
+      "SCN-UC12-03",
+      "SCN-UC12-04",
+      "SCN-UC12-05",
+      "SCN-UC12-06"
+    ],
+    "scope_notes": {
+      "SCN-UC12-02": "Từ khóa và khoảng ngày, gồm phối hợp hai tiêu chí.",
+      "deferred": [
+        "SCN-UC12-07",
+        "Vòng tròn trong SCN-UC12-02 và các trạng thái UI liên quan."
+      ]
+    }
+  },
+  "sources": {
+    "story": {
+      "path": "docs/use-cases/detail/uc-12/uc-12-story.md",
+      "snapshot": "inputs/uc-12-story.md",
+      "sha256": "55dcc426b954fb81c3ff10c155694e4e7b329b0d1acbf4f626a3a252a1419bbd",
+      "version": "0.5"
+    },
+    "use_case": {
+      "path": "docs/use-cases/detail/uc-12/uc-12-spec.md",
+      "snapshot": "inputs/uc-12-spec.md",
+      "sha256": "2cac3a8ff4640591c8ab3547b1b3c5449ab55adb15f2bd2dfac0a1b747af74e0",
+      "version": "0.5"
+    },
+    "ui": {
+      "path": "docs/use-cases/detail/uc-12/uc-12-ui.md",
+      "snapshot": "inputs/uc-12-ui.md",
+      "sha256": "db13d6b448512e18a0884b18f73154276cc4b9f1e9c8d685d9d4951fc266f89b",
+      "version": "0.6"
+    },
+    "detail_handoff": {
+      "path": "docs/use-cases/detail/uc-13/uc-13-story.md",
+      "snapshot": "inputs/uc-13-story.md",
+      "sha256": "cac36bd06bc13b389bdb7fd4b030fb3b6e583aaca4ac227ad757acd71a7e4699"
+    },
+    "ui_guidelines": {
+      "path": "docs/design/ui-guidelines.md",
+      "snapshot": "inputs/ui-guidelines.md",
+      "sha256": "8bb7fb7faa092e72531c65a3b7508a1e2bfac69382e9d4605da867769218950d",
+      "version": "0.2"
+    },
+    "openapi": {
+      "path": "docs/api/core/v1/openapi.yaml",
+      "snapshot": "inputs/openapi.yaml",
+      "sha256": "92e326ebc19b304b666b036496dc16580e1a253d29c5707f79109890780c04d4",
+      "version": "Core REST 1.0.0 / OpenAPI 3.1.0"
+    },
+    "operations": {
+      "path": "docs/api/core/v1/paths/posts.yaml",
+      "snapshot": "inputs/posts.yaml",
+      "sha256": "6b7e3f0e8f35a72d36bfd4b8c41f01f1ff0752164a005fc52f3f22cfa202bd8a"
+    },
+    "public_page": {
+      "path": "docs/api/core/v1/components/schemas/PublicPostPage.yaml",
+      "snapshot": "inputs/PublicPostPage.yaml",
+      "sha256": "b3ade053f9a6ffcaab9b061a1ff79e6fc3fd4fa337ad892344d288114c2a110e"
+    },
+    "public_post": {
+      "path": "docs/api/core/v1/components/schemas/PublicPost.yaml",
+      "snapshot": "inputs/PublicPost.yaml",
+      "sha256": "d965c84c66536c42b52189893294c57d41603a3f4b962e2f9a408ed92c09cb31"
+    },
+    "api_notes": {
+      "path": "docs/api/core/v1-notes.md",
+      "snapshot": "inputs/v1-notes.md",
+      "sha256": "2f0def545b273d343ec766e179b0158d3d8db17c9402bb97251fbc668de90302"
+    },
+    "scope": {
+      "path": "docs/core-api/scope.md",
+      "snapshot": "inputs/scope.md",
+      "sha256": "c449442e87092792dd307e9cabfff30b9cbd2461b417f5761af509e3a55e7a7a"
+    },
+    "acceptance": {
+      "path": "docs/core-api/acceptance-tests.md",
+      "snapshot": "inputs/acceptance-tests.md",
+      "sha256": "69661b22504203d4d1595fa98e9c813540c79b345ac728cc8188e8828ee4f6f9"
+    },
+    "geo": {
+      "path": "docs/core-api/geo.md",
+      "snapshot": "inputs/geo.md",
+      "sha256": "fed741dc2a3aa74dbd370386965a861b7ab83e8d54dcc13c74d843e328677e5e",
+      "version": "GEO v1"
+    },
+    "project_context": {
+      "path": ".agents/lost-and-found-context.md",
+      "snapshot": "inputs/lost-and-found-context.md",
+      "sha256": "d79d76075c30ca511b8393186794cf8aef91584f8ff91504c45813910379b9ba"
+    },
+    "architecture": {
+      "commit": "f44919453e5d6f116ffd5e914f8abaf7b84d8ac3",
+      "path": "docs/architecture/implementation-baseline.md"
+    },
+    "local_infrastructure": {
+      "commit": "a30357ebd07d6ccc8f8ad4b9e197732d3d3e4b8",
+      "paths": [
+        "docs/infrastructure/local-stack.md",
+        "docs/infrastructure/acceptance.md"
+      ]
+    },
+    "ui_reference_sha256": {
+      "docs/use-cases/detail/uc-12/ui/bai-khong-kha-dung.png": "6de38dd481d93db6b3fad81dedd726d782149bdbe56eeb1c16e9b963fb7fec85",
+      "docs/use-cases/detail/uc-12/ui/ban-do-loi.png": "752c9de24a22b126edb8628cf9ab88be6b185b43db3ce0d5d31cbe220de50aee",
+      "docs/use-cases/detail/uc-12/ui/bo-loc.png": "ca3fd9c855bccb2723ea6077a3b7ff02d261471866fe037bd7a12f2fc68ba5b6",
+      "docs/use-cases/detail/uc-12/ui/chon-khu-vuc.png": "bedf2355d33ffbdf9bfc4ca3faca5586be407a3092ce77313ca9dc9e5fe7f34e",
+      "docs/use-cases/detail/uc-12/ui/chon-thoi-gian.png": "0045f0af19ac5d674491774853c03c20aa587bd3657d1f0f5c43c9f0c0a0f7aa",
+      "docs/use-cases/detail/uc-12/ui/cursor-bi-tu-choi.png": "df843cf12e44c1cbca520907a87553161a59b41b9d2c4529113883cc6e58d169",
+      "docs/use-cases/detail/uc-12/ui/da-loc.png": "45bffc4c189b685dae45abbfaa482eb1ea78fc7e08bdfa7f4fbdec82932a843c",
+      "docs/use-cases/detail/uc-12/ui/dang-tai-them.png": "ec278b7d6154eb86bdd60925d05ce4f259ac6992b956accdc6b77b7e207f6176",
+      "docs/use-cases/detail/uc-12/ui/dang-tim.png": "d3b28cbfeee0b3afe214c2feb1054297934b0ec11bd66dfd160990dc81a647bd",
+      "docs/use-cases/detail/uc-12/ui/index.html": "aabfad486137cc28c9976865bf9be9c0cccb981f8d80bb880ab0f709ccbb0d97",
+      "docs/use-cases/detail/uc-12/ui/khoang-ngay-loi.png": "9961943523600542fdbd9d6343153bcdff56bfb462f965a75815ec0ff8447770",
+      "docs/use-cases/detail/uc-12/ui/khong-co-ket-qua.png": "5cbc8af9e2d80cb102a0e23ba18aa40982a1ef2bacbfc77a7894ce42b0554868",
+      "docs/use-cases/detail/uc-12/ui/loi-tai-them.png": "dad85dbf0048051dc1957b0168c29efe876b768bce852f139c3ba1b631fd3c90",
+      "docs/use-cases/detail/uc-12/ui/loi-tai.png": "c62673d429b3ca29d8b5b5cdcaba2c105c3f4902221c06023dc3ccd850dc1702",
+      "docs/use-cases/detail/uc-12/ui/mo-chi-tiet.png": "6f6ef65e8c15f043483bf31130e79a296ca55806e8c1728dcdf79f7df205b13b",
+      "docs/use-cases/detail/uc-12/ui/phuong-an-a.png": "5b3e520b7cc0f6ef17fd02a9d4112fcf29d150de0817264559bb6bb09acc3c59",
+      "docs/use-cases/detail/uc-12/ui/phuong-an-b.png": "2f730ffaa564165e964b87cb7b7361101e0e0841bfe082d51afbe7a31aa64ef2",
+      "docs/use-cases/detail/uc-12/ui/preview.js": "fa9a97421d7aab30f7e962c74df86b562d467eb64294fd3280134b66ad7ce88e",
+      "docs/use-cases/detail/uc-12/ui/style.css": "7c9b71c454301df8691fbc09f9984757fc5ad19ae19a7342d4c710bce9a0168e",
+      "docs/use-cases/detail/uc-12/ui/tam-ngoai-campus.png": "f2f7518b065e2a3fb6b1a8ecd2b763763cb8544022a868eb8fca37e730b370ed",
+      "docs/use-cases/detail/uc-12/ui/vung-khong-hop-le.png": "1a0343d6addee471d9957a2f2219e1be4c339c5531a11a521841ee27a560576d"
+    },
+    "contract_worktree": {
+      "base_commit": "f894e266a28f64945dfa8fe887f22afef645ede7",
+      "overlay": [
+        {
+          "path": "docs/api/core/v1/paths/posts.yaml",
+          "snapshot": "inputs/posts.yaml",
+          "sha256": "6b7e3f0e8f35a72d36bfd4b8c41f01f1ff0752164a005fc52f3f22cfa202bd8a"
+        },
+        {
+          "path": "docs/api/core/v1/paths/categories.yaml",
+          "snapshot": "inputs/categories.yaml",
+          "sha256": "95f8843d9e38778528d1d50560e21d288f962b342aa24edc934c9d2a5db925a4"
+        }
+      ]
+    }
+  },
+  "compose_review": "compose.md",
+  "model_assignments": {
+    "draft": {
+      "model": "GPT-6.1 Terra",
+      "reasoning": "medium"
+    },
+    "generation": {
+      "model": "Active orchestrator model",
+      "exact_variant": "not exposed"
+    },
+    "first_pass_audit": {
+      "model": "GPT-6.1 Terra",
+      "reasoning": "medium"
+    },
+    "repair_and_final_audits": {
+      "model": "GPT-6.1 Terra",
+      "reasoning": "medium"
+    }
+  },
+  "approval": {
+    "status": "approved",
+    "reference": "Requester message ‘approve’ on 2026-12-02, in direct response to the request to approve bundle 0.1 and the SCN-UC12-04 Matching evidence fallback",
+    "bundle": "approval.md",
+    "bundle_version": "0.1",
+    "bundle_sha256": "83d31290f4361e748e8d9dc46740e7a5c3ad0ba47883e6ec61bd95c988b0ee8c"
+  },
+  "pre_implementation_checks": {
+    "npm run check:clients": {
+      "status": "passed",
+      "node": "24.4.0"
+    },
+    "OpenAPI Redocly 2.82.0 lint": {
+      "status": "passed",
+      "warnings": 29,
+      "warnings_on_head": 29
+    },
+    "OpenAPI Redocly 2.82.0 bundle": {
+      "status": "passed"
+    }
+  },
+  "first_pass_security": {
+    "revision": "sha256:0680710a59d7dbd8cabf991f0c48301999d1ce5c2c8a60d1f36b014262d52a05",
+    "counts": {
+      "met": 3,
+      "unmet": 1,
+      "not_evaluable": 1
+    },
+    "rows": [
+      {
+        "id": "SR-UC12-01",
+        "status": "met",
+        "evidence": [
+          "apps/core/src/modules/posts/feed.ts",
+          ".local/uc12/core-uc12.log",
+          ".local/uc12/core-uc11.log"
+        ],
+        "finding": "Open and visible on each read, guest/member parity, current detail denial. Success without Matching and source independence under the approved fallback."
+      },
+      {
+        "id": "SR-UC12-02",
+        "status": "met",
+        "evidence": [
+          "apps/core/src/modules/posts/feed.ts",
+          "db/migrations/009_found_publication.sql",
+          ".local/uc12/core-uc12.log",
+          ".local/uc12/core-photo.log"
+        ],
+        "finding": "Public DTO, case-insensitive literal search, private-text exclusion, processed photo with no EXIF or signed preview and denial after the post is hidden."
+      },
+      {
+        "id": "SR-UC12-03",
+        "status": "met",
+        "evidence": [
+          ".local/uc12/core-uc12.log",
+          ".local/uc12/search-check.log"
+        ],
+        "finding": "Half-open campus day with a different publication date, tied timestamps, cursor scope and termination verified through Core. Renderer verified one-month and reversed cross-month selection and query generation."
+      },
+      {
+        "id": "SR-UC12-04",
+        "status": "not_evaluable",
+        "evidence": [
+          ".local/uc12/core-uc12.log",
+          ".local/uc12/search-check.log",
+          ".local/uc12/android-bundle.log"
+        ],
+        "finding": "Controlled responses and read-only fixtures passed. Native list position and return through detail/sign-in were pending. Original AVD was locked, so a fresh isolated AVD was started."
+      },
+      {
+        "id": "SR-UC12-05",
+        "status": "unmet",
+        "evidence": [
+          "infra/nginx/default.conf.template",
+          ".local/uc12/nginx-config.log",
+          ".local/uc12/core-uc12.log",
+          ".local/uc12/core-photo.log"
+        ],
+        "finding": "Core responses and ordinary sanitized access logs passed. Source review found the default Gateway upstream error log can retain the original request URI and that Gateway transport errors use its default response instead of the contract 503 with no-store. Mobile log evidence was pending."
+      }
+    ],
+    "constraints": {
+      "met": [
+        "Node 22 Core image and TypeScript build",
+        "Expo client typecheck and bundle",
+        "Generated REST v1 query and response types",
+        "PostgreSQL schema reused",
+        "HTTPS and /api/v1 preserved with UC-11 regression",
+        "Circle and schema changes excluded by approved scope"
+      ],
+      "unmet": [
+        "Gateway upstream error logging and response behavior"
+      ],
+      "not_evaluable": [
+        "Native return and list position on initial source at audit time",
+        "PERF threshold and benchmark conditions"
+      ],
+      "fallback": "Matching service absent. Successful real Core query and source independence recorded. Live Matching comparison is absent."
+    }
+  },
+  "repairs": [
+    {
+      "id": "repair-001",
+      "status": "verified",
+      "starting_revision": "sha256:0680710a59d7dbd8cabf991f0c48301999d1ce5c2c8a60d1f36b014262d52a05",
+      "affected": [
+        "SR-UC12-05"
+      ],
+      "evidence": "First-pass Gateway source/config audit, inherited upstream request-context error logging",
+      "scope": "Disable raw upstream error logs for the narrowly matched public-post read routes; keep the existing sanitized access log.",
+      "resulting_revision": "sha256:dd9be6531ae72722e9423199904e06415bf3fbb36f1a92aa64a36a2f92bc0387",
+      "source_manifest": "evidence/repair-001-source.json",
+      "checks": [
+        "nginx -T inside restarted Gateway",
+        "tests/core-uc12.mjs via restarted Gateway"
+      ],
+      "audit": {
+        "model": "GPT-6.1 Terra",
+        "reasoning": "medium",
+        "outcome": "Scoped error-log correction met; sanitized status/timing access log remains. Separate response-contract defect outstanding."
+      }
+    },
+    {
+      "id": "repair-002",
+      "status": "verified",
+      "starting_revision": "sha256:dd9be6531ae72722e9423199904e06415bf3fbb36f1a92aa64a36a2f92bc0387",
+      "affected": [
+        "SR-UC12-05"
+      ],
+      "evidence": "First-pass Gateway source/config audit found transport failures yield Nginx 502/504 HTML without no-store.",
+      "scope": "Map 502/504 for approved public posts read routes to the contract 503 problem with no-store and the existing CORS behavior.",
+      "resulting_revision": "sha256:5df89405a0aaec1f7f2ea84a72ed6a4ff08f0dc3b633c591f5c430caef133446",
+      "source_manifest": "evidence/repair-002-source.json",
+      "checks": [
+        "nginx -T inside restarted Gateway",
+        "tests/core-uc12.mjs",
+        "tests/core-uc11.mjs",
+        "isolated unavailable-upstream 503 problem, no-store and Origin response via TLS"
+      ],
+      "audit": {
+        "model": "GPT-6.1 Terra",
+        "reasoning": "medium",
+        "outcome": "Scoped Gateway response correction met. Observed transport refusal; 504 uses the same rule and was checked in configuration."
+      }
+    }
+  ],
+  "final_assessment": {
+    "revision": "sha256:5df89405a0aaec1f7f2ea84a72ed6a4ff08f0dc3b633c591f5c430caef133446",
+    "date": "2026-12-02",
+    "model": "GPT-6.1 Terra",
+    "reasoning": "medium",
+    "counts": {
+      "met": 5,
+      "unmet": 0,
+      "not_evaluable": 0
+    },
+    "rows": [
+      {
+        "id": "SR-UC12-01",
+        "status": "met",
+        "evidence": [
+          ".local/uc12/repair-002-core-uc12.log",
+          ".local/uc12/final-core-feed.log",
+          "apps/core/src/modules/posts/feed.ts"
+        ],
+        "finding": "Real HTTPS Core checked open/visible on each page, guest/member parity, excluded states, and detail denial after hiding. The approved absent-Matching fallback applies."
+      },
+      {
+        "id": "SR-UC12-02",
+        "status": "met",
+        "evidence": [
+          ".local/uc12/final-core-photo.log",
+          ".local/uc12/repair-002-core-uc12.log",
+          "db/migrations/009_found_publication.sql"
+        ],
+        "finding": "Public-only literal case-insensitive search and current processed-photo rendition verified. Kept private content, EXIF and signed preview URL out of public results."
+      },
+      {
+        "id": "SR-UC12-03",
+        "status": "met",
+        "evidence": [
+          ".local/uc12/repair-002-core-uc12.log",
+          ".local/uc12/final-search-check.log",
+          ".local/uc12/android-date-and-keyword.png"
+        ],
+        "finding": "Real Core validated local one-day bounds, cursor binding, pagination and ties. The controlled renderer separately exercised reverse and cross-month selection and query generation."
+      },
+      {
+        "id": "SR-UC12-04",
+        "status": "met",
+        "evidence": [
+          ".local/uc12/final-search-check.log",
+          ".local/uc12/android-restored-results.png",
+          ".local/uc12/android-member-runtime.log",
+          ".local/uc12/repair-002-core-uc12.log"
+        ],
+        "finding": "Controlled replies verified obsolete requests, retries, empty results and deduplication. Android verified native pages, return to previous results after hidden detail and sign-in, and member empty state. Database snapshot verified reads do not mutate posts."
+      },
+      {
+        "id": "SR-UC12-05",
+        "status": "met",
+        "evidence": [
+          ".local/uc12/repair-002-nginx.log",
+          ".local/uc12/repair-002-error-headers.txt",
+          ".local/uc12/repair-002-error-body.json",
+          ".local/uc12/repair-002-core-uc12.log",
+          ".local/uc12/android-mobile-log-check.log"
+        ],
+        "finding": "Core errors, no-store, and log scope verified. Post route upstream errors now avoid raw Nginx diagnostics while sanitized status/time remain. Isolated refusal produced 503 problem+json, no-store and expected CORS. A separate 504 timeout was checked by configuration only. Mobile log scan covers the observed synthetic run."
+      }
+    ],
+    "constraints": {
+      "met": [
+        "Node 22/Core/TypeScript/Fastify/PostgreSQL architecture and distinct Worker",
+        "Nginx HTTPS and /api/v1 routing",
+        "Expo and generated REST v1 client",
+        "Existing schema and shared lost endpoint",
+        "UC-11 regression",
+        "Approved Matching fallback and date-and-keyword scope"
+      ],
+      "not_evaluable": [
+        "PERF acceptance thresholds and benchmark conditions"
+      ],
+      "deferred": [
+        "Circle in SCN-UC12-02",
+        "SCN-UC12-07",
+        "Live comparison with Matching running"
+      ]
+    }
+  },
+  "open_decisions": [
+    "Đợt vòng tròn cần danh mục tiểu khu có phiên bản hình học, schema đọc và luồng ghi UC06/UC09.",
+    "Môi trường và ngưỡng PERF chưa được chốt."
+  ],
+  "initial_source": {
+    "revision": "sha256:0680710a59d7dbd8cabf991f0c48301999d1ce5c2c8a60d1f36b014262d52a05",
+    "manifest": "evidence/initial-source.json"
+  },
+  "authorized_verification": [
+    "npm run check:clients",
+    "npm --prefix apps/core run build",
+    "Redocly lint and bundle",
+    "Isolated local Core + PostgreSQL with HTTPS Gateway",
+    "tests/core-feed.sh",
+    "tests/core-uc11.mjs",
+    "tests/core-uc12.mjs",
+    "Android emulator via normal Mobile entry point",
+    "Controlled synthetic Mobile response checks"
+  ],
+  "runtime": {
+    "core_service": "lf-uc12 / Core on Node.js 22 / PostgreSQL 17 / Nginx HTTPS 18443",
+    "core_image": "sha256:d9bb2833409345039d28ed28d3ba6c8bad8eaca47d6e241c6d95eadd7f3157c3",
+    "openapi_lint": {
+      "status": "passed",
+      "version": "2.82.0",
+      "warnings": 29,
+      "path": ".local/uc12/openapi-lint.log"
+    },
+    "openapi_bundle": {
+      "status": "passed",
+      "path": ".local/uc12/openapi-bundle.log"
+    },
+    "android_build": {
+      "status": "passed",
+      "path": ".local/uc12/android-build.log",
+      "bundle_sha256": "a98f8c396fed9ac948b005447c09837a0c44b6a89b924b1aadab2a5c926c27cc",
+      "runtime_note": "The test APK combines the verified candidate JS bundle with the local debug native wrapper; a separate Gradle assembleDebug also passed and produced an identical embedded JS bundle."
+    },
+    "final_checks": {
+      "node_client_types": ".local/uc12/final-clients.log",
+      "core_build": ".local/uc12/final-core-build.log",
+      "core_feed_and_cors": ".local/uc12/final-core-feed.log",
+      "core_uc11": ".local/uc12/repair-002-core-uc11.log",
+      "core_uc12": ".local/uc12/repair-002-core-uc12.log",
+      "real_processed_photo": ".local/uc12/final-core-photo.log",
+      "gateway_unavailable_contract": [
+        ".local/uc12/repair-002-error-headers.txt",
+        ".local/uc12/repair-002-error-body.json"
+      ],
+      "controlled_mobile": ".local/uc12/final-search-check.log",
+      "android_guest_and_dates": [
+        ".local/uc12/android-runtime.log",
+        ".local/uc12/android-date-and-keyword.png"
+      ],
+      "android_pagination_missing_detail_and_restore": [
+        ".local/uc12/android-resume.log",
+        ".local/uc12/android-restored-results.png"
+      ],
+      "android_signin_and_empty": [
+        ".local/uc12/android-member-runtime.log",
+        ".local/uc12/android-empty.png"
+      ],
+      "android_log_check": ".local/uc12/android-mobile-log-check.log"
+    },
+    "native_harness_note": "Native acceptance resumed at the next checkpoints after two test-runner selector mismatches. App behavior passed the resumed assertions, with no candidate JavaScript changes.",
+    "perf_note": "No agreed thresholds or benchmark device/network/load. No PERF acceptance claim.",
+    "matching_note": "Matching was absent. Approved fallback verified successful real reads and the source call path. No live on/off comparison."
+  },
+  "changed_files": [
+    "apps/mobile/Feed.tsx",
+    "apps/mobile/FoundPostCard.tsx",
+    "apps/mobile/FoundPostSearch.tsx",
+    "apps/mobile/PostDetail.tsx",
+    "apps/mobile/RegistrationFlow.tsx",
+    "apps/mobile/SearchDateFilter.tsx",
+    "infra/nginx/default.conf.template",
+    "packages/public-feed/generate-types.mjs",
+    "packages/public-feed/index.ts",
+    "packages/public-feed/openapi.generated.ts",
+    "tests/core-uc12.mjs"
+  ],
+  "final_source": {
+    "revision": "sha256:5df89405a0aaec1f7f2ea84a72ed6a4ff08f0dc3b633c591f5c430caef133446",
+    "manifest": "evidence/repair-002-source.json"
+  }
+}
