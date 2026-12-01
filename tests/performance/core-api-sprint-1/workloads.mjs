@@ -12,7 +12,8 @@ const discovery = ['uc08-owner', 'uc11-feed', 'uc12-search', 'uc13-detail', 'uc1
 const all = [...identity, ...publication, ...discovery, 'publish-discover'];
 const reads = ['uc11-feed', 'uc12-search', 'uc11-feed', 'uc13-detail', 'uc14-share', 'uc08-owner'];
 const phase = (name, cycle, rate, repeats, maxInFlight = 16) => ({ name, cycle, rate, repeats, maxInFlight });
-const recovery = phase('recovery', reads, 2, 2);
+const recovery = phase('recovery', reads, 2, 3);
+const volumeReads = ['owner-volume', 'feed-volume', 'search-volume'];
 const pressure = { minWindowAttempts: 10, windowMs: 5_000, maxFailurePct: 20 };
 
 export const profiles = {
@@ -21,6 +22,11 @@ export const profiles = {
   'identity-load': load(identity, 2, 4),
   'publication-load': load([...publication, 'publish-discover'], 2, 4),
   'discovery-load': load(reads, 6, 5),
+  'discovery-volume': {
+    type: 'load',
+    minSuccessfulJourneys: 40,
+    phases: Array.from({ length: 3 }, (_, index) => phase('window-' + (index + 1), volumeReads, 9, 40)),
+  },
   'sprint-load': load([...all, 'uc11-feed', 'uc12-search', 'uc13-detail', 'uc08-owner'], 3, 4, 16),
   'uc09-edit': load(['uc09-edit'], 1),
   'uc12-radius': load(['uc12-radius'], 2),
@@ -55,7 +61,8 @@ export const profiles = {
 
 export const suites = {
   uc: [...identity, ...publication, ...discovery],
-  cluster: ['identity-load', 'publication-load', 'discovery-load'],
+  cluster: ['identity-load', 'publication-load', 'discovery-load', 'publication-five-photos'],
+  latency: ['discovery-volume'],
   sprint: ['sprint-load'],
   contract: ['uc09-edit', 'uc12-radius', 'sprint-contract'],
   photos: ['publication-five-photos'],
@@ -82,6 +89,9 @@ export const signals = {
   'uc11-feed': ['http.listPublicPosts.p1', 'http.listPublicPosts.p2'],
   'uc12-search': ['http.listPublicPosts.p1', 'http.listPublicPosts.p2'],
   'uc12-radius': ['http.listPublicPosts.radius', 'http.listPublicPosts.radiusCursorMismatch'],
+  'owner-volume': ['http.listMyPosts.p1', 'http.listMyPosts.p2'],
+  'feed-volume': ['http.listPublicPosts.p1', 'http.listPublicPosts.p2'],
+  'search-volume': ['http.listPublicPosts.p1', 'http.listPublicPosts.p2'],
   'uc13-detail': ['http.getPublicPost'],
   'uc14-share': ['http.getPublicPost'],
   'uc20-security-email': ['http.changeMyPassword', 'outcome.securityEmailVisible', 'http.createPasswordSession'],

@@ -1,4 +1,5 @@
 import { createHash, randomUUID } from 'node:crypto';
+import { crc32, deflateSync } from 'node:zlib';
 import { setTimeout as delay } from 'node:timers/promises';
 
 const password = 'synthetic-perf-password-01';
@@ -18,11 +19,47 @@ const image = Buffer.from(
   'iVBORw0KGgoAAAANSUhEUgAAACAAAAAYCAIAAAAUMWhjAAAAJElEQVR4nGNYpeFBU8QwasGoBaMWjFowasGoBaMWjFowNCwAALiQTi7SCvWqAAAAAElFTkSuQmCC',
   'base64',
 );
-const imageDescriptor = {
+const imageDescriptor = bytes => ({
   contentType: 'image/png',
-  sizeBytes: image.length,
-  sha256: createHash('sha256').update(image).digest('hex'),
-};
+  sizeBytes: bytes.length,
+  sha256: createHash('sha256').update(bytes).digest('hex'),
+});
+
+let largeImage;
+function photoFixture() {
+  if (largeImage) return largeImage;
+  const width = 1600;
+  const height = 1200;
+  const stride = width * 3 + 1;
+  const pixels = Buffer.alloc(stride * height);
+  let state = 1;
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      state = (Math.imul(state, 1664525) + 1013904223) >>> 0;
+      const offset = y * stride + 1 + x * 3;
+      const noise = (state >>> 24) & 63;
+      pixels[offset] = 40 + Math.floor(x * 150 / width) + noise;
+      pixels[offset + 1] = 30 + Math.floor(y * 140 / height) + noise;
+      pixels[offset + 2] = 70 + noise;
+    }
+  }
+  function chunk(type, payload) {
+    const envelope = Buffer.alloc(12 + payload.length);
+    envelope.writeUInt32BE(payload.length);
+    envelope.write(type, 4, 'ascii');
+    payload.copy(envelope, 8);
+    envelope.writeUInt32BE(crc32(envelope.subarray(4, 8 + payload.length)), 8 + payload.length);
+    return envelope;
+  }
+  const header = Buffer.alloc(13);
+  header.writeUInt32BE(width);
+  header.writeUInt32BE(height, 4);
+  header[8] = 8;
+  header[9] = 2;
+  largeImage = Buffer.concat([image.subarray(0, 8), chunk('IHDR', header),
+    chunk('IDAT', deflateSync(pixels, { level: 1 })), chunk('IEND', Buffer.alloc(0))]);
+  return largeImage;
+}
 
 export class CaseError extends Error {}
 
@@ -127,18 +164,19 @@ export function client(target, observe = unmeasured) {
     });
   }
 
-  async function upload({ token, draftPath, mask = false }) {
+  async function upload({ token, draftPath, mask = false, bytes = image }) {
+    const descriptor = imageDescriptor(bytes);
     const grant = await api(draftPath ? 'createDraftPhotoUpload' : 'createAuxiliaryUpload',
       draftPath ? draftPath + '/uploads' : 'me/uploads', 201, {
         token, method: 'POST', headers: { 'Idempotency-Key': randomUUID() },
-        body: draftPath ? imageDescriptor : { ...imageDescriptor, purpose: 'avatar' },
+        body: draftPath ? descriptor : { ...descriptor, purpose: 'avatar' },
         validate: data => check(data?.uploadId && data?.uploadUrl && data?.formFields, 'invalid_upload_grant'),
       });
     const uploadUrl = new URL(grant.uploadUrl);
     check(uploadUrl.origin === target.media && !uploadUrl.username && !uploadUrl.password, 'unexpected_media_origin');
     const form = new FormData();
     for (const [name, value] of Object.entries(grant.formFields)) form.append(name, value);
-    form.append('file', new Blob([image], { type: imageDescriptor.contentType }), 'fixture.png');
+    form.append('file', new Blob([bytes], { type: descriptor.contentType }), 'fixture.png');
     const version = await observe('http.uploadObject', async () => {
       const { response } = await request(uploadUrl, { method: 'POST', body: form });
       check(response.ok, 'upload_http_' + response.status);
@@ -221,14 +259,14 @@ export function client(target, observe = unmeasured) {
     return read;
   }
 
-  async function publish(token, type, { photos = 0, manual = false, title } = {}) {
+  async function publish(token, type, { photos = 0, manual = false, title, photo } = {}) {
     const postDraft = await draft(token, type, title);
     const path = 'post-drafts/' + id(postDraft.draftId);
     if (type === 'found') await saveQuestions('setDraftVerificationQuestions', path, token);
     if (photos) {
       const photoUploadIds = [];
       for (let index = 0; index < photos; index++) {
-        photoUploadIds.push(await upload({ token, draftPath: path, mask: type === 'found' }));
+        photoUploadIds.push(await upload({ token, draftPath: path, mask: type === 'found', bytes: photo }));
       }
       await api('updatePostDraft', path, 200, { token, method: 'PATCH', body: { photoUploadIds } });
     }
@@ -272,19 +310,20 @@ export function client(target, observe = unmeasured) {
       && !JSON.stringify(data).includes(privateMarker);
   }
 
-  async function browse(search = false, token) {
-    const query = search
-      ? { type: 'found', q: marker, from: '2025-06-05T00:00:00+07:00', to: '2025-06-06T00:00:00+07:00', limit: '1' }
-      : { type: 'found', limit: '1' };
+  async function browse(search = false, token, limit = 1) {
+    const query = { type: 'found', limit: String(limit), ...(search && {
+      q: marker, from: '2025-06-05T00:00:00+07:00', to: '2025-06-06T00:00:00+07:00',
+    }) };
     const get = (filter, pageNumber) => page('listPublicPosts.p' + pageNumber, 'posts', filter, token, data => {
-      check(data.items.length === 1 && publicFound(data.items[0]), 'invalid_found_page');
-      if (search) check(data.items[0].title.includes(marker) && Date.parse(data.items[0].occurredAt) === Date.parse(occurredAt),
-        'search_does_not_match_keyword_and_date');
+      check(data.items.length === limit && data.items.every(publicFound), 'invalid_found_page');
+      if (search) check(data.items.every(item => item.title.includes(marker)
+        && Date.parse(item.occurredAt) === Date.parse(occurredAt)), 'search_does_not_match_keyword_and_date');
     });
     const first = await get(query, 1);
     check(first.nextCursor, 'missing_cursor');
     const second = await get({ ...query, cursor: first.nextCursor }, 2);
-    check(second.items[0].postId !== first.items[0].postId, 'duplicate_cursor_item');
+    const postIds = [...first.items, ...second.items].map(item => item.postId);
+    check(new Set(postIds).size === postIds.length, 'duplicate_cursor_item');
     return first.items[0];
   }
 
@@ -295,6 +334,41 @@ export function client(target, observe = unmeasured) {
 
   return { api, observe, signup, login, mail, upload, draft, saveQuestions, reviewText, publish, publicDetail,
     ownerDetail, page, browse, receipt, target };
+}
+
+async function ownerPage(c, token, cursor, pageNumber) {
+  return c.page('listMyPosts.p' + pageNumber, 'me/posts', {
+    type: 'lost', limit: '20', ...(cursor && { cursor }),
+  }, token, data => {
+    check(data.items.length === 20 && data.items.every(post => post.type === 'lost'), 'invalid_owner_volume_page');
+  });
+}
+
+async function prepareVolume(c, token) {
+  const lostCount = 1000;
+  const foundCount = 400;
+  const batchSize = 8;
+  for (let offset = 0; offset < lostCount + foundCount; offset += batchSize) {
+    const batch = Array.from({ length: batchSize }, (_, index) => {
+      const current = offset + index;
+      if (current < lostCount) return c.publish(token, 'lost');
+      const title = current % 10 < 2 ? marker + ' ví thử nghiệm' : 'Áo khoác xanh ở sân trường';
+      return c.publish(token, 'found', { title });
+    });
+    await Promise.all(batch);
+  }
+
+  const postIds = new Set();
+  let cursor;
+  for (let number = 1; number <= lostCount / 20; number++) {
+    const page = await ownerPage(c, token, cursor, number);
+    for (const post of page.items) {
+      check(!postIds.has(post.postId), 'duplicate_owner_volume_id');
+      postIds.add(post.postId);
+    }
+    cursor = page.nextCursor;
+    check(Boolean(cursor) === (number < lostCount / 20), 'invalid_owner_volume_cursor');
+  }
 }
 
 export async function prepare(c, caseIds) {
@@ -311,6 +385,8 @@ export async function prepare(c, caseIds) {
   if (caseIds.some(name => ['uc08-owner', 'uc09-edit'].includes(name))) {
     fixture.lost = await c.publish(fixture.token, 'lost');
   }
+  if (caseIds.includes('owner-volume')) await prepareVolume(c, fixture.token);
+  if (caseIds.includes('publish-five-photos')) fixture.photo = photoFixture();
   return fixture;
 }
 
@@ -409,6 +485,15 @@ export const journeys = {
       ...query, searchRadiusM: '50', cursor: first.nextCursor,
     }), 400, { validate: data => check(data?.status === 400 && data?.code, 'invalid_cursor_problem') });
   },
+  async 'owner-volume'(c, f) {
+    const first = await ownerPage(c, f.token, null, 1);
+    check(first.nextCursor, 'missing_owner_volume_cursor');
+    const second = await ownerPage(c, f.token, first.nextCursor, 2);
+    const postIds = [...first.items, ...second.items].map(post => post.postId);
+    check(new Set(postIds).size === postIds.length, 'duplicate_owner_volume_id');
+  },
+  'feed-volume': (c, f, i) => c.browse(false, i % 2 ? f.token : undefined, 20),
+  'search-volume': (c, f, i) => c.browse(true, i % 2 ? f.token : undefined, 20),
   'uc13-detail': (c, f, i) => c.publicDetail(f.found.postId, i % 2 ? f.token : undefined),
   async 'uc14-share'(c, f, i) {
     const post = await c.publicDetail(f.found.postId, i % 2 ? f.token : undefined);
@@ -438,7 +523,7 @@ export const journeys = {
   },
   async 'publish-five-photos'(c, f, i) {
     const type = i % 2 ? 'lost' : 'found';
-    const published = await c.publish(f.token, type, { photos: 5 });
+    const published = await c.publish(f.token, type, { photos: 5, photo: f.photo });
     const post = type === 'found' ? await c.publicDetail(published.postId)
       : await c.ownerDetail(f.token, published.postId, type);
     check(post.photos.length === 5 && new Set(post.photos.map(photo => photo.imageId)).size === 5,

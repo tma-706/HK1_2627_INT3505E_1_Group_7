@@ -1,7 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { assessPhase, stopCondition, summarize } from './run.mjs';
+import { assessPhase, stopCondition, summarize, validateConfiguration } from './run.mjs';
 import { endpoints } from './journeys.mjs';
+import { compareLatency } from './compare.mjs';
+import { profiles, signals } from './workloads.mjs';
 
 test('percentiles use successful samples, and failures remain in the denominator', () => {
   const samples = Array.from({ length: 20 }, (_, index) => ({ ms: index + 1, ok: true }));
@@ -48,4 +50,38 @@ test('restricts the runner to the isolated HTTPS gateway and media and HTTP mail
   for (const url of ['https://example.test', 'http://127.0.0.1:8443', 'https://127.0.0.1:8443/api/v1']) {
     assert.throws(() => endpoints({ LF_TEST_GATEWAY_URL: url }), /isolated_loopback/);
   }
+});
+
+test('rejects impossible sample floors and allows a healthy recovery to pass', () => {
+  validateConfiguration();
+  const profile = profiles['discovery-spike'];
+  const recovery = profile.phases.at(-1);
+  const broken = { bad: { phases: [{ ...recovery, repeats: 2 }] } };
+  assert.throws(() => validateConfiguration(broken, {}), /too_few_planned_samples:bad:recovery/);
+  const cases = Array.from({ length: recovery.cycle.length * recovery.repeats },
+    (_, index) => recovery.cycle[index % recovery.cycle.length]);
+  const samples = cases.flatMap(caseId => ['journey', ...signals[caseId]]
+    .map(metric => ({ caseId, metric, ok: true, ms: 10 })));
+  assert.equal(assessPhase(recovery, samples, { started: cases.length }, null).verdict, 'pass');
+  assert.equal(assessPhase(recovery, samples, { started: cases.length }, null, 40).verdict, 'insufficient');
+});
+
+test('requires three comparable baselines and flags repeated drift in median p95', () => {
+  const report = (values, measurementHash = 'same') => ({
+    profile: 'discovery-volume', verdict: 'pass', measurementHash, node: 'v22.23.0',
+    configuration: { minSuccessfulJourneys: 40 },
+    runner: { os: 'Linux', arch: 'X64', image: 'ubuntu24' },
+    phases: Object.fromEntries(values.map((value, index) => ['window-' + (index + 1),
+      { cases: { 'owner-volume': { journey: { p95Ms: value, successes: 40 } } } }])),
+  });
+  const history = [report([11, 10, 9]), report([11, 12, 15]), report([13, 15, 200]), report([7, 7, 7], 'different')];
+  const [notEnough] = compareLatency(report([21, 22, 100]), history.slice(1));
+  assert.equal(notEnough.baselineRuns, 2);
+  assert.equal(notEnough.warning, undefined);
+  const [regression] = compareLatency(report([21, 22, 100]), history);
+  assert.equal(regression.currentMs, 22);
+  assert.equal(regression.baselineMs, 12);
+  assert.equal(regression.upperMs, 20);
+  assert.equal(regression.warning, true);
+  assert.equal(compareLatency(report([13, 14, 100]), history)[0].warning, false);
 });

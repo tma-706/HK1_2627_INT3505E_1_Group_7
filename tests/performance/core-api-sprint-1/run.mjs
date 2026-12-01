@@ -17,7 +17,7 @@ export function summarize(samples) {
     p50Ms: percentile(0.50), p95Ms: percentile(0.95), p99Ms: percentile(0.99) };
 }
 
-export function assessPhase(phase, samples, counts, stopped) {
+export function assessPhase(phase, samples, counts, stopped, minSuccessfulJourneys = evidence.minSuccessfulJourneys) {
   const planned = phase.cycle.length * phase.repeats;
   const cases = Object.fromEntries([...new Set(phase.cycle)].map(caseId => {
     const metrics = Object.groupBy(samples.filter(sample => sample.caseId === caseId), sample => sample.metric);
@@ -27,7 +27,7 @@ export function assessPhase(phase, samples, counts, stopped) {
   const insufficient = [];
   if (counts.started / planned < evidence.minStartRatio) insufficient.push('start_ratio_below_budget');
   for (const [caseId, metrics] of Object.entries(cases)) {
-    if ((metrics.journey?.successes ?? 0) < evidence.minSuccessfulJourneys) insufficient.push(caseId + ':journey_samples');
+    if ((metrics.journey?.successes ?? 0) < minSuccessfulJourneys) insufficient.push(caseId + ':journey_samples');
     if (metrics.journey?.errorPct > evidence.maxJourneyFailurePct) failures.push(caseId + ':journey_error_budget');
     for (const metric of signals[caseId]) {
       if (!metrics[metric]?.successes) insufficient.push(caseId + ':' + metric);
@@ -45,8 +45,10 @@ export function stopCondition(samples, config, now) {
     ? { failurePct, attempts: window.length, windowMs: config.windowMs } : null;
 }
 
-function validateConfiguration() {
-  for (const [name, profile] of Object.entries(profiles)) {
+export function validateConfiguration(configuredProfiles = profiles, configuredSuites = suites) {
+  for (const [name, profile] of Object.entries(configuredProfiles)) {
+    const minimum = profile.minSuccessfulJourneys ?? evidence.minSuccessfulJourneys;
+    check(Number.isInteger(minimum) && minimum > 0, 'invalid_sample_floor_' + name);
     check(profile.phases.length > 0, 'empty_profile_' + name);
     check(new Set(profile.phases.map(phase => phase.name)).size === profile.phases.length, 'duplicate_phase_' + name);
     for (const phase of profile.phases) {
@@ -54,10 +56,13 @@ function validateConfiguration() {
         && Number.isInteger(phase.maxInFlight) && phase.maxInFlight > 0 && phase.maxInFlight <= evidence.maxInFlight
         && phase.cycle.length > 0 && phase.cycle.every(id => journeys[id] && signals[id]?.length),
       'invalid_phase_' + name);
+      for (const [caseId, entries] of Object.entries(Object.groupBy(phase.cycle, id => id))) {
+        check(entries.length * phase.repeats >= minimum, ['too_few_planned_samples', name, phase.name, caseId].join(':'));
+      }
     }
   }
-  for (const [name, group] of Object.entries(suites)) {
-    check(group.length && group.every(id => profiles[id]), 'invalid_suite_' + name);
+  for (const [name, group] of Object.entries(configuredSuites)) {
+    check(group.length && group.every(id => configuredProfiles[id]), 'invalid_suite_' + name);
   }
 }
 
@@ -123,9 +128,13 @@ async function runPhase(profile, phase, target, fixture, indexes, samples, runSt
   }
   await Promise.all(pending);
   samples.push(...phaseSamples);
-  const duration = performance.now() - startedAt;
   const scheduledMs = count * interval;
-  const assessment = assessPhase(phase, phaseSamples, { started }, stopped);
+  if (!stopped) {
+    const remaining = startedAt + scheduledMs - performance.now();
+    if (remaining > 0) await delay(Math.ceil(remaining));
+  }
+  const duration = performance.now() - startedAt;
+  const assessment = assessPhase(phase, phaseSamples, { started }, stopped, profile.minSuccessfulJourneys);
   return {
     ...assessment, planned: count, started, dropped, notScheduledAfterStop: count - started - dropped,
     startedAtMs: round(startedAt - runStart), scheduledMs: round(scheduledMs), elapsedMs: round(duration),
@@ -161,7 +170,9 @@ async function runProfile(name, target, directory) {
   const runStart = performance.now();
   const report = { profile: name, revision: process.env.GITHUB_SHA ?? process.env.LF_TEST_REVISION ?? null,
     contractVersion: '1.0.0', configuration: profile, evidence, startedAt: new Date().toISOString(),
-    node: process.version, durationMs: null, smoke: {}, phases: {}, verdict: 'pass' };
+    node: process.version, measurementHash: process.env.PERF_MEASUREMENT_HASH ?? null,
+    runner: { os: process.env.RUNNER_OS, arch: process.env.RUNNER_ARCH, image: process.env.ImageOS },
+    durationMs: null, smoke: {}, phases: {}, verdict: 'pass' };
   let stage = 'setup';
   try {
     const fixture = await prepare(client(target), caseIds);
