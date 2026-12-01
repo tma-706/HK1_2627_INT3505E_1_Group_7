@@ -2,7 +2,7 @@
 
 ## Phạm vi
 
-Nguồn nghiệp vụ gồm [UC-01 0.3](../../../docs/use-cases/uc-01.md), [UC-02 0.2](../../../docs/use-cases/uc-02.md) và [Core REST v1 1.0.0](../../../docs/api/core/v1/paths/accounts.yaml). Bản Core được đo lấy từ `c5822ea72dd9420a475fea77d663f4ec5581c3e2`.
+Nguồn nghiệp vụ gồm [UC-01 0.3](../../../docs/use-cases/detail/uc-01/uc-01-spec.md), [UC-02 0.2](../../../docs/use-cases/detail/uc-02/uc-02-spec.md) và [Core REST v1 1.0.0](../../../docs/api/core/v1/paths/accounts.yaml). Bản Core được đo lấy từ `c5822ea72dd9420a475fea77d663f4ec5581c3e2`.
 
 - **SCN-UC01-02, bước 1–2.** `POST /api/v1/accounts` qua Nginx. Đo từ lúc client bắt đầu gửi đến lúc đọc hết phản hồi `202`. Kiểm tra biên nhận `received` và `Location` khớp ID biên nhận.
 - **SCN-UC01-02, bước 3.** Đo từ cùng mốc gửi đăng ký đến lúc client đọc danh sách Mailpit lần đầu có thư gửi đúng địa chỉ. Ghi thêm khoảng thời gian từ khi đọc hết `202` đến lúc thấy thư. Sau `202`, runner hỏi Mailpit ngay rồi chờ 50 ms giữa các lần chưa thấy thư. Mốc đến là thời điểm quan sát, bao gồm độ trễ lấy mẫu và HTTP Mailpit. Đọc chi tiết thư để lấy token nằm ngoài thời gian này.

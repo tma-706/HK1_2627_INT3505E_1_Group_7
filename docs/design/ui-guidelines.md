@@ -6,7 +6,7 @@ Dùng hướng dẫn này khi thiết kế màn và trạng thái giao diện do
 
 ## Bố cục theo loại màn hình
 
-Phong cách dựa trên hai mẫu thiết kế cũ của nhóm: chuỗi màn chào và đăng nhập, cùng chuỗi màn hồ sơ. Bộ minh họa UC-01 áp dụng phong cách này cho luồng đăng ký bằng email và mật khẩu. [Xem màn đăng ký](../use-cases/ui/uc-01/dang-ky.svg).
+Phong cách dựa trên hai mẫu thiết kế cũ của nhóm: chuỗi màn chào và đăng nhập, cùng chuỗi màn hồ sơ. Bộ minh họa UC-01 áp dụng phong cách này cho luồng đăng ký bằng email và mật khẩu. [Xem màn đăng ký](../use-cases/detail/uc-01/ui/dang-ky.svg).
 
 | Loại màn | Cách bố trí |
 | --- | --- |

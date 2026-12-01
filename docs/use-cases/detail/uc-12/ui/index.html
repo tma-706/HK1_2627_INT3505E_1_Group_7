@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>UC-12 · Tìm bài đăng</title>
+<link rel="stylesheet" href="style.css">
+<script src="preview.js" defer></script>
+</head>
+<body>
+<main id="phone" class="phone">
+  <header class="hero">
+    <h1>Tìm bài đăng</h1>
+    <form id="search">
+      <label class="sr-only" for="keyword">Từ khóa</label>
+      <input type="search" id="keyword" placeholder="Ví, chìa khóa, thẻ sinh viên…">
+      <button type="button" id="filtersButton" aria-label="Bộ lọc" aria-haspopup="dialog">
+        <span class="filter-icon" aria-hidden="true"></span><span id="filterBadge" aria-hidden="true" hidden></span>
+      </button>
+      <button class="primary">Tìm</button>
+    </form>
+  </header>
+  <section class="results" aria-labelledby="resultsHeading">
+    <h2 id="resultsHeading">Kết quả</h2>
+    <div id="status" role="status"></div>
+    <div id="results"></div>
+    <button id="more" class="secondary" hidden>Xem thêm</button>
+  </section>
+</main>
+<dialog id="filters" aria-labelledby="filtersTitle">
+  <form id="filterForm">
+    <header class="filter-header">
+      <button class="close" type="button" data-close aria-label="Quay lại kết quả">‹</button>
+      <h2 id="filtersTitle">Bộ lọc</h2>
+    </header>
+    <div class="filter-scroll">
+      <section class="filter-group" aria-labelledby="areaTitle">
+        <div class="group-heading"><h3 id="areaTitle">Vùng tìm kiếm</h3><button type="button" class="plain" id="clearArea" hidden>Bỏ vùng</button></div>
+        <p class="help" id="mapHint">Chạm bản đồ để đặt tâm vùng tìm kiếm.</p>
+        <div id="areaMap"></div>
+        <div id="mapIssue" class="notice" hidden>
+          <p>Bản đồ chưa tải được.</p>
+          <button type="button" class="secondary" id="retryMap">Tải lại bản đồ</button>
+        </div>
+        <div id="radiusField" hidden>
+          <label for="radius">Bán kính</label><output for="radius" id="radiusValue"></output>
+          <input type="range" min="50" max="400" step="25" value="150" id="radius">
+        </div>
+      </section>
+      <section class="filter-group" aria-labelledby="timeTitle">
+        <div class="group-heading"><h3 id="timeTitle">Khoảng thời gian</h3><button type="button" class="plain" id="clearDates" hidden>Bỏ ngày</button></div>
+        <p class="help">Theo ngày nhặt đồ.</p>
+        <div id="calendar">
+          <p id="calendarHint" class="help" role="status" tabindex="-1"></p>
+          <div class="calendar-header">
+            <button type="button" id="previousMonth" aria-label="Tháng trước">‹</button><strong id="monthLabel"></strong>
+            <button type="button" id="nextMonth" aria-label="Tháng sau">›</button>
+          </div>
+          <div class="calendar-grid" id="days" role="group" aria-label="Ngày trong tháng"></div>
+        </div>
+      </section>
+    </div>
+    <footer class="filter-actions">
+      <button class="primary">Xem kết quả</button>
+    </footer>
+  </form>
+</dialog>
+<dialog id="detail" aria-labelledby="detailTitle">
+  <div class="sheet">
+    <header><h2 id="detailTitle">Chi tiết bài đăng</h2><button class="close" type="button" data-close aria-label="Quay lại kết quả">×</button></header>
+    <div id="detailBody"></div>
+  </div>
+</dialog>
+</body>
+</html>

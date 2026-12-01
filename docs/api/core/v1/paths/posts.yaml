@@ -1445,12 +1445,23 @@
       - Bài đăng
     summary: Xem bảng tin và tìm bài công khai
     description: >-
-      Khách và người dùng đã đăng nhập cùng đọc bản công khai. Core chỉ trả Found đang open và visible ở mỗi trang,
-      kể cả khi bỏ type hoặc tìm kiếm theo từ khóa. Bảng tin UC11 gửi type=found ở mọi trang.
-      type=lost vẫn được nhận để tương thích với client cũ và trả 200 với items rỗng, nextCursor null
-      khi tham số và cursor hợp lệ. Tìm kiếm công khai độc lập với đối sánh UC21.
-      Cursor gắn với q, type, categoryId, areaId, from, to, sort và limit hiệu lực. Dùng cursor với bộ lọc,
-      thứ tự hoặc kích thước trang khác trả 400. Khi đổi tham số hoặc tải lại trang đầu, bỏ cursor.
+      Khách và người dùng đã đăng nhập cùng đọc bản công khai. Core chỉ trả Found đang open và visible ở mỗi trang.
+      Bảng tin UC11 và tìm kiếm UC12 gửi type=found ở trang đầu và mọi trang tiếp theo.
+      type=lost vẫn hợp lệ và trả trang rỗng. Core kết hợp các bộ lọc được gửi bằng AND. Tìm kiếm chỉ đọc bản công khai đã xử lý và độc lập với
+      matching AI (UC21). Với UC12, Mobile bỏ q, from và to tương ứng với tiêu chí để trống. Mobile chỉ gửi
+      khoảng ngày khi đã chọn đủ hai mốc. from là đầu ngày bắt đầu, to là đầu ngày liền sau ngày kết thúc,
+      theo múi giờ Asia/Ho_Chi_Minh. Hai ngày trùng nhau tạo khoảng tìm trong một ngày.
+      Lọc vùng tròn UC12 yêu cầu type=found và đủ searchLat, searchLng, searchRadiusM. Tâm phải nằm trong
+      hoặc trên biên polygon phục vụ của VNU Xuân Thủy. Vòng tròn có thể vượt biên. Core chỉ xét điểm đại diện
+      của tiểu khu công khai do tác giả xác nhận trên bản công bố hiện hành. Bài thiếu tiểu khu công khai
+      hoặc tiểu khu thiếu điểm đại diện bị loại khi có lọc vòng tròn. Bài khớp nếu khoảng cách Haversine
+      (bán kính Trái Đất 6.371.008,8 m) từ tâm tìm kiếm đến điểm đại diện nhỏ hơn hoặc bằng searchRadiusM.
+      Phản hồi PublicPostPage giữ areaId và bỏ tọa độ, khoảng cách và mã tiểu khu tìm kiếm. Bộ lọc areaId vẫn so khớp mã chính xác và có thể kết hợp với vòng tròn.
+
+      Cursor gắn với q, type, categoryId, areaId, from, to, sort và limit hiệu lực. Cursor vòng tròn còn gắn với
+      ba giá trị số đã chuẩn hóa và phiên bản hình học tìm kiếm. Cursor sai phạm vi, bộ lọc không hợp lệ,
+      thiếu một phần bộ ba, lặp tham số vòng tròn hoặc dùng vòng tròn thiếu type=found trả 400.
+      Khi đổi tham số hoặc tải lại trang đầu, bỏ cursor.
 
       Mỗi thẻ Bảng tin UC11 theo phương án A chỉ hiển thị bốn nội dung: tiêu đề từ title, ảnh công khai
       đã xử lý từ photos[0].url, vùng tìm thấy theo nhãn khu vực công khai của areaId và thời gian tìm
@@ -1474,7 +1485,10 @@
           minLength: 1
           examples:
             - ví xanh
-        description: Từ khóa trên trường công khai đã xử lý.
+        description: >-
+          So khớp chuỗi con nguyên văn, không phân biệt hoa thường, trên title và description công khai
+          đã xử lý, nối bằng một khoảng trắng. Mobile UC12 cắt khoảng trắng đầu cuối trước khi gửi
+          và bỏ q nếu kết quả cắt là rỗng.
       - in: query
         name: type
         schema:
@@ -1497,23 +1511,50 @@
             - item-123
         description: >-
           So khớp chính xác mã khu vực công khai của revision đã xuất bản, gồm vnu-xuan-thuy và các mã
-          lịch sử như library hoặc gym. Bỏ tham số để nhận mọi bài đủ điều kiện, kể cả bài thiếu tọa độ riêng.
+          lịch sử như library hoặc gym. Bỏ tham số để không lọc theo mã khu vực.
+      - in: query
+        name: searchLat
+        description: Vĩ độ WGS84 của tâm do người tìm chọn. Gửi cùng searchLng, searchRadiusM và type=found.
+        schema:
+          type: number
+          minimum: -90
+          maximum: 90
+          examples:
+            - 21.037
+      - in: query
+        name: searchLng
+        description: Kinh độ WGS84 của tâm do người tìm chọn. Gửi cùng searchLat, searchRadiusM và type=found.
+        schema:
+          type: number
+          minimum: -180
+          maximum: 180
+          examples:
+            - 105.782
+      - in: query
+        name: searchRadiusM
+        description: Bán kính tìm kiếm tính bằng mét. Gửi cùng searchLat, searchLng và type=found.
+        schema:
+          type: integer
+          minimum: 50
+          maximum: 400
+          examples:
+            - 150
       - in: query
         name: from
         schema:
           type: string
           format: date-time
           examples:
-            - '2026-11-24T05:00:00Z'
-        description: Mốc bắt đầu bao gồm. Thiết kế hiện dùng thời điểm mất/nhặt occurredAt, chờ đối chiếu Q-11.
+            - '2026-11-24T00:00:00+07:00'
+        description: Cận dưới bao gồm của occurredAt, thời điểm mất hoặc nhặt đồ ghi trong bài.
       - in: query
         name: to
         schema:
           type: string
           format: date-time
           examples:
-            - '2026-11-24T05:00:00Z'
-        description: Mốc kết thúc loại trừ. Phải sau from nếu có cả hai mốc.
+            - '2026-11-25T00:00:00+07:00'
+        description: Cận trên loại trừ của occurredAt. Phải sau from nếu có cả hai mốc, nếu sai trả 400.
       - in: query
         name: sort
         schema:
@@ -1569,7 +1610,7 @@
                       custody: heldByFinder
                   nextCursor: null
               emptyFeed:
-                summary: Bảng tin không có bài đủ điều kiện
+                summary: Trang công khai không có bài đủ điều kiện hoặc không khớp tiêu chí
                 value:
                   items: []
                   nextCursor: null
