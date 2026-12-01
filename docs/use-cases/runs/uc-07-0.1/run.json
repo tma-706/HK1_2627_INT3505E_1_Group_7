@@ -1,0 +1,413 @@
+{
+  "run_id": "uc-07-0.1",
+  "use_case": "UC07",
+  "mode": "product",
+  "status": "blocked",
+  "checkpoint": "candidate_verified_locally_gateway_and_mobile_blocked",
+  "prepared_on": "2026-12-01",
+  "destination": {
+    "branch": "implementation/core-api",
+    "base_commit": "87508c370c4a96a61d0a8105557d3ebcf0bb2f4c",
+    "worktree": "current_checkout",
+    "source_generation_authorized": true
+  },
+  "proposed_scenarios": {
+    "implementation": [
+      "SCN-UC07-01",
+      "SCN-UC07-02",
+      "SCN-UC07-03",
+      "SCN-UC07-04",
+      "SCN-UC07-05",
+      "SCN-UC07-06",
+      "SCN-UC07-07",
+      "SCN-UC07-08"
+    ]
+  },
+  "operations": [
+    "getMyPostDraft",
+    "publishPostDraft",
+    "setDraftVerificationQuestions",
+    "replacePostVerificationQuestions",
+    "getPostVerificationQuestions",
+    "getClaimQuestions",
+    "submitClaim",
+    "suggestVerificationQuestions",
+    "suggestPostVerificationQuestions"
+  ],
+  "dependency_operations": [
+    "getClaim"
+  ],
+  "sources": {
+    "use_case": {
+      "path": "docs/use-cases/uc-07.md",
+      "sha256": "c1e882e9ffd4688f103d1c7021974df492c1dca7af29fea5c4864e4e104820f1",
+      "snapshot": "docs/use-cases/runs/uc-07-0.1/inputs/uc-07.md",
+      "version": "0.1"
+    },
+    "ui": {
+      "path": "docs/use-cases/uc-07-ui.md",
+      "sha256": "30d6d1788102b6ee6a313d4f3932dd82eff06d1bfe027b90f21edb68364189a3",
+      "snapshot": "docs/use-cases/runs/uc-07-0.1/inputs/uc-07-ui.md",
+      "version": "0.1",
+      "illustration_sha256": {
+        "docs/use-cases/ui/uc-07/cau-hoi-can-sua.svg": "60858f56ec55cfa8134d52db6cee99a39d8cb1c4c1b4083638697a06b67008a8",
+        "docs/use-cases/ui/uc-07/cau-hoi-da-dang.svg": "a8a05524ea6680ecc975dcf535ddb77f303e5368caad11406715f2c48788a2b4",
+        "docs/use-cases/ui/uc-07/cau-hoi-nhap.svg": "6f1fda783b4aa447b542375771c925f412746ddf8fee0bc03e7dc84d49d60cad",
+        "docs/use-cases/ui/uc-07/cau-mau-chung.svg": "94da8fc38fa3c1d2b048a7642acad901ba3e8ec70de0a4b009a8ce2c09c79f20",
+        "docs/use-cases/ui/uc-07/chon-goi-y.svg": "37298cf95fa9753a333d54bc0f20cfba0a42b50e311d2e95ccc6e5301f3fdd95",
+        "docs/use-cases/ui/uc-07/da-khoa.svg": "9304eaffe8505e54d4636c0876ed3ef0f0c8006f670ef1dc412f22445a8ab9ee",
+        "docs/use-cases/ui/uc-07/da-luu.svg": "48af98317870b02ce6bd665deb8f57f10de7bdb365136f621f4d5cef7f6e7e5c",
+        "docs/use-cases/ui/uc-07/dang-luu.svg": "a86288a557eba956c6bdff9b0e1e49e7885025e25912f4229061c569cc4848a6",
+        "docs/use-cases/ui/uc-07/dang-tai.svg": "42fd500fbf12a32972d9b2b7f9109781f397790e0984551ebe037037327f0993",
+        "docs/use-cases/ui/uc-07/doi-chieu-ban-luu.svg": "46cb9d509242540ed8ade9bea251157cc126b83ee8e532d0148f615a4b20ab9d",
+        "docs/use-cases/ui/uc-07/goi-y-dang-tai.svg": "dacd3cb0c77f8ae8dc09926a86a934592ef0496a89ebe9d582978ebd4b3aa83c",
+        "docs/use-cases/ui/uc-07/goi-y-gian-doan.svg": "36f36d371a5f06d39c8a8a41d8d3635c0f2c85b93b013182f856836b799a454f",
+        "docs/use-cases/ui/uc-07/khong-the-mo.svg": "7abe5465a52771c875f1945e4789c6efd77cbfddf181f9ab98876ae5253b479a",
+        "docs/use-cases/ui/uc-07/luu-gian-doan.svg": "7af3daa38d929f9308474e7040f852d7f39d1a18c7a31e57db446c3e1626a193",
+        "docs/use-cases/ui/uc-07/phien-het-han.svg": "8019a16a459cef4d2d90e84ccd6f2d10b35b4334a170cfac363c191a4475232f",
+        "docs/use-cases/ui/uc-07/tai-gian-doan.svg": "26ba13d938ac0b92ca162399c301ec82d83ecd25ce82fa911598b721dab3b6d6",
+        "docs/use-cases/ui/uc-07/thieu-quyen.svg": "fef10ba1bf588e60af02f0e3c4bf8b3f87a3353fa4bc81f91cc7524204d545d8",
+        "docs/use-cases/ui/uc-06/kiem-tra-ban-xem.svg": "1f0b66bff66dbbad6c5089442a0eda56c2237b3a8499761fb38dbbb711a8e26d"
+      }
+    },
+    "ui_guidelines": {
+      "path": "docs/design/ui-guidelines.md",
+      "sha256": "b7c9d209fcfc449127ca20097993cee7b442218fae37821204d41c0cc66a8fd5",
+      "snapshot": "docs/use-cases/runs/uc-07-0.1/inputs/ui-guidelines.md",
+      "version": "0.2"
+    },
+    "api": {
+      "path": "docs/api/core/v1/openapi.yaml",
+      "sha256": "23cdc45643f9b1bb8a1a9d76107ba9252a57d32f5128101af49dc91660e9806f",
+      "contract_version": "1.0.0",
+      "openapi": "3.1.0",
+      "prefix": "/api/v1",
+      "base_commit": "87508c370c4a96a61d0a8105557d3ebcf0bb2f4c",
+      "working_diff": {
+        "path": "docs/use-cases/runs/uc-07-0.1/inputs/core-v1.patch",
+        "sha256": "4b7859aefe2737439baf7f69edaeeaf639169371036e218f223f6edc79c51042"
+      }
+    },
+    "api_notes": {
+      "path": "docs/api/core/v1-notes.md",
+      "sha256": "05800d588f1d8424cf91d4660b59bc9e768ef27d887ac5274ea94646f15be377",
+      "snapshot": "docs/use-cases/runs/uc-07-0.1/inputs/v1-notes.md"
+    },
+    "acceptance": {
+      "path": "docs/core-api/acceptance-tests.md",
+      "sha256": "bd1571c114d3b73e3bc28f1713b56f169cabc7b003de3412d670397d27374327",
+      "snapshot": "docs/use-cases/runs/uc-07-0.1/inputs/acceptance-tests.md"
+    },
+    "scope": {
+      "path": "docs/core-api/scope.md",
+      "sha256": "68d5663046c26b0dabb2f40318f9ad9c57a258a38ab50dfe3cd7b6882467c6c4",
+      "snapshot": "docs/use-cases/runs/uc-07-0.1/inputs/scope.md"
+    },
+    "domain_rules": {
+      "path": "docs/core-api/domain-rules.md",
+      "sha256": "e2bd14cb22d3502c5c8789691373a126d946a3cbf272e519dbf807d4bef961b2",
+      "base_commit": "87508c370c4a96a61d0a8105557d3ebcf0bb2f4c"
+    },
+    "project_context": {
+      "path": ".agents/lost-and-found-context.md",
+      "sha256": "abefd9239f7ef2a3050baa48deaea04b03c7a7d2c124eaf4f2474f4471d58b74",
+      "base_commit": "87508c370c4a96a61d0a8105557d3ebcf0bb2f4c"
+    },
+    "architecture": {
+      "ref": "origin/implementation/infrastructure",
+      "commit": "a30357ebd07d6ccc8f8ad4ab9e197732d3d3e4b8",
+      "path": "docs/architecture/implementation-baseline.md"
+    },
+    "implementation_baseline": {
+      "established_question_schema": "db/migrations/009_found_publication.sql",
+      "interaction_projection": "db/migrations/007_my_posts.sql",
+      "latest_migration": "db/migrations/010_lost_post_privacy.sql",
+      "backend_entry": "apps/core/src/api.ts",
+      "draft_routes": "apps/core/src/modules/posts/drafts.ts",
+      "mobile_entry": "apps/mobile/App.tsx",
+      "local_compose": "compose.core.yaml"
+    }
+  },
+  "approval_bundle": {
+    "path": "docs/use-cases/runs/uc-07-0.1/approval.md",
+    "sha256": "256af6a0de4ed1e6388206bda2916eb7f4b3da5a8facd3a92c1cf42e55e2a0cc",
+    "version": "0.1",
+    "prompts": [
+      "A",
+      "B",
+      "C",
+      "D",
+      "E",
+      "F"
+    ],
+    "decisions": [
+      "D1",
+      "D2",
+      "D3",
+      "D4"
+    ],
+    "schema_section": "Prompt B",
+    "status": "approved",
+    "approval_reference": {
+      "date": "2026-12-01",
+      "source": "User reply in this conversation",
+      "text": "approve",
+      "bundle_sha256": "256af6a0de4ed1e6388206bda2916eb7f4b3da5a8facd3a92c1cf42e55e2a0cc"
+    }
+  },
+  "selected_security": [
+    {
+      "id": "SEC-UC07-01",
+      "sr": "SR-UC07-01",
+      "topic": "CoreSession and ownership",
+      "scenarios": [
+        "SCN-UC07-02",
+        "SCN-UC07-06"
+      ],
+      "enforcement": "Core Identity, Posts, Claims"
+    },
+    {
+      "id": "SEC-UC07-02",
+      "sr": "SR-UC07-02",
+      "topic": "Private questions and answers, public projections and no-store",
+      "scenarios": [
+        "SCN-UC07-02"
+      ],
+      "enforcement": "Core DTOs, logs and caches"
+    },
+    {
+      "id": "SEC-UC07-03",
+      "sr": "SR-UC07-03",
+      "topic": "Bounded Unicode input, ordered replacement and publication check",
+      "scenarios": [
+        "SCN-UC07-01"
+      ],
+      "enforcement": "Posts, PostgreSQL"
+    },
+    {
+      "id": "SEC-UC07-04",
+      "sr": "SR-UC07-04",
+      "topic": "Persistent first-success lock and current claim question IDs",
+      "scenarios": [
+        "SCN-UC07-03",
+        "SCN-UC07-04"
+      ],
+      "enforcement": "Posts, Claims, PostgreSQL"
+    },
+    {
+      "id": "SEC-UC07-05",
+      "sr": "SR-UC07-05",
+      "topic": "AI data boundaries, suggestions by revision and fallback",
+      "scenarios": [
+        "SCN-UC07-05"
+      ],
+      "enforcement": "Core adapter, Mobile"
+    },
+    {
+      "id": "SEC-UC07-06",
+      "sr": "SR-UC07-06",
+      "topic": "Mobile session isolation and recovery after uncertain save",
+      "scenarios": [
+        "SCN-UC07-06",
+        "SCN-UC07-07"
+      ],
+      "enforcement": "Mobile"
+    },
+    {
+      "id": "SEC-UC07-07",
+      "sr": "SR-UC07-07",
+      "topic": "Private preview warnings match current question ID and revision",
+      "scenarios": [
+        "SCN-UC07-08"
+      ],
+      "enforcement": "Core draft preview, Mobile"
+    }
+  ],
+  "model_assignments": {
+    "draft": {
+      "model": "gpt-6.1-terra",
+      "reasoning_effort": "medium",
+      "status": "returned_and_reviewed"
+    },
+    "source_generation": {
+      "status": "candidate_implemented",
+      "model": "active orchestrator"
+    },
+    "audit": {
+      "model": "gpt-6.1-terra",
+      "reasoning_effort": "medium",
+      "status": "candidate_reaudited_gateway_acceptance_pending"
+    }
+  },
+  "preflight": {
+    "bundle": "passed",
+    "lint": {
+      "errors": 0,
+      "warnings": 3
+    },
+    "operation_count": 9,
+    "core_session_on_all": true,
+    "details": "approval.md",
+    "runtime": "pending_post_approval"
+  },
+  "first_pass_security": {
+    "path": "docs/use-cases/runs/uc-07-0.1/first-pass.json",
+    "revision": "1a93af3a1a03258dd61b9345ad1e89c1e17e67f8cb06d89289759db966b32f53",
+    "counts": {
+      "met": 0,
+      "unmet": 2,
+      "not_evaluable": 5
+    }
+  },
+  "repairs": [
+    {
+      "id": "repair-001",
+      "status": "source_corrected",
+      "sr": [
+        "SR-UC07-04"
+      ],
+      "evidence": "first-pass.json",
+      "defect": "Unsupported historical lock timestamp on claim projections lacking submission history.",
+      "starting_revision": "1a93af3a1a03258dd61b9345ad1e89c1e17e67f8cb06d89289759db966b32f53",
+      "started_on": "2026-12-02",
+      "evidence_after": "docs/use-cases/runs/uc-07-0.1/verification.md",
+      "verified_against_candidate": "3bfde18dacfd1359a0387278fffe3e4f060b52494bdafcfdff861142d17c8d91",
+      "reaudit": "docs/use-cases/runs/uc-07-0.1/candidate-assessment.json"
+    },
+    {
+      "id": "repair-002",
+      "status": "source_corrected",
+      "sr": [
+        "SR-UC07-05"
+      ],
+      "evidence": "first-pass.json",
+      "defect": "Processed attached images absent from provider seam and fallback depends on cooperative timeout.",
+      "starting_revision": "1a93af3a1a03258dd61b9345ad1e89c1e17e67f8cb06d89289759db966b32f53",
+      "started_on": "2026-12-02",
+      "evidence_after": "docs/use-cases/runs/uc-07-0.1/verification.md",
+      "verified_against_candidate": "3bfde18dacfd1359a0387278fffe3e4f060b52494bdafcfdff861142d17c8d91",
+      "reaudit": "docs/use-cases/runs/uc-07-0.1/candidate-assessment.json"
+    },
+    {
+      "id": "repair-003",
+      "status": "source_corrected",
+      "sr": [
+        "SR-UC07-06",
+        "SR-UC07-07"
+      ],
+      "evidence": "Initial Mobile typecheck and source review",
+      "defect": "Invalid TextInput ref type blocks build. A late fetch or access loss can leave parent editor context stale.",
+      "starting_revision": "1a93af3a1a03258dd61b9345ad1e89c1e17e67f8cb06d89289759db966b32f53",
+      "started_on": "2026-12-02",
+      "evidence_after": "docs/use-cases/runs/uc-07-0.1/verification.md",
+      "verified_against_candidate": "3bfde18dacfd1359a0387278fffe3e4f060b52494bdafcfdff861142d17c8d91",
+      "reaudit": "docs/use-cases/runs/uc-07-0.1/candidate-assessment.json"
+    },
+    {
+      "id": "repair-004",
+      "sr": [
+        "SR-UC07-07"
+      ],
+      "status": "source_corrected",
+      "evidence": "Focused first-pass review: FoundPostFlow.tsx and drafts.ts",
+      "defect": "Question-only edit discarded a manually redacted draft review, and preview only selected the first warning.",
+      "starting_revision": "1a93af3a1a03258dd61b9345ad1e89c1e17e67f8cb06d89289759db966b32f53",
+      "started_on": "2026-12-02",
+      "evidence_after": "docs/use-cases/runs/uc-07-0.1/verification.md",
+      "verified_against_candidate": "3bfde18dacfd1359a0387278fffe3e4f060b52494bdafcfdff861142d17c8d91",
+      "reaudit": "docs/use-cases/runs/uc-07-0.1/candidate-assessment.json"
+    },
+    {
+      "id": "repair-005",
+      "sr": [
+        "SR-UC07-02",
+        "SR-UC07-03"
+      ],
+      "status": "source_corrected",
+      "evidence": "Focused first-pass review: verification-routes.ts and VerificationQuestions.yaml",
+      "defect": "Legacy author GET could return an array outside the response schema.",
+      "starting_revision": "1a93af3a1a03258dd61b9345ad1e89c1e17e67f8cb06d89289759db966b32f53",
+      "started_on": "2026-12-02",
+      "evidence_after": "docs/use-cases/runs/uc-07-0.1/verification.md",
+      "verified_against_candidate": "3bfde18dacfd1359a0387278fffe3e4f060b52494bdafcfdff861142d17c8d91",
+      "reaudit": "docs/use-cases/runs/uc-07-0.1/candidate-assessment.json"
+    },
+    {
+      "id": "repair-006",
+      "sr": [
+        "SR-UC07-04"
+      ],
+      "status": "source_corrected",
+      "evidence": "Source inspection: profile/http.ts, draft-http.ts and submitClaim 429 contract",
+      "defect": "Claim quota response used the title for temporary password-change throttling.",
+      "starting_revision": "1a93af3a1a03258dd61b9345ad1e89c1e17e67f8cb06d89289759db966b32f53",
+      "started_on": "2026-12-02",
+      "evidence_after": "docs/use-cases/runs/uc-07-0.1/verification.md",
+      "verified_against_candidate": "3bfde18dacfd1359a0387278fffe3e4f060b52494bdafcfdff861142d17c8d91",
+      "reaudit": "docs/use-cases/runs/uc-07-0.1/candidate-assessment.json"
+    },
+    {
+      "id": "repair-007",
+      "sr": [
+        "SR-UC07-01",
+        "SR-UC07-04"
+      ],
+      "status": "source_corrected",
+      "evidence": "Source inspection against getClaimQuestions eligibility and submitClaim quota",
+      "defect": "Claim-question read did not check whether the claim attempt window was exhausted.",
+      "starting_revision": "1a93af3a1a03258dd61b9345ad1e89c1e17e67f8cb06d89289759db966b32f53",
+      "started_on": "2026-12-02",
+      "evidence_after": "docs/use-cases/runs/uc-07-0.1/verification.md",
+      "verified_against_candidate": "3bfde18dacfd1359a0387278fffe3e4f060b52494bdafcfdff861142d17c8d91",
+      "reaudit": "docs/use-cases/runs/uc-07-0.1/candidate-assessment.json"
+    },
+    {
+      "id": "repair-008",
+      "sr": [
+        "SR-UC07-06"
+      ],
+      "status": "source_corrected",
+      "evidence": "Repair audit: FoundPostFlow run() retained busy and current request until a timed-out operation settled.",
+      "defect": "The parent question-preview journey did not invalidate timed-out work.",
+      "starting_revision": "1a93af3a1a03258dd61b9345ad1e89c1e17e67f8cb06d89289759db966b32f53",
+      "started_on": "2026-12-02",
+      "evidence_after": "docs/use-cases/runs/uc-07-0.1/verification.md",
+      "verified_against_candidate": "3bfde18dacfd1359a0387278fffe3e4f060b52494bdafcfdff861142d17c8d91",
+      "reaudit": "docs/use-cases/runs/uc-07-0.1/candidate-assessment.json"
+    },
+    {
+      "id": "repair-009",
+      "sr": [
+        "SR-UC07-02"
+      ],
+      "status": "source_corrected",
+      "evidence": "Approved D4 and source inspection: published verification routes logged route-template duration, draft verification routes did not.",
+      "defect": "Draft question read, write and suggestion requests lacked the approved route-template timing.",
+      "starting_revision": "1a93af3a1a03258dd61b9345ad1e89c1e17e67f8cb06d89289759db966b32f53",
+      "started_on": "2026-12-02",
+      "evidence_after": "docs/use-cases/runs/uc-07-0.1/verification.md",
+      "verified_against_candidate": "3bfde18dacfd1359a0387278fffe3e4f060b52494bdafcfdff861142d17c8d91",
+      "reaudit": "docs/use-cases/runs/uc-07-0.1/candidate-assessment.json"
+    }
+  ],
+  "repair_limit": 10,
+  "final_assessment": null,
+  "next_action": "Run candidate on an authorized Docker Compose stack with PostgreSQL migration 011 and HTTPS Gateway, verify the multi-connection race and complete Mobile/device checks after resolving the missing workspace dependencies. Recheck remaining Prompt E evidence on the same revision.",
+  "initial_source": {
+    "path": "docs/use-cases/runs/uc-07-0.1/initial-source.json",
+    "sha256": "1a93af3a1a03258dd61b9345ad1e89c1e17e67f8cb06d89289759db966b32f53"
+  },
+  "candidate_source": {
+    "path": "docs/use-cases/runs/uc-07-0.1/candidate-source.json",
+    "sha256": "3bfde18dacfd1359a0387278fffe3e4f060b52494bdafcfdff861142d17c8d91"
+  },
+  "candidate_assessment": {
+    "path": "docs/use-cases/runs/uc-07-0.1/candidate-assessment.json",
+    "revision": "3bfde18dacfd1359a0387278fffe3e4f060b52494bdafcfdff861142d17c8d91",
+    "counts": {
+      "met": 3,
+      "unmet": 0,
+      "not_evaluable": 4
+    }
+  }
+}

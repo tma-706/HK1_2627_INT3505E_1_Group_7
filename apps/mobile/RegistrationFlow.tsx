@@ -73,8 +73,8 @@ export default function RegistrationFlow({ feed }: { feed: (actions: FeedActions
   const remaining = Math.max(0, Math.ceil(((deadlines[normalizedEmail] ?? 0) - now) / 1000));
 
   const resumeMyPosts = useRef(false);
-  const resumePost = useRef<{ accountId: string; screen: 'foundPost' | 'lostPost'; draftId?: string } | null>(null);
-  const [myPostTarget, setMyPostTarget] = useState<{ accountId: string; type: 'found' | 'lost'; postId?: string }>();
+  const resumePost = useRef<{ accountId: string; screen: 'foundPost' | 'lostPost'; draftId?: string; editQuestions?: boolean } | null>(null);
+  const [myPostTarget, setMyPostTarget] = useState<{ accountId: string; type: 'found' | 'lost'; postId?: string; editQuestions?: boolean }>();
 
   const cancel = useCallback(() => {
     active.current?.abort();
@@ -368,10 +368,11 @@ export default function RegistrationFlow({ feed }: { feed: (actions: FeedActions
     const type = screen === 'foundPost' ? 'found' : 'lost';
     return <PostFlow key={session.accessToken} token={session.accessToken}
       resumeId={resumePost.current?.accountId === session.accountId ? resumePost.current.draftId : undefined}
+      resumeQuestions={resumePost.current?.accountId === session.accountId && resumePost.current.editQuestions}
       onBack={openFeed}
       onDraftKnown={draftId => { resumePost.current = { accountId: session.accountId, screen, draftId }; }}
-      onLogin={draftId => {
-        resumePost.current = { accountId: session.accountId, screen, draftId };
+      onLogin={(draftId, editQuestions) => {
+        resumePost.current = { accountId: session.accountId, screen, draftId, editQuestions };
         setSession(undefined);
         navigate('login');
       }}
@@ -384,7 +385,14 @@ export default function RegistrationFlow({ feed }: { feed: (actions: FeedActions
 
   if (screen === 'myPosts') return session ? <MyPostsFlow key={session.accessToken} token={session.accessToken}
     initialType={myPostTarget?.type} initialPostId={myPostTarget?.postId}
+    initialEditQuestions={myPostTarget?.editQuestions}
     onBack={() => { if (myPostTarget) openFeed(); else navigate('profile'); }}
+    onQuestionLogin={id => {
+      setMyPostTarget({ accountId: session.accountId, type: 'found', postId: id, editQuestions: true });
+      resumeMyPosts.current = true;
+      setSession(undefined);
+      navigate('login');
+    }}
     onLogin={() => {
       resumeMyPosts.current = true;
       setSession(undefined);

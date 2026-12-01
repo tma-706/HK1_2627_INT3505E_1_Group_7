@@ -14,10 +14,11 @@ export type DraftFields = {
   area_id: string | null;
   photo_ids: string[];
 };
-type ErrorStatus = 400 | 401 | 404 | 409 | 422 | 503;
+type ErrorStatus = 400 | 401 | 403 | 404 | 409 | 422 | 429 | 503;
 
 export class DraftError extends Error {
-  constructor(readonly status: ErrorStatus, readonly field?: string, readonly code?: string) {
+  constructor(readonly status: ErrorStatus, readonly field?: string, readonly code?: string,
+    readonly retryAfter?: number) {
     super('Post draft operation did not complete');
   }
 }
@@ -38,6 +39,14 @@ export function draftText(value: unknown, min: number, max: number): value is st
 export function requiredText(value: unknown, field: string, min: number, max: number) {
   if (!draftText(value, min, max)) throw new DraftError(400, field, 'INVALID_LENGTH');
   return value;
+}
+
+export function verificationTexts(body: unknown) {
+  const submitted = bodyRecord(body, ['questions']).questions;
+  if (!Array.isArray(submitted) || submitted.length < 1 || submitted.length > 3) {
+    throw new DraftError(400, 'questions', 'INVALID_COUNT');
+  }
+  return submitted.map(value => requiredText(value, 'questions', 10, 200));
 }
 
 function draftDate(value: unknown) {

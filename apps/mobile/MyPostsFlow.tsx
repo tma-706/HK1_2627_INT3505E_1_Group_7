@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { ActivityIndicator, BackHandler, FlatList, Image, Pressable, StatusBar, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, BackHandler, FlatList, Image, Pressable, ScrollView, StatusBar, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import VerificationQuestionEditor from './VerificationQuestionEditor';
 import {
   getMyPost, listMyPostHistory, listMyPosts, MyPostsError, type HistoryEvent, type MyPost, type PostType,
 } from './my-posts-api';
@@ -78,14 +79,18 @@ function pageMessage(failure: Failure, history = false) {
   return history ? 'Chưa tải được lịch sử.' : 'Chưa tải được bài viết.';
 }
 
-export default function MyPostsFlow({ token, onBack, onLogin, initialType = 'lost', initialPostId }: {
+export default function MyPostsFlow({ token, onBack, onLogin, onQuestionLogin, initialType = 'lost', initialPostId,
+  initialEditQuestions = false }: {
   token: string; onBack: () => void; onLogin: () => void; initialType?: PostType; initialPostId?: string;
+  onQuestionLogin: (postId: string) => void; initialEditQuestions?: boolean;
 }) {
   const [type, setType] = useState<PostType>(initialType);
   const [list, setList] = useState<Page<MyPost>>(emptyPage);
   const [selected, setSelected] = useState<string>();
   const [detail, setDetail] = useState<MyPost>();
   const [detailError, setDetailError] = useState<number>();
+  const [editingQuestions, setEditingQuestions] = useState(initialEditQuestions);
+  const [questionLoginTarget, setQuestionLoginTarget] = useState<string>();
   const [history, setHistory] = useState<Page<HistoryEvent>>(emptyPage);
   const [terminal, setTerminal] = useState<401 | 403>();
   const [renderMeasure, setRenderMeasure] = useState<number>();
@@ -178,6 +183,7 @@ export default function MyPostsFlow({ token, onBack, onLogin, initialType = 'los
   }
 
   function denyDetail(status: number) {
+    setEditingQuestions(false);
     setDetail(undefined);
     setHistory(emptyPage());
     setDetailError(status);
@@ -208,6 +214,7 @@ export default function MyPostsFlow({ token, onBack, onLogin, initialType = 'los
   }
 
   function back() {
+    if (editingQuestions && detail) { setEditingQuestions(false); return; }
     if (terminal === 401) { onLogin(); return; }
     if (terminal === 403 || !context.current.post) { cancel(); onBack(); return; }
     cancel();
@@ -258,6 +265,23 @@ export default function MyPostsFlow({ token, onBack, onLogin, initialType = 'los
     else loadHistory(selected, error.mode, error.cursor);
   }
 
+  if (editingQuestions && detail?.type === 'found' && !terminal) return <SafeAreaView style={styles.screen}>
+    <View style={styles.header}><Action label="Quay lại" onPress={back} /></View>
+    <ScrollView contentContainerStyle={styles.list} keyboardShouldPersistTaps="handled">
+      <VerificationQuestionEditor key={detail.postId} token={token}
+        target={{ kind: 'post', id: detail.postId }} onBack={back} onLogin={() => onQuestionLogin(detail.postId)}
+        onDenied={status => {
+          if (status === 401) {
+            setQuestionLoginTarget(detail.postId);
+            closeAccess(status);
+          } else {
+            cancel();
+            denyDetail(status);
+          }
+        }} />
+    </ScrollView>
+  </SafeAreaView>;
+
   return <SafeAreaView style={styles.screen}>
     <StatusBar barStyle="dark-content" />
     <View style={styles.header}>
@@ -265,7 +289,8 @@ export default function MyPostsFlow({ token, onBack, onLogin, initialType = 'los
       <Text accessibilityRole="header" style={styles.heading}>{selected && !terminal ? 'Chi tiết bài viết' : 'Bài viết của tôi'}</Text>
     </View>
     {terminal ? terminal === 401
-      ? <Notice message="Phiên đã hết hạn. Hãy đăng nhập lại để tiếp tục." action="Đăng nhập" onPress={onLogin} />
+      ? <Notice message="Phiên đã hết hạn. Hãy đăng nhập lại để tiếp tục." action="Đăng nhập"
+        onPress={() => questionLoginTarget ? onQuestionLogin(questionLoginTarget) : onLogin()} />
       : <Notice message="Không thể truy cập." action="Về hồ sơ" onPress={back} />
       : <>
         <View style={selected ? styles.hidden : styles.content} accessibilityElementsHidden={Boolean(selected)}
@@ -320,6 +345,7 @@ export default function MyPostsFlow({ token, onBack, onLogin, initialType = 'los
                 <PostFacts post={detail} />
                 <Text style={styles.text}>{detail.description}</Text>
                 {detail.privateNote != null && <Text style={styles.text}>Ghi chú riêng · {detail.privateNote}</Text>}
+                {detail.type === 'found' && <Action label="Sửa câu hỏi xác minh" onPress={() => setEditingQuestions(true)} />}
               </View>
               <Text accessibilityRole="header" style={styles.title}>Lịch sử tương tác</Text>
             </>}

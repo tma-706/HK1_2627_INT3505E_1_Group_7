@@ -12,9 +12,13 @@ export type LostInput = Extract<Schemas['PostDraftCreate'], { type: 'lost' }>;
 export type UploadStatus = Schemas['UploadStatus'];
 export type Review = Schemas['TextRedactionReview'];
 export type Region = Schemas['RedactionRegion'];
+export type VerificationQuestions = Schemas['VerificationQuestions']['questions'];
+export type QuestionSuggestions = Schemas['QuestionSuggestionResult'];
+export type QuestionTarget = { kind: 'draft' | 'post'; id: string };
 
 export class FoundPostError extends Error {
-  constructor(readonly status: number, readonly field?: string, message = 'Thao tác báo nhặt chưa hoàn tất.') {
+  constructor(readonly status: number, readonly field?: string, message = 'Thao tác báo nhặt chưa hoàn tất.',
+    readonly code?: string) {
     super(message);
   }
 }
@@ -30,19 +34,26 @@ export function postDraftApi(token: string, signal: AbortSignal) {
     });
     if (!response.ok) {
       const result: Schemas['Problem'] | null = await response.json().catch(() => null);
-      throw new FoundPostError(response.status, result?.errors?.[0]?.field);
+      throw new FoundPostError(response.status, result?.errors?.[0]?.field, undefined, result?.code);
     }
     return response.json();
   }
   const draftPath = (id: string) => 'post-drafts/' + encodeURIComponent(id);
+  const questionPath = (target: QuestionTarget) => target.kind === 'draft'
+    ? draftPath(target.id) : 'posts/' + encodeURIComponent(target.id);
   const uploadPath = (id: string) => 'uploads/' + encodeURIComponent(id);
   const reviewPath = (draft: string, review: string) => draftPath(draft) + '/text-redaction-reviews/' + encodeURIComponent(review);
   return {
     create: (input: FoundInput | LostInput) => request<Draft>('post-drafts', 'POST', input),
     draft: (id: string) => request<Draft>(draftPath(id)),
     update: (id: string, input: Schemas['PostDraftUpdate']) => request<Draft>(draftPath(id), 'PATCH', input),
-    questions: (id: string, questions: string[]) =>
-      request<Schemas['VerificationQuestions']>(draftPath(id) + '/verification-questions', 'PUT', { questions }),
+    readQuestions: async (target: QuestionTarget) => target.kind === 'draft'
+      ? (await request<Draft>(draftPath(target.id))).verificationQuestions
+      : (await request<Schemas['VerificationQuestions']>(questionPath(target) + '/verification-questions')).questions,
+    writeQuestions: (target: QuestionTarget, questions: string[]) =>
+      request<Schemas['VerificationQuestions']>(questionPath(target) + '/verification-questions', 'PUT', { questions }),
+    suggestQuestions: (target: QuestionTarget) =>
+      request<QuestionSuggestions>(questionPath(target) + '/verification-question-suggestions', 'POST'),
     reviewText: (draft: Draft) => request<Review>(draftPath(draft.draftId) + '/text-redaction-reviews', 'POST',
       { title: draft.title, description: draft.description }),
     review: (id: string, review: string) => request<Review>(reviewPath(id, review)),

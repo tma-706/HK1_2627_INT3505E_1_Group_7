@@ -1,0 +1,189 @@
+diff --git a/docs/api/core/v1/components/schemas/QuestionSuggestionResult.yaml b/docs/api/core/v1/components/schemas/QuestionSuggestionResult.yaml
+index 258e4a5..2ca45e4 100644
+--- a/docs/api/core/v1/components/schemas/QuestionSuggestionResult.yaml
++++ b/docs/api/core/v1/components/schemas/QuestionSuggestionResult.yaml
+@@ -6,6 +6,7 @@ required:
+ properties:
+   source:
+     type: string
++    description: Nguồn gợi ý. Giá trị categoryTemplate được giữ để client v1 nhận biết câu mẫu chung.
+     enum:
+       - ai
+       - categoryTemplate
+diff --git a/docs/api/core/v1/components/schemas/VerificationQuestionWrite.yaml b/docs/api/core/v1/components/schemas/VerificationQuestionWrite.yaml
+index 3392ff2..f7d89bb 100644
+--- a/docs/api/core/v1/components/schemas/VerificationQuestionWrite.yaml
++++ b/docs/api/core/v1/components/schemas/VerificationQuestionWrite.yaml
+@@ -5,10 +5,12 @@ required:
+ properties:
+   questions:
+     type: array
++    description: Toàn bộ danh sách câu hỏi tự luận theo thứ tự tác giả muốn hiển thị.
+     items:
+       type: string
+       minLength: 10
+       maxLength: 200
++      pattern: '^(?=[\s\S]*\S)[^\x00]+$'
+       examples:
+         - Khóa kéo của chiếc ví có đặc điểm gì?
+     maxItems: 3
+diff --git a/docs/api/core/v1/openapi.yaml b/docs/api/core/v1/openapi.yaml
+index 0596e5f..e0d0061 100644
+--- a/docs/api/core/v1/openapi.yaml
++++ b/docs/api/core/v1/openapi.yaml
+@@ -141,6 +141,8 @@ paths:
+     $ref: ./paths/ai.yaml#/~1me~1posts~1{postId}~1text-redaction-reviews~1{reviewId}~1original-text
+   /post-drafts/{draftId}/verification-question-suggestions:
+     $ref: ./paths/ai.yaml#/~1post-drafts~1{draftId}~1verification-question-suggestions
++  /posts/{postId}/verification-question-suggestions:
++    $ref: ./paths/ai.yaml#/~1posts~1{postId}~1verification-question-suggestions
+   /post-drafts/{draftId}/uploads:
+     $ref: ./paths/media.yaml#/~1post-drafts~1{draftId}~1uploads
+   /me/posts/{postId}/uploads:
+diff --git a/docs/api/core/v1/paths/ai.yaml b/docs/api/core/v1/paths/ai.yaml
+index 937df2e..09f941a 100644
+--- a/docs/api/core/v1/paths/ai.yaml
++++ b/docs/api/core/v1/paths/ai.yaml
+@@ -745,10 +745,12 @@
+     summary: Gợi ý câu hỏi xác minh
+     description: >-
+       Tài khoản đã xác thực email, có phiên hiệu lực. Core kiểm lại chính sách khóa và quyền theo tài nguyên.
+-      Chỉ Finder của bản nháp Found chủ động yêu cầu. Đầu vào AI là mô tả công khai đã xử lý, ảnh đã che và
+-      danh mục nếu đã phân loại. Khi AI không khả dụng dùng câu mẫu theo danh mục có sẵn hoặc câu mẫu chung.
+-      Câu hỏi mở, có thể kiểm chứng trực tiếp, không lặp
+-      lại thông tin công khai, không yêu cầu đủ số giấy tờ và không tạo đáp án.
++      Chỉ tác giả của bản nháp Found chủ động yêu cầu. Đầu vào AI chỉ dùng mô tả công khai đã xử lý
++      và ảnh đã che nếu có. Khi AI không khả dụng, trả câu mẫu chung. Kiểm lại quyền và revision
++      trước khi trả kết quả. Nếu revision đã đổi, trả 409 để Mobile có thể yêu cầu lại.
++      Câu hỏi mở, có thể kiểm chứng trực tiếp, không lặp thông tin công khai, không yêu cầu đủ số
++      giấy tờ và không chứa đáp án. Mobile cho tác giả chọn và sửa tối đa 3 câu để lưu qua UC07.
++      Thao tác này chỉ trả gợi ý.
+     operationId: suggestVerificationQuestions
+     x-use-cases:
+       - UC07
+@@ -788,3 +790,39 @@
+         $ref: ../components/responses.yaml#/conflict
+       '503':
+         $ref: ../components/responses.yaml#/unavailable
++/posts/{postId}/verification-question-suggestions:
++  parameters:
++    - $ref: ./posts.yaml#/~1posts~1{postId}~1verification-questions/parameters/0
++  post:
++    tags:
++      - AI và dữ liệu đã che
++    summary: Gợi ý câu hỏi xác minh khi sửa bài Found
++    description: >-
++      Tài khoản đã xác thực email, có phiên hiệu lực và có quyền chỉnh bài Found của mình.
++      Bài Lost và bài ngoài quyền cùng trả 404. Áp dụng cùng quy tắc dữ liệu đầu vào và câu mẫu
++      chung như suggestVerificationQuestions, dùng mô tả công khai đã xử lý và ảnh đã che của
++      revision hiện hành. Trước khi trả gợi ý, Core kiểm lại quyền sửa, revision và khóa câu hỏi.
++      Nếu claim đầu tiên đã được ghi, trả 409 VERIFICATION_QUESTIONS_LOCKED. Revision thay đổi
++      trả 409 xung đột. Mobile chỉ ghi lựa chọn của tác giả qua replacePostVerificationQuestions.
++    operationId: suggestPostVerificationQuestions
++    x-use-cases:
++      - UC07
++      - UC25
++    x-access: member
++    security:
++      - CoreSession: []
++    responses:
++      '200':
++        $ref: '#/~1post-drafts~1{draftId}~1verification-question-suggestions/post/responses/200'
++      '400':
++        $ref: ../components/responses.yaml#/invalidRequest
++      '401':
++        $ref: ../components/responses.yaml#/unauthorized
++      '403':
++        $ref: ../components/responses.yaml#/forbidden
++      '404':
++        $ref: ../components/responses.yaml#/concealed
++      '409':
++        $ref: ../components/responses.yaml#/conflict
++      '503':
++        $ref: ../components/responses.yaml#/unavailable
+diff --git a/docs/api/core/v1/paths/interactions.yaml b/docs/api/core/v1/paths/interactions.yaml
+index 887b151..d42703d 100644
+--- a/docs/api/core/v1/paths/interactions.yaml
++++ b/docs/api/core/v1/paths/interactions.yaml
+@@ -15,8 +15,8 @@
+     summary: Xem câu hỏi để gửi claim
+     description: >-
+       Tài khoản đã xác thực email, có phiên hiệu lực. Core kiểm lại chính sách khóa và quyền theo tài nguyên.
+-      Chỉ người đủ điều kiện gửi claim cho bài Found Open và Visible. Finder quản lý bộ câu hỏi qua nghiệp vụ
+-      bài của mình. Câu hỏi bị giữ riêng khỏi API công khai.
++      Chỉ người đủ điều kiện gửi claim cho bài Found Open và Visible. Core kiểm điều kiện khi đọc từng bài.
++      Finder đọc qua getPostVerificationQuestions. Bảng tin, tìm kiếm và chi tiết công khai không trả câu hỏi.
+     operationId: getClaimQuestions
+     x-use-cases:
+       - UC07
+@@ -73,9 +73,13 @@
+       Tài khoản đã xác thực email, có phiên hiệu lực. Core kiểm lại chính sách khóa và quyền theo tài nguyên.
+       Chỉ Found Open và Visible còn nhận claim. Mỗi tài khoản chỉ có một claim hoạt động trên bài. Trả lời mỗi
+       câu hiện hành đúng một lần. Tối đa 3 lượt gửi hoặc gửi lại trong 30 ngày trượt, kể cả khi claim đã rút,
+-      hết hạn hoặc bị bác. Core kiểm điều kiện và tính lượt trong cùng giao dịch.
++      hết hạn hoặc bị bác. Core kiểm điều kiện, danh sách questionId hiện hành và tính lượt trong cùng giao dịch.
++      Danh sách questionId không còn khớp trả 422. Mobile đọc lại getClaimQuestions trước khi gửi lại.
++      Core tuần tự hóa việc ghi claim với replacePostVerificationQuestions theo từng bài. Claim đầu tiên
++      được ghi thành công khóa câu hỏi trong cùng giao dịch. Tác giả tự đánh giá câu trả lời theo UC16.
+     operationId: submitClaim
+     x-use-cases:
++      - UC07
+       - UC15
+     x-access: member
+     security:
+diff --git a/docs/api/core/v1/paths/posts.yaml b/docs/api/core/v1/paths/posts.yaml
+index a84b3cc..a01b5a3 100644
+--- a/docs/api/core/v1/paths/posts.yaml
++++ b/docs/api/core/v1/paths/posts.yaml
+@@ -431,9 +431,11 @@
+     summary: Đặt câu hỏi cho bản nháp Found
+     description: >-
+       Tài khoản đã xác thực email, có phiên hiệu lực. Core kiểm lại chính sách khóa và quyền theo tài nguyên.
+-      Tác giả Found thay toàn bộ 1–3 câu hỏi. Bản nháp Lost nhận 404. Hệ thống lưu câu hỏi, không có trường đáp án đúng và Finder tự
+-      đánh giá câu trả lời khi duyệt. Sau khi thay câu hỏi, Mobile đọc lại cảnh báo qua bản xem trước
+-      hiện hành trước khi tác giả xác nhận xuất bản.
++      Chỉ tác giả nháp Found được thay toàn bộ 1–3 câu hỏi tự luận, mỗi câu 10–200 ký tự. Nháp Lost
++      và nháp ngoài quyền cùng trả 404. Core kiểm toàn bộ danh sách trước khi ghi và trả 400 cho
++      dữ liệu sai số lượng, độ dài hoặc có trường ngoài schema. Core chỉ lưu câu hỏi, không nhận đáp
++      án mẫu hay tự chấm câu trả lời của người gửi claim. Tác giả tự đối chiếu khi duyệt.
++      Mobile đọc lại cảnh báo trong bản xem trước hiện hành trước khi xác nhận xuất bản.
+     operationId: setDraftVerificationQuestions
+     x-use-cases:
+       - UC06
+@@ -499,8 +501,12 @@
+     summary: Thay câu hỏi xác minh
+     description: >-
+       Tài khoản đã xác thực email, có phiên hiệu lực. Core kiểm lại chính sách khóa và quyền theo tài nguyên.
+-      Chỉ Finder tạo bài Found. Bài Lost nhận 404. Sau khi claim đầu tiên được tạo, cả chỉnh câu hỏi và thêm hoặc xóa câu đều bị
+-      khóa. Kiểm điều kiện và ghi thay đổi trong cùng giao dịch.
++      Chỉ tác giả bài Found được thay toàn bộ 1–3 câu hỏi, theo cùng quy tắc validation với bản nháp.
++      Câu hỏi được thêm hoặc đổi nội dung nhận questionId mới. ID đã bỏ không được dùng lại.
++      Bài Lost và bài ngoài quyền cùng trả 404. Khi claim đầu tiên được lưu thành công, Core khóa
++      mọi thay đổi câu hỏi kể cả khi claim đã rút, hết hạn hoặc bị bác. Claim gửi lỗi không khóa.
++      Core tuần tự hóa thao tác này với submitClaim theo từng bài và kiểm khóa trong cùng giao
++      dịch ghi. Nếu claim đầu tiên được lưu trước, trả 409 VERIFICATION_QUESTIONS_LOCKED.
+     operationId: replacePostVerificationQuestions
+     x-use-cases:
+       - UC07
+@@ -571,7 +577,8 @@
+     summary: Xem câu hỏi xác minh của bài Found
+     description: >-
+       Tài khoản đã xác thực email, có phiên hiệu lực. Core kiểm lại chính sách khóa và quyền theo tài nguyên.
+-      Chỉ Finder tạo bài. Bài Lost nhận 404. Trả câu hỏi đang dùng để đối chiếu claim hoặc chỉnh trước claim đầu tiên.
++      Chỉ tác giả bài Found đọc được câu hỏi hiện hành, kể cả sau khi bộ câu hỏi đã khóa.
++      Bài Lost và bài ngoài quyền cùng trả 404. Người gửi claim đủ điều kiện đọc câu hỏi qua getClaimQuestions.
+     operationId: getPostVerificationQuestions
+     x-use-cases:
+       - UC07
+@@ -919,10 +926,10 @@
+       Nội dung văn bản thay đổi phải kèm textReviewId cho đúng bản sửa, ảnh thêm hoặc thay phải sẵn sàng và
+       thuộc bài. Giữ revision công khai hiện hành đến khi bản sửa đạt kiểm tra. Giữ nguyên publishedAt và
+       quyết định ẩn/gỡ. Revision Lost luôn riêng tư. Đưa bài đủ điều kiện vào matching sau thay đổi.
++      Quản lý câu hỏi qua replacePostVerificationQuestions để áp dụng khóa sau claim đầu tiên.
+     operationId: updatePost
+     x-use-cases:
+       - UC09
+-      - UC07
+       - UC23
+       - UC24
+       - UC21

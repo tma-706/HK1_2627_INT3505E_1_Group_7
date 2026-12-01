@@ -1,0 +1,26 @@
+{
+  "git_base": "87508c370c4a96a61d0a8105557d3ebcf0bb2f4c",
+  "source_sha256": "3bfde18dacfd1359a0387278fffe3e4f060b52494bdafcfdff861142d17c8d91",
+  "files": {
+    "apps/core/src/api.ts": "a9a8f01fb0dd48e7ffbe41a74d27e306f17b55e910aa95cab01014382f42f8c3",
+    "apps/core/src/modules/claims/verification-claims.ts": "bd5b3e094c9d1315a1b1ac25d0a7e3bef2de032e4f4bd87d2cbc3231f471a464",
+    "apps/core/src/modules/posts/draft-http.ts": "ed21c8a2e0a524d0825a2ba6a0b78bc05fb89b060b9af4ee52e57971f105bc6d",
+    "apps/core/src/modules/posts/draft-policy.ts": "6f6061509450f1b6f30544dc910d49da71b0f3b92bd7192b3a7d022e5cc725b6",
+    "apps/core/src/modules/posts/drafts.ts": "e857f678b2b3b5a4e2774cf26e194b34fd844003556bc049883342453dc666ac",
+    "apps/core/src/modules/posts/published-questions.ts": "42e87435015896869d3b7372ee1e911c64a48549b47aa23391b195ae3d794022",
+    "apps/core/src/modules/posts/verification-routes.ts": "a5d017cdbf72e91a8961ccf2fb33e0bed0b97c00ace25ff656edfe9911558b6e",
+    "apps/core/src/modules/posts/verification-suggestions.ts": "9000c273ca02ccda6d314e510dd64c846e46f59bdd674d075d7d2a3aea0d1c52",
+    "apps/core/src/modules/profile/http.ts": "0e1d474367881ed54baac7ff16ee2592e1cf439c2b69b942590ff0ff3a17cf39",
+    "apps/mobile/FoundPostFlow.tsx": "64c2b4d7def6eed6296a5ca2870af3496d7b9fc17a6ef0772fdf3f79ef8586b9",
+    "apps/mobile/MyPostsFlow.tsx": "a35e8eb307dcf95a8e2b437a550615800004eb19b70331549729231a913e1ee2",
+    "apps/mobile/RegistrationFlow.tsx": "d2c5002aa712ccbbd8f68cc9843d6a113d5a2ff96e41091692a63653137ff38c",
+    "apps/mobile/VerificationQuestionEditor.tsx": "b5b9bedef7b11287e7f8ed1fa2fff446ea978d3afd99469f4f0502e25967bc44",
+    "apps/mobile/found-post-api.generated.ts": "d3c0de8306e9fbc29b4e228f1700d8528680806a6af605562f29fb84964ba26e",
+    "apps/mobile/found-post-api.ts": "110672a24c112e2ec91c3a6f68476bc431966fb9bbea0ce18d96ad61fa9886e1",
+    "apps/mobile/generate-found-post-types.mjs": "60891d6b474628d54524f7df7324b0d35e1d3d2fd0cfabbea44116f90951dcdb",
+    "db/init-local.sql": "83ae2c8451f3ad165b83aa507d7bced9e6a7165091ab99db6d246e6b8266fd4d",
+    "db/migrations/011_verification_claims.sql": "ab19047939dc0c8d3b0f2e7bc20a8edc4e52fafc299b5050099da1dbafae02f2",
+    "tests/core-verification-questions.mjs": "785a683c8f1ef09d70036de88497ea104e5dcba71a20f97555f190f09552e55b",
+    "tests/verification-suggestions.test.mjs": "48c0d358ffb284c20c63f5a5880b2617917e2479a20b5985209caaacb229efd6"
+  }
+}

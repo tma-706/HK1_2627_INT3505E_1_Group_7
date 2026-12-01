@@ -105,6 +105,14 @@ export interface components {
         VerificationQuestions: {
             questions: components["schemas"]["VerificationQuestion"][];
         };
+        QuestionSuggestionResult: {
+            /**
+             * @description Nguồn gợi ý. Giá trị categoryTemplate được giữ để client v1 nhận biết câu mẫu chung.
+             * @enum {string}
+             */
+            source: "ai" | "categoryTemplate";
+            questions: string[];
+        };
         TextRedactionReview: {
             /** @example item-123 */
             reviewId: string;

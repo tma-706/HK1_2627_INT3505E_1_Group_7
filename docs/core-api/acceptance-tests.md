@@ -81,6 +81,16 @@ Dùng hai tài khoản tổng hợp, hai phiên cùng chủ thể, một Admin c
 | UC06-04 | Đăng Found với một chuỗi mẫu duy nhất trong `privateNote`. Đọc bản nháp và bài bằng phiên tác giả, thử lại bằng người dùng khác, rồi kiểm feed, chi tiết, chia sẻ và payload adapter AI. | Chỉ tác giả thấy chuỗi mẫu. Các phản hồi công khai và dữ liệu gửi AI bên thứ ba đều bỏ ghi chú. Phiên ngoài phạm vi nhận phản hồi che giấu tài nguyên. |
 | UC06-05 | Gửi hai yêu cầu xác nhận xuất bản cùng bản nháp có mã `uncategorized`, rồi kiểm tra bài và hàng đợi UC21. | Chỉ một bài được tạo với `status: open` và `visibility: visible`. Core ghi bền vững sự kiện UC21 cùng revision đã xuất bản. Yêu cầu tranh chấp trả `409`. Cặp bài đủ điều kiện tiếp tục được xét khi thiếu tín hiệu danh mục. |
 
+## UC07
+
+| ID | Thao tác | Kết quả mong đợi |
+| --- | --- | --- |
+| UC07-01 | Lưu trên nháp và bài Found chưa có claim. Thử 1 và 3 câu dài 10 và 200 ký tự Unicode. Thử 0 và 4 câu, câu dài 9 và 201 ký tự, chuỗi toàn khoảng trắng, NUL và body thêm trường đáp án. | Đầu vào hợp lệ trả `200` với mảng ID và nội dung theo thứ tự lưu. Đầu vào sai trả `400` và giữ nguyên dữ liệu đã lưu. Không có đáp án mẫu trong dữ liệu lưu hoặc phản hồi. |
+| UC07-02 | Dùng tác giả, khách, người đủ điều kiện claim và người ngoài quyền. Thử GET/PUT của chủ bài, GET dành cho người claim, rồi kiểm bảng tin, tìm kiếm và chi tiết công khai. | Tác giả đọc bộ câu hỏi và sửa trước khi khóa. Người đủ điều kiện chỉ đọc qua API claim. Các API công khai bỏ câu hỏi. API riêng trả `Cache-Control: no-store` và yêu cầu phiên hợp lệ. |
+| UC07-03 | Gửi claim sai, rồi sửa câu. Ghi thành công claim đầu tiên, thử sửa ngay và thử lại sau khi claim bị rút, hết hạn hoặc bị bác. | Claim lỗi chưa khóa câu hỏi. Từ lần ghi thành công đầu tiên, mọi lần sửa trả `409 VERIFICATION_QUESTIONS_LOCKED`. Tác giả vẫn đọc được bộ câu hỏi. |
+| UC07-04 | Sửa câu hỏi song song với gửi claim bằng bộ ID cũ. Thử cả hai thứ tự commit. | Nếu claim ghi trước, PUT trả `409`. Nếu PUT ghi trước, claim dùng bộ ID cũ trả `422`. API không ghi claim tham chiếu đến câu hỏi đã thay thế. |
+| UC07-05 | Yêu cầu UC25 cho nháp và bài đủ điều kiện. Cho AI lỗi, thay revision hoặc ghi claim đầu tiên trong khi chờ gợi ý cho bài. | AI lỗi trả câu mẫu chung. UC25 không ghi vào bộ câu hỏi. Kết quả của revision cũ hoặc bài đã khóa bị từ chối, và không có dữ liệu riêng hoặc đáp án trong payload AI. |
+
 ## UC08
 
 - Với phiên của A, gọi `listMyPosts` khi A có cả Lost và Found đã xuất bản, có bản nháp và B cũng có bài. Chỉ nhận bài đã xuất bản của A. Kiểm cả bốn giá trị `status` và ba giá trị `visibility`, gồm bài Hidden và Removed trong danh sách và chi tiết chính chủ. Lọc từng `type`. Tài khoản chưa có bài hoặc bộ lọc không khớp nhận `200` với `items: []` và `nextCursor: null`.

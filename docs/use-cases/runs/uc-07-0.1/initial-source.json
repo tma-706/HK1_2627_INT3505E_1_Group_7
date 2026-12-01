@@ -1,0 +1,25 @@
+{
+  "git_base": "87508c370c4a96a61d0a8105557d3ebcf0bb2f4c",
+  "source_sha256": "1a93af3a1a03258dd61b9345ad1e89c1e17e67f8cb06d89289759db966b32f53",
+  "files": {
+    "apps/core/src/api.ts": "94b22c0fe83bd20841c28a5f9cd10e61dfe880b362020be773652a69b957df50",
+    "apps/core/src/modules/claims/verification-claims.ts": "813138d9587cc15ad6144cd72b4becb527b2d81283904dae3047c1a8e79bbdb4",
+    "apps/core/src/modules/posts/draft-http.ts": "ed21c8a2e0a524d0825a2ba6a0b78bc05fb89b060b9af4ee52e57971f105bc6d",
+    "apps/core/src/modules/posts/draft-policy.ts": "6f6061509450f1b6f30544dc910d49da71b0f3b92bd7192b3a7d022e5cc725b6",
+    "apps/core/src/modules/posts/drafts.ts": "ef5c665a6383bc91445858696562734725a704d83baaf42fe8e8119217153159",
+    "apps/core/src/modules/posts/published-questions.ts": "d1041d66a2f6e5aae06a8bbf771ff0d6e2b11fe23beacc049a1eec8f892fa25e",
+    "apps/core/src/modules/posts/verification-routes.ts": "71d61e96bab328e64ebf90109fd3922ae77336ea565bef90c9cd50653a6de246",
+    "apps/core/src/modules/posts/verification-suggestions.ts": "4a37d8119ede60dd5030b6285875a700ecf58f257443b14ceef68c7a61328f87",
+    "apps/mobile/FoundPostFlow.tsx": "9c0096c891e4d69026f2b31ddcc696057f9b00e9846217672632f2288ba5696f",
+    "apps/mobile/MyPostsFlow.tsx": "02d1f4cf59d2dc67c27d5b2690fab9e3851837a83c6629c4f82a90dc7bd72e74",
+    "apps/mobile/RegistrationFlow.tsx": "656a0d0234a969f6c9dd53ee288ed5ffc6a1a840f544ab6ff0630ee11c8be31e",
+    "apps/mobile/VerificationQuestionEditor.tsx": "9f86f73d7fe60b08a49509986f24f4f921c021e3783354aefda6c52e6eb8254d",
+    "apps/mobile/found-post-api.generated.ts": "d3c0de8306e9fbc29b4e228f1700d8528680806a6af605562f29fb84964ba26e",
+    "apps/mobile/found-post-api.ts": "110672a24c112e2ec91c3a6f68476bc431966fb9bbea0ce18d96ad61fa9886e1",
+    "apps/mobile/generate-found-post-types.mjs": "60891d6b474628d54524f7df7324b0d35e1d3d2fd0cfabbea44116f90951dcdb",
+    "db/init-local.sql": "83ae2c8451f3ad165b83aa507d7bced9e6a7165091ab99db6d246e6b8266fd4d",
+    "db/migrations/011_verification_claims.sql": "c7ee9b24dc6f2f3105a9f381bdc0b841a969d897e3b09f30949200b9e701fe8b",
+    "tests/core-verification-questions.mjs": "fd7fb2da7a9df27fc15ce34f27863674919c30c37fd2dad2dab147d65a1b03d7",
+    "tests/verification-suggestions.test.mjs": "b2fa5575eab8ccc2ec8b1edb8b1e4c5aaa672dcee6eaad555b4fc7b99e2d01a5"
+  }
+}

@@ -141,6 +141,8 @@ paths:
     $ref: ./paths/ai.yaml#/~1me~1posts~1{postId}~1text-redaction-reviews~1{reviewId}~1original-text
   /post-drafts/{draftId}/verification-question-suggestions:
     $ref: ./paths/ai.yaml#/~1post-drafts~1{draftId}~1verification-question-suggestions
+  /posts/{postId}/verification-question-suggestions:
+    $ref: ./paths/ai.yaml#/~1posts~1{postId}~1verification-question-suggestions
   /post-drafts/{draftId}/uploads:
     $ref: ./paths/media.yaml#/~1post-drafts~1{draftId}~1uploads
   /me/posts/{postId}/uploads:

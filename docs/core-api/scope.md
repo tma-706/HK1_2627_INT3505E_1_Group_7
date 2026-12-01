@@ -50,7 +50,7 @@ Tra ngược mỗi operation qua `x-use-cases` trong đặc tả. Một operatio
 | [UC04 · Manage Personal Profile](../use-cases/uc-04.md) | `getMyProfile`, `updateMyProfile`, `changeMyPassword`, `createAuxiliaryUpload`, `confirmUpload`, `getUploadStatus`, `getPublicAvatar`, `listPublicPosts` và `getPublicPost` (tác giả công khai), `listAdminAccounts` (tra cứu có audit theo UC27) |
 | [UC05 · Đăng bài báo mất riêng tư](../use-cases/uc-05.md) | `createPostDraft`, `getMyPostDraft`, `updatePostDraft`, `createDraftPhotoUpload`, `confirmUpload`, `getUploadStatus`, `publishPostDraft`. UC21 tiếp nhận sự kiện sau commit. |
 | [UC06 · Đăng bài báo nhặt](../use-cases/uc-06.md) | `createPostDraft`, `getMyPostDraft`, `updatePostDraft`, `publishPostDraft`, `setDraftVerificationQuestions`, `createDraftTextRedactionReview`, `getDraftTextRedactionReview`, `setDraftManualRedaction`, `getDraftOriginalText`, `createDraftPhotoUpload`, `confirmUpload`, `getUploadStatus`, `setPhotoRedactionRegions` |
-| UC07 · Set Verification Questions | `getMyPostDraft`, `publishPostDraft`, `setDraftVerificationQuestions`, `replacePostVerificationQuestions`, `getPostVerificationQuestions`, `updatePost`, `getClaimQuestions`, `suggestVerificationQuestions` |
+| [UC07 · Thiết lập câu hỏi xác minh](../use-cases/uc-07.md) | `getMyPostDraft`, `publishPostDraft`, `setDraftVerificationQuestions`, `replacePostVerificationQuestions`, `getPostVerificationQuestions`, `getClaimQuestions`, `submitClaim`, `suggestVerificationQuestions`, `suggestPostVerificationQuestions` |
 | [UC08 · View My Posts](../use-cases/uc-08.md) | `listMyPosts`, `getMyPost`, `getMyPostLocation`, `listMyPostInteractionHistory` |
 | UC09 · Edit Post | `getMyPostLocation`, `replacePostVerificationQuestions`, `getPostVerificationQuestions`, `updatePost`, `createPostTextRedactionReview`, `getPostTextRedactionReview`, `setPostManualRedaction`, `getPostOriginalText`, `createPostPhotoUpload`, `confirmUpload`, `getUploadStatus` |
 | UC10 · Close Post | `closePost`, `reopenPost`, `getReturnRequest`, `confirmPostReturn`, `setMyReturnCancellation`, `listMyNotifications`, `listPendingReturnReviews` |
@@ -68,7 +68,7 @@ Tra ngược mỗi operation qua `x-use-cases` trong đặc tả. Một operatio
 | UC22 · Report Post | `listMyNotifications`, `reportPost`, `getMyReportReceipt`, `decideReportedPost` |
 | UC23 · Mask Sensitive Text | `publishPostDraft`, `updatePost`, `createDraftTextRedactionReview`, `getDraftTextRedactionReview`, `setDraftManualRedaction`, `getDraftOriginalText`, `createPostTextRedactionReview`, `getPostTextRedactionReview`, `setPostManualRedaction`, `getPostOriginalText` |
 | UC24 · Mask Sensitive Image Regions | `publishPostDraft`, `updatePost`, `createDraftPhotoUpload`, `createPostPhotoUpload`, `confirmUpload`, `getUploadStatus`, `setPhotoRedactionRegions` |
-| UC25 · Suggest Verification Questions | `suggestVerificationQuestions` |
+| UC25 · Suggest Verification Questions | `suggestVerificationQuestions`, `suggestPostVerificationQuestions` |
 | UC26 · Review Reported Post | `listMyNotifications`, `reportPost`, `listReportedPosts`, `getReportedPostCase`, `decideReportedPost`, `getReportedPostDecision`, `moderateAccount` |
 | UC27 · Manage User Accounts | `listAdminAccounts`, `listAccountViolations`, `moderateAccount`, `getAccountModerationAction` |
 | UC28 · Manage Item Categories | Ngoài phạm vi theo [quyết định của nhóm](#pham-vi-danh-muc). |

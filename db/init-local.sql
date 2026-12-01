@@ -166,5 +166,11 @@ SELECT NOT EXISTS (SELECT FROM public.schema_migrations WHERE version = '010') A
     INSERT INTO public.schema_migrations VALUES ('010');
 \endif
 
+SELECT NOT EXISTS (SELECT FROM public.schema_migrations WHERE version = '011') AS apply_migration \gset
+\if :apply_migration
+    \ir migrations/011_verification_claims.sql
+    INSERT INTO public.schema_migrations VALUES ('011');
+\endif
+
 \ir fixtures/public-posts.sql
 COMMIT;

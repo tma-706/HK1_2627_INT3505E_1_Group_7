@@ -82,6 +82,16 @@ Xem [hướng dẫn Core API](../core-api/README.md) để chạy mock và kiể
 - Tìm kiếm so khớp `areaId` hiện hành và lịch sử, giữ thứ tự `publishedAt DESC, postId DESC` và ràng buộc cursor với truy vấn. Migration giữ nguyên mã bài cũ và để vị trí vắng. Mã `vnu-xuan-thuy` dùng cho vị trí campus do Core xác thực. Mô tả và ví dụ GEO làm rõ hợp đồng v1 hiện có. Các đường dẫn, operation ID, mã HTTP và hình dạng payload giữ nguyên so với `d27ca283`. [Migration GEO](../../core-api/geo.md#danh-mục-lưu-trữ-và-migration)
 - UC21 giữ trọng số khu vực 20/100 và coi khoảng cách chưa xác định khi thiếu tọa độ. Cách chấm điểm, ngưỡng “gần”, polygon campus, bán kính tối đa và các mốc lưu giữ theo [GEO v1](../../core-api/geo.md). [API AI](v1/paths/ai.yaml)
 
+<a name="uc07"></a>
+
+## UC07 · Thiết lập câu hỏi xác minh
+
+- Nguồn là yêu cầu UC-07 ngày 01/12/2026 và [bản rà soát UC07](../../use-cases/uc-07.md). Baseline [Core REST v1](v1/openapi.yaml) tại `87508c3`. Bản sửa nằm trong diff hiện tại và giữ `/api/v1`, `info.version: 1.0.0` và OpenAPI `3.1.0`.
+- Hai PUT hiện có nhận 1–3 chuỗi, mỗi chuỗi 10–200 ký tự. Schema ghi phản ánh điều kiện Core đã áp dụng cho nháp là chuỗi có ký tự khác khoảng trắng và không có NUL. Đầu vào sai trả `400`. Xuất bản nháp thiếu câu vẫn trả `422`. Chủ bài đọc lại qua API chính chủ. [API bài đăng](v1/paths/posts.yaml) · [Schema ghi](v1/components/schemas/VerificationQuestionWrite.yaml)
+- Core kiểm bộ ID hiện hành và ghi khóa trong cùng giao dịch tạo claim đầu tiên. Nếu sửa câu hỏi thành công trước, claim dùng ID cũ trả `422`. Nếu claim được ghi trước, PUT trả `409 VERIFICATION_QUESTIONS_LOCKED`. Phản hồi riêng dùng `Cache-Control: no-store`. Core và Mobile tránh ghi nội dung câu hỏi hoặc câu trả lời vào log và telemetry. [API tương tác](v1/paths/interactions.yaml)
+- Nhánh UC25 áp dụng cả khi tạo và khi sửa bài. Bổ sung `suggestPostVerificationQuestions` cho bài đã đăng vì operation cũ nhận `draftId`. Cả hai dùng dữ liệu đã che và câu mẫu chung, theo quyết định bỏ danh mục. Giữ giá trị `categoryTemplate` để client v1 nhận biết nguồn câu mẫu, cùng đường dẫn, operation ID và cấu trúc payload cũ. Mobile Found hiện gọi thao tác lưu câu hỏi cho nháp. [API gợi ý](v1/paths/ai.yaml)
+- PERF áp dụng giới hạn 1–3 câu cho ghi và 3–5 gợi ý để chọn. Có thể đo riêng thời gian lưu và lấy gợi ý. Chưa có ngưỡng độ trễ UC07 hoặc UC25 được chốt. [Nghiệm thu UC07](../core-api/acceptance-tests.md#uc07)
+
 ## UC08 · Bài viết của tôi
 
 - Nguồn nghiệp vụ là UC-08 trong yêu cầu hiện tại, đối chiếu mục UC08 ở trang 2 của `docs/requirements/LOST&FOUND.pdf` tại `5438d8be`. Tham khảo phần Mục của tôi và yêu cầu hiệu năng ở trang 11–14 của `docs/requirements/lost-and-found-srs.pdf` tại `f32e7c6e`. Bản nền Core REST v1 là commit `1225f191`. Bản sửa nằm trong diff hiện tại của [OpenAPI](v1/openapi.yaml), với `/api/v1`, `info.version` `1.0.0` và OpenAPI `3.1.0`.

@@ -8,6 +8,7 @@ import { createMediaStorage } from './modules/media/storage.js';
 import { registerMyPosts } from './modules/posts/my-posts.js';
 import { registerPosts } from './modules/posts/feed.js';
 import { registerPostDrafts } from './modules/posts/drafts.js';
+import { registerVerificationRoutes } from './modules/posts/verification-routes.js';
 import { registerDraftUploads, draftPhotoHandlers } from './modules/posts/draft-images.js';
 import { registerPublicPostPhotos } from './modules/posts/post-photos.js';
 import { registerAvatarUploads, registerPublicAvatars } from './modules/profile/media.js';
@@ -48,6 +49,7 @@ if (identityDb && identity) {
   app.register(scope => registerProfile(scope, identity, origin.origin, cursorSecret));
   app.register(scope => registerMyPosts(scope, identity, cursorSecret, origin.origin, media));
   app.register(scope => registerPostDrafts(scope, identity, origin.origin, media));
+  app.register(scope => registerVerificationRoutes(scope, identity, undefined, media));
 }
 
 const mediaDb = media && process.env.LF_MEDIA_LEGACY_FIXTURES === '1' && new pg.Pool({

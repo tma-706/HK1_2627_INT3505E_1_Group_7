@@ -18,8 +18,9 @@ type FieldError = { field: string; code: string; message: string };
 type Status = keyof typeof problems;
 
 export function problem(reply: FastifyReply, status: Status, error?: FieldError, slugOverride?: string) {
-  const [defaultSlug, title] = problems[status];
+  const [defaultSlug, defaultTitle] = problems[status];
   const slug = slugOverride ?? defaultSlug;
+  const title = slug === 'claim-attempt-limit' ? 'Đã đạt hạn mức gửi yêu cầu nhận đồ.' : defaultTitle;
   if (status === 401) reply.header('WWW-Authenticate', 'Bearer');
   return reply.code(status).type('application/problem+json').send({
     type: 'urn:campus-lost-found:problem:' + slug, title, status,

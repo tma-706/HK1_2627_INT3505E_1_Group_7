@@ -6,8 +6,9 @@ import { api, uuid } from '../profile/http.js';
 import { sampleCampusGeo, validatePostLocation } from './campus-geo.js';
 import { draftHandler, registerDraftErrors, type DraftContext } from './draft-http.js';
 import { DraftError, bodyRecord, draftFields, maskText, publishableText, questionWarnings, requiredText,
-  type DraftFields, type Question } from './draft-policy.js';
+  verificationTexts, type DraftFields, type Question } from './draft-policy.js';
 import { postPhoto, privatePostPhoto, type PostStorage } from './post-photos.js';
+import { verificationSuggestions, type QuestionProvider } from './verification-suggestions.js';
 
 const drafts = `${api}/post-drafts`;
 type Draft = DraftFields & { draft_id: string; updated_at: Date; revision: number; published_post_id: string | null };
@@ -75,8 +76,17 @@ function warningList(draft: Draft, review: Review, saved: Question[], photoClues
     occurredAt: draft.occurred_at.toISOString(), areaId: draft.area_id ?? '', custody: draft.custody ?? '', photos: photoClues });
 }
 
-export async function registerPostDrafts(app: FastifyInstance, identity: IdentityService, origin: string, storage?: PostStorage) {
+export async function registerPostDrafts(app: FastifyInstance, identity: IdentityService, origin: string,
+  storage?: PostStorage, provider?: QuestionProvider) {
   registerDraftErrors(app);
+  app.addHook('onResponse', async (request, reply) => {
+    const route = request.routeOptions.url;
+    if ((request.method === 'GET' && route === drafts + '/:draftId') ||
+        route === drafts + '/:draftId/verification-questions' ||
+        route === drafts + '/:draftId/verification-question-suggestions') {
+      request.log.info({ route, status: reply.statusCode, elapsedMs: reply.elapsedTime }, 'Verification operation completed');
+    }
+  });
   const add = (method: 'GET' | 'POST' | 'PATCH' | 'PUT', path: string, handler: Parameters<typeof draftHandler>[2]) =>
     app.route({ method, url: drafts + path, bodyLimit: 24_576, handler: draftHandler(identity, method !== 'GET', handler) });
   const target = (request: FastifyRequest, context: DraftContext, write: boolean) =>
@@ -111,17 +121,36 @@ export async function registerPostDrafts(app: FastifyInstance, identity: Identit
 
   add('PUT', '/:draftId/verification-questions', async (request, context) => {
     const draft = await ownDraft(context, (request.params as DraftParams).draftId, true, 'found');
-    const submitted = bodyRecord(request.body, ['questions']).questions;
-    if (!Array.isArray(submitted) || submitted.length < 1 || submitted.length > 3) throw new DraftError(400, 'questions', 'INVALID_COUNT');
-    const texts = submitted.map(value => requiredText(value, 'questions', 10, 200));
+    const texts = verificationTexts(request.body);
     await context.client.query('DELETE FROM public.draft_verification_questions WHERE draft_id = $1', [draft.draft_id]);
     for (const [index, text] of texts.entries()) {
       await context.client.query(`INSERT INTO public.draft_verification_questions (draft_id, position, question_id, text)
         VALUES ($1, $2, $3, $4)`, [draft.draft_id, index + 1, randomUUID(), text]);
     }
     await context.client.query('UPDATE public.post_drafts SET revision = revision + 1, updated_at = now() WHERE draft_id = $1', [draft.draft_id]);
+    // The question-only revision can reuse the exact redacted text, while warnings are derived from new IDs on GET.
+    await context.client.query(`
+      INSERT INTO public.draft_text_reviews
+        (draft_id, revision, review_id, title_preview, description_preview, mode, publishable, reviewed_at)
+      SELECT draft_id, revision + 1, $3, title_preview, description_preview, mode, publishable, reviewed_at
+      FROM public.draft_text_reviews WHERE draft_id = $1 AND revision = $2`,
+    [draft.draft_id, draft.revision, randomUUID()]);
     return { body: { questions: await questions(context.client, draft.draft_id) } };
   });
+
+  app.post(drafts + '/:draftId/verification-question-suggestions',
+    verificationSuggestions(identity, async (request, context) => {
+      const draft = await ownDraft(context, (request.params as DraftParams).draftId, false, 'found');
+      if (draft.published_post_id) throw new DraftError(409);
+      const { rows: [review] } = await context.client.query<{ descriptionPreview: string }>(`
+        SELECT description_preview AS "descriptionPreview"
+        FROM public.draft_text_reviews WHERE draft_id = $1 AND revision = $2 AND publishable`,
+      [draft.draft_id, draft.revision]);
+      const attached = provider && review ? await photos(context.client, draft) : [];
+      const renditionKeys = attached.flatMap(photo => photo.status === 'ready' && photo.rendition_key ? [photo.rendition_key] : []);
+      return { revision: JSON.stringify([draft.revision, review?.descriptionPreview, renditionKeys]),
+        input: review ? { description: review.descriptionPreview, renditionKeys } : null };
+    }, provider, storage));
 
   add('POST', '/:draftId/text-redaction-reviews', async (request, context) => {
     const draft = await target(request, context, true);

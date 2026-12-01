@@ -745,10 +745,12 @@
     summary: Gợi ý câu hỏi xác minh
     description: >-
       Tài khoản đã xác thực email, có phiên hiệu lực. Core kiểm lại chính sách khóa và quyền theo tài nguyên.
-      Chỉ Finder của bản nháp Found chủ động yêu cầu. Đầu vào AI là mô tả công khai đã xử lý, ảnh đã che và
-      danh mục nếu đã phân loại. Khi AI không khả dụng dùng câu mẫu theo danh mục có sẵn hoặc câu mẫu chung.
-      Câu hỏi mở, có thể kiểm chứng trực tiếp, không lặp
-      lại thông tin công khai, không yêu cầu đủ số giấy tờ và không tạo đáp án.
+      Chỉ tác giả của bản nháp Found chủ động yêu cầu. Đầu vào AI chỉ dùng mô tả công khai đã xử lý
+      và ảnh đã che nếu có. Khi AI không khả dụng, trả câu mẫu chung. Kiểm lại quyền và revision
+      trước khi trả kết quả. Nếu revision đã đổi, trả 409 để Mobile có thể yêu cầu lại.
+      Câu hỏi mở, có thể kiểm chứng trực tiếp, không lặp thông tin công khai, không yêu cầu đủ số
+      giấy tờ và không chứa đáp án. Mobile cho tác giả chọn và sửa tối đa 3 câu để lưu qua UC07.
+      Thao tác này chỉ trả gợi ý.
     operationId: suggestVerificationQuestions
     x-use-cases:
       - UC07
@@ -776,6 +778,42 @@
                 - Khóa kéo của chiếc ví có đặc điểm gì?
                 - Bên trong ví có hình thêu ở vị trí nào?
                 - Đường chỉ ở góc ví có dấu hiệu gì dễ nhận ra?
+      '400':
+        $ref: ../components/responses.yaml#/invalidRequest
+      '401':
+        $ref: ../components/responses.yaml#/unauthorized
+      '403':
+        $ref: ../components/responses.yaml#/forbidden
+      '404':
+        $ref: ../components/responses.yaml#/concealed
+      '409':
+        $ref: ../components/responses.yaml#/conflict
+      '503':
+        $ref: ../components/responses.yaml#/unavailable
+/posts/{postId}/verification-question-suggestions:
+  parameters:
+    - $ref: ./posts.yaml#/~1posts~1{postId}~1verification-questions/parameters/0
+  post:
+    tags:
+      - AI và dữ liệu đã che
+    summary: Gợi ý câu hỏi xác minh khi sửa bài Found
+    description: >-
+      Tài khoản đã xác thực email, có phiên hiệu lực và có quyền chỉnh bài Found của mình.
+      Bài Lost và bài ngoài quyền cùng trả 404. Áp dụng cùng quy tắc dữ liệu đầu vào và câu mẫu
+      chung như suggestVerificationQuestions, dùng mô tả công khai đã xử lý và ảnh đã che của
+      revision hiện hành. Trước khi trả gợi ý, Core kiểm lại quyền sửa, revision và khóa câu hỏi.
+      Nếu claim đầu tiên đã được ghi, trả 409 VERIFICATION_QUESTIONS_LOCKED. Revision thay đổi
+      trả 409 xung đột. Mobile chỉ ghi lựa chọn của tác giả qua replacePostVerificationQuestions.
+    operationId: suggestPostVerificationQuestions
+    x-use-cases:
+      - UC07
+      - UC25
+    x-access: member
+    security:
+      - CoreSession: []
+    responses:
+      '200':
+        $ref: '#/~1post-drafts~1{draftId}~1verification-question-suggestions/post/responses/200'
       '400':
         $ref: ../components/responses.yaml#/invalidRequest
       '401':
