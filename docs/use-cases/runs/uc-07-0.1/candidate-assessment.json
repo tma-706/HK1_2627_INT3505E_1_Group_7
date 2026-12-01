@@ -1,0 +1,79 @@
+{
+  "revision": "3bfde18dacfd1359a0387278fffe3e4f060b52494bdafcfdff861142d17c8d91",
+  "auditor": {
+    "model": "gpt-6.1-terra",
+    "reasoning_effort": "medium"
+  },
+  "date": "2026-12-02",
+  "checks": {
+    "core_build": "passed",
+    "node_regression": {
+      "passed": 18,
+      "total": 18
+    },
+    "embedded_postgres": {
+      "version": "PGlite 0.5.10",
+      "passed": true,
+      "scope": "Fastify inject and one serialized PostgreSQL connection",
+      "script": "docs/use-cases/runs/uc-07-0.1/check-embedded-postgres.mjs"
+    },
+    "openapi": {
+      "bundle": "passed",
+      "lint_errors": 0,
+      "lint_warnings": 3
+    },
+    "compose_config": "passed",
+    "gateway": "blocked: permission denied on Docker Desktop Linux Engine pipe; reachable gateway did not expose this candidate",
+    "mobile_typecheck": "blocked: checkout lacks react-native-maps and expo-location types; remaining diagnostics reported only in existing GEO files",
+    "mobile_device": "not run"
+  },
+  "counts": {
+    "met": 3,
+    "unmet": 0,
+    "not_evaluable": 4
+  },
+  "rows": [
+    {
+      "sr": "SR-UC07-01",
+      "status": "met",
+      "evidence": "Embedded PostgreSQL and CoreSession role matrix; claimant and author GET; wrong post+claim ID and unauthorized actor concealed.",
+      "gap": "Expired-session path not independently simulated."
+    },
+    {
+      "sr": "SR-UC07-02",
+      "status": "met",
+      "evidence": "Embedded tests verify no-store, public feed/search/detail exclusion, reader table privilege, and captured route-only logs without sample private data.",
+      "gap": "HTTPS Gateway cache behavior remains unobserved."
+    },
+    {
+      "sr": "SR-UC07-03",
+      "status": "met",
+      "evidence": "Both PUTs exercised at validation boundaries; published PUT rejects extra data without changing questions; cannot publish a draft without questions.",
+      "gap": "No separate question-write fault was injected; production PostgreSQL was not exercised."
+    },
+    {
+      "sr": "SR-UC07-04",
+      "status": "not_evaluable",
+      "evidence": "Embedded migration, fault-trigger rollback, both sequential outcomes, durable first-claim lock and rolling quota passed.",
+      "gap": "Actual PostgreSQL multi-connection race on Gateway candidate remains."
+    },
+    {
+      "sr": "SR-UC07-05",
+      "status": "not_evaluable",
+      "evidence": "Node adapter tests cover processed payload, fallback, timeout and stale permission/revision/lock; embedded default fallback checked.",
+      "gap": "Need live route-selected masked rendition from object storage with delayed adapter."
+    },
+    {
+      "sr": "SR-UC07-06",
+      "status": "not_evaluable",
+      "evidence": "Source inspection confirms timer invalidation in draft and editor, context cleanup and reauthorization; no UC07 diagnostics in Mobile compilation.",
+      "gap": "Device/session switching and uncertain-save behavior still require runtime checks."
+    },
+    {
+      "sr": "SR-UC07-07",
+      "status": "not_evaluable",
+      "evidence": "Embedded private redaction persisted after question-only revision; old and foreign author review reads refused. Per-warning focus wired in Mobile.",
+      "gap": "Need current warning-ID navigation and reload verified on device."
+    }
+  ]
+}

@@ -8,6 +8,7 @@ import { createMediaStorage } from './modules/media/storage.js';
 import { registerMyPosts } from './modules/posts/my-posts.js';
 import { registerPosts } from './modules/posts/feed.js';
 import { registerPostDrafts } from './modules/posts/drafts.js';
+import { registerVerificationRoutes } from './modules/posts/verification-routes.js';
 import { registerDraftUploads, draftPhotoHandlers } from './modules/posts/draft-images.js';
 import { registerPublicPostPhotos } from './modules/posts/post-photos.js';
 import { registerAvatarUploads, registerPublicAvatars } from './modules/profile/media.js';
@@ -33,6 +34,7 @@ const identityDb = identityPassword ? new pg.Pool({
 const identity = identityDb && createIdentityService(identityDb, loadOutboxKey(process.env.LF_IDENTITY_OUTBOX_KEY));
 const origin = new URL(process.env.LF_PUBLIC_GATEWAY_ORIGIN ?? 'https://127.0.0.1');
 if (origin.protocol !== 'https:' || origin.href !== origin.origin + '/') throw new Error('Invalid public gateway origin');
+const media = process.env.LF_S3_ENDPOINT ? createMediaStorage() : undefined;
 
 if (identityDb && identity) {
   const identityCleanup = setInterval(() => {
@@ -45,11 +47,11 @@ if (identityDb && identity) {
   });
   app.register(scope => registerIdentityRoutes(scope, identity));
   app.register(scope => registerProfile(scope, identity, origin.origin, cursorSecret));
-  app.register(scope => registerMyPosts(scope, identity, cursorSecret, origin.origin));
-  app.register(scope => registerPostDrafts(scope, identity, origin.origin));
+  app.register(scope => registerMyPosts(scope, identity, cursorSecret, origin.origin, media));
+  app.register(scope => registerPostDrafts(scope, identity, origin.origin, media));
+  app.register(scope => registerVerificationRoutes(scope, identity, undefined, media));
 }
 
-const media = process.env.LF_S3_ENDPOINT ? createMediaStorage() : undefined;
 const mediaDb = media && process.env.LF_MEDIA_LEGACY_FIXTURES === '1' && new pg.Pool({
   connectionTimeoutMillis: 1500, query_timeout: 2000, statement_timeout: 1800,
   user: 'core_media', password: process.env.LF_MEDIA_DB_PASSWORD,

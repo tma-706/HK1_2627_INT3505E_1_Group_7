@@ -6,6 +6,7 @@ required:
 properties:
   source:
     type: string
+    description: Nguồn gợi ý. Giá trị categoryTemplate được giữ để client v1 nhận biết câu mẫu chung.
     enum:
       - ai
       - categoryTemplate

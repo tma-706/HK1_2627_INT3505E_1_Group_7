@@ -59,7 +59,7 @@ function Tab({ label, icon, selected, onPress, disabled }: {
 }
 
 export default function Feed({
-  openRegistration, openLogin, openSearch, openPost, openAdmin, openProfile, openFoundPost, logout, pending, message,
+  openRegistration, openLogin, openSearch, openPost, openAdmin, openProfile, openPostMenu, logout, pending, message,
 }: FeedActions) {
   const [state, setState] = useState<FeedState>({ busy: 'initial' });
   const [notificationsUnavailable, setNotificationsUnavailable] = useState(false);
@@ -180,7 +180,7 @@ export default function Feed({
       />
       <View style={styles.tabs} accessibilityRole="tablist">
         <Tab label="Bảng tin" icon="feed" selected onPress={refresh} />
-        <Tab label="Đăng bài" icon="post" onPress={openFoundPost ?? openLogin} disabled={pending} />
+        <Tab label="Đăng bài" icon="post" onPress={openPostMenu ?? openLogin} disabled={pending} />
         <Tab label="Thông báo" icon="notifications" onPress={logout ? () => setNotificationsUnavailable(true) : openLogin} disabled={pending} />
         <Tab label="Hồ sơ" icon="profile" onPress={openProfile ?? openLogin} disabled={pending} />
       </View>

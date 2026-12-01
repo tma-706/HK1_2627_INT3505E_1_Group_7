@@ -15,8 +15,8 @@
     summary: Xem câu hỏi để gửi claim
     description: >-
       Tài khoản đã xác thực email, có phiên hiệu lực. Core kiểm lại chính sách khóa và quyền theo tài nguyên.
-      Chỉ người đủ điều kiện gửi claim cho bài Found Open và Visible. Finder quản lý bộ câu hỏi qua nghiệp vụ
-      bài của mình. Câu hỏi bị giữ riêng khỏi API công khai.
+      Chỉ người đủ điều kiện gửi claim cho bài Found Open và Visible. Core kiểm điều kiện khi đọc từng bài.
+      Finder đọc qua getPostVerificationQuestions. Bảng tin, tìm kiếm và chi tiết công khai không trả câu hỏi.
     operationId: getClaimQuestions
     x-use-cases:
       - UC07
@@ -73,9 +73,13 @@
       Tài khoản đã xác thực email, có phiên hiệu lực. Core kiểm lại chính sách khóa và quyền theo tài nguyên.
       Chỉ Found Open và Visible còn nhận claim. Mỗi tài khoản chỉ có một claim hoạt động trên bài. Trả lời mỗi
       câu hiện hành đúng một lần. Tối đa 3 lượt gửi hoặc gửi lại trong 30 ngày trượt, kể cả khi claim đã rút,
-      hết hạn hoặc bị bác. Core kiểm điều kiện và tính lượt trong cùng giao dịch.
+      hết hạn hoặc bị bác. Core kiểm điều kiện, danh sách questionId hiện hành và tính lượt trong cùng giao dịch.
+      Danh sách questionId không còn khớp trả 422. Mobile đọc lại getClaimQuestions trước khi gửi lại.
+      Core tuần tự hóa việc ghi claim với replacePostVerificationQuestions theo từng bài. Claim đầu tiên
+      được ghi thành công khóa câu hỏi trong cùng giao dịch. Tác giả tự đánh giá câu trả lời theo UC16.
     operationId: submitClaim
     x-use-cases:
+      - UC07
       - UC15
     x-access: member
     security:
@@ -607,7 +611,9 @@
     summary: Gửi phản hồi đã nhặt được đồ
     description: >-
       Tài khoản đã xác thực email, có phiên hiệu lực. Core kiểm lại chính sách khóa và quyền theo tài nguyên.
-      Chỉ bài Lost Open và Visible còn nhận phản hồi. Một phản hồi hoạt động mỗi Finder và bài, tối đa 5 phản
+      Trả 404 khi bài Lost nằm ngoài quyền tương tác, kể cả khi biết postId. Core v1 chưa cấp quyền tạo
+      phản hồi mới cho Finder đối với bài Lost riêng tư. Điều kiện trạng thái và quota của UC17 được giữ
+      để chốt luồng cấp quyền sau. Một phản hồi hoạt động mỗi Finder và bài, tối đa 5 phản
       hồi mới mỗi tài khoản mỗi ngày. Tối đa 3 ảnh đã xử lý gắn đúng tài khoản và bài. Ngày quota dùng quy ước
       đề xuất trong ghi chú.
     operationId: submitFinderResponse

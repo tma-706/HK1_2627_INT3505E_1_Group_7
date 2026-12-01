@@ -18,7 +18,7 @@ interface FeedQuery {
 
 interface FeedRow {
   postId: string;
-  type: 'lost' | 'found';
+  type: 'found';
   title: string;
   description: string;
   categoryId: string;
@@ -40,7 +40,7 @@ const publicColumns = `post_id AS "postId", type, title, description, category_i
   status, visibility, json_build_object('displayName', COALESCE(author.display_name, author_display_name)) AS author,
   author.avatar_public_id AS "avatarPublicId",
   share_url AS "shareUrl", custody`;
-const publicCondition = "status = 'open' AND visibility = 'visible'";
+const publicCondition = "type = 'found' AND status = 'open' AND visibility = 'visible'";
 
 function publicPost({ custody, avatarPublicId, ...post }: FeedRow, origin: string, photos: ReturnType<typeof postPhoto>[] = []) {
   return { ...post, ...(custody ? { custody } : {}), photos,

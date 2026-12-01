@@ -56,8 +56,8 @@ try {
   assert.ok(second.nextCursor);
   assert.equal((await page({ ...query, cursor: second.nextCursor }, ['a'])).nextCursor, null);
   assert.equal((await page({ limit: '1', cursor: first.nextCursor }, [], 400)).code, 'INVALID_REQUEST');
-  await page({ type: 'lost' }, ['lost']);
-  await page({}, ['lost', 'c', 'b', 'a']);
+  await page({ type: 'lost' }, []);
+  await page({}, ['c', 'b', 'a']);
 
   assert.equal((await read('/' + id('b'), 200)).postId, id('b'));
   sql(`UPDATE public.posts SET visibility = 'hidden' WHERE post_id = '${id('b')}';`);

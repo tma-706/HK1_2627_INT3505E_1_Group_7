@@ -1,0 +1,24 @@
+# Giao diện tích hợp Core API
+
+Endpoint và schema HTTP ở [OpenAPI v1](../api/core/v1/openapi.yaml). Các giao diện dưới đây mô tả dữ liệu và hành vi Core cần để triển khai adapter và test double. Tên giao diện, định dạng message hoặc giao thức nội bộ cần được thống nhất khi triển khai từng tích hợp.
+
+| Giao diện | Dữ liệu vào và kết quả Core cần | Lỗi và mô phỏng |
+| --- | --- | --- |
+| HTTP vào Core | Request theo `/api/v1`. Core lấy chủ thể và quyền từ credential phù hợp với operation. Phản hồi dùng schema của operation, với `Problem` cho lỗi được khai báo. | Kiểm Bearer thiếu/hết hiệu lực, scope thiếu, tài nguyên ngoài phạm vi, quota và `Retry-After` khi đặc tả yêu cầu. Mock HTTP và ví dụ có trong [hướng dẫn chạy](README.md). |
+| Cấp quyền ghi và đọc object | Đích upload, chủ thể, mục đích và thông tin file. Core nhận grant có hạn và kiểm phiên bản đối tượng khi xác nhận. Quyền đọc gắn với quyền tài nguyên, mục đích và thời hạn. | Giả lập grant quá hạn, object thiếu, sai phiên bản và file không đạt kiểm tra. Cùng lần xác nhận hợp lệ chỉ chốt một nguồn và một tác vụ. |
+| Phát việc bất đồng bộ và nhận kết quả | ID sự kiện, tài nguyên, phiên bản và dữ liệu tối thiểu cho việc cần chạy. Core cập nhật kết quả theo đúng trạng thái và phiên bản hiện hành. | Giả lập giao lặp, đến sai thứ tự, lỗi tạm thời và kết quả cũ. Việc phát lại giữ nguyên ID sự kiện. Kiểm giao dịch rollback không tạo sự kiện để phát. |
+| Che dữ liệu và tạo bản xem trước | Tham chiếu nguồn, phiên bản và mục đích xử lý. Core nhận trạng thái, đề xuất vùng hoặc đoạn che, và tham chiếu bản dẫn xuất khi có. | Giả lập lỗi xử lý, đề xuất bỏ sót và kết quả cũ. Core kiểm điều kiện xuất bản và đúng revision. Kiểm luồng chỉnh thủ công trước khi công khai. |
+| Đối sánh và gợi ý câu hỏi | Dữ liệu đã xử lý được phép dùng, kèm định danh và phiên bản. Core nhận danh sách đề xuất hoặc trạng thái không khả dụng. | Giả lập không có kết quả, phụ thuộc lỗi, bài đã ẩn/đóng và revision cũ. Core kiểm lại quyền và trạng thái trước khi trả gợi ý. |
+| Gửi email và thông báo | ID việc, người nhận, mục đích hoặc loại sự kiện và dữ liệu tối thiểu cần gửi. Core giữ trạng thái inbox và quyền xem theo chủ thể. | Giả lập lỗi gửi tạm thời, giao lặp và kênh bị tắt. Phản hồi endpoint xin email xác thực/reset giữ cùng dạng biên nhận theo hợp đồng. |
+
+Dùng fixture tổng hợp cho adapter và giữ thông tin truy cập môi trường trong cấu hình cục bộ. Xem [phạm vi](scope.md) cho realtime, thời hạn media và tùy chọn thông báo.
+
+## UC05 · Bàn giao bài Lost cho Matching
+
+Core lưu bài Lost và sự kiện UC21 theo revision trong cùng giao dịch. Worker đọc sự kiện sau commit, xử lý lặp theo ID sự kiện và chỉ gửi dữ liệu đã qua xử lý được phép dùng. Thông báo hoặc gợi ý có tham chiếu cặp đối sánh chỉ gửi cho tác giả Lost, với ứng viên Found còn đủ điều kiện công khai. Core kiểm lại quyền, trạng thái và revision trước khi áp dụng kết quả. [Hợp đồng UC21](../api/core/v1/paths/ai.yaml)
+
+## GEO v1
+
+Mobile gọi Google Maps SDK Android để hiển thị nền. GPS thiết bị chỉ chỉnh camera. Core kiểm vùng bằng cấu hình campus có phiên bản và xử lý lưu nháp, xuất bản, sửa và đọc vị trí độc lập với SDK. Test double mô phỏng GPS bị từ chối, ngoài vùng, hết thời gian và Maps lỗi; kiểm cả khi Core còn hoặc mất kết nối. [Khóa, timeout và fallback](geo.md#bản-đồ-và-vận-hành)
+
+Trong thực nghiệm UC21, Core/Worker tin cậy tính khoảng cách từ revision cho phép dùng. Giao diện nội bộ với Matching dùng tín hiệu đã xử lý, kèm ID và revision, có trạng thái chưa xác định khi thiếu tọa độ. Core kiểm lại revision và quyền trước khi áp dụng. [Quyền riêng tư và Matching](geo.md#quyền-riêng-tư-lưu-giữ-và-matching)

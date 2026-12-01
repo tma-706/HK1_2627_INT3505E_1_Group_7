@@ -131,3 +131,58 @@ assert.equal((await sharp(Buffer.from(await photo.arrayBuffer())).metadata()).ex
 sql(`UPDATE public.posts SET visibility = 'hidden' WHERE post_id = '${published.postId}' AND status = 'open'`);
 assert.equal((await fetch(publicPost.photos[0].url, { signal: AbortSignal.timeout(10_000) })).status, 404);
 console.log('UC-06 Gateway draft, verification, versioned media, publication, outbox and public projection passed.');
+
+assert.equal(sql("SELECT version FROM public.schema_migrations WHERE version = '010'"), '010');
+const lostText = `UC05 private fixture ${randomUUID()}`;
+const lost = await (await api('post-drafts', 201, { method: 'POST', token: owner, body: {
+  type: 'lost', title: 'Ví bị mất', description: lostText, occurredAt: new Date().toISOString(),
+} })).json();
+const lostPath = 'post-drafts/' + lost.draftId;
+assert.equal(lost.categoryId, 'uncategorized');
+assert.deepEqual(lost.verificationQuestions, []);
+await api(lostPath, 404, { token: other });
+await api(lostPath + '/verification-questions', 404, { method: 'PUT', token: owner, body: { questions: ['Câu hỏi mẫu'] } });
+await api(lostPath + '/publications', 422, { method: 'POST', token: owner, body: {} });
+const circle = { kind: 'circle', center: { latitude: 21.037, longitude: 105.782 }, radiusM: 60 };
+await api(lostPath, 200, { method: 'PATCH', token: owner, body: { location: circle } });
+
+const lostGrant = await (await api(lostPath + '/uploads', 201, { ...grantRequest,
+  headers: { 'Idempotency-Key': randomUUID() } })).json();
+const lostForm = new FormData();
+for (const [name, value] of Object.entries(lostGrant.formFields)) lostForm.append(name, value);
+lostForm.append('file', new Blob([bytes], { type: descriptor.contentType }), 'lost.jpg');
+const lostUpload = await fetch(lostGrant.uploadUrl, { method: 'POST', body: lostForm, signal: AbortSignal.timeout(15_000) });
+assert.ok(lostUpload.ok);
+const lostVersion = lostUpload.headers.get('x-amz-version-id');
+const lostConfirmation = { method: 'POST', token: owner, body: lostVersion ? { objectVersion: lostVersion } : {} };
+await api(`uploads/${lostGrant.uploadId}/confirmations`, 202, lostConfirmation);
+await api(`uploads/${lostGrant.uploadId}/confirmations`, 200, lostConfirmation);
+const privatePreview = await awaitState(lostGrant.uploadId, owner, 'ready');
+assert.equal(privatePreview.redactionMode, null);
+assert.ok(privatePreview.previewUrl);
+await api(lostPath, 200, { method: 'PATCH', token: owner, body: { photoUploadIds: [lostGrant.uploadId] } });
+
+const lostAttempts = await Promise.all([1, 2].map(() => request(lostPath + '/publications', {
+  method: 'POST', token: owner, body: {},
+})));
+assert.deepEqual(lostAttempts.map(response => response.status).sort(), [201, 409]);
+const won = lostAttempts.find(response => response.status === 201);
+const lostPost = await won.json();
+assert.equal(lostPost.description, lostText);
+assert.equal(won.headers.get('location'), '/api/v1/me/posts/' + lostPost.postId);
+assert.equal(won.headers.get('cache-control'), 'no-store');
+assert.equal(sql(`SELECT count(*) FROM public.post_match_outbox WHERE post_id = '${lostPost.postId}'`), '1');
+assert.equal(sql(`SET ROLE core_reader; SELECT count(*) FROM public.posts WHERE post_id = '${lostPost.postId}'`), '0');
+assert.equal(sql(`SET ROLE core_reader; SELECT count(*) FROM public.public_post_renditions WHERE post_id = '${lostPost.postId}'`), '0');
+await api('posts/' + lostPost.postId, 404);
+await api('posts/' + lostPost.postId + '/photos/' + lostGrant.uploadId, 404);
+assert.deepEqual(await (await api('posts?type=lost', 200)).json(), { items: [], nextCursor: null });
+await api('me/posts/' + lostPost.postId, 404, { token: other });
+assert.deepEqual(await (await api('me/posts/' + lostPost.postId + '/location', 200, { token: owner })).json(), { location: circle });
+const own = await (await api('me/posts/' + lostPost.postId, 200, { token: owner })).json();
+assert.equal(own.photos.length, 1);
+const lostPhoto = await fetch(own.photos[0].url, { signal: AbortSignal.timeout(10_000) });
+assert.equal(lostPhoto.status, 200);
+assert.match(lostPhoto.headers.get('cache-control'), /no-store/);
+assert.equal((await sharp(Buffer.from(await lostPhoto.arrayBuffer())).metadata()).exif, undefined);
+console.log('UC-05 Gateway private draft, photo, transaction, outbox and public isolation passed.');

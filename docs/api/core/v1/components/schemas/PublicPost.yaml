@@ -14,6 +14,7 @@ required:
   - photos
   - author
   - shareUrl
+  - custody
 properties:
   postId:
     type: string
@@ -21,7 +22,8 @@ properties:
     examples:
       - item-123
   type:
-    $ref: ./PostType.yaml
+    type: string
+    const: found
   title:
     type: string
     minLength: 5
@@ -95,21 +97,3 @@ properties:
     enum:
       - heldByFinder
       - handedToAuthorities
-allOf:
-  - if:
-      required:
-        - type
-      properties:
-        type:
-          const: found
-    then:
-      properties:
-        custody: {}
-      required:
-        - custody
-    else:
-      not:
-        properties:
-          custody: {}
-        required:
-          - custody

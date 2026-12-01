@@ -16,7 +16,9 @@
     tags:
       - Ảnh và upload
     summary: Đọc bản ảnh công khai đã xử lý
-    description: Chỉ trả ảnh thuộc bài đang mở, còn hiển thị và gắn với bản đang công khai.
+    description: >-
+      Chỉ trả ảnh thuộc revision công khai của bài Found đang open và visible. Ảnh Lost trả cùng 404 như ảnh
+      không tồn tại, kể cả khi người gọi là tác giả.
     operationId: getPublicPostPhoto
     x-use-cases:
       - UC06
@@ -59,7 +61,9 @@
     description: >-
       Tài khoản đã xác thực email, có phiên hiệu lực. Core kiểm lại chính sách khóa và quyền theo tài nguyên.
       Chỉ tác giả. Một quyền POST ghi ngắn hạn cho đúng một object tạm. Tối đa 5 ảnh bài đăng, JPG/PNG/WEBP và
-      10 MB mỗi ảnh. Bản sửa phải còn quyền thay ảnh. Client gửi toàn bộ formFields qua HTTPS đến uploadUrl,
+      10.000.000 byte mỗi ảnh. Với Lost, kiểm metadata khai báo và trần số ảnh của nháp khi cấp grant.
+      Lỗi validation chỉ trường tương ứng trong Problem.errors, dùng photoUploadIds khi vượt số ảnh.
+      Bản sửa phải còn quyền thay ảnh. Client gửi toàn bộ formFields qua HTTPS đến uploadUrl,
       thêm tệp và giữ version nhận được. Khóa idempotency được ràng buộc với chủ thể, đích, mục đích và nội
       dung.
     operationId: createDraftPhotoUpload
@@ -286,8 +290,9 @@
     summary: Cấp quyền upload trực tiếp
     description: >-
       Tài khoản đã xác thực email, có phiên hiệu lực. Core kiểm lại chính sách khóa và quyền theo tài nguyên.
-      Cấp upload gắn với mục đích và chủ thể. Với phản hồi kiểm bài Lost đủ điều kiện. Với bằng chứng kiểm quyết
-      định của chủ thể. Với avatar, JPEG, PNG và WebP được chấp nhận đến 10.000.000 byte. Core trả 400
+      Cấp upload gắn với mục đích và chủ thể. Upload cho phản hồi cần quyền tạo phản hồi trên bài Lost đích,
+      áp cùng điều kiện 404 như submitFinderResponse. Với bằng chứng kiểm quyết định của chủ thể.
+      Với avatar, JPEG, PNG và WebP được chấp nhận đến 10.000.000 byte. Core trả 400
       khi định dạng khai báo không hợp lệ và 422 khi kích thước vượt giới hạn avatar. Client gửi toàn bộ formFields
       qua HTTPS đến uploadUrl, thêm tệp và giữ version nhận được. Khóa idempotency được ràng buộc với chủ thể,
       đích, mục đích và nội dung.
@@ -484,6 +489,7 @@
       tạo một job trong cùng giao dịch. Gửi lại xác nhận trả trạng thái hiện hành. Worker xác minh kích thước,
       định dạng, checksum và xử lý ảnh, chỉ đưa bản đã che hợp lệ vào tài nguyên công khai. Với avatar, yêu cầu
       CoreSession của chủ upload, giải mã tệp để kiểm tra ảnh và loại EXIF/GPS trước khi đặt ready.
+      Với ảnh Lost, Worker xác minh tệp thực, loại EXIF/GPS và lưu bản dẫn xuất trong kho riêng trước khi đặt ready.
       Việc xác nhận upload chưa thay đổi hồ sơ.
     operationId: confirmUpload
     x-use-cases:
@@ -589,6 +595,8 @@
       trước do tác giả được xem. Ảnh gốc và metadata không thuộc hình công khai. Với avatar, yêu cầu
       CoreSession của chủ upload. Trạng thái ready xác nhận đã có bản xử lý sạch EXIF/GPS.
       Tệp avatar sai định dạng, vượt 10.000.000 byte hoặc hỏng có status rejected và failureCode nêu lý do.
+      Ảnh Lost sai định dạng, vượt 10.000.000 byte, hỏng hoặc sai checksum cũng trả rejected với failureCode
+      cho uploadId tương ứng. URL xem trước ảnh Lost chỉ cấp sau khi kiểm quyền tác giả.
     operationId: getUploadStatus
     x-use-cases:
       - UC04

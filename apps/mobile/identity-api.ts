@@ -44,7 +44,7 @@ export async function loadPost(postId: string, accessToken: string | undefined, 
   if (response.status === 404) return null;
   if (response.status !== 200) throw new Error('Chưa tải được bài.');
   const post: PublicPost = await response.json();
-  if (!post || post.postId !== postId || (post.type !== 'lost' && post.type !== 'found')
+  if (!post || post.postId !== postId || post.type !== 'found'
     || post.status !== 'open' || post.visibility !== 'visible') throw new Error('Chi tiết bài không hợp lệ.');
   return post;
 }

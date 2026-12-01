@@ -5,7 +5,7 @@ Kiểm cú pháp và tham chiếu bằng lệnh bundle/lint ở [hướng dẫn 
 | UC | Thao tác và dữ liệu | Kết quả mong đợi |
 | --- | --- | --- |
 | UC01–04 | Tạo tài khoản, xác minh email, cấp và thu hồi phiên, đọc/sửa hồ sơ, đổi và đặt lại mật khẩu. Dùng hai tài khoản và đồng hồ điều khiển. | Phiên hợp lệ chỉ đọc/sửa dữ liệu đúng chủ thể. Phiên đã thu hồi bị từ chối. Kiểm hạn xác minh 15 phút, hạn reset 30 phút, token dùng một lần, gửi lại tối đa 3 lượt/15 phút và cửa sổ khóa theo baseline. |
-| UC11–14 | Dựng bài công khai, bài đóng, bài ẩn và bài của người khác. Gọi Bảng tin, tìm kiếm, chi tiết, trang sau và URL chia sẻ. | Các luồng công khai áp dụng điều kiện Open + Visible và cùng bản đã che. Bảng tin áp dụng thêm `type=found` trên mọi trang. Cursor đúng truy vấn tiếp tục đúng thứ tự, cursor sai phạm vi trả lỗi hợp đồng. |
+| UC11–14 | Dựng bài Found công khai, bài đóng, bài ẩn và bài Lost có trạng thái Open + Visible. Gọi Bảng tin, tìm kiếm, chi tiết, trang sau và URL chia sẻ. | Các luồng công khai chỉ trả Found Open + Visible và cùng bản đã che. Cursor đúng truy vấn tiếp tục đúng thứ tự, cursor sai phạm vi trả lỗi hợp đồng. |
 | UC05–07, UC09, UC23–24 | Tạo draft, xin grant, xác nhận hai lần, gửi khóa lặp với payload khác, chỉnh che rồi xuất bản. Thử revision cũ và ảnh của tài nguyên khác. | Cùng grant hợp lệ được trả lại theo baseline. Payload khác với cùng khóa trả 409. Xác nhận lặp giữ cùng nguồn và kết quả hiện hành. Chỉ xuất bản khi nội dung đúng revision và đủ điều kiện. Bản công khai không chứa EXIF/GPS hoặc phần cần che. |
 | UC15–19 | Tạo claim hoặc phản hồi, đi qua mốc quota, duyệt hai yêu cầu đồng thời, rồi thử xem/gửi chat từ hai bên và người ngoài. | Chỉ một quyết định có hiệu lực và quyền chat được ghi cùng trạng thái. Người ngoài bị từ chối. Khi bài đóng hoặc đã trao trả, thao tác đọc/gửi theo trạng thái và quyền của hai bên. |
 | UC10 | Tạo yêu cầu xác nhận trao trả. Thử một bên xác nhận, hai bên xác nhận, hủy song phương và thời hạn bằng đồng hồ kiểm thử. | Chỉ chuyển Returned khi có hai xác nhận phù hợp. Hủy hợp lệ cập nhật đồng bộ trạng thái. Hàng xem xét ở mốc 7 ngày và xử lý xác nhận muộn theo chính sách đã chốt cho sprint. |
@@ -18,7 +18,7 @@ Kiểm cú pháp và tham chiếu bằng lệnh bundle/lint ở [hướng dẫn 
 1. Dùng dữ liệu mẫu có ít nhất hai bài nhặt đủ điều kiện, một bài mất đủ điều kiện và các bài nhặt lần lượt có trạng thái “Chờ xác nhận trao trả”, “Đã đóng”, “Đã trao trả”, “Đã ẩn” và “Đã gỡ”. Gọi `GET /api/v1/posts?type=found&limit=1` với khách và người dùng đã đăng nhập. Cả hai nhận `200`, `Cache-Control: no-store` và cùng danh sách công khai đã che. Chỉ bài nhặt đủ điều kiện xuất hiện trên mọi trang.
 2. Dùng hai bài đủ điều kiện trùng `publishedAt` để kiểm thứ tự phụ theo `postId` giảm dần. Tải trang kế bằng `nextCursor`, giữ cả `type=found` và `limit=1`. Với dữ liệu ổn định, kiểm không lặp hoặc bỏ sót bài. Trang cuối trả `nextCursor: null`. Đổi hoặc bỏ `type` với cursor cũ trả `400`.
 3. Chuyển một bài nhặt nằm sau cursor sang trạng thái ẩn trước khi tải trang kế. Core loại bài đó khỏi kết quả. Khi chỉ còn bài mất hoặc bài nhặt không đủ điều kiện, trang đầu trả `200` với `items: []` và `nextCursor: null`. Mobile hiển thị danh sách trống cho kết quả này. Khi Core trả `503`, Mobile hiển thị lỗi tải.
-4. Kiểm hồi quy UC12 bằng `type=lost` và truy vấn bỏ `type`. Kết quả đầu chỉ có bài mất đủ điều kiện. Kết quả sau gồm cả hai loại đủ điều kiện.
+4. Kiểm hồi quy UC12 bằng `type=lost` và truy vấn bỏ `type`. Kết quả đầu là trang rỗng. Kết quả sau chỉ gồm Found đủ điều kiện.
 5. Khi nghiệm thu Mobile, dùng phản hồi `PublicPostPage` có bài nhiều ảnh công khai, bài có `photos: []`, mã khu vực hiện hành và mã lịch sử, cùng hai mốc `occurredAt` và `publishedAt` khác nhau. Với khách và thành viên, thẻ A chỉ hiện tiêu đề, ảnh công khai đầu tiên khi có, nhãn vùng tìm thấy và thời gian từ `occurredAt`. Bài thiếu ảnh bỏ phần ảnh. Thứ tự giữ theo phản hồi Core và khi chạm thẻ, Mobile chuyển đúng `postId` sang UC13.
 
 ## UC01
@@ -36,7 +36,7 @@ Kiểm cú pháp và tham chiếu bằng lệnh bundle/lint ở [hướng dẫn 
 1. **Tiêu chí 1.** Đăng nhập với tài khoản đã xác thực ở hai vai trò `member` và `admin`. Kiểm `200`, vai trò và phiên trong phản hồi. Dùng phiên để thử thao tác hợp quyền và thao tác thiếu quyền với từng tài khoản, kể cả Admin thiếu quyền quản trị tương ứng.
 2. **Tiêu chí 2–3.** Dùng hai email tổng hợp, một thuộc tài khoản đã xác thực với mật khẩu sai và một chưa đăng ký. Hai chuỗi có cùng kết quả công khai. Bốn lần đầu trả `401 INVALID_CREDENTIALS`. Lần thứ năm trong 15 phút trả `429 LOGIN_TEMPORARILY_LOCKED` và `Retry-After: 900`. Mobile báo khóa. Kiểm các biến thể hoa/thường của email, dữ liệu sai định dạng không tính lượt, lần sai đã đủ 15 phút rời cửa sổ, đăng nhập thành công đặt lại chuỗi và các yêu cầu đồng thời tại ngưỡng giữ đúng một mốc hết khóa.
 3. **Tiêu chí 4.** Dùng đồng hồ kiểm soát để thử mật khẩu đúng ngay trước, đúng tại và sau mốc hết khóa. Khi còn khóa, `429` báo thời gian còn lại và giữ mốc cũ. Tại hoặc sau mốc, tài khoản đủ điều kiện đăng nhập được. Thử Admin có và thiếu quyền mở khóa tạm. Kiểm audit và xác nhận mở khóa tạm vẫn giữ khóa quản trị đang có hiệu lực.
-4. **Tiêu chí 5.** Từ chi tiết bài công khai, Khách chọn thao tác cần định danh, chuyển đến UC02 rồi quay lại đúng bài. Thử claim với bài Found, phản hồi với bài Lost và trường hợp sai loại hoặc thiếu quyền. Khi bài bị ẩn hoặc đóng trong lúc đăng nhập, tải lại chi tiết trả `404` và Mobile dừng thao tác. Kiểm quyết định cuối ở endpoint được bảo vệ.
+4. **Tiêu chí 5.** Từ chi tiết bài Found công khai, Khách chọn thao tác cần định danh, chuyển đến UC02 rồi quay lại đúng bài. Thử claim với bài Found và trường hợp sai loại hoặc thiếu quyền. Khi bài bị ẩn hoặc đóng trong lúc đăng nhập, tải lại chi tiết trả `404` và Mobile dừng thao tác. Kiểm quyết định cuối ở endpoint được bảo vệ.
 5. **Tiêu chí 6.** Dùng mật khẩu đúng của tài khoản chưa xác thực và chưa khóa tạm. Core trả `403` chung và thao tác cần `CoreSession` vẫn bị chặn. Hoàn tất UC01 rồi thử lại để kiểm điều kiện cấp phiên.
 
 ## UC03
@@ -60,6 +60,18 @@ Dùng hai tài khoản tổng hợp, hai phiên cùng chủ thể, một Admin c
 4. **Mật khẩu và phiên.** Kiểm Mobile yêu cầu hai lần nhập khớp, chính sách 15–128 ký tự, từ chối mật khẩu mới trùng sau NFC và bốn lần nhập sai đầu trả `422`. Kiểm lần sai thứ năm trả `429` và `Retry-After: 900`. Thử mật khẩu đúng khi đang khóa, tại mốc hết khóa, yêu cầu sai đồng thời ở ngưỡng và lần sai đã đúng 15 phút trước. Trong thời gian khóa vẫn lưu tên hoặc ảnh được. Sau `204`, kiểm phiên đang gọi còn dùng được, phiên khác đã bị thu hồi, mật khẩu cũ không đăng nhập được và email UC20 đến hộp thư với nội dung không chứa mật khẩu. Kiểm audit, lưu trữ và telemetry không chứa mật khẩu thô.
 5. **Hiệu năng.** Đo p95 ≤ 3 giây từ thao tác “Lưu” tới khi hiển thị kết quả với sửa tên, sửa ảnh và sửa cả hai. Ghi thời gian upload/xử lý còn lại sau lúc bấm, thời gian PATCH, cửa sổ đo, tải và điều kiện mạng. Xác nhận cấu hình tải trước khi dùng kết quả làm bằng chứng nghiệm thu.
 
+<a name="uc05"></a>
+
+## UC05 · Đăng bài báo mất riêng tư
+
+| Ca | Thao tác | Kết quả mong đợi |
+| --- | --- | --- |
+| UC05-01 | Dùng các biên 4/5/100/101 ký tự cho tiêu đề và 19/20/2.000/2.001 cho mô tả. Tạo Lost bỏ `categoryId` và thử lại với mã cũ hợp lệ. Kiểm thời điểm sai và nháp chưa chọn hoặc chọn sai vùng. | Core chấp nhận đúng biên và gán `uncategorized` khi bỏ trường. Lỗi nêu trường trong `Problem.errors`. Nháp thiếu vùng lưu được, xác nhận nháp đó trả `422` cho `location` và chưa tạo bài hay sự kiện. |
+| UC05-02 | Thử 0, 5 và 6 ảnh, ID trùng hoặc của nháp khác, tệp đúng 10.000.000 byte và tệp vượt 1 byte. Thử JPG/PNG/WEBP, MIME giả và tệp hỏng. | Chỉ gắn 0–5 ảnh khác nhau thuộc nháp. Dữ liệu khai báo sai được báo theo trường. Tệp thực sai có trạng thái `rejected` và `failureCode` theo upload. Ảnh chưa `ready` hoặc sai quyền chặn xác nhận bằng `422`. |
+| UC05-03 | Tác giả xem trước nháp và xác nhận với `{}`. Gọi các API câu hỏi cho cùng nháp và bài. Lặp với phiên thiếu, phiên bị khóa và người dùng khác. | Chỉ tác giả đủ quyền xem trước và nhận `201` cùng `Location` chính chủ và `no-store`. Lost có mảng câu hỏi rỗng và đường ghi câu hỏi trả `404`. Phiên thiếu hoặc sai nhận `401`, phiên hợp lệ thiếu quyền chức năng nhận `403`, tài nguyên ngoài quyền nhận `404`. |
+| UC05-04 | Thử feed và tìm kiếm có và không có `type`, URL chi tiết/chia sẻ và URL ảnh công khai với bài mới lẫn Lost lịch sử mang `visibility: visible`. Thử phản hồi mới khi chỉ có ID. | Chỉ Found đủ điều kiện xuất hiện công khai. `type=lost` trả trang rỗng. Đường công khai của Lost và phản hồi ngoài quyền trả `404`. Bài Lost và ảnh được phép đọc qua luồng chính chủ. |
+| UC05-05 | Gửi xác nhận đồng thời, gây lỗi trước commit, rồi phát lại sự kiện và đưa kết quả revision cũ về Worker. Đọc gợi ý bằng hai tác giả. | Mỗi nháp tạo một bài và một sự kiện cho revision ban đầu. Yêu cầu cạnh tranh trả `409`, rollback không để lại bài hoặc sự kiện. Worker xử lý độc lập, bỏ kết quả cũ và chỉ trả gợi ý Found cho tác giả Lost. |
+
 ## UC06
 
 | Ca | Thao tác | Kết quả mong đợi |
@@ -69,6 +81,16 @@ Dùng hai tài khoản tổng hợp, hai phiên cùng chủ thể, một Admin c
 | UC06-03 | Giữ nguyên câu hỏi dễ rồi xác nhận đăng với bản nháp hợp lệ. Sau đó thử với bản còn rủi ro cao hoặc ảnh chưa `ready`. Mô phỏng AI che lỗi, che thủ công và xuất bản lại. | Cảnh báo tư vấn cho phép đăng. Văn bản hoặc ảnh chưa đạt trả `422` và chưa tạo bài. Sau khi che thủ công đạt yêu cầu, dữ liệu công khai dùng bản đã xử lý. |
 | UC06-04 | Đăng Found với một chuỗi mẫu duy nhất trong `privateNote`. Đọc bản nháp và bài bằng phiên tác giả, thử lại bằng người dùng khác, rồi kiểm feed, chi tiết, chia sẻ và payload adapter AI. | Chỉ tác giả thấy chuỗi mẫu. Các phản hồi công khai và dữ liệu gửi AI bên thứ ba đều bỏ ghi chú. Phiên ngoài phạm vi nhận phản hồi che giấu tài nguyên. |
 | UC06-05 | Gửi hai yêu cầu xác nhận xuất bản cùng bản nháp có mã `uncategorized`, rồi kiểm tra bài và hàng đợi UC21. | Chỉ một bài được tạo với `status: open` và `visibility: visible`. Core ghi bền vững sự kiện UC21 cùng revision đã xuất bản. Yêu cầu tranh chấp trả `409`. Cặp bài đủ điều kiện tiếp tục được xét khi thiếu tín hiệu danh mục. |
+
+## UC07
+
+| ID | Thao tác | Kết quả mong đợi |
+| --- | --- | --- |
+| UC07-01 | Lưu trên nháp và bài Found chưa có claim. Thử 1 và 3 câu dài 10 và 200 ký tự Unicode. Thử 0 và 4 câu, câu dài 9 và 201 ký tự, chuỗi toàn khoảng trắng, NUL và body thêm trường đáp án. | Đầu vào hợp lệ trả `200` với mảng ID và nội dung theo thứ tự lưu. Đầu vào sai trả `400` và giữ nguyên dữ liệu đã lưu. Không có đáp án mẫu trong dữ liệu lưu hoặc phản hồi. |
+| UC07-02 | Dùng tác giả, khách, người đủ điều kiện claim và người ngoài quyền. Thử GET/PUT của chủ bài, GET dành cho người claim, rồi kiểm bảng tin, tìm kiếm và chi tiết công khai. | Tác giả đọc bộ câu hỏi và sửa trước khi khóa. Người đủ điều kiện chỉ đọc qua API claim. Các API công khai bỏ câu hỏi. API riêng trả `Cache-Control: no-store` và yêu cầu phiên hợp lệ. |
+| UC07-03 | Gửi claim sai, rồi sửa câu. Ghi thành công claim đầu tiên, thử sửa ngay và thử lại sau khi claim bị rút, hết hạn hoặc bị bác. | Claim lỗi chưa khóa câu hỏi. Từ lần ghi thành công đầu tiên, mọi lần sửa trả `409 VERIFICATION_QUESTIONS_LOCKED`. Tác giả vẫn đọc được bộ câu hỏi. |
+| UC07-04 | Sửa câu hỏi song song với gửi claim bằng bộ ID cũ. Thử cả hai thứ tự commit. | Nếu claim ghi trước, PUT trả `409`. Nếu PUT ghi trước, claim dùng bộ ID cũ trả `422`. API không ghi claim tham chiếu đến câu hỏi đã thay thế. |
+| UC07-05 | Yêu cầu UC25 cho nháp và bài đủ điều kiện. Cho AI lỗi, thay revision hoặc ghi claim đầu tiên trong khi chờ gợi ý cho bài. | AI lỗi trả câu mẫu chung. UC25 không ghi vào bộ câu hỏi. Kết quả của revision cũ hoặc bài đã khóa bị từ chối, và không có dữ liệu riêng hoặc đáp án trong payload AI. |
 
 ## UC08
 

@@ -1,0 +1,340 @@
+{
+  "run_id": "uc-05-0.2",
+  "use_case": "UC05",
+  "mode": "product",
+  "status": "blocked",
+  "checkpoint": "candidate_checked_runtime_acceptance_blocked",
+  "prepared_on": "2026-12-01",
+  "destination": {
+    "branch": "implementation/core-api",
+    "base_commit": "ec79e0d14996602ce2a6fcf0c7344147d289b896",
+    "worktree": "current_checkout",
+    "source_generation_authorized": true
+  },
+  "proposed_scenarios": {
+    "implementation": [
+      "SCN-UC05-01",
+      "SCN-UC05-02",
+      "SCN-UC05-03",
+      "SCN-UC05-04",
+      "SCN-UC05-05",
+      "SCN-UC05-06",
+      "SCN-UC05-07",
+      "SCN-UC05-08",
+      "SCN-UC05-09",
+      "SCN-UC05-10"
+    ],
+    "implementation_partial": {
+      "SCN-UC05-11": "Bài và outbox bền vững theo revision. Consumer và gợi ý thuộc UC21."
+    },
+    "measurement_design": [
+      "SCN-UC05-12"
+    ]
+  },
+  "operations": [
+    "createPostDraft",
+    "getMyPostDraft",
+    "updatePostDraft",
+    "createDraftPhotoUpload",
+    "confirmUpload",
+    "getUploadStatus",
+    "publishPostDraft",
+    "listPublicPosts",
+    "getPublicPost",
+    "getPublicPostPhoto",
+    "listMyPosts",
+    "getMyPost",
+    "getMyPostLocation"
+  ],
+  "sources": {
+    "use_case": {
+      "path": "docs/use-cases/uc-05.md",
+      "sha256": "d14d9bbce4e75c0a54f58ac04abae913ed3830a98857070d6bc5c254159b0e2e",
+      "snapshot": "docs/use-cases/runs/uc-05-0.2/inputs/uc-05.md",
+      "version": "0.2"
+    },
+    "ui": {
+      "path": "docs/use-cases/uc-05-ui.md",
+      "sha256": "9d597e46a8bf87cee308523de82eb7a81030932ddbc1db341d7484fd9498bfe0",
+      "snapshot": "docs/use-cases/runs/uc-05-0.2/inputs/uc-05-ui.md",
+      "version": "0.2",
+      "illustration_sha256": {
+        "docs/use-cases/ui/uc-05/anh-can-sua.svg": "65771a5e9251a677baa599bafbee9006673382eb9f44359a9e45c14a640f6afa",
+        "docs/use-cases/ui/uc-05/anh-da-san-sang.svg": "c2509d70d8a75bbb164c491eb946fb7c304444f2c8e7c7c33dcea153d84675fa",
+        "docs/use-cases/ui/uc-05/anh-dang-xu-ly.svg": "fc9fce0e1636367024b478b2daa180bf5519f19ba7694b49430080d6cb7c96c9",
+        "docs/use-cases/ui/uc-05/ban-do-loi.svg": "db1b3e25dd76ab61fe904b2b3d893350a96b85c88e9f0ad5701dc3a4b2edc831",
+        "docs/use-cases/ui/uc-05/can-sua-thong-tin.svg": "c62019dc5811a0b9dff6d4116fde5d1667917ddcbbef9a363faed65c5254157c",
+        "docs/use-cases/ui/uc-05/chon-anh.svg": "a424fbfa928413e36b5f54fd1c55a8fdf6914ade9886c3fd565656766314be88",
+        "docs/use-cases/ui/uc-05/chon-bao-mat.svg": "947704250794c5a6fce519adb1f0b91678f41934b3f6ee1aa90f4dffe2fdc7bb",
+        "docs/use-cases/ui/uc-05/chon-thoi-gian.svg": "897937e3c1ec7a3979a24d2bb13975e3104d12e8d581ab2a5216bff10793a6da",
+        "docs/use-cases/ui/uc-05/chon-vung.svg": "fb52f10e3df19cb1fe0ca972e269f66ed0a034fa28f482e5defbebd7769559a2",
+        "docs/use-cases/ui/uc-05/chua-ro-ket-qua.svg": "b959fff9811542bc58e4900535922cae0b8acd6ae69c406127d4a24041ecbd86",
+        "docs/use-cases/ui/uc-05/da-luu-bai.svg": "99e2f149efa35a8375bbeba7a595dd7b39a1af935db1c956a716535b934900b9",
+        "docs/use-cases/ui/uc-05/dang-xac-nhan.svg": "503e66e8148adc4c7b0e43a3eeb6af100d4cb83a10e56d9e7e5d10bf695deb30",
+        "docs/use-cases/ui/uc-05/gian-doan.svg": "fb65fc39fcf9022799adfd14bff7ad92e0f01e9c509a165470aa0f7fd0ff0cf1",
+        "docs/use-cases/ui/uc-05/khong-co-quyen.svg": "04bf22fcbb32acd00f6f34bb961436735a50ac24430a54a123942a9a5bc5b92e",
+        "docs/use-cases/ui/uc-05/luu-nhap.svg": "4cb9c662e9fbe23dac73dba26bf30fa893a538cf7f614789c79f555d951f2afd",
+        "docs/use-cases/ui/uc-05/nhap-da-luu.svg": "5762a7ad3cdba1ba706b407124a8428d2506bac45f7cd59e36ec14eb90b3731d",
+        "docs/use-cases/ui/uc-05/nhap-khong-kha-dung.svg": "39bf7ff5ba47bae49435aa2ea3a56c4c4129d38a03f13937bf4e68d80607f465",
+        "docs/use-cases/ui/uc-05/phien-het-han.svg": "0e8173390762ff2b45cc78279f658019a38c8caed3eee7b4220f3bb788d453a7",
+        "docs/use-cases/ui/uc-05/tai-xem-truoc.svg": "0005ab4038d0eb3bea1ed3e1eb3713dce8bb9a957efc24c42f816a24da979df0",
+        "docs/use-cases/ui/uc-05/thong-tin.svg": "f5d3fc97fc78784fc2c6ad2647112dc125d46e2766b3a5ff777eb9f0b86d5244",
+        "docs/use-cases/ui/uc-05/vi-tri-gian-doan.svg": "a3ed1b91d19a0af02f9b782cd12678c6b266efbce810b87b05c567b73fd187cb",
+        "docs/use-cases/ui/uc-05/vi-tri-va-anh.svg": "4bb34854830254aab7f91ad565dcdf3ae1aca6fc872b56ee4a3e64363a761ab6",
+        "docs/use-cases/ui/uc-05/xem-truoc-bi-chan.svg": "3aa17b9565e38ae7928c40fe33f5dac6884f26037c6eb10f777121bac356e2e4",
+        "docs/use-cases/ui/uc-05/xem-truoc-khong-anh.svg": "c08802d6db7638a51735ebf905a2d8c9b4e5acb2806dc261766a2a72458686f4",
+        "docs/use-cases/ui/uc-05/xem-truoc.svg": "7e6b965130d117cc9b4cf865917262ce5d389491cd57b8c5faa46f6bc48d763c"
+      }
+    },
+    "api_notes": {
+      "path": "docs/api/core/v1-notes.md",
+      "sha256": "5fbeb0b1e073867fd96675cec674f87db8b0e255d26493cfe6429533c3bddd11",
+      "snapshot": "docs/use-cases/runs/uc-05-0.2/inputs/v1-notes.md"
+    },
+    "scope": {
+      "path": "docs/core-api/scope.md",
+      "sha256": "2603610ba0dd967393030524481adeefafb902f4ce972059db6c625864c12db9",
+      "snapshot": "docs/use-cases/runs/uc-05-0.2/inputs/scope.md"
+    },
+    "geo": {
+      "path": "docs/core-api/geo.md",
+      "sha256": "ffad80da3e40505cf9cce9f8a636bae9a7ca3c530a05aa37dea9b69b3d46063f",
+      "snapshot": "docs/use-cases/runs/uc-05-0.2/inputs/geo.md"
+    },
+    "acceptance": {
+      "path": "docs/core-api/acceptance-tests.md",
+      "sha256": "b8434279f6ebc9b5556b79cfeaf9ba2547b6b4d4bff35466c98e6c38906438f2",
+      "snapshot": "docs/use-cases/runs/uc-05-0.2/inputs/acceptance-tests.md"
+    },
+    "integration": {
+      "path": "docs/core-api/integration-contracts.md",
+      "sha256": "c381788972deeb8ebe09dccc9f665e0a36d2f6943c9dba1e50d6e227542b398f",
+      "snapshot": "docs/use-cases/runs/uc-05-0.2/inputs/integration-contracts.md"
+    },
+    "ui_guidelines": {
+      "path": "docs/design/ui-guidelines.md",
+      "sha256": "b7c9d209fcfc449127ca20097993cee7b442218fae37821204d41c0cc66a8fd5",
+      "version": "0.2"
+    },
+    "api": {
+      "path": "docs/api/core/v1/openapi.yaml",
+      "sha256": "29efded2b97c7daab4a782e78ec0c307d9d8f9cc36fc23836a0f9199d4c5512f",
+      "openapi": "3.1.0",
+      "version": "1.0.0",
+      "server_prefix": "/api/v1",
+      "base_commit": "ec79e0d14996602ce2a6fcf0c7344147d289b896",
+      "working_patch": {
+        "path": "docs/use-cases/runs/uc-05-0.2/inputs/core-v1.patch",
+        "sha256": "963f5124034431301d6c86244cc69442d8a3a637574cc5878f4cca13b86ec13b"
+      }
+    },
+    "project_context": [
+      {
+        "path": ".agents/lost-and-found-context.md",
+        "sha256": "abefd9239f7ef2a3050baa48deaea04b03c7a7d2c124eaf4f2474f4471d58b74"
+      },
+      {
+        "path": "docs/architecture/implementation-baseline.md",
+        "ref": "origin/implementation/infrastructure",
+        "revision": "a30357ebd07d6ccc8f8ad4ab9e197732d3d3e4b8"
+      }
+    ]
+  },
+  "approval": {
+    "status": "approved",
+    "bundle": {
+      "path": "docs/use-cases/runs/uc-05-0.2/approval.md",
+      "sha256": "31619dd3c5d5c05d361ce50aa05532027e84d5e2041fa76484686369fd5bd458",
+      "version": "0.1",
+      "prompts": [
+        "A",
+        "B",
+        "C",
+        "D",
+        "E",
+        "F"
+      ]
+    },
+    "decisions": [
+      "D1",
+      "D2",
+      "D3",
+      "D4"
+    ],
+    "reference": {
+      "message": "approve",
+      "date": "2026-12-01"
+    }
+  },
+  "proposed_security_scope": [
+    {
+      "sec_id": "SEC-UC05-01",
+      "sr_id": "SR-UC05-01",
+      "rationale_and_evidence": "docs/use-cases/runs/uc-05-0.2/approval.md"
+    },
+    {
+      "sec_id": "SEC-UC05-02",
+      "sr_id": "SR-UC05-02",
+      "rationale_and_evidence": "docs/use-cases/runs/uc-05-0.2/approval.md"
+    },
+    {
+      "sec_id": "SEC-UC05-03",
+      "sr_id": "SR-UC05-03",
+      "rationale_and_evidence": "docs/use-cases/runs/uc-05-0.2/approval.md"
+    },
+    {
+      "sec_id": "SEC-UC05-04",
+      "sr_id": "SR-UC05-04",
+      "rationale_and_evidence": "docs/use-cases/runs/uc-05-0.2/approval.md"
+    },
+    {
+      "sec_id": "SEC-UC05-05",
+      "sr_id": "SR-UC05-05",
+      "rationale_and_evidence": "docs/use-cases/runs/uc-05-0.2/approval.md"
+    },
+    {
+      "sec_id": "SEC-UC05-06",
+      "sr_id": "SR-UC05-06",
+      "rationale_and_evidence": "docs/use-cases/runs/uc-05-0.2/approval.md"
+    },
+    {
+      "sec_id": "SEC-UC05-07",
+      "sr_id": "SR-UC05-07",
+      "rationale_and_evidence": "docs/use-cases/runs/uc-05-0.2/approval.md"
+    },
+    {
+      "sec_id": "SEC-UC05-08",
+      "sr_id": "SR-UC05-08",
+      "rationale_and_evidence": "docs/use-cases/runs/uc-05-0.2/approval.md"
+    },
+    {
+      "sec_id": "SEC-UC05-09",
+      "sr_id": "SR-UC05-09",
+      "rationale_and_evidence": "docs/use-cases/runs/uc-05-0.2/approval.md"
+    }
+  ],
+  "models": {
+    "drafting": {
+      "model": "gpt-6.1-terra",
+      "reasoning_effort": "medium"
+    },
+    "first_pass": {
+      "model": "gpt-6.1-terra",
+      "reasoning_effort": "medium"
+    },
+    "focused_reaudit": {
+      "model": "gpt-6.1-terra",
+      "reasoning_effort": "medium"
+    },
+    "candidate_assessment": {
+      "model": "gpt-6.1-terra",
+      "reasoning_effort": "medium"
+    }
+  },
+  "preflight": [
+    {
+      "check": "node tests/geo.test.mjs",
+      "status": "passed",
+      "passed": 6
+    },
+    {
+      "check": "node tests/found-post.test.mjs",
+      "status": "passed",
+      "passed": 4
+    },
+    {
+      "check": "Core TypeScript noEmit",
+      "status": "passed"
+    },
+    {
+      "check": "Redocly 2.82.0 lint and bundle",
+      "status": "passed",
+      "warning": "existing info-license"
+    },
+    {
+      "check": "npm run check:clients",
+      "status": "blocked",
+      "reason": "Missing react-native-maps and expo-location in this checkout."
+    },
+    {
+      "check": "Docker Desktop Linux Engine reachability",
+      "status": "blocked",
+      "reason": "Access denied to dockerDesktopLinuxEngine named pipe."
+    }
+  ],
+  "first_pass_security": {
+    "path": "docs/use-cases/runs/uc-05-0.2/first-pass.json",
+    "revision": "1a5da71087969a7663fea1f5c46d17a5ad69933c38b48e09ae99ecac3bbd16b5",
+    "counts": {
+      "met": 0,
+      "unmet": 2,
+      "not_evaluable": 7
+    }
+  },
+  "repairs": [
+    {
+      "id": "repair-001",
+      "sr_ids": [
+        "SR-UC05-05"
+      ],
+      "evidence": "tests/core-feed.sh:45 extra argument in curl request.",
+      "starting_revision": "1a5da71087969a7663fea1f5c46d17a5ad69933c38b48e09ae99ecac3bbd16b5",
+      "outcome": "source_discrepancy_resolved",
+      "resulting_revision": "40477b121cd40903907caabc215de7fe73d41ec3b0238c5b85dda324f11fd255",
+      "source": "docs/use-cases/runs/uc-05-0.2/repair-001-source.json",
+      "focused_reaudit": {
+        "auditor": {
+          "model": "gpt-6.1-terra",
+          "reasoning_effort": "medium"
+        },
+        "revision": "c9e6f7a76bfe4fd7dacacee10bffd10caa42aec39d52b2fe7b6ba902fb4e60ab",
+        "result": "Stray curl argument removed. Historical Lost detail regression has one URL and asserts 404.",
+        "related_sr_status": "not_evaluable until runtime acceptance"
+      }
+    },
+    {
+      "id": "repair-002",
+      "sr_ids": [
+        "SR-UC05-07"
+      ],
+      "evidence": "LostPostFlow.tsx:206 uses cached photo IDs after an uncertain write.",
+      "starting_revision": "40477b121cd40903907caabc215de7fe73d41ec3b0238c5b85dda324f11fd255",
+      "outcome": "source_discrepancy_resolved",
+      "resulting_revision": "c9e6f7a76bfe4fd7dacacee10bffd10caa42aec39d52b2fe7b6ba902fb4e60ab",
+      "source": "docs/use-cases/runs/uc-05-0.2/repair-002-source.json",
+      "focused_reaudit": {
+        "auditor": {
+          "model": "gpt-6.1-terra",
+          "reasoning_effort": "medium"
+        },
+        "revision": "c9e6f7a76bfe4fd7dacacee10bffd10caa42aec39d52b2fe7b6ba902fb4e60ab",
+        "result": "Uncertain-write removal reloads owner draft, filters latest attachments and checks request activity.",
+        "related_sr_status": "not_evaluable until runtime acceptance"
+      }
+    }
+  ],
+  "final_assessment": null,
+  "next_action": "Run migration, Gateway and Mobile acceptance on a reachable candidate stack, then finalize the audit.",
+  "initial_source": {
+    "path": "docs/use-cases/runs/uc-05-0.2/initial-source.json",
+    "revision": "1a5da71087969a7663fea1f5c46d17a5ad69933c38b48e09ae99ecac3bbd16b5"
+  },
+  "candidate_source": {
+    "path": "docs/use-cases/runs/uc-05-0.2/repair-002-source.json",
+    "revision": "c9e6f7a76bfe4fd7dacacee10bffd10caa42aec39d52b2fe7b6ba902fb4e60ab"
+  },
+  "candidate_assessment": {
+    "path": "docs/use-cases/runs/uc-05-0.2/candidate-assessment.json",
+    "revision": "c9e6f7a76bfe4fd7dacacee10bffd10caa42aec39d52b2fe7b6ba902fb4e60ab",
+    "counts": {
+      "met": 0,
+      "unmet": 0,
+      "not_evaluable": 9
+    }
+  },
+  "runtime_evidence": "docs/use-cases/runs/uc-05-0.2/runtime.md",
+  "blockers": [
+    "Docker Desktop Linux Engine pipe access denied and local Gateway TLS probe timed out.",
+    "Declared react-native-maps and expo-location dependencies unavailable locally and registry download failed."
+  ]
+}

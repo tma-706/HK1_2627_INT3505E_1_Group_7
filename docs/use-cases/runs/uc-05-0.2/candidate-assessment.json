@@ -1,0 +1,74 @@
+{
+  "revision": "c9e6f7a76bfe4fd7dacacee10bffd10caa42aec39d52b2fe7b6ba902fb4e60ab",
+  "auditor": {
+    "model": "gpt-6.1-terra",
+    "reasoning_effort": "medium"
+  },
+  "counts": {
+    "met": 0,
+    "unmet": 0,
+    "not_evaluable": 9
+  },
+  "rows": [
+    {
+      "sr_id": "SR-UC05-01",
+      "status": "not_evaluable",
+      "evidence": "draft-policy.ts:32–35, 59–64, 73–91 and drafts.ts:187–188.",
+      "gap": "GEO and Posts cases passed. Gateway boundary cases unrun."
+    },
+    {
+      "sr_id": "SR-UC05-02",
+      "status": "not_evaluable",
+      "evidence": "draft-http.ts:18–24, drafts.ts:21–27, my-posts.ts:130,146 and published-post-location.ts:18.",
+      "gap": "Gateway checks for owner, other account and guest unrun."
+    },
+    {
+      "sr_id": "SR-UC05-03",
+      "status": "not_evaluable",
+      "evidence": "draft-images.ts:90–110, storage.ts:81–96 and draft-image-worker.ts:54–76.",
+      "gap": "Local Found and Lost Worker fixtures passed. Full object storage and confirmation cases unrun."
+    },
+    {
+      "sr_id": "SR-UC05-04",
+      "status": "not_evaluable",
+      "evidence": "draft-images.ts:26–45, post-photos.ts:32–45 and storage.ts:107–113.",
+      "gap": "Private image URL ownership and expiry need Gateway fixtures."
+    },
+    {
+      "sr_id": "SR-UC05-05",
+      "status": "not_evaluable",
+      "evidence": "feed.ts:43, migration 010:1–7 and tests/core-feed.sh:45–46.",
+      "gap": "Fixed curl arguments in source and checked single URL. Reader-role, Gateway, pagination, clean/upgrade migration unrun."
+    },
+    {
+      "sr_id": "SR-UC05-06",
+      "status": "not_evaluable",
+      "evidence": "drafts.ts:21–27,205–215,233–253 and identity/service.ts:39–47.",
+      "gap": "Fastify test double checked success and repeat. PostgreSQL competing writes and rollback unrun."
+    },
+    {
+      "sr_id": "SR-UC05-07",
+      "status": "not_evaluable",
+      "evidence": "LostPostFlow.tsx:84–88,164–168,207–219.",
+      "gap": "Reloads current owner draft and reapplies photo removal with cancellation guard. Device session and lost response scenarios unrun."
+    },
+    {
+      "sr_id": "SR-UC05-08",
+      "status": "not_evaluable",
+      "evidence": "drafts.ts:250–253 and migration 009:96–101 show event identity and transactional write.",
+      "gap": "Fastify test double checked event ID relationship and revision. Durable persistence with no consumer unrun."
+    },
+    {
+      "sr_id": "SR-UC05-09",
+      "status": "not_evaluable",
+      "evidence": "api.ts:20 and Nginx log configuration filter fields. drafts.ts:250–251 writes only the outbox references.",
+      "gap": "Owner DTO, storage and logging privacy runtime fixtures unrun."
+    }
+  ],
+  "runtime": "blocked",
+  "constraints": {
+    "architecture": "Core/Worker, Mobile and PostgreSQL migration checked in source.",
+    "approval_scope": "UC05 through outbox. Downstream Matching is UC21.",
+    "integration": "Gateway, real database and mobile device checks are missing."
+  }
+}

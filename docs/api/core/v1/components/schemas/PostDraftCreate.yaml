@@ -5,7 +5,6 @@ oneOf:
       - type
       - title
       - description
-      - categoryId
       - occurredAt
     properties:
       type:
@@ -26,6 +25,7 @@ oneOf:
       categoryId:
         type: string
         minLength: 1
+        description: Trường tương thích cho client cũ. Khi bỏ qua, Core gán mã hệ thống uncategorized.
         examples:
           - item-123
       occurredAt:
@@ -37,6 +37,7 @@ oneOf:
         $ref: ./LostPostLocation.yaml
       photoUploadIds:
         type: array
+        uniqueItems: true
         items:
           type: string
           minLength: 1

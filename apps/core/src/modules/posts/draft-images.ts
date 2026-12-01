@@ -26,8 +26,8 @@ function validId(id: string) {
 async function ownPhoto(request: FastifyRequest, context: DraftContext, write: boolean) {
   const { uploadId } = request.params as PhotoParams;
   if (!validId(uploadId)) throw new DraftError(404);
-  const { rows: [upload] } = await context.client.query<Photo & { published_post_id: string | null }>(`
-    SELECT u.*, d.published_post_id FROM public.draft_photo_uploads u
+  const { rows: [upload] } = await context.client.query<Photo & { published_post_id: string | null; post_type: 'lost' | 'found' }>(`
+    SELECT u.*, d.published_post_id, d.type AS post_type FROM public.draft_photo_uploads u
     JOIN public.post_drafts d USING (draft_id)
     WHERE u.upload_id = $1 AND d.account_id = $2 ${write ? 'FOR UPDATE OF d, u' : 'FOR SHARE OF d, u'}`,
     [uploadId, context.accountId]);
@@ -36,10 +36,10 @@ async function ownPhoto(request: FastifyRequest, context: DraftContext, write: b
   return upload;
 }
 
-async function statusView(photo: Photo, storage: PostStorage, context: DraftContext, withPreview = false) {
+async function statusView(photo: Photo & { post_type?: 'lost' | 'found' }, storage: PostStorage, context: DraftContext, withPreview = false) {
   const expired = photo.status === 'pendingUpload' && photo.confirmation_expires_at <= context.at;
   let previewUrl = null;
-  if (withPreview && photo.status === 'awaitingRedaction' && photo.source_version) {
+  if (withPreview && photo.post_type === 'found' && photo.status === 'awaitingRedaction' && photo.source_version) {
     previewUrl = await storage.signPostPreview(draftPhotoKey(photo.upload_id), photo.content_type, context.expiresAt, photo.source_version);
   } else if (withPreview && photo.status === 'ready' && photo.rendition_key) {
     previewUrl = await storage.signPostPreview(photo.rendition_key, 'image/webp', context.expiresAt);
@@ -91,9 +91,16 @@ export async function registerDraftUploads(app: FastifyInstance, identity: Ident
     const draft = await ownDraft(context, draftId, true);
     const key = request.headers['idempotency-key'];
     const { contentType, sizeBytes, sha256 } = bodyRecord(request.body, ['contentType', 'sizeBytes', 'sha256']);
-    if (typeof key !== 'string' || !key.length || key.length > 128 || typeof contentType !== 'string' ||
-        !Object.hasOwn(formats, contentType) || typeof sizeBytes !== 'number' || !Number.isSafeInteger(sizeBytes) ||
-        sizeBytes < 1 || typeof sha256 !== 'string' || !/^[a-f\d]{64}$/i.test(sha256)) throw new DraftError(400);
+    if (typeof key !== 'string' || !key.length || key.length > 128) throw new DraftError(400);
+    if (typeof contentType !== 'string' || !Object.hasOwn(formats, contentType)) {
+      throw new DraftError(400, 'contentType', 'INVALID_IMAGE_FORMAT');
+    }
+    if (typeof sizeBytes !== 'number' || !Number.isSafeInteger(sizeBytes) || sizeBytes < 1) {
+      throw new DraftError(400, 'sizeBytes', 'INVALID_IMAGE_SIZE');
+    }
+    if (typeof sha256 !== 'string' || !/^[a-f\d]{64}$/i.test(sha256)) {
+      throw new DraftError(400, 'sha256', 'INVALID_CHECKSUM');
+    }
     if (sizeBytes > 10_000_000) throw new DraftError(422, 'sizeBytes', 'PHOTO_TOO_LARGE');
     const hash = sha256.toLowerCase();
     const { client } = context;
@@ -128,6 +135,7 @@ export async function registerDraftUploads(app: FastifyInstance, identity: Ident
 
   app.put(`${api}/uploads/:uploadId/redaction-regions`, { bodyLimit: 8192 }, draftHandler(identity, true, async (request, context) => {
     const photo = await ownPhoto(request, context, true);
+    if (photo.post_type !== 'found') throw new DraftError(404);
     if (photo.status !== 'awaitingRedaction' && photo.status !== 'ready') throw new DraftError(409);
     const regions = regionsOf(request.body);
     const { rows: [updated] } = await context.client.query<Photo>(`

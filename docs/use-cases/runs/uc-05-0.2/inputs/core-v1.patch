@@ -1,0 +1,484 @@
+diff --git a/docs/api/core/v1/components/schemas/MyPost.yaml b/docs/api/core/v1/components/schemas/MyPost.yaml
+index 89aa316..79af2a7 100644
+--- a/docs/api/core/v1/components/schemas/MyPost.yaml
++++ b/docs/api/core/v1/components/schemas/MyPost.yaml
+@@ -48,7 +48,7 @@ properties:
+   areaId:
+     type: string
+     minLength: 1
+-    description: Mã khu vực công khai của revision đã xuất bản. Bài cũ có thể giữ mã lịch sử.
++    description: Mã khu vực của revision đã ghi. Chỉ Found đủ điều kiện mới công khai mã này. Bài cũ có thể giữ mã lịch sử.
+     examples:
+       - item-123
+   status:
+@@ -56,15 +56,18 @@ properties:
+     description: Trạng thái xử lý của bài, độc lập với visibility.
+   visibility:
+     $ref: ./PostVisibility.yaml
+-    description: Trạng thái hiển thị của bài, độc lập với status.
++    description: Trạng thái kiểm duyệt, độc lập với status. Bài Lost luôn riêng tư kể cả khi visible.
+   publishedAt:
+     type: string
+     format: date-time
+     examples:
+       - '2026-11-24T05:00:00Z'
+-    description: Thời điểm bài được xuất bản, kể cả khi bài hiện bị ẩn hoặc gỡ công khai.
++    description: Thời điểm xác nhận đăng. Với Lost, đây là thời điểm lưu bài riêng tư.
+   photos:
+     type: array
++    description: >-
++      URL ảnh Lost là quyền đọc ngắn hạn chỉ cấp cho tác giả sau khi kiểm CoreSession và quyền trên bài.
++      Ảnh Lost luôn nằm trong kho riêng tư, kể cả sau khi xác nhận đăng.
+     items:
+       $ref: ./PublicPhoto.yaml
+     maxItems: 5
+diff --git a/docs/api/core/v1/components/schemas/PostDraft.yaml b/docs/api/core/v1/components/schemas/PostDraft.yaml
+index aeb234b..4820453 100644
+--- a/docs/api/core/v1/components/schemas/PostDraft.yaml
++++ b/docs/api/core/v1/components/schemas/PostDraft.yaml
+@@ -44,7 +44,7 @@ properties:
+   areaId:
+     type: string
+     minLength: 1
+-    description: Mã khu vực công khai do Core gán khi bản nháp có vị trí hợp lệ.
++    description: Mã khu vực do Core gán khi bản nháp có vị trí hợp lệ.
+     examples:
+       - vnu-xuan-thuy
+   location:
+@@ -84,7 +84,7 @@ allOf:
+   - if:
+       properties:
+         location:
+-          type: 'null'
++          const: null
+       required:
+         - location
+     then:
+@@ -114,6 +114,8 @@ allOf:
+     else:
+       additionalProperties: true
+       properties:
++        verificationQuestions:
++          maxItems: 0
+         location:
+           anyOf:
+             - $ref: ./LostPostLocation.yaml
+diff --git a/docs/api/core/v1/components/schemas/PostDraftCreate.yaml b/docs/api/core/v1/components/schemas/PostDraftCreate.yaml
+index 126c60d..4be8663 100644
+--- a/docs/api/core/v1/components/schemas/PostDraftCreate.yaml
++++ b/docs/api/core/v1/components/schemas/PostDraftCreate.yaml
+@@ -37,6 +37,7 @@ oneOf:
+         $ref: ./LostPostLocation.yaml
+       photoUploadIds:
+         type: array
++        uniqueItems: true
+         items:
+           type: string
+           minLength: 1
+diff --git a/docs/api/core/v1/components/schemas/PostDraftUpdate.yaml b/docs/api/core/v1/components/schemas/PostDraftUpdate.yaml
+index a423476..77dd460 100644
+--- a/docs/api/core/v1/components/schemas/PostDraftUpdate.yaml
++++ b/docs/api/core/v1/components/schemas/PostDraftUpdate.yaml
+@@ -33,6 +33,7 @@ properties:
+       - type: 'null'
+   photoUploadIds:
+     type: array
++    uniqueItems: true
+     description: >-
+       Thay thế danh sách ảnh được gắn vào bản nháp. Mảng rỗng gỡ toàn bộ ảnh khỏi bản nháp khi trạng thái cho phép sửa.
+     items:
+diff --git a/docs/api/core/v1/components/schemas/PublicPost.yaml b/docs/api/core/v1/components/schemas/PublicPost.yaml
+index be5fec0..c18c5e9 100644
+--- a/docs/api/core/v1/components/schemas/PublicPost.yaml
++++ b/docs/api/core/v1/components/schemas/PublicPost.yaml
+@@ -14,6 +14,7 @@ required:
+   - photos
+   - author
+   - shareUrl
++  - custody
+ properties:
+   postId:
+     type: string
+@@ -21,7 +22,8 @@ properties:
+     examples:
+       - item-123
+   type:
+-    $ref: ./PostType.yaml
++    type: string
++    const: found
+   title:
+     type: string
+     minLength: 5
+@@ -95,18 +97,6 @@ properties:
+     enum:
+       - heldByFinder
+       - handedToAuthorities
+-allOf:
+-  - if:
+-      required:
+-        - type
+-      properties:
+-        type:
+-          const: found
+-    then:
+-      properties:
+-        custody: {}
+-      required:
+-        - custody
+     else:
+       not:
+         properties:
+diff --git a/docs/api/core/v1/components/schemas/PublishPost.yaml b/docs/api/core/v1/components/schemas/PublishPost.yaml
+index f117c36..8e59b4c 100644
+--- a/docs/api/core/v1/components/schemas/PublishPost.yaml
++++ b/docs/api/core/v1/components/schemas/PublishPost.yaml
+@@ -1,10 +1,10 @@
+ type: object
+ additionalProperties: false
+-required:
+-  - textReviewId
++description: Core áp dụng điều kiện theo loại của bản nháp đã lưu. Lost có thể gửi {}. Found phải gửi textReviewId.
+ properties:
+   textReviewId:
+     type: string
+     minLength: 1
++    description: ID bản review thuộc nháp và khớp revision. Found cần bản review đạt điều kiện công khai.
+     examples:
+       - item-123
+diff --git a/docs/api/core/v1/paths/ai.yaml b/docs/api/core/v1/paths/ai.yaml
+index 6069adb..937df2e 100644
+--- a/docs/api/core/v1/paths/ai.yaml
++++ b/docs/api/core/v1/paths/ai.yaml
+@@ -15,12 +15,17 @@
+     summary: Xem gợi ý đối sánh
+     description: >-
+       Tài khoản đã xác thực email, có phiên hiệu lực. Core kiểm lại chính sách khóa và quyền theo tài nguyên.
+-      Chỉ tác giả. Hai bài phải Open và Visible. Matching chạy khi xuất bản, khi sửa hợp lệ và rà định kỳ 24
++      Chỉ tác giả của bài Lost được nhận gợi ý Found. Hai bài phải open và visible theo trạng thái kiểm duyệt.
++      Bài Lost đủ điều kiện sau khi lưu riêng tư. Bài Found dùng revision công khai hiện hành.
++      Không trả bài Lost làm candidate, kể cả cho tác giả Found. Nếu không có ứng viên được phép, trả items rỗng.
++      Matching chạy khi xác nhận đăng, khi sửa hợp lệ và rà định kỳ 24
+       giờ; ưu tiên danh mục cùng hoặc liên quan khi cả hai bài đã được phân loại. Mã uncategorized là tín hiệu
+       danh mục chưa xác định nên cặp bài vẫn đủ điều kiện đối sánh theo quy tắc chung. Trọng số ảnh/mô tả/khu
+       vực/thời gian là 35/30/20/15. Trả tối đa
+       5 gợi ý không trùng, điểm tối thiểu 65/100, giảm dần theo điểm rồi ID. Dữ liệu dùng giải thích phải được
+       phép công khai hoặc đã xử lý. Không trả tọa độ hoặc bán kính riêng trong lời giải thích.
++      Worker gửi adapter đối sánh dữ liệu đã xử lý được phép dùng, theo ID và revision. Không cấp URL ảnh gốc,
++      văn bản gốc hoặc tọa độ riêng cho AI bên thứ ba. Core kiểm lại trạng thái, revision và quyền khi áp dụng kết quả.
+       Cùng areaId chỉ có nghĩa là cùng khu vực công khai. Thiếu tọa độ thì tín hiệu khoảng cách chưa xác định.
+       Ngưỡng “gần” và cách dùng tín hiệu trong điểm tổng chờ thực nghiệm. AI không quyết định sở hữu hay tự gửi claim.
+     operationId: listMatchSuggestions
+@@ -86,7 +91,8 @@
+     summary: Đánh giá gợi ý đối sánh
+     description: >-
+       Tài khoản đã xác thực email, có phiên hiệu lực. Core kiểm lại chính sách khóa và quyền theo tài nguyên.
+-      Chỉ tác giả cập nhật đánh giá của mình cho gợi ý thuộc bài. Lặp lại cùng giá trị giữ nguyên đánh giá.
++      Chỉ tác giả bài Lost cập nhật đánh giá gợi ý Found còn thuộc quyền đọc theo quy tắc đối sánh.
++      Lặp lại cùng giá trị giữ nguyên đánh giá.
+     operationId: setMatchFeedback
+     x-use-cases:
+       - UC21
+diff --git a/docs/api/core/v1/paths/interactions.yaml b/docs/api/core/v1/paths/interactions.yaml
+index f68a288..887b151 100644
+--- a/docs/api/core/v1/paths/interactions.yaml
++++ b/docs/api/core/v1/paths/interactions.yaml
+@@ -607,7 +607,9 @@
+     summary: Gửi phản hồi đã nhặt được đồ
+     description: >-
+       Tài khoản đã xác thực email, có phiên hiệu lực. Core kiểm lại chính sách khóa và quyền theo tài nguyên.
+-      Chỉ bài Lost Open và Visible còn nhận phản hồi. Một phản hồi hoạt động mỗi Finder và bài, tối đa 5 phản
++      Trả 404 khi bài Lost nằm ngoài quyền tương tác, kể cả khi biết postId. Core v1 chưa cấp quyền tạo
++      phản hồi mới cho Finder đối với bài Lost riêng tư. Điều kiện trạng thái và quota của UC17 được giữ
++      để chốt luồng cấp quyền sau. Một phản hồi hoạt động mỗi Finder và bài, tối đa 5 phản
+       hồi mới mỗi tài khoản mỗi ngày. Tối đa 3 ảnh đã xử lý gắn đúng tài khoản và bài. Ngày quota dùng quy ước
+       đề xuất trong ghi chú.
+     operationId: submitFinderResponse
+diff --git a/docs/api/core/v1/paths/media.yaml b/docs/api/core/v1/paths/media.yaml
+index 9511326..4348a26 100644
+--- a/docs/api/core/v1/paths/media.yaml
++++ b/docs/api/core/v1/paths/media.yaml
+@@ -16,7 +16,9 @@
+     tags:
+       - Ảnh và upload
+     summary: Đọc bản ảnh công khai đã xử lý
+-    description: Chỉ trả ảnh thuộc bài đang mở, còn hiển thị và gắn với bản đang công khai.
++    description: >-
++      Chỉ trả ảnh thuộc revision công khai của bài Found đang open và visible. Ảnh Lost trả cùng 404 như ảnh
++      không tồn tại, kể cả khi người gọi là tác giả.
+     operationId: getPublicPostPhoto
+     x-use-cases:
+       - UC06
+@@ -59,7 +61,9 @@
+     description: >-
+       Tài khoản đã xác thực email, có phiên hiệu lực. Core kiểm lại chính sách khóa và quyền theo tài nguyên.
+       Chỉ tác giả. Một quyền POST ghi ngắn hạn cho đúng một object tạm. Tối đa 5 ảnh bài đăng, JPG/PNG/WEBP và
+-      10 MB mỗi ảnh. Bản sửa phải còn quyền thay ảnh. Client gửi toàn bộ formFields qua HTTPS đến uploadUrl,
++      10.000.000 byte mỗi ảnh. Với Lost, kiểm metadata khai báo và trần số ảnh của nháp khi cấp grant.
++      Lỗi validation chỉ trường tương ứng trong Problem.errors, dùng photoUploadIds khi vượt số ảnh.
++      Bản sửa phải còn quyền thay ảnh. Client gửi toàn bộ formFields qua HTTPS đến uploadUrl,
+       thêm tệp và giữ version nhận được. Khóa idempotency được ràng buộc với chủ thể, đích, mục đích và nội
+       dung.
+     operationId: createDraftPhotoUpload
+@@ -286,8 +290,9 @@
+     summary: Cấp quyền upload trực tiếp
+     description: >-
+       Tài khoản đã xác thực email, có phiên hiệu lực. Core kiểm lại chính sách khóa và quyền theo tài nguyên.
+-      Cấp upload gắn với mục đích và chủ thể. Với phản hồi kiểm bài Lost đủ điều kiện. Với bằng chứng kiểm quyết
+-      định của chủ thể. Với avatar, JPEG, PNG và WebP được chấp nhận đến 10.000.000 byte. Core trả 400
++      Cấp upload gắn với mục đích và chủ thể. Upload cho phản hồi cần quyền tạo phản hồi trên bài Lost đích,
++      áp cùng điều kiện 404 như submitFinderResponse. Với bằng chứng kiểm quyết định của chủ thể.
++      Với avatar, JPEG, PNG và WebP được chấp nhận đến 10.000.000 byte. Core trả 400
+       khi định dạng khai báo không hợp lệ và 422 khi kích thước vượt giới hạn avatar. Client gửi toàn bộ formFields
+       qua HTTPS đến uploadUrl, thêm tệp và giữ version nhận được. Khóa idempotency được ràng buộc với chủ thể,
+       đích, mục đích và nội dung.
+@@ -484,6 +489,7 @@
+       tạo một job trong cùng giao dịch. Gửi lại xác nhận trả trạng thái hiện hành. Worker xác minh kích thước,
+       định dạng, checksum và xử lý ảnh, chỉ đưa bản đã che hợp lệ vào tài nguyên công khai. Với avatar, yêu cầu
+       CoreSession của chủ upload, giải mã tệp để kiểm tra ảnh và loại EXIF/GPS trước khi đặt ready.
++      Với ảnh Lost, Worker xác minh tệp thực, loại EXIF/GPS và lưu bản dẫn xuất trong kho riêng trước khi đặt ready.
+       Việc xác nhận upload chưa thay đổi hồ sơ.
+     operationId: confirmUpload
+     x-use-cases:
+@@ -589,6 +595,8 @@
+       trước do tác giả được xem. Ảnh gốc và metadata không thuộc hình công khai. Với avatar, yêu cầu
+       CoreSession của chủ upload. Trạng thái ready xác nhận đã có bản xử lý sạch EXIF/GPS.
+       Tệp avatar sai định dạng, vượt 10.000.000 byte hoặc hỏng có status rejected và failureCode nêu lý do.
++      Ảnh Lost sai định dạng, vượt 10.000.000 byte, hỏng hoặc sai checksum cũng trả rejected với failureCode
++      cho uploadId tương ứng. URL xem trước ảnh Lost chỉ cấp sau khi kiểm quyền tác giả.
+     operationId: getUploadStatus
+     x-use-cases:
+       - UC04
+diff --git a/docs/api/core/v1/paths/moderation.yaml b/docs/api/core/v1/paths/moderation.yaml
+index 775dce6..34d1ed6 100644
+--- a/docs/api/core/v1/paths/moderation.yaml
++++ b/docs/api/core/v1/paths/moderation.yaml
+@@ -15,6 +15,7 @@
+     summary: Báo cáo bài đăng
+     description: >-
+       Tài khoản đã xác thực email, có phiên hiệu lực. Core kiểm lại chính sách khóa và quyền theo tài nguyên.
++      Bài Lost riêng tư trả 404 tại operation báo cáo công khai.
+       Tài khoản đã xác thực email báo cáo một lần trên mỗi bài. Khi có 5 báo cáo hợp lệ từ 5 tài khoản khác nhau
+       trong 24 giờ, Core ẩn bài và đưa vào hàng đợi kiểm duyệt. Rút/xử lý report không tự khôi phục bài.
+     operationId: reportPost
+diff --git a/docs/api/core/v1/paths/posts.yaml b/docs/api/core/v1/paths/posts.yaml
+index ecd8e43..48a2b39 100644
+--- a/docs/api/core/v1/paths/posts.yaml
++++ b/docs/api/core/v1/paths/posts.yaml
+@@ -10,6 +10,8 @@
+       Giữ cùng một loại bài trong suốt vòng đời. Có thể bỏ location để lưu nháp chưa chọn vị trí.
+       Luồng đăng Found gửi thông tin đồ nhặt mà không cần categoryId. Nếu trường vắng, Core gán
+       mã hệ thống uncategorized cho nháp và bản xuất bản để đáp ứng các schema đọc hiện có.
++      Lost yêu cầu categoryId và occurredAt. Vùng mất có thể bổ sung khi sửa nháp trước khi xác nhận.
++      Lỗi kiểm tra dữ liệu của Lost xác định trường tương ứng trong Problem.errors.
+       Nếu gửi location, Core kiểm điểm Found hoặc tâm Lost trong vùng phục vụ VNU Xuân Thủy, kiểm bán kính Lost
+       theo cấu hình và tự gán areaId. Điểm trên biên hợp lệ. Vị trí không đạt quy tắc vùng phục vụ trả 422.
+     operationId: createPostDraft
+@@ -107,6 +109,7 @@
+       Tài khoản đã xác thực email, có phiên hiệu lực. Core kiểm lại chính sách khóa và quyền theo tài nguyên.
+       Chỉ tác giả có quyền xem dữ liệu bản nháp, gồm vị trí, ghi chú Found và câu hỏi của chính bài.
+       location là null và areaId vắng mặt khi chưa chọn vị trí.
++      Mobile dùng bản nháp Lost để xem trước riêng tư. verificationQuestions là mảng rỗng với Lost.
+     operationId: getMyPostDraft
+     x-use-cases:
+       - UC05
+@@ -167,6 +170,8 @@
+       Bỏ location để giữ nguyên. Gửi null để xóa location và areaId của bản nháp.
+       Nếu đặt vị trí mới, Core kiểm kiểu vị trí theo loại bài, vùng phục vụ và bán kính, rồi tự gán areaId.
+       Vị trí sai cấu trúc trả 400. Vị trí không đạt điều kiện nghiệp vụ trả 422.
++      Sau khi tải ảnh Lost lên, Mobile gắn tối đa 5 uploadId khác nhau thuộc chính bản nháp.
++      Lỗi kiểm tra dữ liệu của Lost xác định trường tương ứng trong Problem.errors.
+     operationId: updatePostDraft
+     x-use-cases:
+       - UC05
+@@ -251,19 +256,22 @@
+   post:
+     tags:
+       - Bài đăng
+-    summary: Xuất bản bản nháp
++    summary: Xác nhận đăng bài Lost hoặc Found
+     description: >-
+       Tài khoản đã xác thực email, có phiên hiệu lực. Core kiểm lại chính sách khóa và quyền theo tài nguyên.
+-      Chỉ tác giả xác nhận xuất bản. Core kiểm textReviewId thuộc bản nháp và còn khớp nội dung, bản che
+-      văn bản đạt yêu cầu và từng ảnh được chọn đã ở trạng thái ready, đúng bản nháp và đúng phiên bản xử lý.
+-      Bản che còn rủi ro cao hoặc ảnh chưa đạt điều kiện công khai trả 422. Found phải có 1–3 câu hỏi hợp lệ,
+-      nếu sai số lượng hoặc câu hỏi không hợp lệ thì trả 422. Lost không có câu hỏi.
+-      Cảnh báo câu hỏi dễ từ bản xem trước có tính tư vấn.
+-      Core kiểm lại vị trí đã lưu theo loại bài, vùng phục vụ và bán kính. Thiếu vị trí hoặc vị trí không còn
+-      hợp lệ trả 422. Revision xuất bản lưu vị trí riêng, công khai mã khu vực areaId, thời gian occurredAt
+-      và bản ảnh đã xử lý. Ghi chú Found được giữ riêng và chỉ trả cho tác giả.
+-      Mỗi bản nháp chỉ xuất bản một lần. Core ghi bài ở trạng thái open và visibility visible cùng sự kiện
+-      đưa bài đủ điều kiện vào UC21. Matching xử lý bất đồng bộ sau khi giao dịch xuất bản hoàn tất.
++      Chỉ tác giả xác nhận đăng. Core kiểm lại vị trí theo loại bài, vùng phục vụ và bán kính, cùng quyền sở hữu
++      và phiên bản xử lý hiện hành của từng ảnh đã chọn. Vị trí thiếu hoặc không hợp lệ và ảnh chưa ready trả 422
++      kèm trường lỗi trong Problem.errors.
++      Với Lost, tác giả xem trước riêng tư và có thể gửi body rỗng {} để xác nhận. Không có câu hỏi xác minh.
++      Core lưu riêng nội dung, vùng mất và 0–5 ảnh hợp lệ; không yêu cầu duyệt che để công khai.
++      Nếu client gửi textReviewId, Core kiểm review thuộc nháp và khớp revision, còn bài Lost vẫn lưu riêng.
++      Với Found, Core yêu cầu textReviewId thuộc nháp và còn khớp nội dung, bản che văn bản đạt yêu cầu,
++      ảnh đủ điều kiện công khai và 1–3 câu hỏi hợp lệ. Thiếu hoặc sai điều kiện trả 422.
++      Cảnh báo câu hỏi dễ có tính tư vấn. Bản công khai Found chỉ dùng dữ liệu và ảnh được phép hiển thị.
++      Ghi chú Found chỉ trả cho tác giả.
++      Mỗi nháp tạo tối đa một bài. Core ghi bài open, visibility visible và sự kiện UC21 cho revision vừa ghi
++      trong cùng giao dịch. Với Lost, visible biểu thị bài không bị kiểm duyệt ẩn hoặc gỡ và bài vẫn riêng tư.
++      201 xác nhận bài và sự kiện đã được lưu bền vững. Worker xử lý đối sánh bất đồng bộ sau commit.
+     operationId: publishPostDraft
+     x-use-cases:
+       - UC05
+@@ -281,8 +289,12 @@
+         application/json:
+           schema:
+             $ref: ../components/schemas/PublishPost.yaml
+-          example:
+-            textReviewId: item-123
++          examples:
++            recordLost:
++              value: {}
++            publishFound:
++              value:
++                textReviewId: item-123
+     responses:
+       '201':
+         description: Tài nguyên đã được tạo.
+@@ -305,20 +317,19 @@
+               $ref: ../components/schemas/MyPost.yaml
+             examples:
+               publishedLost:
++                summary: Phản hồi riêng cho tác giả của bài Lost đã lưu để đối sánh
+                 value:
+                   postId: item-123
+                   type: lost
+                   title: Ví vải màu xanh
+-                  description: Ví vải màu xanh được tìm thấy gần thư viện.
++                  description: Tôi để quên ví vải màu xanh gần thư viện.
+                   categoryId: item-123
+                   occurredAt: '2026-11-24T05:00:00Z'
+                   areaId: vnu-xuan-thuy
+                   status: open
+                   visibility: visible
+                   publishedAt: '2026-11-24T05:00:00Z'
+-                  photos:
+-                    - imageId: item-123
+-                      url: https://example.test/resource
++                  photos: []
+                   newClaimCount: 0
+                   newResponseCount: 0
+                   acceptedInteractionId: null
+@@ -352,7 +363,7 @@
+       '409':
+         $ref: ../components/responses.yaml#/conflict
+       '422':
+-        description: Dữ liệu không đạt điều kiện xuất bản về vị trí, câu hỏi xác minh hoặc che dữ liệu.
++        description: Dữ liệu không đạt điều kiện đăng về vị trí, ảnh, bản review hoặc câu hỏi xác minh theo loại bài.
+         headers:
+           Cache-Control:
+             description: Phản hồi riêng tư.
+@@ -395,7 +406,7 @@
+               photosNotReady:
+                 value:
+                   type: urn:campus-lost-found:problem:business-rule-violation
+-                  title: Ảnh đã chọn chưa đạt điều kiện công khai.
++                  title: Ảnh đã chọn chưa đạt điều kiện lưu bài.
+                   status: 422
+                   code: BUSINESS_RULE_VIOLATION
+                   errors:
+@@ -420,7 +431,7 @@
+     summary: Đặt câu hỏi cho bản nháp Found
+     description: >-
+       Tài khoản đã xác thực email, có phiên hiệu lực. Core kiểm lại chính sách khóa và quyền theo tài nguyên.
+-      Tác giả Found thay toàn bộ 1–3 câu hỏi. Hệ thống lưu câu hỏi, không có trường đáp án đúng và Finder tự
++      Tác giả Found thay toàn bộ 1–3 câu hỏi. Bản nháp Lost nhận 404. Hệ thống lưu câu hỏi, không có trường đáp án đúng và Finder tự
+       đánh giá câu trả lời khi duyệt. Sau khi thay câu hỏi, Mobile đọc lại cảnh báo qua bản xem trước
+       hiện hành trước khi tác giả xác nhận xuất bản.
+     operationId: setDraftVerificationQuestions
+@@ -488,7 +499,7 @@
+     summary: Thay câu hỏi xác minh
+     description: >-
+       Tài khoản đã xác thực email, có phiên hiệu lực. Core kiểm lại chính sách khóa và quyền theo tài nguyên.
+-      Chỉ Finder tạo bài Found. Sau khi claim đầu tiên được tạo, cả chỉnh câu hỏi và thêm hoặc xóa câu đều bị
++      Chỉ Finder tạo bài Found. Bài Lost nhận 404. Sau khi claim đầu tiên được tạo, cả chỉnh câu hỏi và thêm hoặc xóa câu đều bị
+       khóa. Kiểm điều kiện và ghi thay đổi trong cùng giao dịch.
+     operationId: replacePostVerificationQuestions
+     x-use-cases:
+@@ -560,7 +571,7 @@
+     summary: Xem câu hỏi xác minh của bài Found
+     description: >-
+       Tài khoản đã xác thực email, có phiên hiệu lực. Core kiểm lại chính sách khóa và quyền theo tài nguyên.
+-      Chỉ Finder tạo bài. Trả câu hỏi đang dùng để đối chiếu claim hoặc chỉnh trước claim đầu tiên.
++      Chỉ Finder tạo bài. Bài Lost nhận 404. Trả câu hỏi đang dùng để đối chiếu claim hoặc chỉnh trước claim đầu tiên.
+     operationId: getPostVerificationQuestions
+     x-use-cases:
+       - UC07
+@@ -907,7 +918,7 @@
+       Core tự gán areaId. Vị trí sai cấu trúc trả 400, không đạt điều kiện nghiệp vụ trả 422.
+       Nội dung văn bản thay đổi phải kèm textReviewId cho đúng bản sửa, ảnh thêm hoặc thay phải sẵn sàng và
+       thuộc bài. Giữ revision công khai hiện hành đến khi bản sửa đạt kiểm tra. Giữ nguyên publishedAt và
+-      quyết định ẩn/gỡ. Đưa bài đủ điều kiện vào matching sau thay đổi.
++      quyết định ẩn/gỡ. Revision Lost luôn riêng tư. Đưa bài đủ điều kiện vào matching sau thay đổi.
+     operationId: updatePost
+     x-use-cases:
+       - UC09
+@@ -998,7 +1009,8 @@
+     summary: Xem và chia sẻ chi tiết công khai
+     description: >-
+       Guest và người dùng đã đăng nhập. Thao tác này sử dụng dữ liệu công khai hoặc dữ liệu xác thực ở đầu vào.
+-      Chỉ Open và Visible, kèm ảnh và mô tả đã che, khu vực được phép, tên hiển thị và avatar đã xử lý nếu có.
++      Chỉ trả Found đang open và visible, kèm ảnh và mô tả đã che, khu vực được phép, tên hiển thị và avatar
++      đã xử lý nếu có. Bài Lost trả cùng 404 như ID không tồn tại, kể cả khi người gọi là tác giả.
+       areaId chỉ mô tả khu vực công khai của revision hiện hành. Phản hồi loại tọa độ và bán kính riêng.
+       shareUrl trỏ trang công khai và áp cùng quy tắc với API, kể cả sau khi bài bị ẩn hoặc đóng.
+       Mobile chuyển khách sang UC02 khi khách chọn thao tác yêu cầu phiên. Sau đăng nhập, Mobile tải lại
+@@ -1021,9 +1033,9 @@
+               $ref: ../components/schemas/PublicPost.yaml
+             example:
+               postId: item-123
+-              type: lost
++              type: found
+               title: Ví vải màu xanh
+-              description: Ví vải màu xanh được tìm thấy gần thư viện.
++              description: Tôi nhặt được ví vải màu xanh gần thư viện.
+               categoryId: item-123
+               occurredAt: '2026-11-24T05:00:00Z'
+               areaId: item-123
+@@ -1037,6 +1049,7 @@
+                 displayName: Lan
+                 avatarUrl: https://example.test/avatars/lan.webp
+               shareUrl: https://example.test/posts/item-123
++              custody: heldByFinder
+         headers:
+           Cache-Control:
+             description: Phản hồi có thể thay đổi theo phiên, quyền hoặc trạng thái tài nguyên.
+@@ -1425,9 +1438,10 @@
+       - Bài đăng
+     summary: Xem bảng tin và tìm bài công khai
+     description: >-
+-      Khách và người dùng đã đăng nhập cùng đọc bản công khai. Core chỉ trả bài đang Open và Visible ở mỗi trang.
+-      Bảng tin UC11 gửi type=found ở trang đầu và mọi trang tiếp theo. Tìm kiếm UC12 có thể gửi type=found,
+-      type=lost hoặc bỏ type để truy vấn cả hai loại. Tìm kiếm theo từ khóa và bộ lọc công khai độc lập với matching AI.
++      Khách và người dùng đã đăng nhập cùng đọc bản công khai. Core chỉ trả Found đang open và visible ở mỗi trang,
++      kể cả khi bỏ type hoặc tìm kiếm theo từ khóa. Bảng tin UC11 gửi type=found ở mọi trang.
++      type=lost vẫn được nhận để tương thích với client cũ và trả 200 với items rỗng, nextCursor null
++      khi tham số và cursor hợp lệ. Tìm kiếm công khai độc lập với đối sánh UC21.
+       Cursor gắn với q, type, categoryId, areaId, from, to, sort và limit hiệu lực. Dùng cursor với bộ lọc,
+       thứ tự hoặc kích thước trang khác trả 400. Khi đổi tham số hoặc tải lại trang đầu, bỏ cursor.
+     operationId: listPublicPosts
+@@ -1452,7 +1466,7 @@
+         name: type
+         schema:
+           $ref: ../components/schemas/PostType.yaml
+-        description: Bảng tin UC11 luôn gửi found. Tìm kiếm UC12 nhận lost hoặc found. Bỏ tham số để truy vấn cả hai loại.
++        description: Gửi found hoặc bỏ tham số để truy vấn Found. Gửi lost nhận kết quả rỗng.
+       - in: query
+         name: categoryId
+         schema:
+@@ -1528,6 +1542,11 @@
+                 value:
+                   items: []
+                   nextCursor: null
++              privateLostSearch:
++                summary: Kết quả với type=lost
++                value:
++                  items: []
++                  nextCursor: null
+         headers:
+           Cache-Control:
+             description: Phản hồi có thể thay đổi theo phiên, quyền hoặc trạng thái tài nguyên.

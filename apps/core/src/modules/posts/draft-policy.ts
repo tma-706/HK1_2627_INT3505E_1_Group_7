@@ -14,10 +14,11 @@ export type DraftFields = {
   area_id: string | null;
   photo_ids: string[];
 };
-type ErrorStatus = 400 | 401 | 404 | 409 | 422 | 503;
+type ErrorStatus = 400 | 401 | 403 | 404 | 409 | 422 | 429 | 503;
 
 export class DraftError extends Error {
-  constructor(readonly status: ErrorStatus, readonly field?: string, readonly code?: string) {
+  constructor(readonly status: ErrorStatus, readonly field?: string, readonly code?: string,
+    readonly retryAfter?: number) {
     super('Post draft operation did not complete');
   }
 }
@@ -40,6 +41,14 @@ export function requiredText(value: unknown, field: string, min: number, max: nu
   return value;
 }
 
+export function verificationTexts(body: unknown) {
+  const submitted = bodyRecord(body, ['questions']).questions;
+  if (!Array.isArray(submitted) || submitted.length < 1 || submitted.length > 3) {
+    throw new DraftError(400, 'questions', 'INVALID_COUNT');
+  }
+  return submitted.map(value => requiredText(value, 'questions', 10, 200));
+}
+
 function draftDate(value: unknown) {
   if (typeof value !== 'string' ||
       !/^\d{4}-\d\d-\d\dT(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z|[+-]\d\d:\d\d)$/i.test(value)) return;
@@ -58,7 +67,7 @@ export function draftFields(value: unknown, prior?: DraftFields): DraftFields {
   if (type !== 'found' && type !== 'lost') throw new DraftError(400);
   const title = requiredText(body.title ?? (body.title === undefined ? prior?.title : null), 'title', 5, 100);
   const description = requiredText(body.description ?? (body.description === undefined ? prior?.description : null), 'description', 20, 2000);
-  const category = body.categoryId === undefined ? prior?.category_id ?? (type === 'found' ? 'uncategorized' : undefined) : body.categoryId;
+  const category = body.categoryId === undefined ? prior?.category_id ?? 'uncategorized' : body.categoryId;
   const category_id = requiredText(category, 'categoryId', 1, 256);
   const occurred_at = body.occurredAt === undefined ? prior?.occurred_at : draftDate(body.occurredAt);
   if (!occurred_at || !Number.isFinite(+occurred_at)) throw new DraftError(400, 'occurredAt', 'INVALID_DATE');

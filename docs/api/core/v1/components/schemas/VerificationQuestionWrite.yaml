@@ -5,10 +5,12 @@ required:
 properties:
   questions:
     type: array
+    description: Toàn bộ danh sách câu hỏi tự luận theo thứ tự tác giả muốn hiển thị.
     items:
       type: string
       minLength: 10
       maxLength: 200
+      pattern: '^(?=[\s\S]*\S)[^\x00]+$'
       examples:
         - Khóa kéo của chiếc ví có đặc điểm gì?
     maxItems: 3

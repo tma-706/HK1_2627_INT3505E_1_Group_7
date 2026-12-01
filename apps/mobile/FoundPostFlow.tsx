@@ -5,11 +5,12 @@ import { randomUUID } from 'expo-crypto';
 import { launchImageLibraryAsync } from 'expo-image-picker';
 import { sampleCampusGeo } from '../core/src/modules/posts/campus-geo';
 import { PostLocationPicker } from './geo/PostLocationFields';
+import VerificationQuestionEditor from './VerificationQuestionEditor';
 import { foundPostApi, FoundPostError, type Draft, type FoundInput, type Region, type Review, type UploadStatus } from './found-post-api';
 
 type Step = 'details' | 'location' | 'questions' | 'preview' | 'complete';
 type SessionApi = ReturnType<typeof foundPostApi>;
-type Issue = { message: string; field?: string; unknown?: boolean; denied?: boolean };
+type Issue = { message: string; field?: string; unknown?: boolean; denied?: boolean; loginRequired?: boolean };
 const fieldMessages: Record<string, string> = {
   title: 'Nhập tiêu đề từ 5 đến 100 ký tự.',
   description: 'Nhập mô tả từ 20 đến 2.000 ký tự.',
@@ -32,8 +33,9 @@ function dateField(date: Date) {
   return new Date(+date - date.getTimezoneOffset() * 60_000).toISOString().slice(0, 16).replace('T', ' ');
 }
 
-export default function FoundPostFlow({ token, resumeId, onBack, onLogin, onMyPosts, onDraftKnown }: {
-  token: string; resumeId?: string; onBack: () => void; onLogin: (draftId?: string) => void;
+export default function FoundPostFlow({ token, resumeId, resumeQuestions, onBack, onLogin, onMyPosts, onDraftKnown }: {
+  token: string; resumeId?: string; resumeQuestions?: boolean; onBack: () => void;
+  onLogin: (draftId?: string, editQuestions?: boolean) => void;
   onMyPosts: (postId?: string) => void; onDraftKnown: (draftId: string) => void;
 }) {
   const [step, setStep] = useState<Step>('details');
@@ -44,7 +46,7 @@ export default function FoundPostFlow({ token, resumeId, onBack, onLogin, onMyPo
   const [occurredAt, setOccurredAt] = useState(() => dateField(new Date()));
   const [custody, setCustody] = useState<FoundInput['custody']>('heldByFinder');
   const [location, setLocation] = useState<NonNullable<FoundInput['location']> | null>(null);
-  const [questions, setQuestions] = useState(['']);
+  const [focusQuestionId, setFocusQuestionId] = useState<string>();
   const [statuses, setStatuses] = useState<UploadStatus[]>([]);
   const [review, setReview] = useState<Review>();
   const [textEdit, setTextEdit] = useState<{ titlePreview: string; descriptionPreview: string }>();
@@ -64,6 +66,21 @@ export default function FoundPostFlow({ token, resumeId, onBack, onLogin, onMyPo
     setDraft(value);
   }
 
+  function denyDraft(status: 401 | 403 | 404) {
+    if (status !== 401) knownDraft.current = undefined;
+    setDraft(undefined);
+    setReview(undefined);
+    setTextEdit(undefined);
+    setPhotoEdit(undefined);
+    setStatuses([]);
+    setTitle('');
+    setDescription('');
+    setPrivateNote('');
+    setLocation(null);
+    setIssue({ denied: true, loginRequired: status === 401, message: status === 401 ? 'Phiên đã hết hạn.'
+      : status === 403 ? 'Bạn không có quyền thao tác.' : 'Bản nháp không khả dụng.' });
+  }
+
   function run(action: (api: SessionApi, signal: AbortSignal) => Promise<void>, publishing = false) {
     if (active.current) return;
     const controller = new AbortController();
@@ -71,13 +88,24 @@ export default function FoundPostFlow({ token, resumeId, onBack, onLogin, onMyPo
     setBusy(true);
     setIssue(undefined);
     setNotice('');
-    const wait = setTimeout(() => controller.abort(), 45_000);
+    const wait = setTimeout(() => {
+      if (active.current !== controller) return;
+      active.current = null;
+      controller.abort();
+      setBusy(false);
+      if (publishing) {
+        setIssue({ unknown: true, message: 'Chưa rõ kết quả đăng. Kiểm tra tab Bài nhặt trong Bài viết của tôi.' });
+      } else {
+        verifyBeforeWrite.current = true;
+        setIssue({ message: 'Chưa xác nhận được kết quả. Hãy thử lại.' });
+      }
+    }, 45_000);
     void action(foundPostApi(token, controller.signal), controller.signal).catch((error: unknown) => {
       if (active.current !== controller) return;
       const status = error instanceof FoundPostError ? error.status : 0;
       if (status === 401) { onLogin(knownDraft.current); return; }
       if (status === 403 || status === 404) {
-        setIssue({ denied: true, message: 'Bạn chưa thể tiếp tục với bản nháp này.' });
+        denyDraft(status);
         return;
       }
       if (publishing && (status === 0 || status === 409 || status >= 500)) {
@@ -105,7 +133,7 @@ export default function FoundPostFlow({ token, resumeId, onBack, onLogin, onMyPo
       setOccurredAt(dateField(new Date(saved.occurredAt)));
       setCustody(saved.custody ?? 'heldByFinder');
       setLocation(saved.location?.kind === 'point' ? saved.location : null);
-      setQuestions(saved.verificationQuestions.length ? saved.verificationQuestions.map(question => question.text) : ['']);
+      if (resumeQuestions) setStep('questions');
     });
     return () => {
       const request = active.current;
@@ -187,11 +215,10 @@ export default function FoundPostFlow({ token, resumeId, onBack, onLogin, onMyPo
     setReview(fresh);
   }
 
-  function preview() {
+  function preview(questions: Draft['verificationQuestions']) {
     if (!draft) return;
+    remember({ ...draft, verificationQuestions: questions });
     run(async (api, signal) => {
-      const values = questions.map(item => item.trim()).filter(Boolean);
-      await api.questions(draft.draftId, values);
       const saved = await api.draft(draft.draftId);
       checkActive(signal);
       await refreshPreview(api, signal, saved);
@@ -200,6 +227,13 @@ export default function FoundPostFlow({ token, resumeId, onBack, onLogin, onMyPo
       setPhotoEdit(undefined);
       setStep('preview');
     });
+  }
+
+  function editQuestions(questionId?: string) {
+    setFocusQuestionId(questionId);
+    setStep('questions');
+    setTextEdit(undefined);
+    setPhotoEdit(undefined);
   }
 
   function omitPhoto(id: string) {
@@ -264,6 +298,7 @@ export default function FoundPostFlow({ token, resumeId, onBack, onLogin, onMyPo
       {busy && <ActivityIndicator accessibilityLabel="Đang xử lý" color="#1E4BDD" />}
       {notice && <Text accessibilityRole="alert" style={styles.info}>{notice}</Text>}
       {issue && <Text accessibilityRole="alert" style={styles.error}>{issue.message}</Text>}
+      {issue?.loginRequired && <Button title="Đăng nhập lại" onPress={() => onLogin(knownDraft.current, true)} />}
       {issue?.unknown && <Button title="Kiểm tra Bài viết của tôi" onPress={() => onMyPosts()} />}
       {actions && step === 'details' && <>
         <Text style={styles.step}>1. Thông tin</Text>
@@ -290,22 +325,17 @@ export default function FoundPostFlow({ token, resumeId, onBack, onLogin, onMyPo
         })} />
         <Button title="Tiếp tục" disabled={busy} onPress={() => run(async (api, signal) => {
           await save(api, signal);
+          setFocusQuestionId(undefined);
           setStep('questions');
         })} />
       </>}
       {actions && step === 'location' && <PostLocationPicker campus={sampleCampusGeo} type="found" initialLocation={location}
         onConfirm={value => { if (value.kind === 'point') setLocation(value); setStep('details'); setIssue(undefined); }} />}
-      {actions && step === 'questions' && <>
+      {actions && step === 'questions' && draft && <>
         <Text style={styles.step}>2. Xác minh</Text>
-        <Text>Thêm 1–3 câu hỏi. Chọn các chi tiết chỉ chủ đồ có thể biết.</Text>
-        {questions.map((question, index) => <View key={index} style={styles.field}>
-          {input(`Câu hỏi ${index + 1}`, 'questions', question,
-            value => setQuestions(items => items.map((item, position) => position === index ? value : item)))}
-          {questions.length > 1 && <Button title="Bỏ câu hỏi" disabled={busy}
-            onPress={() => setQuestions(items => items.filter((_, position) => position !== index))} />}
-        </View>)}
-        {questions.length < 3 && <Button title="Thêm câu hỏi" disabled={busy} onPress={() => setQuestions([...questions, ''])} />}
-        <Button title="Xem trước" disabled={busy} onPress={preview} />
+        <VerificationQuestionEditor key={draft.draftId} token={token} target={{ kind: 'draft', id: draft.draftId }}
+          initial={draft.verificationQuestions} focusId={focusQuestionId} onSaved={preview} disabled={busy}
+          onLogin={() => onLogin(draft.draftId, true)} onBack={back} onDenied={denyDraft} />
       </>}
       {actions && step === 'preview' && review && draft && <>
         <Text style={styles.step}>3. Xem trước</Text>
@@ -318,10 +348,13 @@ export default function FoundPostFlow({ token, resumeId, onBack, onLogin, onMyPo
             <Image key={photo.uploadId} source={{ uri: photo.previewUrl! }} style={styles.photo} accessibilityLabel="Ảnh đã che" />)}
         </View>
         {!review.publishable && <Text style={styles.error}>Văn bản cần được che trước khi đăng.</Text>}
-        {review.verificationQuestionWarnings?.map(warning => <Text key={warning.questionId} accessibilityRole="alert" style={styles.info}>
-          Câu hỏi “{draft.verificationQuestions.find(question => question.questionId === warning.questionId)?.text}”
-          có thể quá dễ vì liên quan đến {warning.publicFields.map(field => clueLabels[field]).join(', ')} công khai.
-        </Text>)}
+        {review.verificationQuestionWarnings?.map(warning => <View key={warning.questionId} style={styles.field}>
+          <Text accessibilityRole="alert" style={styles.info}>
+            Câu hỏi “{draft.verificationQuestions.find(question => question.questionId === warning.questionId)?.text}”
+            có thể quá dễ vì liên quan đến {warning.publicFields.map(field => clueLabels[field]).join(', ')} công khai.
+          </Text>
+          <Button title="Sửa câu hỏi này" disabled={busy} onPress={() => editQuestions(warning.questionId)} />
+        </View>)}
         {statuses.map((photo, index) => photo.status !== 'ready' && <View key={photo.uploadId} style={styles.field}>
           <Text>Ảnh {index + 1} · {photo.status === 'awaitingRedaction' ? 'Cần che thủ công' : photo.status === 'processing'
             ? 'Đang xử lý' : 'Chưa thể dùng'}</Text>
@@ -335,11 +368,7 @@ export default function FoundPostFlow({ token, resumeId, onBack, onLogin, onMyPo
           await refreshPreview(api, signal, saved);
           remember(saved);
         })} />
-        <Button title="Sửa câu hỏi" disabled={busy} onPress={() => {
-          setStep('questions');
-          setTextEdit(undefined);
-          setPhotoEdit(undefined);
-        }} />
+        <Button title="Sửa danh sách câu hỏi" disabled={busy} onPress={() => editQuestions()} />
         <Button title="Sửa phần văn bản đã che" disabled={busy} onPress={() => setTextEdit({
           titlePreview: review.titlePreview, descriptionPreview: review.descriptionPreview,
         })} />

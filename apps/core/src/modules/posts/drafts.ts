@@ -6,8 +6,9 @@ import { api, uuid } from '../profile/http.js';
 import { sampleCampusGeo, validatePostLocation } from './campus-geo.js';
 import { draftHandler, registerDraftErrors, type DraftContext } from './draft-http.js';
 import { DraftError, bodyRecord, draftFields, maskText, publishableText, questionWarnings, requiredText,
-  type DraftFields, type Question } from './draft-policy.js';
-import { postPhoto } from './post-photos.js';
+  verificationTexts, type DraftFields, type Question } from './draft-policy.js';
+import { postPhoto, privatePostPhoto, type PostStorage } from './post-photos.js';
+import { verificationSuggestions, type QuestionProvider } from './verification-suggestions.js';
 
 const drafts = `${api}/post-drafts`;
 type Draft = DraftFields & { draft_id: string; updated_at: Date; revision: number; published_post_id: string | null };
@@ -18,12 +19,12 @@ const reviewColumns = `review_id AS "reviewId", title_preview AS "titlePreview",
   description_preview AS "descriptionPreview", mode, publishable, reviewed_at AS "reviewedAt"`;
 type DraftParams = { draftId: string; reviewId?: string };
 
-export async function ownDraft(context: DraftContext, id: string, write: boolean): Promise<Draft> {
+export async function ownDraft(context: DraftContext, id: string, write: boolean, requiredType?: Draft['type']): Promise<Draft> {
   if (!uuid.test(id)) throw new DraftError(404);
   const { rows: [draft] } = await context.client.query<Draft>(`
     SELECT * FROM public.post_drafts WHERE draft_id = $1 AND account_id = $2 ${write ? 'FOR UPDATE' : 'FOR SHARE'}`,
     [id, context.accountId]);
-  if (!draft) throw new DraftError(404);
+  if (!draft || (requiredType && draft.type !== requiredType)) throw new DraftError(404);
   if (write && draft.published_post_id) throw new DraftError(409);
   return draft;
 }
@@ -41,7 +42,8 @@ async function draftView(client: PoolClient, draft: Draft) {
     categoryId: draft.category_id, occurredAt: draft.occurred_at, location: draft.location,
     ...(draft.area_id && { areaId: draft.area_id }), ...(draft.custody && { custody: draft.custody }),
     ...(draft.private_note !== null && { privateNote: draft.private_note }),
-    photoUploadIds: draft.photo_ids, verificationQuestions: await questions(client, draft.draft_id), updatedAt: draft.updated_at,
+    photoUploadIds: draft.photo_ids, verificationQuestions: draft.type === 'found' ? await questions(client, draft.draft_id) : [],
+    updatedAt: draft.updated_at,
   };
 }
 
@@ -74,8 +76,17 @@ function warningList(draft: Draft, review: Review, saved: Question[], photoClues
     occurredAt: draft.occurred_at.toISOString(), areaId: draft.area_id ?? '', custody: draft.custody ?? '', photos: photoClues });
 }
 
-export async function registerPostDrafts(app: FastifyInstance, identity: IdentityService, origin: string) {
+export async function registerPostDrafts(app: FastifyInstance, identity: IdentityService, origin: string,
+  storage?: PostStorage, provider?: QuestionProvider) {
   registerDraftErrors(app);
+  app.addHook('onResponse', async (request, reply) => {
+    const route = request.routeOptions.url;
+    if ((request.method === 'GET' && route === drafts + '/:draftId') ||
+        route === drafts + '/:draftId/verification-questions' ||
+        route === drafts + '/:draftId/verification-question-suggestions') {
+      request.log.info({ route, status: reply.statusCode, elapsedMs: reply.elapsedTime }, 'Verification operation completed');
+    }
+  });
   const add = (method: 'GET' | 'POST' | 'PATCH' | 'PUT', path: string, handler: Parameters<typeof draftHandler>[2]) =>
     app.route({ method, url: drafts + path, bodyLimit: 24_576, handler: draftHandler(identity, method !== 'GET', handler) });
   const target = (request: FastifyRequest, context: DraftContext, write: boolean) =>
@@ -109,19 +120,37 @@ export async function registerPostDrafts(app: FastifyInstance, identity: Identit
   });
 
   add('PUT', '/:draftId/verification-questions', async (request, context) => {
-    const draft = await target(request, context, true);
-    if (draft.type !== 'found') throw new DraftError(422);
-    const submitted = bodyRecord(request.body, ['questions']).questions;
-    if (!Array.isArray(submitted) || submitted.length < 1 || submitted.length > 3) throw new DraftError(400, 'questions', 'INVALID_COUNT');
-    const texts = submitted.map(value => requiredText(value, 'questions', 10, 200));
+    const draft = await ownDraft(context, (request.params as DraftParams).draftId, true, 'found');
+    const texts = verificationTexts(request.body);
     await context.client.query('DELETE FROM public.draft_verification_questions WHERE draft_id = $1', [draft.draft_id]);
     for (const [index, text] of texts.entries()) {
       await context.client.query(`INSERT INTO public.draft_verification_questions (draft_id, position, question_id, text)
         VALUES ($1, $2, $3, $4)`, [draft.draft_id, index + 1, randomUUID(), text]);
     }
     await context.client.query('UPDATE public.post_drafts SET revision = revision + 1, updated_at = now() WHERE draft_id = $1', [draft.draft_id]);
+    // The question-only revision can reuse the exact redacted text, while warnings are derived from new IDs on GET.
+    await context.client.query(`
+      INSERT INTO public.draft_text_reviews
+        (draft_id, revision, review_id, title_preview, description_preview, mode, publishable, reviewed_at)
+      SELECT draft_id, revision + 1, $3, title_preview, description_preview, mode, publishable, reviewed_at
+      FROM public.draft_text_reviews WHERE draft_id = $1 AND revision = $2`,
+    [draft.draft_id, draft.revision, randomUUID()]);
     return { body: { questions: await questions(context.client, draft.draft_id) } };
   });
+
+  app.post(drafts + '/:draftId/verification-question-suggestions',
+    verificationSuggestions(identity, async (request, context) => {
+      const draft = await ownDraft(context, (request.params as DraftParams).draftId, false, 'found');
+      if (draft.published_post_id) throw new DraftError(409);
+      const { rows: [review] } = await context.client.query<{ descriptionPreview: string }>(`
+        SELECT description_preview AS "descriptionPreview"
+        FROM public.draft_text_reviews WHERE draft_id = $1 AND revision = $2 AND publishable`,
+      [draft.draft_id, draft.revision]);
+      const attached = provider && review ? await photos(context.client, draft) : [];
+      const renditionKeys = attached.flatMap(photo => photo.status === 'ready' && photo.rendition_key ? [photo.rendition_key] : []);
+      return { revision: JSON.stringify([draft.revision, review?.descriptionPreview, renditionKeys]),
+        input: review ? { description: review.descriptionPreview, renditionKeys } : null };
+    }, provider, storage));
 
   add('POST', '/:draftId/text-redaction-reviews', async (request, context) => {
     const draft = await target(request, context, true);
@@ -182,32 +211,50 @@ export async function registerPostDrafts(app: FastifyInstance, identity: Identit
   add('POST', '/:draftId/publications', async (request, context) => {
     const draft = await target(request, context, true);
     const input = bodyRecord(request.body, ['textReviewId']);
-    const id = requiredText(input.textReviewId, 'textReviewId', 1, 128);
     const { client } = context;
+    const isFound = draft.type === 'found';
     const location = validatePostLocation(draft.type, draft.location, sampleCampusGeo);
     if (!location) throw new DraftError(422, 'location', 'LOCATION_REQUIRED');
-    const saved = await questions(client, draft.draft_id);
-    if (draft.type === 'found' && (!saved.length || saved.length > 3)) {
+    const saved = isFound ? await questions(client, draft.draft_id) : [];
+    if (isFound && (!saved.length || saved.length > 3)) {
       throw new DraftError(422, 'verificationQuestions', 'INVALID_VERIFICATION_QUESTIONS');
     }
-    const review = await currentReview(client, draft, id).catch((error: unknown) => {
+    if (isFound && input.textReviewId === undefined) {
+      throw new DraftError(422, 'textReviewId', 'TEXT_REDACTION_REQUIRED');
+    }
+    const review = input.textReviewId === undefined ? undefined : await currentReview(
+      client, draft, requiredText(input.textReviewId, 'textReviewId', 1, 128), isFound ? 409 : 404,
+    ).catch((error: unknown) => {
       if (error instanceof DraftError && error.status === 404) throw new DraftError(422, 'textReviewId', 'TEXT_REDACTION_REQUIRED');
       throw error;
     });
-    if (!review.publishable || !publishableText(review.titlePreview, review.descriptionPreview)) {
+    if (isFound && (!review || !review.publishable || !publishableText(review.titlePreview, review.descriptionPreview))) {
       throw new DraftError(422, 'textReviewId', 'TEXT_REDACTION_REQUIRED');
     }
     const attached = await photos(client, draft, true);
-    if (attached.length !== draft.photo_ids.length ||
-        attached.some(photo => photo.status !== 'ready' || !photo.rendition_key || photo.public_clues === null)) {
+    const byId = new Map(attached.map(photo => [photo.upload_id, photo]));
+    const renditions = draft.photo_ids.map(imageId => {
+      const photo = byId.get(imageId);
+      if (photo?.status !== 'ready' || !photo.rendition_key || (isFound && photo.public_clues === null)) {
+        throw new DraftError(422, 'photoUploadIds', 'PHOTOS_NOT_READY');
+      }
+      return { imageId, key: photo.rendition_key };
+    });
+    if (attached.length !== draft.photo_ids.length) {
       throw new DraftError(422, 'photoUploadIds', 'PHOTOS_NOT_READY');
     }
+    const title = isFound && review ? review.titlePreview : draft.title;
+    const description = isFound && review ? review.descriptionPreview : draft.description;
+    const postId = randomUUID();
+    const locationPath = `${api}/me/posts/${postId}`;
+    const responsePhotos = await Promise.all(renditions.map(photo => isFound
+      ? postPhoto(origin, postId, photo.imageId)
+      : privatePostPhoto(storage, photo.imageId, photo.key, context.expiresAt)));
     const now = new Date();
     if (context.expiresAt <= now) throw new DraftError(401);
-    const postId = randomUUID();
     const point = location.location.kind === 'point' ? location.location.point : location.location.center;
     const radius = location.location.kind === 'circle' ? location.location.radiusM : null;
-    if (draft.type === 'found') {
+    if (isFound && review) {
       const warnings = warningList(draft, review, saved, attached.flatMap(photo => photo.public_clues ?? []));
       await client.query('UPDATE public.draft_text_reviews SET warning_count = $2 WHERE review_id = $1',
         [review.reviewId, warnings.length]);
@@ -217,27 +264,27 @@ export async function registerPostDrafts(app: FastifyInstance, identity: Identit
        author_display_name, share_url, custody, author_account_id, private_note)
       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 'open', 'visible',
       COALESCE((SELECT display_name FROM public.personal_profiles WHERE account_id = $9), 'Thành viên'), $10, $11, $9, $12)`,
-      [postId, draft.type, review.titlePreview, review.descriptionPreview, draft.category_id, location.areaId,
-        draft.occurred_at, now, context.accountId, `${origin}${api}/posts/${postId}`, draft.custody, draft.private_note]);
+      [postId, draft.type, title, description, draft.category_id, location.areaId,
+        draft.occurred_at, now, context.accountId, origin + (isFound ? `${api}/posts/${postId}` : locationPath),
+        draft.custody, draft.private_note]);
     await client.query(`INSERT INTO public.published_post_locations
       (post_id, post_type, latitude, longitude, radius_m, campus_version) VALUES ($1, $2, $3, $4, $5, $6)`,
       [postId, draft.type, point.latitude, point.longitude, radius, location.campusVersion]);
-    await client.query(`INSERT INTO public.published_verification_questions (post_id, position, question_id, text)
+    if (isFound) await client.query(`INSERT INTO public.published_verification_questions (post_id, position, question_id, text)
       SELECT $2, position, question_id, text FROM public.draft_verification_questions WHERE draft_id = $1`, [draft.draft_id, postId]);
-    for (const [index, imageId] of draft.photo_ids.entries()) {
-      const image = attached.find(photo => photo.upload_id === imageId)!;
+    for (const [index, photo] of renditions.entries()) {
       await client.query(`INSERT INTO public.published_post_photos (post_id, image_id, position, rendition_key)
-        VALUES ($1, $2, $3, $4)`, [postId, imageId, index + 1, image.rendition_key]);
+        VALUES ($1, $2, $3, $4)`, [postId, photo.imageId, index + 1, photo.key]);
     }
     await client.query('INSERT INTO public.post_match_outbox (event_id, post_id, revision) VALUES ($1, $2, $3)',
       [randomUUID(), postId, draft.revision]);
     await client.query('UPDATE public.post_drafts SET published_post_id = $2, updated_at = $3 WHERE draft_id = $1',
       [draft.draft_id, postId, now]);
-    return { status: 201, location: `${api}/me/posts/${postId}`, body: {
-      postId, type: draft.type, title: review.titlePreview, description: review.descriptionPreview,
+    return { status: 201, location: locationPath, body: {
+      postId, type: draft.type, title, description,
       categoryId: draft.category_id, areaId: location.areaId, occurredAt: draft.occurred_at,
       publishedAt: now, status: 'open', visibility: 'visible', newClaimCount: 0, newResponseCount: 0,
-      acceptedInteractionId: null, photos: draft.photo_ids.map(imageId => postPhoto(origin, postId, imageId)),
+      acceptedInteractionId: null, photos: responsePhotos,
       ...(draft.custody && { custody: draft.custody }),
       ...(draft.private_note !== null && { privateNote: draft.private_note }),
     } };

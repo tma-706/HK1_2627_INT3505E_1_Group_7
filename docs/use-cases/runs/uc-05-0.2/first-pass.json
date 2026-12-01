@@ -1,0 +1,68 @@
+{
+  "revision": "1a5da71087969a7663fea1f5c46d17a5ad69933c38b48e09ae99ecac3bbd16b5",
+  "auditor": {
+    "model": "gpt-6.1-terra",
+    "reasoning_effort": "medium"
+  },
+  "counts": {
+    "met": 0,
+    "unmet": 2,
+    "not_evaluable": 7
+  },
+  "rows": [
+    {
+      "sr_id": "SR-UC05-01",
+      "status": "not_evaluable",
+      "evidence": "draft-policy.ts:32–35, 59–64, 73–91 and drafts.ts:187–188.",
+      "gap": "GEO and Posts cases passed. Gateway boundary cases unrun."
+    },
+    {
+      "sr_id": "SR-UC05-02",
+      "status": "not_evaluable",
+      "evidence": "draft-http.ts:18–24, drafts.ts:21–27, my-posts.ts:130,146 and published-post-location.ts:18.",
+      "gap": "Gateway checks for owner, other account and guest unrun."
+    },
+    {
+      "sr_id": "SR-UC05-03",
+      "status": "not_evaluable",
+      "evidence": "draft-images.ts:90–110, storage.ts:81–96 and draft-image-worker.ts:54–76.",
+      "gap": "Local Found and Lost Worker fixtures passed. Full object storage and confirmation cases unrun."
+    },
+    {
+      "sr_id": "SR-UC05-04",
+      "status": "not_evaluable",
+      "evidence": "draft-images.ts:26–45, post-photos.ts:32–45 and storage.ts:107–113.",
+      "gap": "Private image URL ownership and expiry need Gateway fixtures."
+    },
+    {
+      "sr_id": "SR-UC05-05",
+      "status": "unmet",
+      "evidence": "feed.ts:43 and migration 010:1–7 constrain public reads. tests/core-feed.sh:45 contains an extra plus argument in the historical Lost detail regression.",
+      "gap": "Correct the regression request. Gateway, RLS and migration remain unverified."
+    },
+    {
+      "sr_id": "SR-UC05-06",
+      "status": "not_evaluable",
+      "evidence": "drafts.ts:21–27,205–215,233–253 and identity/service.ts:39–47.",
+      "gap": "Concurrent publication and rollback unrun against PostgreSQL."
+    },
+    {
+      "sr_id": "SR-UC05-07",
+      "status": "unmet",
+      "evidence": "LostPostFlow.tsx:84–88,164–168,206–212. Removing a photo after an uncertain write uses the stale local attachment list.",
+      "gap": "Reread the owned draft before removal after an uncertain write. Mobile runtime unrun."
+    },
+    {
+      "sr_id": "SR-UC05-08",
+      "status": "not_evaluable",
+      "evidence": "drafts.ts:250–253 and migration 009:96–101 show event identity and transactional write.",
+      "gap": "Durable 201 with consumer absent needs PostgreSQL runtime. UC21 consumer out of scope."
+    },
+    {
+      "sr_id": "SR-UC05-09",
+      "status": "not_evaluable",
+      "evidence": "api.ts:20 and Nginx log configuration filter fields. drafts.ts:250–251 writes only the outbox references.",
+      "gap": "Owner DTO, storage and logging privacy runtime fixtures unrun."
+    }
+  ]
+}

@@ -19,7 +19,7 @@ export interface components {
              */
             occurredAt: string;
             /**
-             * @description Mã khu vực công khai do Core gán khi bản nháp có vị trí hợp lệ.
+             * @description Mã khu vực do Core gán khi bản nháp có vị trí hợp lệ.
              * @example vnu-xuan-thuy
              */
             areaId?: string;
@@ -44,8 +44,11 @@ export interface components {
             title: string;
             /** @example Ví vải màu xanh được tìm thấy gần thư viện. */
             description: string;
-            /** @example item-123 */
-            categoryId: string;
+            /**
+             * @description Trường tương thích cho client cũ. Khi bỏ qua, Core gán mã hệ thống uncategorized.
+             * @example item-123
+             */
+            categoryId?: string;
             /**
              * Format: date-time
              * @example 2026-11-24T05:00:00Z
@@ -101,6 +104,14 @@ export interface components {
         };
         VerificationQuestions: {
             questions: components["schemas"]["VerificationQuestion"][];
+        };
+        QuestionSuggestionResult: {
+            /**
+             * @description Nguồn gợi ý. Giá trị categoryTemplate được giữ để client v1 nhận biết câu mẫu chung.
+             * @enum {string}
+             */
+            source: "ai" | "categoryTemplate";
+            questions: string[];
         };
         TextRedactionReview: {
             /** @example item-123 */

@@ -10,6 +10,9 @@
       Giữ cùng một loại bài trong suốt vòng đời. Có thể bỏ location để lưu nháp chưa chọn vị trí.
       Luồng đăng Found gửi thông tin đồ nhặt mà không cần categoryId. Nếu trường vắng, Core gán
       mã hệ thống uncategorized cho nháp và bản xuất bản để đáp ứng các schema đọc hiện có.
+      Lost yêu cầu occurredAt. Mobile bỏ categoryId và Core gán uncategorized khi trường vắng.
+      Vùng mất có thể bổ sung khi sửa nháp trước khi xác nhận.
+      Lỗi kiểm tra dữ liệu của Lost xác định trường tương ứng trong Problem.errors.
       Nếu gửi location, Core kiểm điểm Found hoặc tâm Lost trong vùng phục vụ VNU Xuân Thủy, kiểm bán kính Lost
       theo cấu hình và tự gán areaId. Điểm trên biên hợp lệ. Vị trí không đạt quy tắc vùng phục vụ trả 422.
     operationId: createPostDraft
@@ -31,7 +34,6 @@
                 type: lost
                 title: Ví vải màu xanh
                 description: Tôi để quên ví vải màu xanh gần thư viện.
-                categoryId: item-123
                 occurredAt: '2026-11-24T05:00:00Z'
                 photoUploadIds: []
             foundWithPoint:
@@ -107,6 +109,7 @@
       Tài khoản đã xác thực email, có phiên hiệu lực. Core kiểm lại chính sách khóa và quyền theo tài nguyên.
       Chỉ tác giả có quyền xem dữ liệu bản nháp, gồm vị trí, ghi chú Found và câu hỏi của chính bài.
       location là null và areaId vắng mặt khi chưa chọn vị trí.
+      Mobile dùng bản nháp Lost để xem trước riêng tư. verificationQuestions là mảng rỗng với Lost.
     operationId: getMyPostDraft
     x-use-cases:
       - UC05
@@ -167,6 +170,8 @@
       Bỏ location để giữ nguyên. Gửi null để xóa location và areaId của bản nháp.
       Nếu đặt vị trí mới, Core kiểm kiểu vị trí theo loại bài, vùng phục vụ và bán kính, rồi tự gán areaId.
       Vị trí sai cấu trúc trả 400. Vị trí không đạt điều kiện nghiệp vụ trả 422.
+      Sau khi tải ảnh Lost lên, Mobile gắn tối đa 5 uploadId khác nhau thuộc chính bản nháp.
+      Lỗi kiểm tra dữ liệu của Lost xác định trường tương ứng trong Problem.errors.
     operationId: updatePostDraft
     x-use-cases:
       - UC05
@@ -251,19 +256,22 @@
   post:
     tags:
       - Bài đăng
-    summary: Xuất bản bản nháp
+    summary: Xác nhận đăng bài Lost hoặc Found
     description: >-
       Tài khoản đã xác thực email, có phiên hiệu lực. Core kiểm lại chính sách khóa và quyền theo tài nguyên.
-      Chỉ tác giả xác nhận xuất bản. Core kiểm textReviewId thuộc bản nháp và còn khớp nội dung, bản che
-      văn bản đạt yêu cầu và từng ảnh được chọn đã ở trạng thái ready, đúng bản nháp và đúng phiên bản xử lý.
-      Bản che còn rủi ro cao hoặc ảnh chưa đạt điều kiện công khai trả 422. Found phải có 1–3 câu hỏi hợp lệ,
-      nếu sai số lượng hoặc câu hỏi không hợp lệ thì trả 422. Lost không có câu hỏi.
-      Cảnh báo câu hỏi dễ từ bản xem trước có tính tư vấn.
-      Core kiểm lại vị trí đã lưu theo loại bài, vùng phục vụ và bán kính. Thiếu vị trí hoặc vị trí không còn
-      hợp lệ trả 422. Revision xuất bản lưu vị trí riêng, công khai mã khu vực areaId, thời gian occurredAt
-      và bản ảnh đã xử lý. Ghi chú Found được giữ riêng và chỉ trả cho tác giả.
-      Mỗi bản nháp chỉ xuất bản một lần. Core ghi bài ở trạng thái open và visibility visible cùng sự kiện
-      đưa bài đủ điều kiện vào UC21. Matching xử lý bất đồng bộ sau khi giao dịch xuất bản hoàn tất.
+      Chỉ tác giả xác nhận đăng. Core kiểm lại vị trí theo loại bài, vùng phục vụ và bán kính, cùng quyền sở hữu
+      và phiên bản xử lý hiện hành của từng ảnh đã chọn. Vị trí thiếu hoặc không hợp lệ và ảnh chưa ready trả 422
+      kèm trường lỗi trong Problem.errors.
+      Với Lost, tác giả xem trước riêng tư và có thể gửi body rỗng {} để xác nhận. Không có câu hỏi xác minh.
+      Core lưu riêng nội dung, vùng mất và 0–5 ảnh hợp lệ; không yêu cầu duyệt che để công khai.
+      Nếu client gửi textReviewId, Core kiểm review thuộc nháp và khớp revision, còn bài Lost vẫn lưu riêng.
+      Với Found, Core yêu cầu textReviewId thuộc nháp và còn khớp nội dung, bản che văn bản đạt yêu cầu,
+      ảnh đủ điều kiện công khai và 1–3 câu hỏi hợp lệ. Thiếu hoặc sai điều kiện trả 422.
+      Cảnh báo câu hỏi dễ có tính tư vấn. Bản công khai Found chỉ dùng dữ liệu và ảnh được phép hiển thị.
+      Ghi chú Found chỉ trả cho tác giả.
+      Mỗi nháp tạo tối đa một bài. Core ghi bài open, visibility visible và sự kiện UC21 cho revision vừa ghi
+      trong cùng giao dịch. Với Lost, visible biểu thị bài không bị kiểm duyệt ẩn hoặc gỡ và bài vẫn riêng tư.
+      201 xác nhận bài và sự kiện đã được lưu bền vững. Worker xử lý đối sánh bất đồng bộ sau commit.
     operationId: publishPostDraft
     x-use-cases:
       - UC05
@@ -281,8 +289,12 @@
         application/json:
           schema:
             $ref: ../components/schemas/PublishPost.yaml
-          example:
-            textReviewId: item-123
+          examples:
+            recordLost:
+              value: {}
+            publishFound:
+              value:
+                textReviewId: item-123
     responses:
       '201':
         description: Tài nguyên đã được tạo.
@@ -305,20 +317,19 @@
               $ref: ../components/schemas/MyPost.yaml
             examples:
               publishedLost:
+                summary: Phản hồi riêng cho tác giả của bài Lost đã lưu để đối sánh
                 value:
                   postId: item-123
                   type: lost
                   title: Ví vải màu xanh
-                  description: Ví vải màu xanh được tìm thấy gần thư viện.
+                  description: Tôi để quên ví vải màu xanh gần thư viện.
                   categoryId: item-123
                   occurredAt: '2026-11-24T05:00:00Z'
                   areaId: vnu-xuan-thuy
                   status: open
                   visibility: visible
                   publishedAt: '2026-11-24T05:00:00Z'
-                  photos:
-                    - imageId: item-123
-                      url: https://example.test/resource
+                  photos: []
                   newClaimCount: 0
                   newResponseCount: 0
                   acceptedInteractionId: null
@@ -352,7 +363,7 @@
       '409':
         $ref: ../components/responses.yaml#/conflict
       '422':
-        description: Dữ liệu không đạt điều kiện xuất bản về vị trí, câu hỏi xác minh hoặc che dữ liệu.
+        description: Dữ liệu không đạt điều kiện đăng về vị trí, ảnh, bản review hoặc câu hỏi xác minh theo loại bài.
         headers:
           Cache-Control:
             description: Phản hồi riêng tư.
@@ -395,7 +406,7 @@
               photosNotReady:
                 value:
                   type: urn:campus-lost-found:problem:business-rule-violation
-                  title: Ảnh đã chọn chưa đạt điều kiện công khai.
+                  title: Ảnh đã chọn chưa đạt điều kiện lưu bài.
                   status: 422
                   code: BUSINESS_RULE_VIOLATION
                   errors:
@@ -420,9 +431,11 @@
     summary: Đặt câu hỏi cho bản nháp Found
     description: >-
       Tài khoản đã xác thực email, có phiên hiệu lực. Core kiểm lại chính sách khóa và quyền theo tài nguyên.
-      Tác giả Found thay toàn bộ 1–3 câu hỏi. Hệ thống lưu câu hỏi, không có trường đáp án đúng và Finder tự
-      đánh giá câu trả lời khi duyệt. Sau khi thay câu hỏi, Mobile đọc lại cảnh báo qua bản xem trước
-      hiện hành trước khi tác giả xác nhận xuất bản.
+      Chỉ tác giả nháp Found được thay toàn bộ 1–3 câu hỏi tự luận, mỗi câu 10–200 ký tự. Nháp Lost
+      và nháp ngoài quyền cùng trả 404. Core kiểm toàn bộ danh sách trước khi ghi và trả 400 cho
+      dữ liệu sai số lượng, độ dài hoặc có trường ngoài schema. Core chỉ lưu câu hỏi, không nhận đáp
+      án mẫu hay tự chấm câu trả lời của người gửi claim. Tác giả tự đối chiếu khi duyệt.
+      Mobile đọc lại cảnh báo trong bản xem trước hiện hành trước khi xác nhận xuất bản.
     operationId: setDraftVerificationQuestions
     x-use-cases:
       - UC06
@@ -488,8 +501,12 @@
     summary: Thay câu hỏi xác minh
     description: >-
       Tài khoản đã xác thực email, có phiên hiệu lực. Core kiểm lại chính sách khóa và quyền theo tài nguyên.
-      Chỉ Finder tạo bài Found. Sau khi claim đầu tiên được tạo, cả chỉnh câu hỏi và thêm hoặc xóa câu đều bị
-      khóa. Kiểm điều kiện và ghi thay đổi trong cùng giao dịch.
+      Chỉ tác giả bài Found được thay toàn bộ 1–3 câu hỏi, theo cùng quy tắc validation với bản nháp.
+      Câu hỏi được thêm hoặc đổi nội dung nhận questionId mới. ID đã bỏ không được dùng lại.
+      Bài Lost và bài ngoài quyền cùng trả 404. Khi claim đầu tiên được lưu thành công, Core khóa
+      mọi thay đổi câu hỏi kể cả khi claim đã rút, hết hạn hoặc bị bác. Claim gửi lỗi không khóa.
+      Core tuần tự hóa thao tác này với submitClaim theo từng bài và kiểm khóa trong cùng giao
+      dịch ghi. Nếu claim đầu tiên được lưu trước, trả 409 VERIFICATION_QUESTIONS_LOCKED.
     operationId: replacePostVerificationQuestions
     x-use-cases:
       - UC07
@@ -560,7 +577,8 @@
     summary: Xem câu hỏi xác minh của bài Found
     description: >-
       Tài khoản đã xác thực email, có phiên hiệu lực. Core kiểm lại chính sách khóa và quyền theo tài nguyên.
-      Chỉ Finder tạo bài. Trả câu hỏi đang dùng để đối chiếu claim hoặc chỉnh trước claim đầu tiên.
+      Chỉ tác giả bài Found đọc được câu hỏi hiện hành, kể cả sau khi bộ câu hỏi đã khóa.
+      Bài Lost và bài ngoài quyền cùng trả 404. Người gửi claim đủ điều kiện đọc câu hỏi qua getClaimQuestions.
     operationId: getPostVerificationQuestions
     x-use-cases:
       - UC07
@@ -907,11 +925,11 @@
       Core tự gán areaId. Vị trí sai cấu trúc trả 400, không đạt điều kiện nghiệp vụ trả 422.
       Nội dung văn bản thay đổi phải kèm textReviewId cho đúng bản sửa, ảnh thêm hoặc thay phải sẵn sàng và
       thuộc bài. Giữ revision công khai hiện hành đến khi bản sửa đạt kiểm tra. Giữ nguyên publishedAt và
-      quyết định ẩn/gỡ. Đưa bài đủ điều kiện vào matching sau thay đổi.
+      quyết định ẩn/gỡ. Revision Lost luôn riêng tư. Đưa bài đủ điều kiện vào matching sau thay đổi.
+      Quản lý câu hỏi qua replacePostVerificationQuestions để áp dụng khóa sau claim đầu tiên.
     operationId: updatePost
     x-use-cases:
       - UC09
-      - UC07
       - UC23
       - UC24
       - UC21
@@ -998,7 +1016,8 @@
     summary: Xem và chia sẻ chi tiết công khai
     description: >-
       Guest và người dùng đã đăng nhập. Thao tác này sử dụng dữ liệu công khai hoặc dữ liệu xác thực ở đầu vào.
-      Chỉ Open và Visible, kèm ảnh và mô tả đã che, khu vực được phép, tên hiển thị và avatar đã xử lý nếu có.
+      Chỉ trả Found đang open và visible, kèm ảnh và mô tả đã che, khu vực được phép, tên hiển thị và avatar
+      đã xử lý nếu có. Bài Lost trả cùng 404 như ID không tồn tại, kể cả khi người gọi là tác giả.
       areaId chỉ mô tả khu vực công khai của revision hiện hành. Phản hồi loại tọa độ và bán kính riêng.
       shareUrl trỏ trang công khai và áp cùng quy tắc với API, kể cả sau khi bài bị ẩn hoặc đóng.
       Mobile chuyển khách sang UC02 khi khách chọn thao tác yêu cầu phiên. Sau đăng nhập, Mobile tải lại
@@ -1021,9 +1040,9 @@
               $ref: ../components/schemas/PublicPost.yaml
             example:
               postId: item-123
-              type: lost
+              type: found
               title: Ví vải màu xanh
-              description: Ví vải màu xanh được tìm thấy gần thư viện.
+              description: Tôi nhặt được ví vải màu xanh gần thư viện.
               categoryId: item-123
               occurredAt: '2026-11-24T05:00:00Z'
               areaId: item-123
@@ -1037,6 +1056,7 @@
                 displayName: Lan
                 avatarUrl: https://example.test/avatars/lan.webp
               shareUrl: https://example.test/posts/item-123
+              custody: heldByFinder
         headers:
           Cache-Control:
             description: Phản hồi có thể thay đổi theo phiên, quyền hoặc trạng thái tài nguyên.
@@ -1425,9 +1445,10 @@
       - Bài đăng
     summary: Xem bảng tin và tìm bài công khai
     description: >-
-      Khách và người dùng đã đăng nhập cùng đọc bản công khai. Core chỉ trả bài đang Open và Visible ở mỗi trang.
-      Bảng tin UC11 gửi type=found ở trang đầu và mọi trang tiếp theo. Tìm kiếm UC12 có thể gửi type=found,
-      type=lost hoặc bỏ type để truy vấn cả hai loại. Tìm kiếm theo từ khóa và bộ lọc công khai độc lập với matching AI.
+      Khách và người dùng đã đăng nhập cùng đọc bản công khai. Core chỉ trả Found đang open và visible ở mỗi trang,
+      kể cả khi bỏ type hoặc tìm kiếm theo từ khóa. Bảng tin UC11 gửi type=found ở mọi trang.
+      type=lost vẫn được nhận để tương thích với client cũ và trả 200 với items rỗng, nextCursor null
+      khi tham số và cursor hợp lệ. Tìm kiếm công khai độc lập với đối sánh UC21.
       Cursor gắn với q, type, categoryId, areaId, from, to, sort và limit hiệu lực. Dùng cursor với bộ lọc,
       thứ tự hoặc kích thước trang khác trả 400. Khi đổi tham số hoặc tải lại trang đầu, bỏ cursor.
 
@@ -1458,7 +1479,7 @@
         name: type
         schema:
           $ref: ../components/schemas/PostType.yaml
-        description: Bảng tin UC11 luôn gửi found. Tìm kiếm UC12 nhận lost hoặc found. Bỏ tham số để truy vấn cả hai loại.
+        description: Gửi found hoặc bỏ tham số để truy vấn Found. Gửi lost nhận kết quả rỗng.
       - in: query
         name: categoryId
         schema:
@@ -1549,6 +1570,11 @@
                   nextCursor: null
               emptyFeed:
                 summary: Bảng tin không có bài đủ điều kiện
+                value:
+                  items: []
+                  nextCursor: null
+              privateLostSearch:
+                summary: Kết quả với type=lost
                 value:
                   items: []
                   nextCursor: null

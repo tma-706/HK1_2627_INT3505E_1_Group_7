@@ -1,0 +1,62 @@
+{
+  "revision": "1a93af3a1a03258dd61b9345ad1e89c1e17e67f8cb06d89289759db966b32f53",
+  "auditor": {
+    "model": "gpt-6.1-terra",
+    "reasoning_effort": "medium"
+  },
+  "counts": {
+    "met": 0,
+    "unmet": 2,
+    "not_evaluable": 5
+  },
+  "rows": [
+    {
+      "sr": "SR-UC07-01",
+      "status": "not_evaluable",
+      "source": "draft-http.ts; published-questions.ts; verification-claims.ts",
+      "observed": "Identity and resource filtering seen in source. The role/status matrix needs candidate runtime."
+    },
+    {
+      "sr": "SR-UC07-02",
+      "status": "not_evaluable",
+      "source": "draft-http.ts; verification-routes.ts; verification-claims.ts; feed.ts",
+      "observed": "Private responses and scoped claim view seen in source. Runtime feed/search/detail and log evidence missing."
+    },
+    {
+      "sr": "SR-UC07-03",
+      "status": "not_evaluable",
+      "source": "draft-policy.ts; published-questions.ts; drafts.ts",
+      "observed": "Bounded validation and transactional write path seen in source. Both PUT boundaries, rollback and publication tests require the candidate database."
+    },
+    {
+      "sr": "SR-UC07-04",
+      "status": "unmet",
+      "source": "db/migrations/011_verification_claims.sql; verification-claims.ts",
+      "observed": "Initial migration treats historical claim projections lacking a claimSubmitted event as verified. Must distinguish unresolved history. Real PostgreSQL scenarios not yet run."
+    },
+    {
+      "sr": "SR-UC07-05",
+      "status": "unmet",
+      "source": "verification-suggestions.ts; drafts.ts; verification-routes.ts",
+      "observed": "Provider used only a processed description even with approved images present. Await of an adapter that ignores its signal can prevent fallback. Rechecks and shared generic templates exist; production provider deferred."
+    },
+    {
+      "sr": "SR-UC07-06",
+      "status": "not_evaluable",
+      "source": "VerificationQuestionEditor.tsx; RegistrationFlow.tsx",
+      "observed": "Session-keyed remount and uncertain-save comparison seen in source. Device and late-response verification pending."
+    },
+    {
+      "sr": "SR-UC07-07",
+      "status": "not_evaluable",
+      "source": "FoundPostFlow.tsx; drafts.ts",
+      "observed": "Refresh and visual focus hook seen in source. Verify current warning IDs and author isolation via candidate runtime."
+    }
+  ],
+  "runtime": {
+    "docker": "Windows denied named pipe access",
+    "gateway": "Reachable local instance returned 404 for UC07 owner question route on a probe without authentication, which cannot validate the candidate",
+    "database": "No direct local port available",
+    "device": "Not run"
+  }
+}

@@ -1,0 +1,72 @@
+# GEO v1 · Vị trí VNU Xuân Thủy
+
+Áp dụng cho Core, Mobile và thực nghiệm Matching. Nguồn gồm hợp đồng vị trí ở commit `d27ca283` và các quyết định GEO trong hội thoại ngày 30/11/2026. [Phạm vi bàn giao](scope.md#quy-tac-vi-tri-vnu-xuan-thuy) · [OpenAPI v1.0.0](../api/core/v1/openapi.yaml) · [Nghiệm thu](acceptance-tests.md#geo-v1)
+
+## Phạm vi và hợp đồng vị trí
+
+- V1 nhận vị trí tại cơ sở VNU Xuân Thủy. Mobile chọn sẵn campus. Tác giả xác nhận một ghim Found hoặc tâm và bán kính vùng nghi ngờ Lost. GPS tùy chọn, chỉ di chuyển camera sau khi tác giả yêu cầu. Tìm địa chỉ, tìm địa danh và lọc công khai theo bán kính nằm ngoài v1.
+- Core kiểm kiểu vị trí theo loại bài, tọa độ hữu hạn trong miền WGS84, điểm Found hoặc tâm Lost nằm trong hoặc trên biên polygon phục vụ, và bán kính Lost dương, hữu hạn, theo mét và trong mức tối đa cấu hình. Vòng tròn Lost có thể vượt qua biên.
+- Khi nhận vị trí hợp lệ, Core gán `areaId: vnu-xuan-thuy`. Nháp có thể thiếu vị trí. Bỏ `location` khi PATCH để giữ nguyên, kể cả bài lịch sử. PATCH nháp chấp nhận `location: null` để xóa vị trí và mã khu vực. PATCH bài đã xuất bản nhận vị trí thay thế đầy đủ; công bố bài mới cần vị trí hợp lệ. Core ghi vị trí cùng revision và giữ bản công khai hiện hành đến khi revision mới đạt kiểm tra.
+- Khi có claim hoặc phản hồi đang chờ hay đã chấp nhận, Core khóa ghim, tâm, bán kính và `areaId` cùng các trường nhận dạng. Core kiểm lại khóa trong giao dịch ghi, trả `409 IDENTIFICATION_FIELDS_LOCKED` nếu xung đột. Sửa bài giữ thời điểm công khai và quyết định ẩn/gỡ.
+- Feed, tìm kiếm, chi tiết và chia sẻ chỉ dùng mã khu vực của Found Open + Visible. API tiếp tục trả `areaId`. Mobile dùng nhãn danh mục nếu cần hiển thị tên. Bộ lọc so khớp chính xác mã trong revision hiện hành, kể cả mã lịch sử. Bỏ bộ lọc để xem mọi Found đủ điều kiện. Cursor gắn với bộ lọc có hiệu lực.
+- Tác giả đọc vị trí riêng qua `getMyPostLocation` của revision đã xuất bản, gồm bài ẩn/gỡ mà tác giả còn quyền đọc. Bài lịch sử thiếu tọa độ trả `200 { "location": null }`. Với phiên đủ quyền chức năng, bài ngoài quyền và ID không tồn tại cùng trả `404 RESOURCE_NOT_FOUND`. [Operation bài đăng](../api/core/v1/paths/posts.yaml)
+
+## Danh mục, lưu trữ và migration
+
+- Core quản lý danh mục có phiên bản gồm mã, nhãn, trạng thái hiện hành/lịch sử và cấu hình vùng phục vụ. Nhóm sản phẩm duyệt polygon từ sơ đồ VNU được phép sử dụng hoặc khảo sát của dự án. Nền Google dùng để hiển thị và đối chiếu khung. Ghi nguồn và phiên bản độc lập cho polygon.
+- Dùng PostgreSQL thuần trong v1. Giữ `posts.area_id` là `text` bắt buộc trên bản chiếu bài đã xuất bản. Phần lưu riêng của draft hoặc revision dùng `latitude`, `longitude` và `radius_m` kiểu `double precision`. Ràng buộc lưu trữ cho phép vị trí vắng trên nháp và dữ liệu lịch sử, giữ tọa độ theo cặp và chỉ cho phép bán kính trên vùng Lost. Role đọc feed chỉ truy cập dữ liệu công khai.
+- Migration bổ sung sau `007`, đăng ký trong `db/init-local.sql`. Cùng chuỗi migration dùng cho DB sạch và nâng cấp. Seed mã campus và nhãn lịch sử đã xác minh. Giữ nguyên các mã như `library`, `gym` và để vị trí riêng vắng. Với mã chưa ánh xạ, giữ chuỗi gốc để đọc/lọc, ghi nhận để rà soát và dùng nhãn “Khu vực cũ” nếu UI cần tên. Chi tiết vị trí chỉ có khi tác giả xác nhận.
+- Giữ B-tree feed hiện có. Cân nhắc B-tree một phần `(area_id, published_at DESC, post_id DESC)` cho Open + Visible nếu `EXPLAIN ANALYZE` cho thấy cần. Đánh giá `geography(Point,4326)`, GiST và `ST_DWithin` khi có truy vấn chọn ứng viên không gian và phép đo xác nhận lợi ích.
+- Rollback ứng dụng bằng cách tắt luồng ghi vị trí và quay về bản tương thích với schema đã mở rộng. Giữ các bảng/cột mới, mã công khai và vị trí đã ghi để có thể bật lại. Kiểm lần chạy lại và luồng đọc/lọc sau rollback. [Mô hình dữ liệu](data-model.md) · [PostGIS ST_DWithin](https://postgis.net/docs/ST_DWithin.html)
+
+## Bản đồ và vận hành
+
+- Chọn Google Maps SDK cho Android làm nền bản đồ. Kiểm đường vào và mốc campus trên thiết bị. SKU Maps SDK có mức miễn phí không giới hạn theo bảng giá hiện hành và dự án cần bật billing. Chỉ bật SDK cần thiết, giữ attribution và công bố dữ liệu SDK có thể thu thập như IP và tương tác bản đồ. Giới hạn khóa theo môi trường dev/staging/production, package Android, SHA-1 chứng thư ký và SDK. Core kiểm vùng từ cấu hình và không gọi Maps. [Bảng giá](https://developers.google.com/maps/billing-and-pricing/pricing) · [Billing](https://developers.google.com/maps/documentation/android-sdk/usage-and-billing) · [Khóa Android](https://developers.google.com/maps/documentation/android-sdk/start) · [Điều khoản SDK](https://developers.google.com/maps/documentation/android-sdk/policies) · [Dữ liệu SDK](https://developers.google.com/maps/documentation/android-sdk/play-data-disclosure)
+- Thử UX với 5 giây chờ GPS và 8 giây chờ nền bản đồ. Khi GPS bị từ chối, hết thời gian, thất bại hoặc ngoài campus, giữ camera ở campus và cho chọn thủ công. Khi Maps lỗi, giữ giá trị đã chọn và cho thử lại. Nếu Core còn kết nối, lưu được nháp thiếu vị trí. Khi Core mất kết nối, giữ biểu mẫu đang mở và báo chưa lưu. Core vẫn xử lý vị trí đã xác nhận hợp lệ khi Maps gián đoạn. [Hợp đồng tích hợp](integration-contracts.md#geo-v1)
+
+## Quyền riêng tư, lưu giữ và Matching
+
+- Mẫu GPS dùng trong bộ nhớ để chỉnh camera rồi bỏ. Vị trí Core lưu là lựa chọn được tác giả xác nhận. API riêng tư dùng `Cache-Control: no-store`; Mobile giữ dữ liệu riêng trong bộ nhớ của phiên, xóa khi rời ngữ cảnh hoặc đổi phiên. Cache ứng dụng chỉ lưu cấu hình campus và danh mục công khai. Nội dung nền tuân theo chính sách SDK.
+- Log/trace/crash report/analytics theo danh sách cho phép, gồm mã lỗi, trạng thái và độ trễ. Loại payload vị trí, tọa độ, bán kính và mẫu GPS. Dữ liệu vị trí riêng cũng vắng trong DTO công khai, thông báo và lời giải thích gợi ý.
+- Mốc đề xuất, chờ duyệt trước khi bật tác vụ xóa tự động. Dọn vị trí nháp sau 30 ngày không hoạt động và vị trí revision cũ sau 30 ngày kể từ khi bị thay thế. Giữ vị trí revision hiện hành trong vòng đời bài, kể cả khi ẩn/gỡ. Khi xóa bài vĩnh viễn, xóa vị trí cùng dữ liệu hoạt động; mục tiêu hết hạn bản sao lưu chứa dữ liệu đã xóa là 30 ngày.
+- Core/Worker tin cậy có thể tính tín hiệu GEO nội bộ cho thực nghiệm UC21 với `max(0, khoảng cách trắc địa WGS84 từ điểm Found đến tâm Lost tính bằng mét − radiusM)`. Thiếu tọa độ thì tín hiệu chưa xác định. Giữ trọng số khu vực 20/100. Cùng mã khu vực chỉ hỗ trợ giải thích “cùng khu vực”. Cách chấm điểm, xử lý tín hiệu thiếu trong điểm tổng và ngưỡng “gần” chờ thực nghiệm và duyệt. [OpenAPI AI](../api/core/v1/paths/ai.yaml)
+
+## Điều kiện trước rollout
+
+Nhóm sản phẩm và Core duyệt polygon, khung camera và bán kính Lost tối đa sau khi thử màn chọn vị trí. Xác nhận các mốc UX trên thiết bị và duyệt chính sách lưu trước khi bật dọn tự động. Nghiệm thu migration và quyền truy cập trên Core thực. Các ví dụ tọa độ trong OpenAPI phục vụ minh họa payload. [Tiêu chí nghiệm thu GEO](acceptance-tests.md#geo-v1)
+
+## Đợt nền tảng trên Core và Mobile
+
+- Migration `008` thêm danh mục và phần vị trí riêng của bản công bố hiện hành. Checkout hiện lưu mỗi bài đã xuất bản bằng một hàng `posts`. Bảng `published_post_locations` gắn với hàng đó, có một vị trí hoặc không có hàng tương ứng. Các mã khu vực cũ giữ nguyên. Đối chiếu mã chưa ánh xạ bằng truy vấn quản trị `SELECT DISTINCT p.area_id FROM public.posts p LEFT JOIN public.geo_areas a USING (area_id) WHERE a.area_id IS NULL;` và dùng nhãn “Khu vực cũ” nếu cần hiển thị.
+- `campus-geo.ts` chứa cấu hình tổng hợp `geo-v1-dev-1` và `validatePostLocation`. Core xác định mã khu vực và phiên bản cấu hình từ vị trí hợp lệ. Khi có cấu hình được duyệt, cập nhật nguồn, polygon, camera, bán kính và phiên bản cùng nhau. Core và Mobile dùng cùng mô-đun quy tắc.
+- UC05–06 mở `PostLocationPicker` với loại bài, campus và vị trí đã xác nhận hiện tại. `onConfirm` trả payload `point` hoặc `circle` cho biểu mẫu trong bộ nhớ. Mount vùng chọn theo ngữ cảnh của bài và phiên. Core kiểm lại vị trí khi ghi, gán `areaId`, và cập nhật bản chiếu cùng vị trí trong giao dịch công bố. Khi có mô hình revision, lưu vị trí theo revision rồi chuyển truy vấn đọc sang con trỏ revision đã công bố, với dữ liệu hiện có được gắn vào revision đầu tiên của bài. Khi UC09 thay bản công bố, chuyển revision cùng vị trí và `areaId` trong cùng giao dịch.
+- Sau khi UC08 Q3 được duyệt, nối `readPublishedPostLocation` bằng phiên đã kiểm quyền thành viên. Helper nhận account ID xác thực, trả `undefined` cho bài ngoài quyền hoặc thiếu ID, và trả `{ location: null }` cho bài cũ. Endpoint cần áp dụng mã lỗi và `no-store` theo hợp đồng. Mount `PostLocationViewer` theo bài và phiên sau khi tải riêng thành công, bỏ yêu cầu và xóa vùng khi đóng hoặc đổi ngữ cảnh. Theo dõi Q3 trong [UC08](../use-cases/uc-08.md#diem-cho-duyet).
+
+### Màn thử Android
+
+Từ thư mục gốc, cài dependency rồi chạy các lệnh sau trong `apps/mobile` với Android SDK, JDK 17 và thiết bị hoặc emulator Android.
+
+```sh
+cd apps/mobile
+EXPO_PUBLIC_GEO_DEV=1 npx expo prebuild --platform android
+EXPO_PUBLIC_GEO_DEV=1 npx expo run:android
+```
+
+Trong PowerShell, đặt `$env:EXPO_PUBLIC_GEO_DEV = '1'` trước khi chạy `npx expo prebuild --platform android` và `npx expo run:android`.
+
+Màn mở với bản đồ tương tác giả lập từ tọa độ dev/test, dùng được khi thiếu khóa Google Maps và không cần tải nền qua mạng. Chạm trong viền xanh để đặt ghim Found hoặc tâm vùng Lost. Đổi bán kính để xem vòng tròn thay đổi. Có thể kéo, thu phóng và đưa bản đồ về khung khuôn viên. Mẫu chỉ đọc hiển thị vị trí đã xác nhận. Dùng các nút GPS để thử từ chối, ngoài vùng, hết thời gian, thất bại và vị trí trong vùng. Chế độ SDK chờ quá hạn dùng để thử trạng thái lỗi và nút thử lại.
+
+Để chạy nền thật, đặt `GOOGLE_MAPS_ANDROID_API_KEY` trong môi trường build hoặc `apps/mobile/.env.local`. Dùng khóa giới hạn theo ứng dụng `vn.campus.lostfound`, SHA-1 chứng thư ký và Maps SDK for Android. Chạy lại prebuild và build với khóa rồi chọn “SDK Android”. Khi thay hoặc bỏ khóa, tạo lại thư mục native sinh bởi Expo để cập nhật manifest. [Cấu hình SDK Android trong Expo](https://docs.expo.dev/versions/v58.0.0/sdk/map-view/)
+
+### Lệnh kiểm tra
+
+```sh
+npm --prefix apps/core run build
+npm run check:clients
+node --test tests/geo.test.mjs
+sh tests/core-feed.sh
+NODE_EXTRA_CA_CERTS=.local/tls/gateway-ca.crt node tests/core-geo.mjs
+NODE_EXTRA_CA_CERTS=.local/tls/gateway-ca.crt node tests/core-my-posts.mjs
+```
+
+Các kiểm tra HTTP dùng stack Core local. Đặt `COMPOSE_PROJECT_NAME`, `LF_TEST_GATEWAY_URL`, `LF_TEST_MAILBOX_URL` và `LF_HTTPS_PORT` theo stack thử nghiệm. `core-geo.mjs` kiểm đường đọc tầng dữ liệu dưới role Core Identity, quyền role feed và DTO công khai. Nghiệm thu endpoint UC08 GEO và đo UX trên thiết bị thuộc lượt kiểm sau khi có cấu hình và duyệt tương ứng.

@@ -3,7 +3,8 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { PoolClient } from 'pg';
 import type { IdentityService } from '../identity/service.js';
 import { api, bearer, problem, sessionProblem } from '../profile/http.js';
-import { readPublicPhotos, type postPhoto } from './post-photos.js';
+import { readOwnerPhotos, type PostStorage, type postPhoto } from './post-photos.js';
+import { readPublishedPostLocation } from './published-post-location.js';
 
 type PostType = 'lost' | 'found';
 type Position = [string, string];
@@ -92,7 +93,7 @@ function page<Row, Item>(rows: Row[], limit: number, dto: (row: Row) => Item, cu
 
 type Result = { status: 400 | 404 } | { value: unknown };
 
-export async function registerMyPosts(app: FastifyInstance, identity: IdentityService, secret: string, origin: string) {
+export async function registerMyPosts(app: FastifyInstance, identity: IdentityService, secret: string, origin: string, storage?: PostStorage) {
   app.addHook('onRequest', async (_request, reply) => { reply.header('Cache-Control', 'no-store'); });
   app.addHook('onResponse', async (request, reply) => {
     request.log.info({ route: request.routeOptions.url, status: reply.statusCode,
@@ -100,10 +101,10 @@ export async function registerMyPosts(app: FastifyInstance, identity: IdentitySe
   });
 
   async function read(request: FastifyRequest, reply: FastifyReply,
-    operation: (client: PoolClient, accountId: string) => Promise<Result>) {
+    operation: (client: PoolClient, accountId: string, expiresAt: Date) => Promise<Result>) {
     try {
       const result = await identity.withSession(bearer(request.headers.authorization), false,
-        (client, account) => operation(client, account.account_id));
+        (client, account, session) => operation(client, account.account_id, session.expires_at));
       if (result.status !== 'allowed') return sessionProblem(reply, result.status);
       return 'status' in result.value ? problem(reply, result.value.status) : result.value.value;
     } catch {
@@ -112,7 +113,7 @@ export async function registerMyPosts(app: FastifyInstance, identity: IdentitySe
     }
   }
 
-  app.get<{ Querystring: Query }>(`${api}/me/posts`, (request, reply) => read(request, reply, async (client, id) => {
+  app.get<{ Querystring: Query }>(`${api}/me/posts`, (request, reply) => read(request, reply, async (client, id, expiresAt) => {
     const { type } = request.query;
     const params = pagination(request.query);
     if (!params || (type !== undefined && type !== 'lost' && type !== 'found')) return { status: 400 };
@@ -132,12 +133,12 @@ export async function registerMyPosts(app: FastifyInstance, identity: IdentitySe
         ORDER BY published_at DESC, post_id DESC LIMIT $5
       ) p ORDER BY p.published_at DESC, p.post_id DESC
     `, [id, type, after?.[0], after?.[1], limit + 1]);
-    const photos = await readPublicPhotos(client, rows.slice(0, limit).map(row => row.postId), origin);
+    const photos = await readOwnerPhotos(client, rows.slice(0, limit).map(row => row.postId), id, expiresAt, origin, storage);
     return { value: page(rows, limit, row => postDto(row, photos.get(row.postId)), row => codec.encode(row.publishedAt, row.postId)) };
   }));
 
   app.get<{ Params: { postId: string } }>(`${api}/me/posts/:postId`, (request, reply) =>
-    read(request, reply, async (client, id) => {
+    read(request, reply, async (client, id, expiresAt) => {
       const { postId } = request.params;
       if (!postId) return { status: 400 };
       const { rows } = await client.query<PostRow>(`
@@ -145,8 +146,14 @@ export async function registerMyPosts(app: FastifyInstance, identity: IdentitySe
         FROM public.posts p WHERE p.author_account_id = $1 AND p.post_id = $2
       `, [id, postId]);
       if (!rows[0]) return { status: 404 };
-      const photos = await readPublicPhotos(client, [postId], origin);
+      const photos = await readOwnerPhotos(client, [postId], id, expiresAt, origin, storage);
       return { value: postDto(rows[0], photos.get(postId)) };
+    }));
+
+  app.get<{ Params: { postId: string } }>(`${api}/me/posts/:postId/location`, (request, reply) =>
+    read(request, reply, async (client, id) => {
+      const value = await readPublishedPostLocation(client, id, request.params.postId);
+      return value ? { value } : { status: 404 };
     }));
 
   app.get<{ Params: { postId: string }; Querystring: Query }>(`${api}/me/posts/:postId/interaction-history`,

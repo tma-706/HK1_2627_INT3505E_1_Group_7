@@ -1,0 +1,64 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="390" height="760" viewBox="0 0 390 760" role="img" aria-labelledby="title">
+  <title id="title">Chọn ngày và giờ mất</title>
+  <g font-family="Inter, Roboto, Segoe UI, sans-serif">
+    <rect x="0" y="0" width="390" height="760" rx="0" fill="#F8FAFC" stroke="none"/>
+    <rect x="0" y="0" width="390" height="98" rx="0" fill="#FFFFFF" stroke="none"/>
+    <text x="27" y="32" font-size="13" font-weight="600" fill="#10192C" text-anchor="start">14:38</text>
+    <rect x="348" y="21" width="19" height="9" rx="2" fill="none" stroke="#506279"/>
+    <rect x="350" y="23" width="14" height="5" rx="1" fill="#506279" stroke="none"/>
+    <path d="M319 28L331 28" fill="none" stroke="#506279" stroke-width="2" stroke-linecap="round"/>
+    <path d="M322 24L331 24" fill="none" stroke="#506279" stroke-width="2" stroke-linecap="round"/>
+    <path d="M39 62l-9 9 9 9" fill="none" stroke="#10192C" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+    <text x="57" y="79" font-size="23" font-weight="700" fill="#10192C" text-anchor="start">Thời điểm mất</text>
+    <path d="M0 98L390 98" fill="none" stroke="#D8E3F2" stroke-width="1" stroke-linecap="round"/>
+    <rect x="24" y="135" width="342" height="354" rx="12" fill="#FFFFFF" stroke="#D8E3F2"/>
+    <text x="41" y="170" font-size="19" font-weight="700" fill="#10192C" text-anchor="start">Tháng 12, 2026</text>
+    <text x="57" y="207" font-size="13" font-weight="600" fill="#506279" text-anchor="middle">T2</text>
+    <text x="102" y="207" font-size="13" font-weight="600" fill="#506279" text-anchor="middle">T3</text>
+    <text x="147" y="207" font-size="13" font-weight="600" fill="#506279" text-anchor="middle">T4</text>
+    <text x="192" y="207" font-size="13" font-weight="600" fill="#506279" text-anchor="middle">T5</text>
+    <text x="237" y="207" font-size="13" font-weight="600" fill="#506279" text-anchor="middle">T6</text>
+    <text x="282" y="207" font-size="13" font-weight="600" fill="#506279" text-anchor="middle">T7</text>
+    <text x="327" y="207" font-size="13" font-weight="600" fill="#506279" text-anchor="middle">CN</text>
+    <circle cx="102" cy="238" r="17" fill="#1E4BDD" stroke="none" stroke-width="1"/>
+    <text x="102" y="243" font-size="15" font-weight="700" fill="#FFFFFF" text-anchor="middle">1</text>
+    <text x="147" y="243" font-size="15" font-weight="400" fill="#10192C" text-anchor="middle">2</text>
+    <text x="192" y="243" font-size="15" font-weight="400" fill="#10192C" text-anchor="middle">3</text>
+    <text x="237" y="243" font-size="15" font-weight="400" fill="#10192C" text-anchor="middle">4</text>
+    <text x="282" y="243" font-size="15" font-weight="400" fill="#10192C" text-anchor="middle">5</text>
+    <text x="327" y="243" font-size="15" font-weight="400" fill="#10192C" text-anchor="middle">6</text>
+    <text x="57" y="282" font-size="15" font-weight="400" fill="#10192C" text-anchor="middle">7</text>
+    <text x="102" y="282" font-size="15" font-weight="400" fill="#10192C" text-anchor="middle">8</text>
+    <text x="147" y="282" font-size="15" font-weight="400" fill="#10192C" text-anchor="middle">9</text>
+    <text x="192" y="282" font-size="15" font-weight="400" fill="#10192C" text-anchor="middle">10</text>
+    <text x="237" y="282" font-size="15" font-weight="400" fill="#10192C" text-anchor="middle">11</text>
+    <text x="282" y="282" font-size="15" font-weight="400" fill="#10192C" text-anchor="middle">12</text>
+    <text x="327" y="282" font-size="15" font-weight="400" fill="#10192C" text-anchor="middle">13</text>
+    <text x="57" y="321" font-size="15" font-weight="400" fill="#10192C" text-anchor="middle">14</text>
+    <text x="102" y="321" font-size="15" font-weight="400" fill="#10192C" text-anchor="middle">15</text>
+    <text x="147" y="321" font-size="15" font-weight="400" fill="#10192C" text-anchor="middle">16</text>
+    <text x="192" y="321" font-size="15" font-weight="400" fill="#10192C" text-anchor="middle">17</text>
+    <text x="237" y="321" font-size="15" font-weight="400" fill="#10192C" text-anchor="middle">18</text>
+    <text x="282" y="321" font-size="15" font-weight="400" fill="#10192C" text-anchor="middle">19</text>
+    <text x="327" y="321" font-size="15" font-weight="400" fill="#10192C" text-anchor="middle">20</text>
+    <text x="57" y="360" font-size="15" font-weight="400" fill="#10192C" text-anchor="middle">21</text>
+    <text x="102" y="360" font-size="15" font-weight="400" fill="#10192C" text-anchor="middle">22</text>
+    <text x="147" y="360" font-size="15" font-weight="400" fill="#10192C" text-anchor="middle">23</text>
+    <text x="192" y="360" font-size="15" font-weight="400" fill="#10192C" text-anchor="middle">24</text>
+    <text x="237" y="360" font-size="15" font-weight="400" fill="#10192C" text-anchor="middle">25</text>
+    <text x="282" y="360" font-size="15" font-weight="400" fill="#10192C" text-anchor="middle">26</text>
+    <text x="327" y="360" font-size="15" font-weight="400" fill="#10192C" text-anchor="middle">27</text>
+    <text x="57" y="399" font-size="15" font-weight="400" fill="#10192C" text-anchor="middle">28</text>
+    <text x="102" y="399" font-size="15" font-weight="400" fill="#10192C" text-anchor="middle">29</text>
+    <text x="147" y="399" font-size="15" font-weight="400" fill="#10192C" text-anchor="middle">30</text>
+    <text x="192" y="399" font-size="15" font-weight="400" fill="#10192C" text-anchor="middle">31</text>
+    <text x="24" y="528" font-size="15" font-weight="600" fill="#10192C" text-anchor="start">Giờ mất</text>
+    <rect x="24" y="538" width="342" height="48" rx="11" fill="#FFFFFF" stroke="#D8E3F2"/>
+    <text x="38" y="568" font-size="16" font-weight="400" fill="#10192C" text-anchor="start">14:30</text>
+    <text x="348" y="568" font-size="21" font-weight="600" fill="#1E4BDD" text-anchor="middle">›</text>
+    <rect x="24" y="663" width="342" height="48" rx="11" fill="#1E4BDD" stroke="none"/>
+    <text x="195" y="693" font-size="16" font-weight="700" fill="#FFFFFF" text-anchor="middle">Xác nhận</text>
+    <text x="195" y="731" font-size="14" font-weight="700" fill="#1E4BDD" text-anchor="middle">Hủy</text>
+    <rect x="121" y="743" width="148" height="4" rx="2" fill="#BBC7D9" stroke="none"/>
+  </g>
+</svg>

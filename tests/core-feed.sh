@@ -24,14 +24,26 @@ page() {
   docker compose exec -T mock node validate-posts.mjs "$expected" < "$body"
 }
 
-sh infra/smoke-posts.sh fixture-found-keys fixture-lost-wallet
+sh infra/smoke-posts.sh fixture-found-keys fixture-found-bottle
 page fixture-found-keys --data-urlencode limit=1
 cursor=$(docker compose exec -T mock node -e '
   const cursor = JSON.parse(require("node:fs").readFileSync(0, "utf8")).nextCursor;
   if (!cursor) process.exit(1);
   process.stdout.write(cursor);
 ' < "$body")
-page fixture-lost-wallet --data-urlencode limit=1 --data-urlencode "cursor=$cursor"
+page fixture-found-bottle --data-urlencode limit=1 --data-urlencode "cursor=$cursor"
+result=$(request --data-urlencode type=lost)
+case "$result" in
+  '200 application/json'|'200 application/json;'*) ;;
+  *) echo "Expected JSON page for type=lost, got $result" >&2; exit 1 ;;
+esac
+docker compose exec -T mock node -e '
+  const assert = require("node:assert/strict");
+  const page = JSON.parse(require("node:fs").readFileSync(0, "utf8"));
+  assert.deepEqual(page, { items: [], nextCursor: null });
+' < "$body"
+detail_status=$(curl --disable --noproxy '*' --silent --show-error --max-time 5 --cacert .local/tls/gateway-ca.crt --output "$body" --write-out '%{http_code}' "$url/fixture-lost-wallet")
+[ "$detail_status" = 404 ]
 page fixture-found-keys --data-urlencode type=found --data-urlencode categoryId=keys \
   --data-urlencode areaId=library --data-urlencode "q=THƯ VIỆN" \
   --data-urlencode from=2026-11-26T07:00:00Z --data-urlencode to=2026-11-27T07:00:00Z

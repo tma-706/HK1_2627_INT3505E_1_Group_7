@@ -1,0 +1,142 @@
+import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
+import { execFileSync } from 'node:child_process';
+import { setTimeout as delay } from 'node:timers/promises';
+
+const gateway = process.env.LF_TEST_GATEWAY_URL ?? 'https://127.0.0.1:8443';
+const mailbox = process.env.LF_TEST_MAILBOX_URL ?? 'http://127.0.0.1:8025';
+const project = process.env.COMPOSE_PROJECT_NAME ?? 'campus-uc07';
+const password = 'synthetic-test-uc07-password';
+const unique = /^[a-f\d]{8}-(?:[a-f\d]{4}-){3}[a-f\d]{12}$/i;
+const q = 'Góc trong ví có dấu vết riêng ở đâu?';
+const q2 = 'Móc khóa có chi tiết nào dễ nhận biết?';
+
+function sql(statement) {
+  return execFileSync('docker', ['exec', '-i', project + '-db-1', 'psql', '-XAtq', '-v', 'ON_ERROR_STOP=1',
+    '-U', 'campus_admin', '-d', 'campus'], { input: statement, encoding: 'utf8' }).trim();
+}
+
+function request(path, token, method = 'GET', body) {
+  return fetch(new URL('/api/v1/' + path, gateway), { method, signal: AbortSignal.timeout(15000), redirect: 'error',
+    headers: { ...(token && { Authorization: 'Bearer ' + token }),
+      ...(body !== undefined && { 'Content-Type': 'application/json' }) },
+    body: body === undefined ? undefined : JSON.stringify(body) });
+}
+
+async function api(path, status, token, method, body) {
+  const response = await request(path, token, method, body);
+  assert.equal(response.status, status, `${method ?? 'GET'} ${path}`);
+  return response;
+}
+
+async function account() {
+  const email = `uc07-${randomUUID()}@example.test`;
+  await api('accounts', 202, undefined, 'POST', { email, password });
+  for (let i = 0; i < 40; i++) {
+    const { messages } = await (await fetch(mailbox + '/api/v1/messages?limit=100', { signal: AbortSignal.timeout(5000) })).json();
+    const mail = messages.find(message => message.To.some(address => address.Address === email));
+    if (mail) {
+      const detail = await (await fetch(mailbox + '/api/v1/message/' + encodeURIComponent(mail.ID), { signal: AbortSignal.timeout(5000) })).json();
+      const token = detail.Text.match(/#token=([A-Za-z0-9_-]{43})(?:\s|$)/)?.[1];
+      assert.ok(token);
+      await api('email-verifications', 204, undefined, 'POST', { token });
+      return (await (await api('auth/sessions', 200, undefined, 'POST', { email, password })).json()).accessToken;
+    }
+    await delay(400);
+  }
+  assert.fail('Verification email did not arrive');
+}
+
+assert.equal(sql("SELECT version FROM public.schema_migrations WHERE version = '011'"), '011');
+const [owner, claimant, unrelated] = await Promise.all([account(), account(), account()]);
+
+async function draftAndPublish() {
+  const fields = { type: 'found', title: 'Ví thử UC07', description: 'Một chiếc ví được tìm thấy ở thư viện.',
+    occurredAt: new Date().toISOString(), custody: 'heldByFinder',
+    location: { kind: 'point', point: { latitude: 21.037, longitude: 105.782 } } };
+  const draft = await (await api('post-drafts', 201, owner, 'POST', fields)).json();
+  const base = 'post-drafts/' + draft.draftId;
+  const fallback = await (await api(base + '/verification-question-suggestions', 200, owner, 'POST')).json();
+  assert.equal(fallback.source, 'categoryTemplate');
+  await api(base + '/verification-questions', 200, owner, 'PUT', { questions: [q] });
+  const { reviewId: firstReviewId } = await (await api(base + '/text-redaction-reviews', 201, owner, 'POST',
+    { title: fields.title, description: fields.description })).json();
+  const descriptionPreview = 'Một chiếc ví được tìm thấy ở khu vực đã che.';
+  await api(base + '/text-redaction-reviews/' + firstReviewId + '/manual-redaction', 200, owner, 'PUT',
+    { titlePreview: fields.title, descriptionPreview });
+  await api(base + '/verification-questions', 200, owner, 'PUT', { questions: [q] });
+  const { reviewId, mode } = await (await api(base + '/text-redaction-reviews', 201, owner, 'POST',
+    { title: fields.title, description: fields.description })).json();
+  assert.notEqual(reviewId, firstReviewId);
+  assert.equal(mode, 'manual');
+  const reviewed = await (await api(base + '/text-redaction-reviews/' + reviewId, 200, owner)).json();
+  assert.equal(reviewed.descriptionPreview, descriptionPreview);
+  return (await (await api(base + '/publications', 201, owner, 'POST', { textReviewId: reviewId })).json()).postId;
+}
+
+const postId = await draftAndPublish();
+assert.ok(unique.test(postId));
+const base = 'posts/' + postId;
+const endpoint = base + '/verification-questions';
+const getQuestions = async (path, token) => (await (await api(path, 200, token)).json()).questions;
+const first = await getQuestions(endpoint, owner);
+assert.equal(first[0].text, q);
+await api(endpoint, 401);
+await api(endpoint, 404, claimant);
+await api(endpoint, 404, claimant, 'PUT', { questions: [q2] });
+await api(base + '/claim-questions', 404, owner);
+assert.equal((await api(endpoint, 200, owner)).headers.get('cache-control'), 'no-store');
+assert.equal((await (await api(base, 200)).json()).verificationQuestions, undefined);
+for (const questions of [[], [q, q, q, q], ['x'.repeat(9)], ['x'.repeat(201)], [' '.repeat(10)], [q + '\0']]) {
+  await api(endpoint, 400, owner, 'PUT', { questions });
+}
+await api(endpoint, 400, owner, 'PUT', { questions: [q], correctAnswer: 'fixture' });
+assert.deepEqual(await getQuestions(endpoint, owner), first);
+const suggested = await (await api(base + '/verification-question-suggestions', 200, owner, 'POST')).json();
+assert.equal(suggested.source, 'categoryTemplate');
+assert.deepEqual(await getQuestions(endpoint, owner), first);
+
+const answer = questionId => ({ answers: [{ questionId, answer: 'Nằm ngay cạnh đường chỉ.' }] });
+await api(base + '/claims', 422, claimant, 'POST', answer(randomUUID()));
+const next = (await (await api(endpoint, 200, owner, 'PUT', { questions: [q2] })).json()).questions;
+assert.notEqual(next[0].questionId, first[0].questionId);
+await api(base + '/claims', 422, claimant, 'POST', answer(first[0].questionId));
+assert.deepEqual(await getQuestions(base + '/claim-questions', claimant), next);
+
+const [claimWrite, editWrite] = await Promise.all([
+  request(base + '/claims', claimant, 'POST', answer(next[0].questionId)),
+  request(endpoint, owner, 'PUT', { questions: [q] }),
+]);
+let claim;
+if (claimWrite.status === 201) {
+  assert.equal(editWrite.status, 409);
+  claim = await claimWrite.json();
+} else {
+  assert.equal(claimWrite.status, 422);
+  assert.equal(editWrite.status, 200);
+  const current = (await editWrite.json()).questions;
+  claim = await (await api(base + '/claims', 201, claimant, 'POST', answer(current[0].questionId))).json();
+}
+assert.ok(unique.test(claim.claimId));
+const claimPath = base + '/claims/' + claim.claimId;
+assert.deepEqual(await (await api(claimPath, 200, claimant)).json(), claim);
+assert.deepEqual(await (await api(claimPath, 200, owner)).json(), claim);
+await api(claimPath, 404, unrelated);
+for (const status of ['pending', 'withdrawn', 'expired', 'rejected']) {
+  sql(`UPDATE public.post_interactions SET status = '${status}' WHERE interaction_kind = 'claim' AND interaction_id = '${claim.claimId}'`);
+  const blocked = await (await api(endpoint, 409, owner, 'PUT', { questions: [q2] })).json();
+  assert.equal(blocked.code, 'VERIFICATION_QUESTIONS_LOCKED');
+}
+const lockedSuggestion = await (await api(base + '/verification-question-suggestions', 409, owner, 'POST')).json();
+assert.equal(lockedSuggestion.code, 'VERIFICATION_QUESTIONS_LOCKED');
+const [lockedQuestion] = await getQuestions(endpoint, owner);
+for (let attempt = 0; attempt < 2; attempt++) {
+  const submitted = await (await api(base + '/claims', 201, claimant, 'POST', answer(lockedQuestion.questionId))).json();
+  assert.ok(unique.test(submitted.claimId));
+  sql(`UPDATE public.post_interactions SET status = 'rejected' WHERE interaction_kind = 'claim' AND interaction_id = '${submitted.claimId}'`);
+}
+await api(base + '/claim-questions', 409, claimant);
+const rateLimit = await api(base + '/claims', 429, claimant, 'POST', answer(lockedQuestion.questionId));
+assert.ok(Number(rateLimit.headers.get('retry-after')) > 0);
+assert.equal((await rateLimit.json()).code, 'CLAIM_ATTEMPT_LIMIT');
+console.log('UC07 verification flow, authorization, concurrency and persistent lock passed.');

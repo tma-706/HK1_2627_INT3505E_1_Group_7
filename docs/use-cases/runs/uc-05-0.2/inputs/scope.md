@@ -1,0 +1,76 @@
+# Phạm vi triển khai Core API
+
+Hợp đồng REST hiện hành để đối chiếu là [OpenAPI v1.0.0](../api/core/v1/openapi.yaml), với đường dẫn gốc `/api/v1`. Các use case dưới đây là phạm vi thiết kế. Với mỗi đợt, ghi các UC đã được xác nhận, phiên bản đặc tả, quyết định nghiệp vụ và kịch bản nghiệm thu tương ứng trước khi triển khai.
+
+<a name="pham-vi-danh-muc"></a>
+
+## Quyết định phạm vi · Danh mục đồ vật
+
+Ngày 01/12/2026, nhóm xác nhận bỏ tính năng danh mục đồ vật khỏi dự án. Áp dụng quyết định này khi viết mới hoặc rà soát mọi UC, đặc tả API, giao diện và kịch bản kiểm thử. Bỏ bước chọn, hiển thị, lọc và quản lý danh mục đồ vật khỏi các luồng nghiệp vụ. Nếu hợp đồng cũ vẫn cần `categoryId`, ghi nhận đó là điểm tương thích cần xử lý ở API. Mã khu vực `areaId` thuộc phạm vi GEO.
+
+## Thứ tự bàn giao dự kiến
+
+- Sprint 1. Đầu sprint chốt UC01–04 và email xác thực/bảo mật liên quan UC20. Giữa sprint chốt UC08 và UC11–14. Cuối sprint chuẩn bị UC05–07, UC09 và UC23–24 cho đợt đăng bài.
+- Sprint 2. Đầu sprint chốt UC15–19 và phần lịch sử tương tác UC08. Giữa sprint chốt UC10 và thông báo hoạt động UC20. Cuối sprint chuẩn bị UC22, UC26–27 và UC29–30 cho đợt quản trị.
+- Sprint 3. Chốt UC21 và UC25 trước tích hợp, rồi rà các luồng cần nghiệm thu.
+
+## Đối chiếu trước khi triển khai
+
+- UC01–04, UC27 và UC29. Chốt phương thức đăng nhập v1, chuẩn hóa email, chính sách mật khẩu, thời hạn và thu hồi phiên, credential giới hạn cho khiếu nại.
+- UC05–06, UC08–09, UC11–14 và UC21. Áp dụng [GEO v1](geo.md) và kế hoạch tích hợp theo sprint bên dưới. Chốt thông số campus, UX và lưu giữ theo điều kiện rollout của GEO.
+- UC05–09, UC17, UC23–24 và UC29. Chốt hạn upload/xác nhận, định dạng/tối đa cho từng mục đích, điều kiện công bố revision và quyền truy cập bản gốc.
+- UC10 và UC15–19. Chốt cửa sổ quota, thời điểm xử lý tương tác chờ, điều kiện hủy/xác nhận muộn và lỗi khi trạng thái thay đổi giữa hai thao tác. Baseline chat là REST. Đặc tả kênh realtime cần nghiệm thu riêng khi vào phạm vi.
+- UC20, UC22, UC26–27 và UC29–30. Chốt điều kiện gửi thông báo, quy tắc báo cáo hợp lệ, quyền audit, lưu bằng chứng và lịch ngày làm việc.
+- UC21 và UC25. Chốt điều kiện tạo, làm mới và loại đề xuất, cách chấm điểm khi thiếu ảnh và trường hợp dùng câu hỏi mẫu.
+
+Xem [quy tắc nghiệp vụ](domain-rules.md) và [tiêu chí nghiệm thu](acceptance-tests.md) cho từng cụm. Khi chốt một thay đổi, cập nhật operation, schema, ví dụ và ánh xạ `x-use-cases` liên quan cùng nhau.
+
+<a name="quy-tac-vi-tri-vnu-xuan-thuy"></a>
+
+## Tích hợp GEO v1 theo đợt bàn giao
+
+Dùng [GEO v1](geo.md) làm nguồn chung. Mỗi UC tiếp nhận phần liên quan ở thời điểm bàn giao.
+
+- **Sprint 1, giữa sprint.** UC08 đọc vị trí riêng của revision hiện hành qua `getMyPostLocation`. UC11–14 dùng mã khu vực công khai; UC12 lọc chính xác cả mã cũ và ràng buộc cursor theo bộ lọc. Ghi rõ điều kiện Open + Visible cho feed, chi tiết và chia sẻ.
+- **Sprint 1, cuối sprint.** UC05–06 tích hợp lưu nháp, chọn điểm/vùng và kiểm vị trí khi xuất bản. UC09 hỗ trợ thay vị trí theo revision, giữ dữ liệu lịch sử khi bỏ trường và áp dụng khóa nhận dạng. UC07 và UC23–24 giữ liên kết với cùng revision khi kiểm điều kiện xuất bản. Hoàn thành danh mục và migration trước khi bật ghi vị trí.
+- **Sprint 2.** UC15–18 duy trì khóa trường nhận dạng theo vòng đời claim/phản hồi. Các luồng thông báo, kiểm duyệt và khiếu nại giữ giới hạn truy cập GEO theo vai trò.
+- **Sprint 3.** UC21 dùng tín hiệu GEO nội bộ theo [quy tắc Matching](geo.md#quyền-riêng-tư-lưu-giữ-và-matching). Nghiệm thu ngưỡng và cách chấm điểm trước khi dùng tín hiệu mới để xếp hạng hoặc giải thích “gần”.
+
+Checkout hiện có đặc tả UC08. Với các UC còn thiếu đặc tả, ghi hành vi GEO liên quan vào đặc tả và UI khi đến lượt UC đó, đối chiếu [OpenAPI](../api/core/v1/openapi.yaml) và [nghiệm thu GEO](acceptance-tests.md#geo-v1).
+
+## Ánh xạ UC sang operationId
+
+Tra ngược mỗi operation qua `x-use-cases` trong đặc tả. Một operation có thể phục vụ nhiều UC.
+
+| Use case | Operation |
+| --- | --- |
+| UC01 · Register Account | `registerAccount`, `verifyAccountEmail`, `requestVerificationEmail`, `getEmailRequestStatus`, `createPasswordSession` (kiểm tra điều kiện trước khi cấp phiên) |
+| [UC02 · Login](../use-cases/uc-02.md) | `createPasswordSession`, `getCurrentSession`, `revokeCurrentSession`, `moderateAccount`, `getPublicPost` (quay lại bài từ UC13) |
+| [UC03 · Reset Password](../use-cases/uc-03.md) | `requestPasswordReset`, `getEmailRequestStatus` (tra cứu biên nhận chung), `resetPassword` |
+| [UC04 · Manage Personal Profile](../use-cases/uc-04.md) | `getMyProfile`, `updateMyProfile`, `changeMyPassword`, `createAuxiliaryUpload`, `confirmUpload`, `getUploadStatus`, `getPublicAvatar`, `listPublicPosts` và `getPublicPost` (tác giả công khai), `listAdminAccounts` (tra cứu có audit theo UC27) |
+| [UC05 · Đăng bài báo mất riêng tư](../use-cases/uc-05.md) | `createPostDraft`, `getMyPostDraft`, `updatePostDraft`, `createDraftPhotoUpload`, `confirmUpload`, `getUploadStatus`, `publishPostDraft`. UC21 tiếp nhận sự kiện sau commit. |
+| [UC06 · Đăng bài báo nhặt](../use-cases/uc-06.md) | `createPostDraft`, `getMyPostDraft`, `updatePostDraft`, `publishPostDraft`, `setDraftVerificationQuestions`, `createDraftTextRedactionReview`, `getDraftTextRedactionReview`, `setDraftManualRedaction`, `getDraftOriginalText`, `createDraftPhotoUpload`, `confirmUpload`, `getUploadStatus`, `setPhotoRedactionRegions` |
+| UC07 · Set Verification Questions | `getMyPostDraft`, `publishPostDraft`, `setDraftVerificationQuestions`, `replacePostVerificationQuestions`, `getPostVerificationQuestions`, `updatePost`, `getClaimQuestions`, `suggestVerificationQuestions` |
+| [UC08 · View My Posts](../use-cases/uc-08.md) | `listMyPosts`, `getMyPost`, `getMyPostLocation`, `listMyPostInteractionHistory` |
+| UC09 · Edit Post | `getMyPostLocation`, `replacePostVerificationQuestions`, `getPostVerificationQuestions`, `updatePost`, `createPostTextRedactionReview`, `getPostTextRedactionReview`, `setPostManualRedaction`, `getPostOriginalText`, `createPostPhotoUpload`, `confirmUpload`, `getUploadStatus` |
+| UC10 · Close Post | `closePost`, `reopenPost`, `getReturnRequest`, `confirmPostReturn`, `setMyReturnCancellation`, `listMyNotifications`, `listPendingReturnReviews` |
+| [UC11 · Xem bảng tin](../use-cases/uc-11.md) | `listPublicPosts` với `type=found` ở mọi trang |
+| UC12 · Search and Filter Posts | `listPublicPosts` |
+| UC13 · View Post Detail | `getPublicPost`, `createPasswordSession` (chuyển sang UC02 khi thao tác cần định danh) |
+| UC14 · Share Post | `getPublicPost` |
+| UC15 · Submit Claim | `getClaimQuestions`, `submitClaim`, `listMyClaims`, `getClaim`, `withdrawClaim`, `resubmitClaimAnswers` |
+| UC16 · Review Claim | `listPostClaims`, `listMyClaims`, `getClaim`, `decideClaim` |
+| UC17 · Respond to Lost Post | `submitFinderResponse`, `listMyFinderResponses`, `getFinderResponse`, `updateFinderResponse`, `withdrawFinderResponse`, `createAuxiliaryUpload`, `confirmUpload`, `getUploadStatus`. Luồng cấp quyền để gửi phản hồi mới cho bài Lost riêng tư chờ quyết định. |
+| UC18 · Review Finder Response | `listFinderResponses`, `getFinderResponse`, `decideFinderResponse` |
+| UC19 · Chat with Counterpart | `decideClaim`, `decideFinderResponse`, `listConversations`, `getConversation`, `listMessages`, `sendMessage`, `getMessage`, `reportMessage`, `getMyReportReceipt` |
+| UC20 · View Notifications | `decideClaim`, `decideFinderResponse`, `sendMessage`, `listMyNotifications`, `setNotificationReadState`, `getNotificationPreferences`, `updateNotificationPreferences`, `decideModerationAppeal`, `changeMyPassword` (tạo việc gửi email bảo mật) |
+| UC21 · Generate and View AI Match Suggestions | `publishPostDraft`, `updatePost`, `listMyNotifications`, `listMatchSuggestions`, `setMatchFeedback` |
+| UC22 · Report Post | `listMyNotifications`, `reportPost`, `getMyReportReceipt`, `decideReportedPost` |
+| UC23 · Mask Sensitive Text | `publishPostDraft`, `updatePost`, `createDraftTextRedactionReview`, `getDraftTextRedactionReview`, `setDraftManualRedaction`, `getDraftOriginalText`, `createPostTextRedactionReview`, `getPostTextRedactionReview`, `setPostManualRedaction`, `getPostOriginalText` |
+| UC24 · Mask Sensitive Image Regions | `publishPostDraft`, `updatePost`, `createDraftPhotoUpload`, `createPostPhotoUpload`, `confirmUpload`, `getUploadStatus`, `setPhotoRedactionRegions` |
+| UC25 · Suggest Verification Questions | `suggestVerificationQuestions` |
+| UC26 · Review Reported Post | `listMyNotifications`, `reportPost`, `listReportedPosts`, `getReportedPostCase`, `decideReportedPost`, `getReportedPostDecision`, `moderateAccount` |
+| UC27 · Manage User Accounts | `listAdminAccounts`, `listAccountViolations`, `moderateAccount`, `getAccountModerationAction` |
+| UC28 · Manage Item Categories | Ngoài phạm vi theo [quyết định của nhóm](#pham-vi-danh-muc). |
+| UC29 · Submit Moderation Appeal | `createAuxiliaryUpload`, `createAppealEvidenceUpload`, `confirmUpload`, `getUploadStatus`, `exchangeAppealCredential`, `submitModerationAppeal`, `getMyModerationAppeal` |
+| UC30 · Review Moderation Appeal | `listMyNotifications`, `getReportedPostDecision`, `listAccountViolations`, `getAccountModerationAction`, `submitModerationAppeal`, `getMyModerationAppeal`, `listModerationAppeals`, `getModerationAppeal`, `decideModerationAppeal`, `getModerationAppealDecision` |
