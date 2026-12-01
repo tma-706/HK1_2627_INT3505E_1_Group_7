@@ -1,0 +1,93 @@
+{
+  "revision": "edee51102cf6da6f561473a32a84c4005bcd7fa259ae769f93498532d05c2294",
+  "audit_model": {
+    "model": "gpt-6.1-terra",
+    "reasoning_effort": "medium"
+  },
+  "counts": {
+    "met": 0,
+    "unmet": 0,
+    "not_evaluable": 6
+  },
+  "first_pass_security": [
+    {
+      "sr": "SR-UC11-01",
+      "status": "not_evaluable",
+      "evidence": [
+        "apps/core/src/modules/posts/feed.ts:38",
+        "db/migrations/009_found_publication.sql:91",
+        ".local/uc11/initial-core-uc11.log"
+      ],
+      "gap": "Core verifies filtering, current visibility and detail. Guest/member UI and rendition after visibility change unobserved."
+    },
+    {
+      "sr": "SR-UC11-02",
+      "status": "not_evaluable",
+      "evidence": [
+        "apps/core/src/modules/posts/feed.ts:101",
+        "apps/mobile/Feed.tsx:114",
+        ".local/uc11/initial-core-uc11.log",
+        ".local/uc11/core-feed.log"
+      ],
+      "gap": "Core verifies keyset ordering and scope. Mobile 400 recovery unobserved."
+    },
+    {
+      "sr": "SR-UC11-03",
+      "status": "not_evaluable",
+      "evidence": [
+        "apps/core/src/modules/posts/feed.ts:38",
+        "apps/core/src/modules/posts/post-photos.ts:12",
+        "apps/mobile/feed-post.ts:1",
+        ".local/uc11/initial-core-uc11.log"
+      ],
+      "gap": "Core verifies public projection and empty photos; multiple photos and region labels unobserved on Mobile."
+    },
+    {
+      "sr": "SR-UC11-04",
+      "status": "not_evaluable",
+      "evidence": [
+        "apps/mobile/Feed.tsx:186",
+        "apps/mobile/PostDetail.tsx:53",
+        "apps/mobile/RegistrationFlow.tsx:387",
+        ".local/uc11/core-profile.log"
+      ],
+      "gap": "Feed card and scoped author hiding supported by source. Runtime evidence for Mobile detail and login resume missing."
+    },
+    {
+      "sr": "SR-UC11-05",
+      "status": "not_evaluable",
+      "evidence": [
+        "apps/mobile/Feed.tsx:86"
+      ],
+      "gap": "Request lifecycle and retry supported by source. Controlled Mobile response ordering and retries unobserved."
+    },
+    {
+      "sr": "SR-UC11-06",
+      "status": "not_evaluable",
+      "evidence": [
+        "apps/core/src/api.ts:19",
+        "infra/nginx/default.conf.template:6",
+        ".local/uc11/initial-core-uc11.log"
+      ],
+      "gap": "Core responses verify no-store; complete normal-path log and error evidence missing."
+    }
+  ],
+  "project_constraints": [
+    {
+      "status": "unmet",
+      "scope": "UI guidelines 0.2 minimum 48 by 48 point touch target",
+      "evidence": [
+        "docs/design/ui-guidelines.md",
+        "apps/mobile/Feed.tsx:220"
+      ],
+      "detail": "Header and retry Action used minimum height 44 with no explicit minimum width."
+    }
+  ],
+  "checks": [
+    "npm run check:clients passed",
+    "Core Node 22 Docker build and Compose health passed",
+    "OpenAPI lint/bundle completed with existing info.license warning",
+    "tests/core-feed.sh, tests/core-profile.mjs and tests/core-uc11.mjs passed",
+    "Android runtime evidence not yet present for this snapshot"
+  ]
+}

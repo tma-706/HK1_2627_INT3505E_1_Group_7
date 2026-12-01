@@ -48,7 +48,7 @@ Tra ngược mỗi operation qua `x-use-cases` trong đặc tả. Một operatio
 | [UC08 · View My Posts](../use-cases/uc-08.md) | `listMyPosts`, `getMyPost`, `getMyPostLocation`, `listMyPostInteractionHistory` |
 | UC09 · Edit Post | `getMyPostLocation`, `replacePostVerificationQuestions`, `getPostVerificationQuestions`, `updatePost`, `createPostTextRedactionReview`, `getPostTextRedactionReview`, `setPostManualRedaction`, `getPostOriginalText`, `createPostPhotoUpload`, `confirmUpload`, `getUploadStatus` |
 | UC10 · Close Post | `closePost`, `reopenPost`, `getReturnRequest`, `confirmPostReturn`, `setMyReturnCancellation`, `listMyNotifications`, `listPendingReturnReviews` |
-| [UC11 · Xem bảng tin](../use-cases/uc-11.md) | `listPublicPosts` với `type=found` ở mọi trang |
+| [UC11 · Xem bảng tin](../use-cases/detail/uc-11/uc-11-spec.md) | `listPublicPosts` với `type=found` ở mọi trang và bốn nội dung hiển thị trên thẻ theo [hợp đồng UC11](../api/core/v1-notes.md#uc11--xem-bảng-tin) |
 | UC12 · Search and Filter Posts | `listPublicPosts`, `listCategories` |
 | UC13 · View Post Detail | `getPublicPost`, `createPasswordSession` (chuyển sang UC02 khi thao tác cần định danh) |
 | UC14 · Share Post | `getPublicPost` |

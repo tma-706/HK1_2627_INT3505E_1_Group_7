@@ -1430,6 +1430,12 @@
       type=lost hoặc bỏ type để truy vấn cả hai loại. Tìm kiếm theo từ khóa và bộ lọc công khai độc lập với matching AI.
       Cursor gắn với q, type, categoryId, areaId, from, to, sort và limit hiệu lực. Dùng cursor với bộ lọc,
       thứ tự hoặc kích thước trang khác trả 400. Khi đổi tham số hoặc tải lại trang đầu, bỏ cursor.
+
+      Mỗi thẻ Bảng tin UC11 theo phương án A chỉ hiển thị bốn nội dung: tiêu đề từ title, ảnh công khai
+      đã xử lý từ photos[0].url, vùng tìm thấy theo nhãn khu vực công khai của areaId và thời gian tìm
+      thấy từ occurredAt. Khi photos rỗng, bỏ phần ảnh. Giữ thứ tự Core trả về theo publishedAt giảm dần,
+      rồi postId giảm dần. Mobile dùng postId để mở chi tiết và nextCursor để tải thêm.
+      Phản hồi dùng đầy đủ schema PublicPostPage chia sẻ với các use case khác.
     operationId: listPublicPosts
     x-use-cases:
       - UC04
@@ -1504,7 +1510,7 @@
               $ref: ../components/schemas/PublicPostPage.yaml
             examples:
               foundFeed:
-                summary: Bảng tin với type=found
+                summary: Bảng tin với bài có ảnh công khai và bài không có ảnh
                 value:
                   items:
                     - postId: item-123
@@ -1513,14 +1519,32 @@
                       description: Ví vải màu xanh được tìm thấy gần thư viện.
                       categoryId: item-123
                       occurredAt: '2026-11-24T04:00:00Z'
-                      areaId: library
+                      areaId: vnu-xuan-thuy
                       status: open
                       visibility: visible
                       publishedAt: '2026-11-24T05:00:00Z'
-                      photos: []
+                      photos:
+                        - imageId: image-123
+                          url: https://example.test/media/image-123.webp
+                          altText: Ví vải màu xanh trên bàn gỗ
                       author:
                         displayName: Lan
                       shareUrl: https://example.test/posts/item-123
+                      custody: heldByFinder
+                    - postId: item-122
+                      type: found
+                      title: Bình nước trắng
+                      description: Bình nước trắng được nhặt ở khu tự học.
+                      categoryId: item-124
+                      occurredAt: '2026-11-24T04:15:00Z'
+                      areaId: library
+                      status: open
+                      visibility: visible
+                      publishedAt: '2026-11-24T04:45:00Z'
+                      photos: []
+                      author:
+                        displayName: Minh
+                      shareUrl: https://example.test/posts/item-122
                       custody: heldByFinder
                   nextCursor: null
               emptyFeed:

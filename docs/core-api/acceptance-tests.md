@@ -19,6 +19,7 @@ Kiểm cú pháp và tham chiếu bằng lệnh bundle/lint ở [hướng dẫn 
 2. Dùng hai bài đủ điều kiện trùng `publishedAt` để kiểm thứ tự phụ theo `postId` giảm dần. Tải trang kế bằng `nextCursor`, giữ cả `type=found` và `limit=1`. Với dữ liệu ổn định, kiểm không lặp hoặc bỏ sót bài. Trang cuối trả `nextCursor: null`. Đổi hoặc bỏ `type` với cursor cũ trả `400`.
 3. Chuyển một bài nhặt nằm sau cursor sang trạng thái ẩn trước khi tải trang kế. Core loại bài đó khỏi kết quả. Khi chỉ còn bài mất hoặc bài nhặt không đủ điều kiện, trang đầu trả `200` với `items: []` và `nextCursor: null`. Mobile hiển thị danh sách trống cho kết quả này. Khi Core trả `503`, Mobile hiển thị lỗi tải.
 4. Kiểm hồi quy UC12 bằng `type=lost` và truy vấn bỏ `type`. Kết quả đầu chỉ có bài mất đủ điều kiện. Kết quả sau gồm cả hai loại đủ điều kiện.
+5. Khi nghiệm thu Mobile, dùng phản hồi `PublicPostPage` có bài nhiều ảnh công khai, bài có `photos: []`, mã khu vực hiện hành và mã lịch sử, cùng hai mốc `occurredAt` và `publishedAt` khác nhau. Với khách và thành viên, thẻ A chỉ hiện tiêu đề, ảnh công khai đầu tiên khi có, nhãn vùng tìm thấy và thời gian từ `occurredAt`. Bài thiếu ảnh bỏ phần ảnh. Thứ tự giữ theo phản hồi Core và khi chạm thẻ, Mobile chuyển đúng `postId` sang UC13.
 
 ## UC01
 

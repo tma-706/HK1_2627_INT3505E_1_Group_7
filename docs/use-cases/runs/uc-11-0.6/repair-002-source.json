@@ -1,0 +1,24 @@
+{
+  "revision": "f4b264972d640b9c9a7e8316ab75737ac8798cf4734d1e3a970058c03a7ed0b3",
+  "base_commit": "ec79e0d14996602ce2a6fcf0c7344147d289b896",
+  "files_sha256": {
+    "apps/core/src/api.ts": "252cf42abae293b37f41efaabd712213497f29a2f5554fb22d45d6eb08430077",
+    "apps/core/src/modules/posts/feed.ts": "085e82f71cb5bf7e1af37b6deac49fdd1078e990235b0a84d426f814560ab488",
+    "apps/core/src/modules/posts/post-photos.ts": "dee909c55a57073ae5b4b9e9624335aa0f5cc6c9f11d6f406b82175bd084a610",
+    "apps/mobile/App.tsx": "2dda06d65ae9d987697aef1b8b0a99f472ecb05541c050b70fa009d7b531bf83",
+    "apps/mobile/Feed.tsx": "fa8707822239b00b4161366157a8004cb0e4956fef9fe5c0146032cf34d8a144",
+    "apps/mobile/PostDetail.tsx": "f7d2e32f58ceb82f66bd0eae5efd09e1a90ddccfd1074e830f486c7590380ea6",
+    "apps/mobile/RegistrationFlow.tsx": "9d4d5fabbacdff1b07d79e173cfd69f5bab2d03e7689ea34729ddfb97faed89c",
+    "apps/mobile/assets/feed/bell.png": "e65f8f3d6f30a5de297ad328c13425f7e6ae3e77aba77c5569f57d58db23b562",
+    "apps/mobile/assets/feed/feed.png": "71d7229335febdacdd1e6a7ba64f92549e15c262ae269f41c1b3eff3b0c5fe21",
+    "apps/mobile/assets/feed/post.png": "fd345207e0b2258b3cf0c2691d7dd6729763d84335073073f8099d8317aae038",
+    "apps/mobile/assets/feed/profile.png": "1bf65c81c892a994a33e847baff2df0cc3bdb61520038a46d633bb86f5c1bb68",
+    "apps/mobile/feed-post.ts": "f9fd9bb295440032d831347063f1defbcac9df9e4f2ae02f39a43eb3f6062883",
+    "db/migrations/001_public_posts.sql": "f70a92a286fa6531c7305941f5c426d670b3037ab6c0652a73fd90248b8db5b1",
+    "db/migrations/008_geo.sql": "d2193319ad47960f24806511b9d6527e2ec755ddd0ad6bbee0b72386650675b9",
+    "db/migrations/009_found_publication.sql": "852ae73eec88b821d28736f39dbd5f11c509c1acfe896a9d5a7ff187ad0e96b8",
+    "infra/nginx/default.conf.template": "dc194967425285d98abbd86358914eef498e39097bf0629069be85daeb0ce152",
+    "packages/public-feed/index.ts": "dfb8d2ded909a72d52e2d264353072552043dd436c3581a946ee4c15f74fa0b7",
+    "tests/core-uc11.mjs": "73c8a9732714fdde702f4273a44684f82e91f81393f6cd09f966ab4dfda4271f"
+  }
+}

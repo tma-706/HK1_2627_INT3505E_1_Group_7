@@ -1,0 +1,108 @@
+{
+  "revision": "4167432b470bd7a9e0a0d2cd7fe1b92c782d219f74c5cfb8fe6b60df41dfd3f8",
+  "audit_model": {
+    "model": "gpt-6.1-terra",
+    "reasoning_effort": "medium"
+  },
+  "counts": {
+    "met": 6,
+    "unmet": 0,
+    "not_evaluable": 0
+  },
+  "final_security": [
+    {
+      "sr": "SR-UC11-01",
+      "status": "met",
+      "evidence": [
+        "apps/core/src/modules/posts/feed.ts",
+        "db/migrations/009_found_publication.sql",
+        "final-core-uc11.log",
+        "core-found-post.log",
+        "final-android-runtime.log"
+      ],
+      "detail": "Current public eligibility enforced across list, detail and photo. Both session roles observed on Android."
+    },
+    {
+      "sr": "SR-UC11-02",
+      "status": "met",
+      "evidence": [
+        "apps/core/src/modules/posts/feed.ts",
+        "core-feed.log",
+        "final-core-uc11.log",
+        "react-checks-final.log",
+        "final-android-runtime.log"
+      ],
+      "detail": "Keyset order and bound cursor checked through Gateway. Rejected cursor and page-one recovery exercised in React. Native second and final pages observed."
+    },
+    {
+      "sr": "SR-UC11-03",
+      "status": "met",
+      "evidence": [
+        "apps/core/src/modules/posts/post-photos.ts",
+        "apps/mobile/feed-post.ts",
+        "core-found-post.log",
+        "react-checks-final.log",
+        "native-guest-feed.png"
+      ],
+      "detail": "Processed photos published and served with no-store. First photo, empty photos and area labels tested with representative source fields."
+    },
+    {
+      "sr": "SR-UC11-04",
+      "status": "met",
+      "evidence": [
+        "approval-addendum.md",
+        "apps/mobile/PostDetail.tsx",
+        "core-profile.log",
+        "react-checks-final.log",
+        "final-android-runtime.log",
+        "native-guest-detail.png",
+        "prototype-check.log"
+      ],
+      "detail": "Feed-origin detail omits description and author before and after sign-in. Icon returns via approved handler and is present in all four React detail states. Shared public author projection verified in Core."
+    },
+    {
+      "sr": "SR-UC11-05",
+      "status": "met",
+      "evidence": [
+        "apps/mobile/Feed.tsx",
+        "react-checks-final.log",
+        "final-android-runtime.log"
+      ],
+      "detail": "Controlled asynchronous, cursor and error scenarios passed with React. Native scrolling, tab refresh, short pull and complete pull verified."
+    },
+    {
+      "sr": "SR-UC11-06",
+      "status": "met",
+      "evidence": [
+        "apps/core/src/api.ts",
+        "infra/nginx/default.conf.template",
+        "final-core-uc11.log",
+        "core-found-post.log",
+        "http-log-check.log"
+      ],
+      "detail": "Declared errors and no-store verified. Sample Gateway log rows use scheme without query and authorization fields."
+    }
+  ],
+  "coverage_notes": [
+    "Real Android emulator with local HTTPS Gateway. Controlled failures and out-of-order responses exercised through React.",
+    "No dedicated screen reader or dynamic font-size run. SCN-UC11-09 has measurement design only per approval."
+  ],
+  "evidence_sha256": {
+    ".local/uc11/final-clients.log": "1c63b36074b2b7688aefcebe3cb9e83ea1980a7e0238685a85e44fcc60adfdb4",
+    ".local/uc11/core-feed.log": "050fbcd38b2dc2ac84dc7080b82b6a7ae7bc540735506d0e6860d060fcafa304",
+    ".local/uc11/final-core-uc11.log": "83bea920b6de214ecdb003f702a750dbaeabcb58d4d5ce18764c06b46f358ac5",
+    ".local/uc11/core-profile.log": "01d4bbc29e27439e6268ab56fa25150c9f45da8a8fdc7fb803adb7d3a1575a6f",
+    ".local/uc11/core-found-post.log": "2cf8eef1f0e2286be68655c8f5ca27e119a4756b9d1cc6307211c70c68374154",
+    ".local/uc11/http-log-check.log": "c7651b35873b348f162a08907a38522a2c4e77b88e11eabc3f65ed081090fc18",
+    ".local/uc11/react-checks-final.log": "a2eb98ba378604c9fa00905d0a8fe17213d16e4dcbea49abe825c634614ee7f2",
+    ".local/uc11/final-android-embed.log": "98a86caba71b3e158a944bfdc36ce5b180e400fdfb6ea7a89ca82eec82a33e92",
+    ".local/uc11/final-android-native-build.log": "293c95bae5c008dfc83fcf68ac47a06c79928f21e1cd1ee555baeb1b93736164",
+    ".local/uc11/final-android-install.log": "781a31c82430c97897af612ece5e0ca2205e301cb5ff121ce2660541ea5182c7",
+    ".local/uc11/final-android-runtime.log": "935295367a9ed0f6c32e7ac41829e2c1072d86501203a61d44ecaad7ac78f80a",
+    ".local/uc11/native-guest-feed.png": "37c1badb37373ceabe118852ed22e56091faca478173fc857efed6809d14b204",
+    ".local/uc11/native-guest-detail.png": "91d40d4567e9a4014ffc7c66af2f85e91e585fc347837ae024816babdba95c6c",
+    ".local/uc11/prototype-check.log": "e5d79533401cb5e1f1584673e4615f8d66a7e78c44721a777311868558de88bd"
+  },
+  "android_debug_apk_sha256": "1b5e60098c127fcb486d80927d0bdb48d5a1e98b05749019a78973a167750b2d",
+  "exact_controlled_check_sha256": "29e6cffc877e863fb8ce609e0ed33689d14e9a94a1c9eaaa8e048ab25ccb8ebc"
+}

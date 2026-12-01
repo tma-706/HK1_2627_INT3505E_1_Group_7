@@ -385,7 +385,7 @@ export default function RegistrationFlow({ feed }: { feed: (actions: FeedActions
       });
     }} /> : null;
   if (screen === 'detail' && postId) return (
-    <PostDetail key={postId} postId={postId} token={session?.accessToken} intent={postIntent}
+    <PostDetail key={postId} postId={postId} fromFeed token={session?.accessToken} intent={postIntent}
       onBack={openFeed} onLogin={type => { setPostIntent(type); navigate('login'); }} />
   );
   if (screen === 'detail') return null;

@@ -1,0 +1,259 @@
+{
+  "run_id": "uc-11-0.6",
+  "use_case": "UC-11",
+  "mode": "product",
+  "status": "complete",
+  "checkpoint": "final_source_runtime_and_audit_verified",
+  "destination": {
+    "branch": "implementation/core-api",
+    "base_commit": "ec79e0d14996602ce2a6fcf0c7344147d289b896",
+    "worktree": "current_checkout",
+    "source_generation_authorized": true
+  },
+  "proposed_scenarios": {
+    "implementation": [
+      "SCN-UC11-01",
+      "SCN-UC11-02",
+      "SCN-UC11-03",
+      "SCN-UC11-04",
+      "SCN-UC11-05",
+      "SCN-UC11-06",
+      "SCN-UC11-07",
+      "SCN-UC11-08"
+    ],
+    "measurement_design": [
+      "SCN-UC11-09"
+    ]
+  },
+  "sources": {
+    "use_case": {
+      "path": "docs/use-cases/detail/uc-11/uc-11-spec.md",
+      "sha256": "bcd83e9039d878b66706475985b3cdbd6efed458a28c053d68135f4acaab28ec",
+      "version": "0.6",
+      "snapshot": "inputs/uc-11-spec.md"
+    },
+    "story": {
+      "path": "docs/use-cases/detail/uc-11/uc-11-story.md",
+      "sha256": "38e274e0c6bd39aa43cf51e1b0c837b1f9b646381d27f87c01cba35429f8a24f",
+      "snapshot": "inputs/uc-11-story.md"
+    },
+    "ui": {
+      "path": "docs/use-cases/detail/uc-11/uc-11-ui.md",
+      "sha256": "ac351b2f4c0da7ff2be8d30ea32b0c35b784c04001fff2e1c5b364cae584a2d9",
+      "version": "0.8",
+      "snapshot": "inputs/uc-11-ui.md"
+    },
+    "ui_guidelines": {
+      "path": "docs/design/ui-guidelines.md",
+      "sha256": "8bb7fb7faa092e72531c65a3b7508a1e2bfac69382e9d4605da867769218950d",
+      "version": "0.2",
+      "snapshot": "inputs/ui-guidelines.md"
+    },
+    "openapi": {
+      "path": "docs/api/core/v1/openapi.yaml",
+      "sha256": "92e326ebc19b304b666b036496dc16580e1a253d29c5707f79109890780c04d4",
+      "version": "Core REST 1.0.0 / OpenAPI 3.1.0"
+    },
+    "operations": {
+      "path": "docs/api/core/v1/paths/posts.yaml",
+      "sha256": "0e42b7f104936098dbe8658d62b0a6092d0f2f8e1d0c3bd663ca788d44daa1c4",
+      "snapshot": "inputs/posts.yaml",
+      "git_blob": "b54a24de9c48a436443664ad4b24dd3013b0f971"
+    },
+    "api_notes": {
+      "path": "docs/api/core/v1-notes.md",
+      "sha256": "d7f4ed1f468f18a3b6a0f53e2729d96ab5ebf51540cbc810f1e4e7a6592d1da0",
+      "snapshot": "inputs/v1-notes.md"
+    },
+    "scope": {
+      "path": "docs/core-api/scope.md",
+      "sha256": "b5edad0dea6d9b76729237c517a2e373af328dd9cda17493b334311161697d4e",
+      "snapshot": "inputs/scope.md"
+    },
+    "acceptance": {
+      "path": "docs/core-api/acceptance-tests.md",
+      "sha256": "127fc9e8282d7f9d655e1760380ff8e141d23637fc62547efef83e36e80ad7bd",
+      "snapshot": "inputs/acceptance-tests.md"
+    },
+    "geo": {
+      "path": "docs/core-api/geo.md",
+      "sha256": "b64a94bf1b2d3a1a7408b4beb0bdb3b479f5364b1d487ec5ef1a280946741a78",
+      "version": "GEO v1",
+      "snapshot": "inputs/geo.md"
+    },
+    "project_context": {
+      "path": ".agents/lost-and-found-context.md",
+      "sha256": "d79d76075c30ca511b8393186794cf8aef91584f8ff91504c45813910379b9ba"
+    },
+    "architecture": {
+      "path": "docs/architecture/implementation-baseline.md",
+      "commit": "f44919453e5d6f116ffd5e914f8abaf7b84d8ac3"
+    },
+    "local_infrastructure": {
+      "commit": "a30357ebd07d6ccc8f8ad4ab9e197732d3d3e4b8",
+      "paths": [
+        "docs/infrastructure/local-stack.md",
+        "docs/infrastructure/acceptance.md"
+      ]
+    },
+    "ui_reference_sha256": {
+      "docs/use-cases/detail/uc-11/ui/bang-tin-khach.png": "39ca889e00695dbe6654f1fd1eacdd66401e0e12f7a2029cdc2fd29a72da1c0c",
+      "docs/use-cases/detail/uc-11/ui/bang-tin-thanh-vien.png": "39ca889e00695dbe6654f1fd1eacdd66401e0e12f7a2029cdc2fd29a72da1c0c",
+      "docs/use-cases/detail/uc-11/ui/bang-tin-trong.png": "04d0c07723cb37987d27ea70d6097f7cc43674f539a9124fc0998e9c6ae7a97c",
+      "docs/use-cases/detail/uc-11/ui/cursor-bi-tu-choi.png": "d13d8f621081bb464d00514c437d1cfe1ff5e84e1906a81fd377807eae93c535",
+      "docs/use-cases/detail/uc-11/ui/dang-cap-nhat.png": "848e75cb14f1a4257ebee084637249303e4c15f2943c3159a8e507a78c731c14",
+      "docs/use-cases/detail/uc-11/ui/dang-tai-them.png": "7ff6dcf564136d43be06948ae640aedafebb01674c1f762775e41743807014a6",
+      "docs/use-cases/detail/uc-11/ui/dang-tai.png": "e83198c60e7fc4a21755c99df01732592a18d097eee6f902a11341287ffd3697",
+      "docs/use-cases/detail/uc-11/ui/het-trang.png": "2faa4fe677c9ba777c35853c316b9bc28c59d916dcbd76ce15c45c4d044aa283",
+      "docs/use-cases/detail/uc-11/ui/index.html": "61b8d578cb6964826f67cb2e70befad00b5d341c6fbc4bf4a8ad9c8b5fe5d8db",
+      "docs/use-cases/detail/uc-11/ui/keo-cap-nhat.png": "4eda7cf43373d001be6b0a60deda6e0196935e96808e60b1acfb0d1498658174",
+      "docs/use-cases/detail/uc-11/ui/loi-cap-nhat.png": "f5fe6fe7816626e0324cb6e92efc4a56f5caf177fdfebf6365ebc88eac5200b3",
+      "docs/use-cases/detail/uc-11/ui/loi-tai-dau.png": "e325162eeb9b0d1881868da5f267cbd61682de27dd48b8afcc6fbd65f74b666f",
+      "docs/use-cases/detail/uc-11/ui/loi-tai-them.png": "28d926c975c269e203c4b5e2d8c2e9479946a8d25073b04e57c17bfceed93851",
+      "docs/use-cases/detail/uc-11/ui/mo-chi-tiet.png": "03a2fae01d5587c6ae0745990f4dc59747d98f6d0c976866fa3b4eaab448f716",
+      "docs/use-cases/detail/uc-11/ui/phuong-an-a.png": "608082306978a472bdeda2ca61d313c611d895b503655860ba09f14b4bcc9e18",
+      "docs/use-cases/detail/uc-11/ui/vat-pham.webp": "94e5590aafc265a46a2d1a8d8290c88e7f090aec22f0475dca222980887e0b3f"
+    }
+  },
+  "operations": [
+    "listPublicPosts",
+    "getPublicPost",
+    "getPublicPostPhoto"
+  ],
+  "model_assignments": {
+    "drafting": {
+      "model": "gpt-6.1-terra",
+      "reasoning_effort": "medium"
+    },
+    "implementation": {
+      "model": "active GPT-6 Codex model",
+      "configurable": false
+    }
+  },
+  "baseline_checks": [
+    {
+      "command": "npm run check:clients",
+      "result": "passed",
+      "purpose": "pre-implementation client typecheck"
+    }
+  ],
+  "approval": {
+    "state": "approved",
+    "reference": "Requester reply “approve” to UC-11 approval bundle 0.1, 2026-12-01",
+    "bundle_version": "0.1",
+    "bundle": "approval.md",
+    "bundle_sha256": "d2be9aab36e3b6f31b77e7d46f41251a462d4a5bb8c6a965c6e4a5524cebeb4f",
+    "addendum": {
+      "path": "approval-addendum.md",
+      "sha256": "56100f5bd0b9368323923bddf40784d68ae633d5fd862228f6ba3da8b5158691",
+      "reference": "Requester direction on 2026-12-01 to omit descriptions in detail and replace the text back button with an icon.",
+      "inputs_sha256": {
+        "docs/use-cases/detail/uc-11/uc-11-spec.md": "adb750b97d844cf55eda2b419310d64d6e493fb1e87a1db8570b0ba608d17373",
+        "docs/use-cases/detail/uc-11/uc-11-ui.md": "764525c93d69e1f2e0a4c207f9d88483eab6c97c2cef7f674f1f9a4292b13740",
+        "docs/use-cases/detail/uc-11/ui/index.html": "e8d5f290d2488255fe273ab09446981fa1ae56a6818feec55cdd0637acbc0596",
+        "docs/use-cases/detail/uc-11/ui/mo-chi-tiet.png": "3021730e1ab66f4f2a1234da624bd30ffb695218fd14c407fef8350c6cbbe03b",
+        "docs/use-cases/detail/uc-11/ui/mo-chi-tiet.svg": "479de654e026db00653a30e67eb2fa388aa7fa94d847c3304e4282a396be1f01"
+      }
+    }
+  },
+  "repairs": [
+    {
+      "id": "repair-001",
+      "starting_revision": "edee51102cf6da6f561473a32a84c4005bcd7fa259ae769f93498532d05c2294",
+      "defect": "Feed actions do not guarantee the UI guideline’s 48 by 48 minimum touch target.",
+      "evidence": [
+        "first-pass.json",
+        "docs/design/ui-guidelines.md",
+        "apps/mobile/Feed.tsx"
+      ],
+      "affected_scenarios": [
+        "SCN-UC11-01",
+        "SCN-UC11-06",
+        "SCN-UC11-07"
+      ],
+      "affected_srs": [
+        "SR-UC11-02",
+        "SR-UC11-05"
+      ],
+      "started": true,
+      "status": "verified",
+      "authorization": "Approved Prompt F",
+      "resulting_revision": "31d83549fd6dccc7e9fcd69b60e02b96ca1d59c94871bc02422591030afa03c4",
+      "checks": [
+        "npm run check:clients passed",
+        "React validates 48 by 48 styles and recovery branches",
+        "Android navigation passed on final candidate"
+      ],
+      "focused_audit": {
+        "model": "gpt-6.1-terra",
+        "reasoning_effort": "medium",
+        "result": "Source confirms the action dimensions. React checks assert the updated styles and exercise cursor recovery, race handling and retry paths. Native confirmation pending."
+      }
+    },
+    {
+      "id": "repair-002",
+      "starting_revision": "31d83549fd6dccc7e9fcd69b60e02b96ca1d59c94871bc02422591030afa03c4",
+      "defect": "The Android system status bar renders white time and icons on the nearly white Feed background.",
+      "evidence": [
+        ".local/uc11/native-guest-feed.png",
+        "apps/mobile/Feed.tsx",
+        "apps/mobile/PostDetail.tsx"
+      ],
+      "affected_scenarios": [
+        "SCN-UC11-01",
+        "SCN-UC11-08"
+      ],
+      "affected_srs": [],
+      "started": true,
+      "status": "verified",
+      "authorization": "Approved Prompt F",
+      "resulting_revision": "f4b264972d640b9c9a7e8316ab75737ac8798cf4734d1e3a970058c03a7ed0b3",
+      "focused_audit": {
+        "model": "gpt-6.1-terra",
+        "reasoning_effort": "medium",
+        "result": "Dark status bar scoped to Feed and feed-origin detail; React and Android screenshots confirmed dark foreground."
+      },
+      "checks": [
+        "npm run check:clients passed",
+        "React scopes dark status bar to feed-origin detail",
+        "Android screenshots show dark foreground"
+      ]
+    }
+  ],
+  "proposed_schema": {
+    "migration": false
+  },
+  "proposed_security_scope": [
+    {
+      "sec_id": "SEC-UC11-01",
+      "prompt_e_sr": "SR-UC11-01"
+    },
+    {
+      "sec_id": "SEC-UC11-02",
+      "prompt_e_sr": "SR-UC11-02"
+    },
+    {
+      "sec_id": "SEC-UC11-03",
+      "prompt_e_sr": "SR-UC11-03"
+    },
+    {
+      "sec_id": "SEC-UC11-04",
+      "prompt_e_sr": "SR-UC11-04"
+    },
+    {
+      "sec_id": "SEC-UC11-05",
+      "prompt_e_sr": "SR-UC11-05"
+    },
+    {
+      "sec_id": "SEC-UC11-06",
+      "prompt_e_sr": "SR-UC11-06"
+    }
+  ],
+  "next_action": null,
+  "initial_source": "initial-source.json",
+  "first_pass_security": "first-pass.json",
+  "candidate_source": "candidate-source.json",
+  "final_assessment": "candidate-assessment.json",
+  "final_source_revision": "4167432b470bd7a9e0a0d2cd7fe1b92c782d219f74c5cfb8fe6b60df41dfd3f8",
+  "runtime": "runtime.md"
+}

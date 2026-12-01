@@ -1,0 +1,430 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bảng tin · Lost &amp; Found</title>
+<style>
+  :root { font-family: Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; color: #10192c; background: #eaf0f8; color-scheme: light; }
+  * { box-sizing: border-box; }
+  body { margin: 0; }
+  button, select { font: inherit; }
+  button { cursor: pointer; }
+  button:focus-visible, select:focus-visible, a:focus-visible, main:focus-visible { outline: 3px solid #1e4bdd; outline-offset: -3px; }
+  button:disabled { cursor: wait; }
+  .workspace { display: grid; grid-template-columns: 255px 390px; align-items: start; justify-content: center; gap: 44px; padding: 36px 24px; }
+  .controls { padding-top: 36px; }
+  .controls h1 { font-size: 32px; letter-spacing: -.045em; line-height: 1.05; margin: 0 0 18px; }
+  .controls p { color: #445771; line-height: 1.5; margin: 12px 0 24px; }
+  .controls label { display: block; margin: 14px 0 6px; font-size: 14px; font-weight: 650; }
+  select { width: 100%; min-height: 48px; padding: 0 12px; background: #fff; border: 1px solid #c6d5eb; border-radius: 11px; color: inherit; }
+  .phone { display: flex; flex-direction: column; height: min(754px, calc(100dvh - 72px)); min-height: 480px; background: #f8fafc; border: 1px solid #c8d5e8; border-radius: 24px; overflow: hidden; box-shadow: 0 12px 28px #344b6b12; }
+  header { flex: none; background: white; padding: 16px 20px 15px; border-bottom: 1px solid #d8e3f2; }
+  .brand { display: flex; align-items: center; gap: 9px; color: #294782; font-size: 14px; font-weight: 700; }
+  .mark { display: block; flex: none; width: 30px; height: 30px; overflow: visible; }
+  .bar { margin-top: 11px; }
+  .bar h2 { margin: 0; font-size: 25px; line-height: 30px; letter-spacing: -.45px; }
+  .action { min-height: 48px; padding: 0 13px; border: 0; border-radius: 10px; background: #eef5ff; color: #1942c7; font-weight: 700; }
+  .action:hover { background: #e0ebff; }
+  .action[disabled] { color: #506279; background: #eef1f6; }
+  main { flex: 1 1 auto; min-height: 0; overflow-y: auto; scrollbar-width: thin; scroll-padding: 8px; overscroll-behavior-y: contain; }
+  .update { flex: none; display: flex; align-items: center; justify-content: center; gap: 9px; min-height: 43px; padding: 5px 12px; background: #eef5ff; color: #294782; font-size: 14px; font-weight: 650; }
+  .update[hidden], [hidden] { display: none; }
+  .update .action { background: #fff; white-space: nowrap; padding: 0 9px; min-height: 48px; }
+  .update-icon { font-size: 18px; }
+  .navigation { flex: none; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); background: white; border-top: 1px solid #d8e3f2; padding: 7px 8px max(13px, env(safe-area-inset-bottom)); }
+  .nav-button { display: grid; justify-items: center; align-content: center; gap: 4px; min-height: 48px; padding: 2px; border: 0; border-radius: 12px; background: #fff; color: #506279; font-size: 12px; font-weight: 650; }
+  .nav-button[aria-current] { color: #1942c7; }
+  .nav-button:hover { background: #f8faff; }
+  .nav-mark { width: 44px; height: 23px; display: grid; place-items: center; border-radius: 999px; }
+  .nav-button[aria-current] .nav-mark { background: #eef5ff; }
+  .nav-icon { position: relative; display: block; width: 19px; height: 16px; border: 2px solid currentColor; border-radius: 4px; }
+  .nav-icon::before { content: ''; position: absolute; left: 3px; right: 3px; top: 3px; height: 2px; border-radius: 1px; background: currentColor; }
+  .nav-symbol { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+  .nav-icon.person { width: 15px; height: 9px; border-radius: 7px 7px 3px 3px; margin-top: 8px; }
+  .nav-icon.person::before { width: 7px; height: 7px; left: 2px; top: -9px; border: 1.6px solid currentColor; border-radius: 50%; background: transparent; }
+  .feed { display: grid; gap: 12px; padding: 12px 16px; }
+  .post-card { display: block; width: 100%; padding: 0; overflow: hidden; border: 1px solid #d8e3f2; border-radius: 15px; background: white; color: inherit; text-align: left; }
+  .post-card:hover { background: #f8faff; }
+  .post-title { display: block; padding: 12px 13px 0; font-size: 17px; font-weight: 700; letter-spacing: -.16px; line-height: 22px; }
+  .post-photo { display: block; aspect-ratio: 2 / 1; background: #e6ebf2 url('vat-pham.webp') center top / 100% 200% no-repeat; }
+  .post-photo.keys { background-position: center bottom; }
+  .post-meta { display: flex; flex-wrap: wrap; gap: 6px 14px; padding: 6px 13px 13px; line-height: 17px; }
+  .post-meta > * { display: flex; align-items: center; gap: 5px; }
+  .post-meta svg { width: 15px; height: 15px; }
+  .post-meta, .detail-meta { color: #506279; font-size: 13px; }
+  .post-card:focus-visible { position: relative; outline-offset: -3px; }
+  .status { text-align: center; color: #425671; padding: 18px 16px 22px; font-size: 14px; line-height: 1.45; }
+  .status strong { display: block; color: #10192c; font-size: 16px; }
+  .status .action { margin-top: 10px; }
+  .status[data-loading-more], .status[data-page-error] { position: sticky; bottom: 0; background: #f8fafc; box-shadow: 0 -1px #d8e3f2; }
+  .status:empty { padding: 0; min-height: 1px; }
+  .feed:empty + .status { padding-top: 90px; }
+  .feed:empty + .status:empty { padding: 0; }
+  .feed:empty + .status[data-empty] { min-height: calc(100% - 24px); display: grid; place-content: center; gap: 7px; padding: 0 16px 48px; }
+  .empty-icon { display: grid; place-items: center; width: 64px; height: 64px; margin: 0 auto 8px; border-radius: 20px; color: #1e4bdd; background: #eef5ff; }
+  .empty-icon svg { width: 29px; height: 29px; }
+  dialog { width: min(380px, calc(100vw - 44px)); border: 1px solid #d8e3f2; border-radius: 18px; padding: 22px; color: #10192c; transform: translateX(var(--dialog-offset, 0px)); }
+  dialog::backdrop { background: #10192c80; }
+  dialog h2 { margin: 0 0 10px; }
+  dialog p { line-height: 1.45; }
+  .detail-heading { display: flex; align-items: center; gap: 6px; margin: -12px -10px 12px; font-weight: 700; }
+  .detail-heading form { margin: 0; }
+  .detail-back { display: grid; place-items: center; min-width: 48px; min-height: 48px; padding: 0; border: 0; border-radius: 10px; background: transparent; color: #263e71; cursor: pointer; }
+  .detail-back svg { width: 24px; height: 24px; }
+  #detail-photo { margin-bottom: 12px; border-radius: 10px; }
+  .account-links { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
+  .account-links a { display: inline-grid; place-items: center; text-decoration: none; }
+  @media (max-width: 775px) {
+    .workspace { grid-template-columns: minmax(0, 390px); gap: 10px; padding: 10px; }
+    .controls { padding: 0; display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap: 3px 8px; }
+    .controls h1, .controls p { display: none; }
+    .controls label { margin: 0; }
+    .controls select { grid-row: 2; }
+    .phone { height: calc(100dvh - 100px); border-radius: 15px; }
+  }
+  @media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto !important; } }
+</style>
+</head>
+<body>
+<div class="workspace">
+  <aside class="controls" aria-label="Điều khiển bản thử">
+    <h1>Bảng tin<br>dòng thời gian</h1>
+    <p>Cuộn để xem thêm. Chạm biểu tượng Bảng tin ở góc dưới trái hoặc kéo xuống từ đầu danh sách để cập nhật.</p>
+    <label for="viewer">Người xem</label>
+    <select id="viewer"><option value="guest">Khách</option><option value="member">Thành viên</option></select>
+    <label for="scenario">Trạng thái mô phỏng</label>
+    <select id="scenario">
+      <option value="normal">Có bài đăng</option>
+      <option value="empty">Bảng tin trống</option>
+      <option value="first-error">Lỗi tải trang đầu</option>
+      <option value="more-error">Lỗi tải thêm</option>
+      <option value="refresh-error">Lỗi cập nhật</option>
+      <option value="invalid-cursor">Cursor bị từ chối</option>
+    </select>
+  </aside>
+  <section class="phone" aria-labelledby="feed-title">
+    <header>
+      <div class="brand">
+        <svg class="mark" viewBox="0 0 30 30" aria-hidden="true" focusable="false">
+          <rect y="1.5" width="30" height="30" rx="9" fill="#1E4BDD" opacity=".13"/>
+          <rect width="30" height="30" rx="9" fill="#1E4BDD"/>
+          <g fill="none" stroke="#FFFFFF" stroke-width="1.35" stroke-linecap="round">
+            <circle cx="14.2" cy="14.2" r="4.9"/>
+            <path d="m17.7 17.7 3.1 3.1"/>
+          </g>
+        </svg>
+        Lost &amp; Found
+      </div>
+      <div class="bar"><h2 id="feed-title">Bảng tin</h2></div>
+    </header>
+    <div class="update" id="update" role="status" hidden>
+      <span class="update-icon" aria-hidden="true" id="update-icon"></span>
+      <span id="update-text"></span>
+      <button class="action" id="retry-update" type="button" hidden>Thử lại</button>
+    </div>
+    <main tabindex="0" aria-label="Danh sách bài công khai" id="scroll-area">
+      <div class="feed" id="feed"></div>
+      <div class="status" id="status" role="status"></div>
+    </main>
+    <nav class="navigation" aria-label="Điều hướng chính">
+      <button class="nav-button" id="feed-tab" type="button" aria-current="page" aria-description="Chạm lại để cập nhật bảng tin">
+        <span class="nav-mark" aria-hidden="true"><span class="nav-icon"></span></span>
+        Bảng tin
+      </button>
+      <button class="nav-button" id="post-tab" type="button" data-module="Đăng bài">
+        <span class="nav-mark" aria-hidden="true"><svg class="nav-symbol" viewBox="0 0 20 20"><rect x="2" y="2" width="16" height="16" rx="3"/><path d="M6 10h8m-4-4v8"/></svg></span>
+        Đăng bài
+      </button>
+      <button class="nav-button" id="notifications-tab" type="button" data-module="Thông báo">
+        <span class="nav-mark" aria-hidden="true"><svg class="nav-symbol" viewBox="0 0 20 20"><path d="M2 14h16l-3-4V8a5 5 0 0 0-10 0v2zm6 3h4"/></svg></span>
+        Thông báo
+      </button>
+      <button class="nav-button" id="account-tab" type="button" data-module="Hồ sơ">
+        <span class="nav-mark" aria-hidden="true"><span class="nav-icon person"></span></span>
+        Hồ sơ
+      </button>
+    </nav>
+  </section>
+</div>
+<dialog id="detail-dialog" aria-labelledby="detail-title">
+  <div class="detail-heading">
+    <form method="dialog">
+      <button class="detail-back" aria-label="Quay lại bảng tin">
+        <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12H4m7-7-7 7 7 7"/></svg>
+      </button>
+    </form>
+    <span>Chi tiết bài</span>
+  </div>
+  <h2 id="detail-title"></h2>
+  <div id="detail-photo" role="img" hidden></div>
+  <p class="detail-meta"><span id="detail-area"></span> · <time id="detail-time"></time></p>
+</dialog>
+<dialog id="account-dialog" aria-labelledby="account-title">
+  <h2 id="account-title">Hồ sơ</h2>
+  <p id="module-message" hidden></p>
+  <div class="account-links" id="guest-links">
+    <a class="action" href="../../uc-02/ui/dang-nhap.svg">Đăng nhập</a>
+    <a class="action" href="../../uc-01/ui/dang-ky.svg">Đăng ký</a>
+  </div>
+  <div class="account-links" id="member-links" hidden>
+    <a class="action" href="../../uc-04/ui/ho-so.svg">Xem hồ sơ</a>
+  </div>
+  <form method="dialog"><button class="action">Về bảng tin</button></form>
+</dialog>
+<script>
+  const posts = [
+    { occurredAt: '2026-12-01T09:40:00+07:00', title: 'Ví vải màu xanh', area: 'VNU Xuân Thủy', photo: 'wallet', alt: 'Ví vải xanh trên bàn gỗ' },
+    { occurredAt: '2026-12-01T08:55:00+07:00', title: 'Chùm chìa khóa có dây xanh', area: 'VNU Xuân Thủy', photo: 'keys', alt: 'Hai chìa khóa trên ghế đá' },
+    { occurredAt: '2026-12-01T08:35:00+07:00', title: 'Bình nước trắng', area: 'VNU Xuân Thủy' },
+    { occurredAt: '2026-12-01T08:10:00+07:00', title: 'Sổ tay bìa nâu', area: 'VNU Xuân Thủy' },
+    { occurredAt: '2026-12-01T07:50:00+07:00', title: 'Túi vải màu kem', area: 'VNU Xuân Thủy' },
+  ];
+  const dateFormat = new Intl.DateTimeFormat('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', day: '2-digit', month: '2-digit', year: 'numeric' });
+  const timeFormat = new Intl.DateTimeFormat('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+  const $ = id => document.getElementById(id);
+  const feed = $('feed');
+  const phone = document.querySelector('.phone');
+  const status = $('status');
+  const scrollArea = $('scroll-area');
+  const dialog = $('detail-dialog');
+  const scenario = $('scenario');
+  const update = $('update');
+  const feedTab = $('feed-tab');
+  const pullThreshold = 64;
+  let cursor = null;
+  let pending = false;
+  let downloadBlocked = false;
+  let updating = false;
+  let updateFailed = false;
+  let hasLoadedPage = false;
+  let revision = 0;
+  let pullStart = null;
+  let pullDistance = 0;
+
+  function renderUpdate(message = '', symbol = '', retry = false) {
+    update.hidden = !message;
+    $('update-text').textContent = message;
+    $('update-icon').textContent = symbol;
+    $('retry-update').hidden = !retry;
+  }
+
+  function renderMessage(message = '', actionLabel, action) {
+    status.removeAttribute('data-loading-more');
+    status.removeAttribute('data-page-error');
+    status.removeAttribute('data-empty');
+    status.replaceChildren();
+    if (!message) return;
+    const text = document.createElement('strong');
+    text.textContent = message;
+    status.append(text);
+    if (actionLabel) {
+      const button = document.createElement('button');
+      button.className = 'action';
+      button.type = 'button';
+      button.textContent = actionLabel;
+      button.addEventListener('click', action);
+      status.append(button);
+    }
+  }
+
+  function renderEmpty() {
+    renderMessage('Chưa có bài nhặt được đồ');
+    status.setAttribute('data-empty', '');
+    const icon = document.createElement('span');
+    icon.className = 'empty-icon';
+    icon.innerHTML = '<svg class="nav-symbol" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h14l3 10v5a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1v-5zm-3 10h6l2 3h4l2-3h6"/></svg>';
+    const instruction = document.createElement('span');
+    instruction.textContent = 'Vuốt xuống để cập nhật bảng tin.';
+    status.prepend(icon);
+    status.append(instruction);
+  }
+
+  function alignDialog() {
+    const bounds = phone.getBoundingClientRect();
+    const offset = bounds.left + bounds.width / 2 - window.innerWidth / 2;
+    document.body.style.setProperty('--dialog-offset', offset + 'px');
+  }
+
+  function showDialog(element) {
+    alignDialog();
+    element.showModal();
+  }
+
+  function appendPost(post) {
+    const article = document.createElement('article');
+    const occurredAt = new Date(post.occurredAt);
+    const foundTime = `${timeFormat.format(occurredAt)} · ${dateFormat.format(occurredAt)}`;
+    article.innerHTML = `<button type="button" class="post-card" aria-haspopup="dialog">
+      ${post.photo ? `<span class="post-photo ${post.photo}" role="img" aria-label="${post.alt}"></span>` : ''}
+      <span class="post-title">${post.title}</span>
+      <span class="post-meta">
+        <span><svg class="nav-symbol" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 10c0 5-7 11-7 11S5 15 5 10a7 7 0 1 1 14 0Z"/><circle cx="12" cy="10" r="2.1"/></svg>${post.area}</span>
+        <time datetime="${post.occurredAt}"><svg class="nav-symbol" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3 2"/></svg>${foundTime}</time>
+      </span>
+    </button>`;
+    article.querySelector('button').addEventListener('click', () => {
+      $('detail-title').textContent = post.title;
+      $('detail-area').textContent = post.area;
+      $('detail-time').dateTime = post.occurredAt;
+      $('detail-time').textContent = `Nhặt lúc ${foundTime}`;
+      const photo = $('detail-photo');
+      photo.hidden = !post.photo;
+      photo.className = post.photo ? `post-photo ${post.photo}` : '';
+      if (post.photo) photo.setAttribute('aria-label', post.alt);
+      else photo.removeAttribute('aria-label');
+      showDialog(dialog);
+    });
+    feed.append(article);
+  }
+
+  function maybeLoadMore() {
+    if (pending || downloadBlocked || cursor === null) return;
+    const { scrollHeight, scrollTop, clientHeight } = scrollArea;
+    const canScroll = scrollHeight > clientHeight + 1;
+    if (canScroll && scrollTop <= 0) return;
+    if (scrollHeight - scrollTop - clientHeight <= 160) loadPage(false);
+  }
+
+  function loadPage(first, keepItems = false) {
+    const requestRevision = revision;
+    const start = first ? 0 : cursor;
+    pending = true;
+    updating = first;
+    feed.setAttribute('aria-busy', 'true');
+    if (keepItems) {
+      updateFailed = false;
+      renderUpdate('Đang cập nhật bảng tin…', '↻');
+    }
+    else {
+      renderMessage(first ? 'Đang tải bảng tin…' : 'Đang tải thêm bài…');
+      status.toggleAttribute('data-loading-more', !first);
+    }
+    setTimeout(() => {
+      if (requestRevision !== revision) return;
+      pending = false;
+      updating = false;
+      feed.setAttribute('aria-busy', 'false');
+      const mode = scenario.value;
+      if (keepItems && (mode === 'refresh-error' || mode === 'first-error')) {
+        updateFailed = true;
+        renderUpdate('Không cập nhật được bảng tin', '', true);
+        return;
+      }
+      if (first && mode === 'first-error') {
+        renderMessage('Không tải được bảng tin', 'Thử lại', recover);
+        return;
+      }
+      if (!first && (mode === 'more-error' || mode === 'invalid-cursor')) {
+        downloadBlocked = true;
+        if (mode === 'invalid-cursor') {
+          cursor = null;
+          renderMessage('Không thể tiếp tục từ trang này', 'Tải lại bảng tin', () => {
+            scenario.value = 'normal';
+            updateFeed();
+          });
+        } else {
+          renderMessage('Không tải được trang tiếp theo', 'Thử tải thêm', () => {
+            scenario.value = 'normal';
+            downloadBlocked = false;
+            loadPage(false);
+          });
+        }
+        status.setAttribute('data-page-error', '');
+        return;
+      }
+      const items = mode === 'empty' ? [] : posts.slice(start, start + 3);
+      if (first) {
+        feed.replaceChildren();
+        downloadBlocked = false;
+        hasLoadedPage = true;
+        renderUpdate();
+      }
+      items.forEach(appendPost);
+      cursor = start + items.length < posts.length && items.length ? start + items.length : null;
+      if (!feed.childElementCount) renderEmpty();
+      else renderMessage(cursor === null ? 'Bạn đã xem hết bài công khai.' : '');
+      maybeLoadMore();
+    }, first ? 280 : 550);
+  }
+
+  function reset() {
+    revision++;
+    cursor = null;
+    downloadBlocked = false;
+    updateFailed = false;
+    hasLoadedPage = false;
+    feed.replaceChildren();
+    renderUpdate();
+    scrollArea.scrollTop = 0;
+    loadPage(true);
+  }
+
+  function updateFeed() {
+    if (updating) return;
+    if (!hasLoadedPage) {
+      reset();
+      return;
+    }
+    revision++;
+    if (pending) renderMessage();
+    scrollArea.scrollTop = 0;
+    loadPage(true, true);
+  }
+
+  function recover() {
+    scenario.value = 'normal';
+    reset();
+  }
+
+  scrollArea.addEventListener('scroll', maybeLoadMore, { passive: true });
+  scrollArea.addEventListener('touchstart', event => {
+    if (scrollArea.scrollTop > 0 || updating || event.touches.length !== 1) return;
+    pullStart = event.touches[0].clientY;
+    pullDistance = 0;
+  }, { passive: true });
+  scrollArea.addEventListener('touchmove', event => {
+    if (pullStart === null || scrollArea.scrollTop > 0 || event.touches.length !== 1) return;
+    pullDistance = event.touches[0].clientY - pullStart;
+    if (pullDistance <= 8) return;
+    if (event.cancelable) event.preventDefault();
+    renderUpdate(pullDistance < pullThreshold ? 'Kéo xuống để cập nhật' : 'Thả để cập nhật', '↓');
+  }, { passive: false });
+  function endPull(shouldUpdate) {
+    if (pullStart === null) return;
+    const ready = shouldUpdate && pullDistance >= pullThreshold;
+    if (ready) updateFeed();
+    else if (!updating) {
+      if (updateFailed) renderUpdate('Không cập nhật được bảng tin', '', true);
+      else renderUpdate();
+    }
+    pullStart = null;
+    pullDistance = 0;
+  }
+  scrollArea.addEventListener('touchend', () => endPull(true));
+  scrollArea.addEventListener('touchcancel', () => endPull(false));
+  scenario.addEventListener('change', () => reset());
+  feedTab.addEventListener('click', updateFeed);
+  $('retry-update').addEventListener('click', () => {
+    scenario.value = 'normal';
+    updateFeed();
+  });
+  document.querySelectorAll('[data-module]').forEach(button => {
+    button.addEventListener('click', () => {
+      const selected = button.dataset.module;
+      const member = $('viewer').value === 'member';
+      $('account-title').textContent = selected;
+      $('guest-links').hidden = member;
+      $('member-links').hidden = !member || selected !== 'Hồ sơ';
+      const message = $('module-message');
+      message.hidden = member && selected === 'Hồ sơ';
+      message.textContent = member ? 'Mục này nằm ngoài bản thử Bảng tin.' : 'Đăng nhập để sử dụng mục này.';
+      showDialog($('account-dialog'));
+    });
+  });
+  window.addEventListener('resize', alignDialog);
+  dialog.addEventListener('close', updateFeed);
+  reset();
+</script>
+</body>
+</html>

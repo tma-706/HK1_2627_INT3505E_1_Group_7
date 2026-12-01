@@ -4,10 +4,11 @@ Xem [hướng dẫn Core API](../core-api/README.md) để chạy mock và kiể
 
 ## UC11 · Xem bảng tin
 
-- Nguồn nghiệp vụ là UC-11 và các tiêu chí chấp nhận trong yêu cầu rà soát. Baseline là Core REST v1 tại commit `3e4d034`, với OpenAPI `3.1.0` và `info.version` `1.0.0`. Bản sửa nằm trong diff hiện tại. [UC-11](../../use-cases/uc-11.md) · [OpenAPI v1](v1/openapi.yaml)
-- `listPublicPosts` trước đây cho phép bỏ `type` để lấy cả hai loại và chưa quy định cách gọi riêng cho Bảng tin. UC11 chọn `type=found` cho mọi trang. Core đã hỗ trợ bộ lọc này, thứ tự `publishedAt DESC, postId DESC` và cursor gắn với truy vấn. Core kiểm trạng thái Open + Visible ở mỗi trang và trả cùng bản công khai cho khách và thành viên. [Hợp đồng bài đăng](v1/paths/posts.yaml#L1364)
+- Nguồn gồm story UC-11, đặc tả 0.6 (M3, A4, SCN-UC11-08) và quyết định ngày 01/12/2026 chọn phương án A với bốn nội dung trên thẻ. Baseline là Core REST v1, OpenAPI `3.1.0`, `info.version` `1.0.0`, commit `ec79e0d1`. Bản sửa nằm trong diff hiện tại. [Story](../use-cases/detail/uc-11/uc-11-story.md) · [Đặc tả UC-11](../use-cases/detail/uc-11/uc-11-spec.md) · [OpenAPI v1](v1/openapi.yaml)
+- UC11 gọi `listPublicPosts` với `type=found` ở mọi trang. Core kiểm trạng thái Open + Visible trên mỗi trang và trả cùng bản công khai cho khách và thành viên theo thứ tự `publishedAt DESC, postId DESC`. Cursor gắn với truy vấn. Luồng chính trong story còn nhắc bài mất đồ. Bản sửa tiếp tục theo mục tiêu và đặc tả hiện tại cho bảng tin bài nhặt. [Hợp đồng bài đăng](v1/paths/posts.yaml)
+- Theo phương án A, mỗi thẻ chỉ hiển thị tiêu đề (`title`), ảnh công khai đã xử lý (`photos[0].url`, bỏ phần ảnh nếu mảng rỗng), vùng tìm thấy (nhãn khu vực công khai của `areaId`, gồm cả mã lịch sử) và thời gian tìm thấy (`occurredAt`). Mobile dùng `postId` để mở bài và `nextCursor` để tải thêm. [Quy tắc khu vực công khai GEO v1](../core-api/geo.md)
 - SEC áp dụng cho bản dữ liệu công khai đã che, kiểm điều kiện công khai lại trên mỗi trang, ràng buộc cursor theo bộ lọc và `Cache-Control: no-store`. PERF giữ mặc định 20 và tối đa 50 bài mỗi trang. Chưa có ngưỡng độ trễ UC11 được chốt trong nguồn rà soát. [Nghiệm thu UC11](../core-api/acceptance-tests.md#uc11--bảng-tin)
-- Giữ `/api/v1`, `info.version` `1.0.0`, operation ID, schema chia sẻ và mã HTTP. UC12 tiếp tục dùng `type=lost`, `type=found` hoặc bỏ `type`. Gói Mobile hiện gọi `/posts` thiếu bộ lọc và chỉ trả `items` của trang đầu. Để đạt UC11, Mobile cần gửi `type=found`, chuyển tiếp `nextCursor` và hiển thị trạng thái tải trang tương ứng.
+- Giữ `/api/v1`, `info.version` `1.0.0`, operation ID, schema chia sẻ và mã HTTP. `PublicPostPage` vẫn cung cấp bản công khai đầy đủ cho các luồng dùng chung. UC12 tiếp tục dùng `type=lost`, `type=found` hoặc bỏ `type`. Mobile gửi `type=found`, chuyển tiếp `nextCursor` và áp dụng quy tắc bốn nội dung trên thẻ. Chi tiết mở từ Bảng tin ẩn mô tả và dùng mũi tên quay lại ở đầu màn.
 
 ## UC01 – Đăng ký và xác thực email
 

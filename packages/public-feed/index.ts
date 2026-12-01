@@ -1,25 +1,32 @@
 import type { operations } from './openapi.generated';
 
-type PublicPostPage = operations['listPublicPosts']['responses'][200]['content']['application/json'];
+export type PublicPostPage = operations['listPublicPosts']['responses'][200]['content']['application/json'];
 export type PublicPost = PublicPostPage['items'][number];
 
-export async function loadPublicPosts(gatewayUrl: string | undefined, signal: AbortSignal) {
+export class PublicFeedError extends Error {
+  constructor(readonly status: number) {
+    super(`Gateway trả về HTTP ${status}.`);
+  }
+}
+
+export async function loadPublicPosts(gatewayUrl: string | undefined, signal: AbortSignal, cursor?: string) {
   const origin = gatewayUrl?.trim().replace(/\/+$/, '');
   if (!origin || !/^https:\/\/[^/?#@]+$/i.test(origin)) {
     throw new Error('Cấu hình địa chỉ HTTPS của Gateway trước khi tải bảng tin.');
   }
 
-  const response = await fetch(`${origin}/api/v1/posts`, {
+  const query = new URLSearchParams({ type: 'found' });
+  if (cursor !== undefined) query.set('cursor', cursor);
+  const response = await fetch(`${origin}/api/v1/posts?${query}`, {
     headers: { Accept: 'application/json' },
     signal,
   });
-  if (!response.ok) {
-    throw new Error(`Gateway trả về HTTP ${response.status}.`);
-  }
+  if (!response.ok) throw new PublicFeedError(response.status);
 
   const page: PublicPostPage = await response.json();
-  if (!Array.isArray(page?.items)) {
+  if (!Array.isArray(page?.items) ||
+      !(page.nextCursor === null || (typeof page.nextCursor === 'string' && page.nextCursor.length > 0))) {
     throw new Error('Gateway trả về dữ liệu bảng tin không hợp lệ.');
   }
-  return page.items;
+  return page;
 }
