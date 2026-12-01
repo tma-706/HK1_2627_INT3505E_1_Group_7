@@ -15,6 +15,7 @@
     summary: Báo cáo bài đăng
     description: >-
       Tài khoản đã xác thực email, có phiên hiệu lực. Core kiểm lại chính sách khóa và quyền theo tài nguyên.
+      Bài Lost riêng tư trả 404 tại operation báo cáo công khai.
       Tài khoản đã xác thực email báo cáo một lần trên mỗi bài. Khi có 5 báo cáo hợp lệ từ 5 tài khoản khác nhau
       trong 24 giờ, Core ẩn bài và đưa vào hàng đợi kiểm duyệt. Rút/xử lý report không tự khôi phục bài.
     operationId: reportPost

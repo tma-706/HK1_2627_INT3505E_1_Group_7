@@ -15,12 +15,17 @@
     summary: Xem gợi ý đối sánh
     description: >-
       Tài khoản đã xác thực email, có phiên hiệu lực. Core kiểm lại chính sách khóa và quyền theo tài nguyên.
-      Chỉ tác giả. Hai bài phải Open và Visible. Matching chạy khi xuất bản, khi sửa hợp lệ và rà định kỳ 24
+      Chỉ tác giả của bài Lost được nhận gợi ý Found. Hai bài phải open và visible theo trạng thái kiểm duyệt.
+      Bài Lost đủ điều kiện sau khi lưu riêng tư. Bài Found dùng revision công khai hiện hành.
+      Không trả bài Lost làm candidate, kể cả cho tác giả Found. Nếu không có ứng viên được phép, trả items rỗng.
+      Matching chạy khi xác nhận đăng, khi sửa hợp lệ và rà định kỳ 24
       giờ; ưu tiên danh mục cùng hoặc liên quan khi cả hai bài đã được phân loại. Mã uncategorized là tín hiệu
       danh mục chưa xác định nên cặp bài vẫn đủ điều kiện đối sánh theo quy tắc chung. Trọng số ảnh/mô tả/khu
       vực/thời gian là 35/30/20/15. Trả tối đa
       5 gợi ý không trùng, điểm tối thiểu 65/100, giảm dần theo điểm rồi ID. Dữ liệu dùng giải thích phải được
       phép công khai hoặc đã xử lý. Không trả tọa độ hoặc bán kính riêng trong lời giải thích.
+      Worker gửi adapter đối sánh dữ liệu đã xử lý được phép dùng, theo ID và revision. Không cấp URL ảnh gốc,
+      văn bản gốc hoặc tọa độ riêng cho AI bên thứ ba. Core kiểm lại trạng thái, revision và quyền khi áp dụng kết quả.
       Cùng areaId chỉ có nghĩa là cùng khu vực công khai. Thiếu tọa độ thì tín hiệu khoảng cách chưa xác định.
       Ngưỡng “gần” và cách dùng tín hiệu trong điểm tổng chờ thực nghiệm. AI không quyết định sở hữu hay tự gửi claim.
     operationId: listMatchSuggestions
@@ -86,7 +91,8 @@
     summary: Đánh giá gợi ý đối sánh
     description: >-
       Tài khoản đã xác thực email, có phiên hiệu lực. Core kiểm lại chính sách khóa và quyền theo tài nguyên.
-      Chỉ tác giả cập nhật đánh giá của mình cho gợi ý thuộc bài. Lặp lại cùng giá trị giữ nguyên đánh giá.
+      Chỉ tác giả bài Lost cập nhật đánh giá gợi ý Found còn thuộc quyền đọc theo quy tắc đối sánh.
+      Lặp lại cùng giá trị giữ nguyên đánh giá.
     operationId: setMatchFeedback
     x-use-cases:
       - UC21

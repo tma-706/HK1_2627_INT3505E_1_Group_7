@@ -58,7 +58,7 @@ export function draftFields(value: unknown, prior?: DraftFields): DraftFields {
   if (type !== 'found' && type !== 'lost') throw new DraftError(400);
   const title = requiredText(body.title ?? (body.title === undefined ? prior?.title : null), 'title', 5, 100);
   const description = requiredText(body.description ?? (body.description === undefined ? prior?.description : null), 'description', 20, 2000);
-  const category = body.categoryId === undefined ? prior?.category_id ?? (type === 'found' ? 'uncategorized' : undefined) : body.categoryId;
+  const category = body.categoryId === undefined ? prior?.category_id ?? 'uncategorized' : body.categoryId;
   const category_id = requiredText(category, 'categoryId', 1, 256);
   const occurred_at = body.occurredAt === undefined ? prior?.occurred_at : draftDate(body.occurredAt);
   if (!occurred_at || !Number.isFinite(+occurred_at)) throw new DraftError(400, 'occurredAt', 'INVALID_DATE');

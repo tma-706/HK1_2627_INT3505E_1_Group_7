@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="390" height="760" viewBox="0 0 390 760" role="img" aria-labelledby="title">
+  <title id="title">Chọn ảnh từ thiết bị</title>
+  <g font-family="Inter, Roboto, Segoe UI, sans-serif">
+    <rect x="0" y="0" width="390" height="760" rx="0" fill="#F8FAFC" stroke="none"/>
+    <rect x="0" y="0" width="390" height="98" rx="0" fill="#FFFFFF" stroke="none"/>
+    <text x="27" y="32" font-size="13" font-weight="600" fill="#10192C" text-anchor="start">14:38</text>
+    <rect x="348" y="21" width="19" height="9" rx="2" fill="none" stroke="#506279"/>
+    <rect x="350" y="23" width="14" height="5" rx="1" fill="#506279" stroke="none"/>
+    <path d="M319 28L331 28" fill="none" stroke="#506279" stroke-width="2" stroke-linecap="round"/>
+    <path d="M322 24L331 24" fill="none" stroke="#506279" stroke-width="2" stroke-linecap="round"/>
+    <path d="M39 62l-9 9 9 9" fill="none" stroke="#10192C" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+    <text x="57" y="79" font-size="23" font-weight="700" fill="#10192C" text-anchor="start">Chọn ảnh</text>
+    <path d="M0 98L390 98" fill="none" stroke="#D8E3F2" stroke-width="1" stroke-linecap="round"/>
+    <text x="24" y="130" font-size="17" font-weight="700" fill="#10192C" text-anchor="start">Ảnh trên thiết bị</text>
+    <text x="366" y="130" font-size="14" font-weight="400" fill="#506279" text-anchor="end">Có thể chọn tối đa 5</text>
+    <rect x="24" y="151" width="106" height="105" rx="8" fill="#EEF5FF" stroke="none"/>
+    <path d="M35 245l35.333333333333336 -35 21.2 15 26.5 -26.25" fill="none" stroke="#1E4BDD" stroke-width="1.6" stroke-linecap="round"/>
+    <circle cx="100.32" cy="184.6" r="4" fill="#93AAFA" stroke="none" stroke-width="1"/>
+    <rect x="140" y="151" width="106" height="105" rx="8" fill="#EEF5FF" stroke="none"/>
+    <path d="M151 245l35.333333333333336 -35 21.2 15 26.5 -26.25" fill="none" stroke="#1E4BDD" stroke-width="1.6" stroke-linecap="round"/>
+    <circle cx="216.32" cy="184.6" r="4" fill="#93AAFA" stroke="none" stroke-width="1"/>
+    <rect x="256" y="151" width="106" height="105" rx="8" fill="#EEF5FF" stroke="none"/>
+    <path d="M267 245l35.333333333333336 -35 21.2 15 26.5 -26.25" fill="none" stroke="#1E4BDD" stroke-width="1.6" stroke-linecap="round"/>
+    <circle cx="332.32" cy="184.6" r="4" fill="#93AAFA" stroke="none" stroke-width="1"/>
+    <rect x="24" y="269" width="106" height="105" rx="8" fill="#EEF5FF" stroke="none"/>
+    <path d="M35 363l35.333333333333336 -35 21.2 15 26.5 -26.25" fill="none" stroke="#1E4BDD" stroke-width="1.6" stroke-linecap="round"/>
+    <circle cx="100.32" cy="302.6" r="4" fill="#93AAFA" stroke="none" stroke-width="1"/>
+    <rect x="140" y="269" width="106" height="105" rx="8" fill="#EEF5FF" stroke="none"/>
+    <path d="M151 363l35.333333333333336 -35 21.2 15 26.5 -26.25" fill="none" stroke="#1E4BDD" stroke-width="1.6" stroke-linecap="round"/>
+    <circle cx="216.32" cy="302.6" r="4" fill="#93AAFA" stroke="none" stroke-width="1"/>
+    <rect x="256" y="269" width="106" height="105" rx="8" fill="#EEF5FF" stroke="none"/>
+    <path d="M267 363l35.333333333333336 -35 21.2 15 26.5 -26.25" fill="none" stroke="#1E4BDD" stroke-width="1.6" stroke-linecap="round"/>
+    <circle cx="332.32" cy="302.6" r="4" fill="#93AAFA" stroke="none" stroke-width="1"/>
+    <rect x="24" y="151" width="106" height="105" rx="8" fill="none" stroke="#1E4BDD"/>
+    <circle cx="112" cy="170" r="11" fill="#1E4BDD" stroke="none" stroke-width="1"/>
+    <text x="112" y="175" font-size="14" font-weight="700" fill="#FFFFFF" text-anchor="middle">✓</text>
+    <rect x="24" y="652" width="342" height="48" rx="11" fill="#1E4BDD" stroke="none"/>
+    <text x="195" y="682" font-size="16" font-weight="700" fill="#FFFFFF" text-anchor="middle">Thêm 1 ảnh</text>
+    <text x="195" y="729" font-size="14" font-weight="700" fill="#1E4BDD" text-anchor="middle">Hủy</text>
+    <rect x="121" y="743" width="148" height="4" rx="2" fill="#BBC7D9" stroke="none"/>
+  </g>
+</svg>

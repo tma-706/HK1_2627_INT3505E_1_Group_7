@@ -9,7 +9,7 @@ export async function loadPublicPosts(gatewayUrl: string | undefined, signal: Ab
     throw new Error('Cấu hình địa chỉ HTTPS của Gateway trước khi tải bảng tin.');
   }
 
-  const response = await fetch(`${origin}/api/v1/posts`, {
+  const response = await fetch(`${origin}/api/v1/posts?type=found`, {
     headers: { Accept: 'application/json' },
     signal,
   });

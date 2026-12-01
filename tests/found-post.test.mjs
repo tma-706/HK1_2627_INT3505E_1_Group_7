@@ -53,7 +53,7 @@ test('worker requires a full mask when the detector is unavailable and stores cl
     .jpeg().withExif({ IFD0: { Artist: 'Synthetic fixture' } }).toBuffer();
   assert.ok((await sharp(source).metadata()).exif);
   const input = { upload_id: 'post-fixture', content_type: 'image/jpeg', size_bytes: source.length,
-    sha256: 'fixture', source_version: 'fixture-version', regions: null, attempts: 1 };
+    sha256: 'fixture', source_version: 'fixture-version', regions: null, attempts: 1, post_type: 'found' };
   let saved, completion;
   const storage = {
     readSource: async () => source,
@@ -73,4 +73,37 @@ test('worker requires a full mask when the detector is unavailable and stores cl
   assert.equal((await sharp(saved).metadata()).format, 'webp');
   assert.equal(await createDraftImageWorker(db(input), storage, async () => [])(), 'ready');
   assert.deepEqual(completion[6], ['đỏ']);
+});
+
+test('Lost drafts default category and keep legacy category values when patched', () => {
+  const body = { type: 'lost', title: 'Bình nước', description: 'Tôi để quên một bình nước ở thư viện.',
+    occurredAt: found.occurredAt, location: { kind: 'circle', center: { latitude: 21.037, longitude: 105.782 }, radiusM: 60 } };
+  assert.equal(draftFields(body).category_id, 'uncategorized');
+  const legacy = draftFields({ ...body, categoryId: 'bottles' });
+  const updated = draftFields({ location: null }, legacy);
+  assert.equal(updated.category_id, 'bottles');
+  assert.equal(updated.area_id, null);
+});
+
+test('Lost image processing produces a private WebP without the Found detector', async () => {
+  const source = await sharp({ create: { width: 32, height: 24, channels: 3, background: '#ff0000' } })
+    .jpeg().withExif({ IFD0: { Artist: 'Synthetic Lost fixture' } }).toBuffer();
+  const job = { upload_id: 'post-lost-fixture', content_type: 'image/jpeg', size_bytes: source.length,
+    sha256: 'fixture', source_version: 'fixture-version', regions: null, attempts: 1, post_type: 'lost' };
+  let saved, completion, detectorCalled = false;
+  const storage = { readSource: async () => source, writeAvatar: async (_key, bytes) => { saved = bytes; } };
+  const db = { query: async (statement, params) => {
+    if (statement.includes('WITH due')) return { rows: [job] };
+    completion = params;
+    return { rows: [] };
+  } };
+  assert.equal(await createDraftImageWorker(db, storage, async () => { detectorCalled = true; return null; })(), 'ready');
+  assert.equal(detectorCalled, false);
+  assert.equal(completion[2], 'ready');
+  assert.equal(completion[3], null);
+  assert.deepEqual(completion[6], []);
+  const metadata = await sharp(saved).metadata();
+  assert.equal(metadata.format, 'webp');
+  assert.equal(metadata.exif, undefined);
+  assert.equal(metadata.xmp, undefined);
 });

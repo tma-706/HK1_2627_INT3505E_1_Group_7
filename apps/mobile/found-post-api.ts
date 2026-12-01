@@ -8,6 +8,7 @@ import type { components } from './found-post-api.generated';
 type Schemas = components['schemas'];
 export type Draft = Schemas['PostDraft'];
 export type FoundInput = Extract<Schemas['PostDraftCreate'], { type: 'found' }>;
+export type LostInput = Extract<Schemas['PostDraftCreate'], { type: 'lost' }>;
 export type UploadStatus = Schemas['UploadStatus'];
 export type Review = Schemas['TextRedactionReview'];
 export type Region = Schemas['RedactionRegion'];
@@ -18,7 +19,7 @@ export class FoundPostError extends Error {
   }
 }
 
-export function foundPostApi(token: string, signal: AbortSignal) {
+export function postDraftApi(token: string, signal: AbortSignal) {
   async function request<T>(path: string, method = 'GET', body?: unknown, idempotencyKey?: string): Promise<T> {
     const response = await fetch(gateway(path), {
       method, signal, cache: 'no-store',
@@ -37,7 +38,7 @@ export function foundPostApi(token: string, signal: AbortSignal) {
   const uploadPath = (id: string) => 'uploads/' + encodeURIComponent(id);
   const reviewPath = (draft: string, review: string) => draftPath(draft) + '/text-redaction-reviews/' + encodeURIComponent(review);
   return {
-    create: (input: FoundInput) => request<Draft>('post-drafts', 'POST', input),
+    create: (input: FoundInput | LostInput) => request<Draft>('post-drafts', 'POST', input),
     draft: (id: string) => request<Draft>(draftPath(id)),
     update: (id: string, input: Schemas['PostDraftUpdate']) => request<Draft>(draftPath(id), 'PATCH', input),
     questions: (id: string, questions: string[]) =>
@@ -49,7 +50,8 @@ export function foundPostApi(token: string, signal: AbortSignal) {
       request<Review>(reviewPath(id, review) + '/manual-redaction', 'PUT', input),
     originalText: (id: string, review: string) =>
       request<{ title: string; description: string }>(reviewPath(id, review) + '/original-text'),
-    publish: (id: string, textReviewId: string) => request<MyPost>(draftPath(id) + '/publications', 'POST', { textReviewId }),
+    publish: (id: string, textReviewId?: string) =>
+      request<MyPost>(draftPath(id) + '/publications', 'POST', textReviewId === undefined ? {} : { textReviewId }),
     photo: (id: string) => request<UploadStatus>(uploadPath(id)),
     maskPhoto: (id: string, regions: Region[]) => request<UploadStatus>(uploadPath(id) + '/redaction-regions', 'PUT', { regions }),
     async uploadPhoto(draftId: string, uri: string, key: string) {
@@ -84,3 +86,5 @@ export function foundPostApi(token: string, signal: AbortSignal) {
     },
   };
 }
+
+export const foundPostApi = postDraftApi;

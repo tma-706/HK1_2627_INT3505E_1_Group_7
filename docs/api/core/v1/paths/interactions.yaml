@@ -607,7 +607,9 @@
     summary: Gửi phản hồi đã nhặt được đồ
     description: >-
       Tài khoản đã xác thực email, có phiên hiệu lực. Core kiểm lại chính sách khóa và quyền theo tài nguyên.
-      Chỉ bài Lost Open và Visible còn nhận phản hồi. Một phản hồi hoạt động mỗi Finder và bài, tối đa 5 phản
+      Trả 404 khi bài Lost nằm ngoài quyền tương tác, kể cả khi biết postId. Core v1 chưa cấp quyền tạo
+      phản hồi mới cho Finder đối với bài Lost riêng tư. Điều kiện trạng thái và quota của UC17 được giữ
+      để chốt luồng cấp quyền sau. Một phản hồi hoạt động mỗi Finder và bài, tối đa 5 phản
       hồi mới mỗi tài khoản mỗi ngày. Tối đa 3 ảnh đã xử lý gắn đúng tài khoản và bài. Ngày quota dùng quy ước
       đề xuất trong ghi chú.
     operationId: submitFinderResponse

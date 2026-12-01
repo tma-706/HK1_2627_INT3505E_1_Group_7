@@ -20,8 +20,6 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
-        /** @enum {string} */
-        PostType: "lost" | "found";
         PublicPhoto: {
             /** @example item-123 */
             imageId: string;
@@ -36,7 +34,8 @@ export interface components {
         PublicPost: {
             /** @example item-123 */
             postId: string;
-            type: components["schemas"]["PostType"];
+            /** @constant */
+            type: "found";
             /** @example Ví vải màu xanh */
             title: string;
             /** @example Ví vải màu xanh được tìm thấy gần thư viện. */
@@ -79,8 +78,8 @@ export interface components {
              */
             shareUrl: string;
             /** @enum {string} */
-            custody?: "heldByFinder" | "handedToAuthorities";
-        } & unknown;
+            custody: "heldByFinder" | "handedToAuthorities";
+        };
         PublicPostPage: {
             items: components["schemas"]["PublicPost"][];
             nextCursor: string | null;
@@ -103,7 +102,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Thao tác hoàn tất. */
+            /** @description Trang kết quả công khai. Khi không còn bài, nextCursor là null. Truy vấn không có bài phù hợp trả items rỗng. */
             200: {
                 headers: {
                     [name: string]: unknown;

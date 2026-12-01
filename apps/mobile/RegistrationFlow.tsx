@@ -12,8 +12,10 @@ import PostDetail from './PostDetail';
 import ProfileFlow from './ProfileFlow';
 import MyPostsFlow from './MyPostsFlow';
 import FoundPostFlow from './FoundPostFlow';
+import LostPostFlow from './LostPostFlow';
 
-type Screen = 'feed' | 'register' | 'checkMail' | 'resend' | 'verify' | 'verified' | 'login' | 'detail' | 'admin' | 'profile' | 'myPosts' | 'foundPost'
+type Screen = 'feed' | 'register' | 'checkMail' | 'resend' | 'verify' | 'verified' | 'login' | 'detail' | 'admin' | 'profile' | 'myPosts'
+  | 'postMenu' | 'foundPost' | 'lostPost'
   | 'resetRequest' | 'resetMail' | 'resetPassword' | 'resetExpired' | 'resetInvalid' | 'resetDone';
 type Feedback = { kind: 'invalid' | 'expired' | 'retry' | 'forbidden' | 'credentials'; message: string };
 export type FeedActions = {
@@ -22,7 +24,7 @@ export type FeedActions = {
   openPost: (postId: string) => void;
   openAdmin?: () => void;
   openProfile?: () => void;
-  openFoundPost?: () => void;
+  openPostMenu?: () => void;
   logout?: () => void;
   pending: boolean;
   message?: string;
@@ -71,8 +73,8 @@ export default function RegistrationFlow({ feed }: { feed: (actions: FeedActions
   const remaining = Math.max(0, Math.ceil(((deadlines[normalizedEmail] ?? 0) - now) / 1000));
 
   const resumeMyPosts = useRef(false);
-  const resumeFound = useRef<{ accountId: string; draftId?: string } | null>(null);
-  const [myFoundPost, setMyFoundPost] = useState<{ accountId: string; postId?: string }>();
+  const resumePost = useRef<{ accountId: string; screen: 'foundPost' | 'lostPost'; draftId?: string } | null>(null);
+  const [myPostTarget, setMyPostTarget] = useState<{ accountId: string; type: 'found' | 'lost'; postId?: string }>();
 
   const cancel = useCallback(() => {
     active.current?.abort();
@@ -254,10 +256,10 @@ export default function RegistrationFlow({ feed }: { feed: (actions: FeedActions
             delete next[normalizedEmail];
             return next;
           });
-          if (resumeFound.current?.accountId !== issued.accountId) resumeFound.current = null;
-          if (myFoundPost?.accountId !== issued.accountId) setMyFoundPost(undefined);
-          const next = resumeFound.current ? 'foundPost' : resumeMyPosts.current ? 'myPosts'
-            : postId && postIntent ? 'detail' : issued.role === 'admin' ? 'admin' : 'feed';
+          if (resumePost.current?.accountId !== issued.accountId) resumePost.current = null;
+          if (myPostTarget?.accountId !== issued.accountId) setMyPostTarget(undefined);
+          const next = resumePost.current?.screen ?? (resumeMyPosts.current ? 'myPosts'
+            : postId && postIntent ? 'detail' : issued.role === 'admin' ? 'admin' : 'feed');
           resumeMyPosts.current = false;
           navigate(next);
         } else if (response.status === 429 && Number.isSafeInteger(retryAfter) && retryAfter >= 1 && retryAfter <= 900) {
@@ -293,8 +295,8 @@ export default function RegistrationFlow({ feed }: { feed: (actions: FeedActions
 
   function openFeed() {
     resumeMyPosts.current = false;
-    resumeFound.current = null;
-    setMyFoundPost(undefined);
+    resumePost.current = null;
+    setMyPostTarget(undefined);
     setPostId(undefined);
     setPostIntent(undefined);
     navigate('feed');
@@ -347,28 +349,42 @@ export default function RegistrationFlow({ feed }: { feed: (actions: FeedActions
     },
     openAdmin: session?.role === 'admin' ? () => navigate('admin') : undefined,
     openProfile: session ? () => navigate('profile') : undefined,
-    openFoundPost: session ? () => { resumeFound.current = null; navigate('foundPost'); } : undefined,
+    openPostMenu: session ? () => { resumePost.current = null; navigate('postMenu'); } : undefined,
     logout: session ? logout : undefined,
     pending,
     message: feedback?.message,
   });
 
-  if (screen === 'foundPost') return session ? <FoundPostFlow key={session.accessToken} token={session.accessToken}
-    resumeId={resumeFound.current?.accountId === session.accountId ? resumeFound.current.draftId : undefined}
-    onBack={openFeed} onDraftKnown={draftId => { resumeFound.current = { accountId: session.accountId, draftId }; }}
-    onLogin={draftId => {
-      resumeFound.current = { accountId: session.accountId, draftId };
-      setSession(undefined);
-      navigate('login');
-    }} onMyPosts={id => {
-      resumeFound.current = null;
-      setMyFoundPost({ accountId: session.accountId, postId: id });
-      navigate('myPosts');
-    }} /> : null;
+  if (screen === 'postMenu') return session ? <SafeAreaView style={{ flex: 1, backgroundColor: '#F8FAFC', padding: 24, gap: 12 }}>
+    <Text accessibilityRole="header" style={{ fontSize: 23, fontWeight: '700', color: '#10192C' }}>Đăng bài</Text>
+    <Action label="Báo mất" onPress={() => navigate('lostPost')} />
+    <Action label="Báo nhặt" onPress={() => navigate('foundPost')} />
+    <Action label="Về bảng tin" onPress={openFeed} secondary />
+  </SafeAreaView> : null;
+
+  if (screen === 'foundPost' || screen === 'lostPost') {
+    if (!session) return null;
+    const PostFlow = screen === 'foundPost' ? FoundPostFlow : LostPostFlow;
+    const type = screen === 'foundPost' ? 'found' : 'lost';
+    return <PostFlow key={session.accessToken} token={session.accessToken}
+      resumeId={resumePost.current?.accountId === session.accountId ? resumePost.current.draftId : undefined}
+      onBack={openFeed}
+      onDraftKnown={draftId => { resumePost.current = { accountId: session.accountId, screen, draftId }; }}
+      onLogin={draftId => {
+        resumePost.current = { accountId: session.accountId, screen, draftId };
+        setSession(undefined);
+        navigate('login');
+      }}
+      onMyPosts={id => {
+        resumePost.current = null;
+        setMyPostTarget({ accountId: session.accountId, type, postId: id });
+        navigate('myPosts');
+      }} />;
+  }
 
   if (screen === 'myPosts') return session ? <MyPostsFlow key={session.accessToken} token={session.accessToken}
-    initialType={myFoundPost ? 'found' : undefined} initialPostId={myFoundPost?.postId}
-    onBack={() => { if (myFoundPost) openFeed(); else navigate('profile'); }}
+    initialType={myPostTarget?.type} initialPostId={myPostTarget?.postId}
+    onBack={() => { if (myPostTarget) openFeed(); else navigate('profile'); }}
     onLogin={() => {
       resumeMyPosts.current = true;
       setSession(undefined);
@@ -377,7 +393,7 @@ export default function RegistrationFlow({ feed }: { feed: (actions: FeedActions
 
   if (screen === 'profile') return session ? <ProfileFlow key={session.accessToken} token={session.accessToken}
     onBack={openFeed}
-    onMyPosts={() => { setMyFoundPost(undefined); navigate('myPosts'); }}
+    onMyPosts={() => { setMyPostTarget(undefined); navigate('myPosts'); }}
     onLogin={() => { setSession(undefined); navigate('login'); }}
     onVerifyPassword={() => {
       void run(signal => revoke(session.accessToken, signal), response => {

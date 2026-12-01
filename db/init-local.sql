@@ -160,5 +160,11 @@ GRANT SELECT (upload_id, content_type, size_bytes, sha256, source_version, statu
 GRANT UPDATE (status, rendition_key, redaction_mode, failure_code, updated_at, next_attempt_at, attempts,
     lease_id, lease_until, public_clues) ON public.draft_photo_uploads TO identity_worker;
 
+SELECT NOT EXISTS (SELECT FROM public.schema_migrations WHERE version = '010') AS apply_migration \gset
+\if :apply_migration
+    \ir migrations/010_lost_post_privacy.sql
+    INSERT INTO public.schema_migrations VALUES ('010');
+\endif
+
 \ir fixtures/public-posts.sql
 COMMIT;

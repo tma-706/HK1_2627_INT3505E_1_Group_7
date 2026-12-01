@@ -16,7 +16,7 @@ export default function App() {
   );
 }
 
-function Feed({ openRegistration, openLogin, openPost, openAdmin, openProfile, openFoundPost, logout, pending, message }: FeedActions) {
+function Feed({ openRegistration, openLogin, openPost, openAdmin, openProfile, openPostMenu, logout, pending, message }: FeedActions) {
   const [posts, setPosts] = useState<PublicPost[]>();
   const [error, setError] = useState('');
   const [attempt, setAttempt] = useState(0);
@@ -77,7 +77,7 @@ function Feed({ openRegistration, openLogin, openPost, openAdmin, openProfile, o
         )}
         {openProfile && <View style={styles.tabs}>
           <Text accessibilityLabel="Bảng tin hiện tại" style={styles.kind}>Bảng tin</Text>
-          {openFoundPost && <Button title="Đăng bài nhặt" onPress={openFoundPost} disabled={pending} />}
+          {openPostMenu && <Button title="Đăng bài" onPress={openPostMenu} disabled={pending} />}
           <Button title="Hồ sơ" onPress={openProfile} disabled={pending} />
         </View>}
       </SafeAreaView>

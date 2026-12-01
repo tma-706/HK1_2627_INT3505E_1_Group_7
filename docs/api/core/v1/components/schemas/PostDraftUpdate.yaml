@@ -33,6 +33,7 @@ properties:
       - type: 'null'
   photoUploadIds:
     type: array
+    uniqueItems: true
     description: >-
       Thay thế danh sách ảnh được gắn vào bản nháp. Mảng rỗng gỡ toàn bộ ảnh khỏi bản nháp khi trạng thái cho phép sửa.
     items:

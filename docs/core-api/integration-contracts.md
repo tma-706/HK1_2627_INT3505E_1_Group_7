@@ -13,6 +13,10 @@ Endpoint và schema HTTP ở [OpenAPI v1](../api/core/v1/openapi.yaml). Các gia
 
 Dùng fixture tổng hợp cho adapter và giữ thông tin truy cập môi trường trong cấu hình cục bộ. Xem [phạm vi](scope.md) cho realtime, thời hạn media và tùy chọn thông báo.
 
+## UC05 · Bàn giao bài Lost cho Matching
+
+Core lưu bài Lost và sự kiện UC21 theo revision trong cùng giao dịch. Worker đọc sự kiện sau commit, xử lý lặp theo ID sự kiện và chỉ gửi dữ liệu đã qua xử lý được phép dùng. Thông báo hoặc gợi ý có tham chiếu cặp đối sánh chỉ gửi cho tác giả Lost, với ứng viên Found còn đủ điều kiện công khai. Core kiểm lại quyền, trạng thái và revision trước khi áp dụng kết quả. [Hợp đồng UC21](../api/core/v1/paths/ai.yaml)
+
 ## GEO v1
 
 Mobile gọi Google Maps SDK Android để hiển thị nền. GPS thiết bị chỉ chỉnh camera. Core kiểm vùng bằng cấu hình campus có phiên bản và xử lý lưu nháp, xuất bản, sửa và đọc vị trí độc lập với SDK. Test double mô phỏng GPS bị từ chối, ngoài vùng, hết thời gian và Maps lỗi; kiểm cả khi Core còn hoặc mất kết nối. [Khóa, timeout và fallback](geo.md#bản-đồ-và-vận-hành)

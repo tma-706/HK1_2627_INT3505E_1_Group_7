@@ -19,20 +19,21 @@ export interface components {
              */
             occurredAt: string;
             /**
-             * @description Mã khu vực công khai của revision đã xuất bản. Bài cũ có thể giữ mã lịch sử.
+             * @description Mã khu vực của revision đã ghi. Chỉ Found đủ điều kiện mới công khai mã này. Bài cũ có thể giữ mã lịch sử.
              * @example item-123
              */
             areaId: string;
             /** @description Trạng thái xử lý của bài, độc lập với visibility. */
             status: components["schemas"]["PostStatus"];
-            /** @description Trạng thái hiển thị của bài, độc lập với status. */
+            /** @description Trạng thái kiểm duyệt, độc lập với status. Bài Lost luôn riêng tư kể cả khi visible. */
             visibility: components["schemas"]["PostVisibility"];
             /**
              * Format: date-time
-             * @description Thời điểm bài được xuất bản, kể cả khi bài hiện bị ẩn hoặc gỡ công khai.
+             * @description Thời điểm xác nhận đăng. Với Lost, đây là thời điểm lưu bài riêng tư.
              * @example 2026-11-24T05:00:00Z
              */
             publishedAt: string;
+            /** @description URL ảnh Lost là quyền đọc ngắn hạn chỉ cấp cho tác giả sau khi kiểm CoreSession và quyền trên bài. Ảnh Lost luôn nằm trong kho riêng tư, kể cả sau khi xác nhận đăng. */
             photos: components["schemas"]["PublicPhoto"][];
             /** @description Số claim ở trạng thái pending trên bài Found mà tác giả có quyền xem, tính mỗi claimId một lần. Giá trị bằng 0 trên bài Lost. */
             newClaimCount: number;

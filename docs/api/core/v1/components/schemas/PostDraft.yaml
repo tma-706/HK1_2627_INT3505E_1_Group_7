@@ -44,7 +44,7 @@ properties:
   areaId:
     type: string
     minLength: 1
-    description: Mã khu vực công khai do Core gán khi bản nháp có vị trí hợp lệ.
+    description: Mã khu vực do Core gán khi bản nháp có vị trí hợp lệ.
     examples:
       - vnu-xuan-thuy
   location:
@@ -84,7 +84,7 @@ allOf:
   - if:
       properties:
         location:
-          type: 'null'
+          const: null
       required:
         - location
     then:
@@ -114,6 +114,8 @@ allOf:
     else:
       additionalProperties: true
       properties:
+        verificationQuestions:
+          maxItems: 0
         location:
           anyOf:
             - $ref: ./LostPostLocation.yaml

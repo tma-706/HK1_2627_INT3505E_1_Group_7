@@ -7,7 +7,7 @@ import type { PostStorage } from './post-photos.js';
 
 type Job = {
   upload_id: string; content_type: keyof typeof formats; size_bytes: number; sha256: string;
-  source_version: string; regions: Region[] | null; attempts: number;
+  source_version: string; regions: Region[] | null; attempts: number; post_type: 'lost' | 'found';
 };
 export type ImageRedactionDetector = (image: Buffer) => Promise<Region[] | null>;
 const entireImage = { x: 0, y: 0, width: 1, height: 1 };
@@ -33,7 +33,9 @@ export function createDraftImageWorker(db: Pool, storage: PostStorage, detect: I
         ORDER BY next_attempt_at, upload_id LIMIT 1 FOR UPDATE SKIP LOCKED
       ) UPDATE public.draft_photo_uploads u SET lease_id = $1, lease_until = now() + interval '30 seconds',
         attempts = attempts + 1 FROM due WHERE u.upload_id = due.upload_id
-      RETURNING u.upload_id, u.content_type, u.size_bytes, u.sha256, u.source_version, u.regions, u.attempts`, [lease]);
+      RETURNING u.upload_id, u.content_type, u.size_bytes, u.sha256, u.source_version, u.regions, u.attempts,
+        (SELECT policy.post_type FROM public.draft_photo_processing_policy policy
+          WHERE policy.upload_id = u.upload_id) AS post_type`, [lease]);
     if (!job) return 'idle';
     const finish = (status: string, mode: string | null, failure: string | null, key?: string, clues?: string[]) =>
       db.query(`UPDATE public.draft_photo_uploads SET status = $3, redaction_mode = $4, failure_code = $5, rendition_key = $6,
@@ -60,6 +62,12 @@ export function createDraftImageWorker(db: Pool, storage: PostStorage, detect: I
         await finish('rejected', null, 'INVALID_IMAGE');
         return 'rejected';
       }
+      const key = `renditions/posts/${job.upload_id}/${lease}.webp`;
+      if (job.post_type === 'lost') {
+        await storage.writeAvatar(key, image.data);
+        await finish('ready', null, null, key, []);
+        return 'ready';
+      }
       // An unavailable detector cannot vouch for a visible pixel. A full manually
       // applied mask is the only local fallback that provides that guarantee.
       const detected = await detect(image.data).catch(() => null);
@@ -76,7 +84,6 @@ export function createDraftImageWorker(db: Pool, storage: PostStorage, detect: I
       });
       const safe = overlays.length ? await sharp(image.data).composite(overlays).webp().toBuffer() : image.data;
       const clues = masks.some(mask => covers(mask, entireImage)) ? [] : await photoClues(safe);
-      const key = `renditions/posts/${job.upload_id}/${lease}.webp`;
       await storage.writeAvatar(key, safe);
       await finish('ready', job.regions ? 'manual' : 'assisted', null, key, clues);
       return 'ready';

@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="390" height="760" viewBox="0 0 390 760" role="img" aria-labelledby="title">
+  <title id="title">Ảnh đang xử lý</title>
+  <g font-family="Inter, Roboto, Segoe UI, sans-serif">
+    <rect x="0" y="0" width="390" height="760" rx="0" fill="#F8FAFC" stroke="none"/>
+    <rect x="0" y="0" width="390" height="98" rx="0" fill="#FFFFFF" stroke="none"/>
+    <text x="27" y="32" font-size="13" font-weight="600" fill="#10192C" text-anchor="start">14:38</text>
+    <rect x="348" y="21" width="19" height="9" rx="2" fill="none" stroke="#506279"/>
+    <rect x="350" y="23" width="14" height="5" rx="1" fill="#506279" stroke="none"/>
+    <path d="M319 28L331 28" fill="none" stroke="#506279" stroke-width="2" stroke-linecap="round"/>
+    <path d="M322 24L331 24" fill="none" stroke="#506279" stroke-width="2" stroke-linecap="round"/>
+    <path d="M39 62l-9 9 9 9" fill="none" stroke="#10192C" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+    <text x="57" y="79" font-size="23" font-weight="700" fill="#10192C" text-anchor="start">Báo mất</text>
+    <path d="M0 98L390 98" fill="none" stroke="#D8E3F2" stroke-width="1" stroke-linecap="round"/>
+    <rect x="24" y="109" width="342" height="36" rx="10" fill="#EEF5FF" stroke="none"/>
+    <rect x="26" y="111" width="168" height="32" rx="8" fill="#FFFFFF" stroke="none"/>
+    <text x="110" y="132" font-size="14" font-weight="700" fill="#1E4BDD" text-anchor="middle">Thông tin</text>
+    <text x="279" y="132" font-size="14" font-weight="500" fill="#506279" text-anchor="middle">Xem trước</text>
+    <text x="24" y="176" font-size="15" font-weight="600" fill="#10192C" text-anchor="start">Ảnh tùy chọn</text>
+    <text x="366" y="176" font-size="14" font-weight="600" fill="#506279" text-anchor="end">1/5</text>
+    <text x="24" y="202" font-size="14" font-weight="400" fill="#506279" text-anchor="start">JPG, PNG hoặc WebP · Tối đa 10 MB/ảnh</text>
+    <rect x="24" y="223" width="342" height="110" rx="11" fill="#FFFFFF" stroke="#D8E3F2"/>
+    <rect x="36" y="239" width="66" height="66" rx="8" fill="#EEF5FF" stroke="none"/>
+    <path d="M47 294l22 -22 13.2 9.428571428571429 16.5 -16.5" fill="none" stroke="#1E4BDD" stroke-width="1.6" stroke-linecap="round"/>
+    <circle cx="83.52" cy="260.12" r="4" fill="#93AAFA" stroke="none" stroke-width="1"/>
+    <text x="113" y="259" font-size="16" font-weight="700" fill="#10192C" text-anchor="start">vi-xanh.jpg</text>
+    <text x="113" y="288" font-size="14" font-weight="400" fill="#506279" text-anchor="start">Đang kiểm tra tệp ảnh…</text>
+    <text x="345" y="313" font-size="14" font-weight="700" fill="#1E4BDD" text-anchor="end">Bỏ ảnh</text>
+    <rect x="24" y="357" width="342" height="55" rx="12" fill="#EEF5FF" stroke="none"/>
+    <text x="38" y="383" font-size="15" font-weight="700" fill="#294782" text-anchor="start">Ảnh đã được tiếp nhận</text>
+    <text x="38" y="405" font-size="14" font-weight="400" fill="#294782" text-anchor="start">Bạn có thể tiếp tục sửa thông tin.</text>
+    <rect x="24" y="433" width="342" height="48" rx="11" fill="#FFFFFF" stroke="#D8E3F2"/>
+    <text x="195" y="463" font-size="16" font-weight="700" fill="#1E4BDD" text-anchor="middle">Thêm ảnh</text>
+    <rect x="24" y="653" width="342" height="48" rx="11" fill="#E5EDFA" stroke="none"/>
+    <text x="195" y="683" font-size="16" font-weight="700" fill="#2F4D82" text-anchor="middle">Xem trước</text>
+    <rect x="121" y="743" width="148" height="4" rx="2" fill="#BBC7D9" stroke="none"/>
+  </g>
+</svg>
