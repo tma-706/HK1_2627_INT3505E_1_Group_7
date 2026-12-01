@@ -62,7 +62,7 @@ test('worker requires a full mask when the detector is unavailable and stores cl
   const db = job => ({ query: async (statement, params) => {
     if (statement.includes('WITH due')) return { rows: [job] };
     completion = params;
-    return { rows: [] };
+    return { rowCount: 1 };
   } });
   assert.equal(await createDraftImageWorker(db(input), storage)(), 'awaitingRedaction');
   assert.equal(saved, undefined);
@@ -95,7 +95,7 @@ test('Lost image processing produces a private WebP without the Found detector',
   const db = { query: async (statement, params) => {
     if (statement.includes('WITH due')) return { rows: [job] };
     completion = params;
-    return { rows: [] };
+    return { rowCount: 1 };
   } };
   assert.equal(await createDraftImageWorker(db, storage, async () => { detectorCalled = true; return null; })(), 'ready');
   assert.equal(detectorCalled, false);
