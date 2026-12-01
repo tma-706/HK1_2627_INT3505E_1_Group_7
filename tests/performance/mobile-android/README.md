@@ -1,6 +1,6 @@
 # Đo UC04 và UC08 trên Android Emulator
 
-Workflow [Android Mobile performance](../../../.github/workflows/performance-mobile-android.yml) build APK Expo dạng release có JavaScript nhúng, cài lên Android API 35 x86_64, rồi chạy UI Automator trên cùng máy với Core, Worker, PostgreSQL, kho ảnh và Nginx HTTPS. Emulator dùng cấu hình Pixel 6, 2 vCPU, 4 GiB RAM. APK dùng CA của job để tin cậy HTTPS tại địa chỉ giả lập 10.0.2.2. Native project và CA sinh riêng trong checkout CI. Bản đo dùng mã JavaScript release nhúng trong APK và tắt R8 ở tầng native để APK kiểm thử chạy với các lớp AndroidX cần thiết.
+Workflow [Android Mobile performance](../../../.github/workflows/performance-mobile-android.yml) build APK Expo dạng release có JavaScript nhúng, cài lên Android API 35 x86_64, rồi chạy UI Automator trên cùng máy với Core, Worker, PostgreSQL, kho ảnh và Nginx HTTPS. Emulator dùng cấu hình Pixel 6, 2 vCPU, 4 GiB RAM và màn hình 720 × 1.600 ở 280 dpi. Hộp thoại lỗi của Android được ẩn trên emulator CI. Job vẫn báo lỗi nếu Android ghi nhận ANR của app. APK dùng CA của job để tin cậy HTTPS tại địa chỉ giả lập 10.0.2.2. Native project và CA sinh riêng trong checkout CI. Bản đo dùng mã JavaScript release nhúng trong APK và tắt R8 ở tầng native để APK kiểm thử chạy với các lớp AndroidX cần thiết.
 
 ## Phép đo
 

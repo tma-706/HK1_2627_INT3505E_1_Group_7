@@ -35,3 +35,4 @@ cat "$test_dir/android-test.gradle" >> app/build.gradle
 ./gradlew :app:assembleRelease :app:assembleReleaseAndroidTest --build-cache --max-workers=2 \
     -Pandroid.enableMinifyInReleaseBuilds=false -Pandroid.enableShrinkResourcesInReleaseBuilds=false \
     -PreactNativeArchitectures="${PERF_ANDROID_ABI:-x86_64}" -Dorg.gradle.jvmargs='-Xmx3g -XX:MaxMetaspaceSize=768m'
+./gradlew --stop

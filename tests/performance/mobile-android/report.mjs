@@ -17,8 +17,13 @@ const metrics = Object.fromEntries(ids.map(id => {
   }];
 }));
 const runnerPassed = /(?:^|\n)OK \(1 test\)\r?(?:\n|$)/.test(log);
-const verdict = runnerPassed && Object.values(metrics).every(metric => metric.valid) ? 'pass' : 'failure';
-const result = { verdict, revision: process.env.GITHUB_SHA ?? null, expectedPerJourney: required, runnerPassed, metrics };
+const anrLog = await readFile(join(directory, 'android-anr.log'), 'utf8').catch(error => {
+  if (error.code === 'ENOENT') return '';
+  throw error;
+});
+const appAnrs = anrLog.split('\n').filter(line => /am_anr\s*:.*[, ]vn\.campus\.lostfound(?:\.test)?,/.test(line)).length;
+const verdict = runnerPassed && appAnrs === 0 && Object.values(metrics).every(metric => metric.valid) ? 'pass' : 'failure';
+const result = { verdict, revision: process.env.GITHUB_SHA ?? null, expectedPerJourney: required, runnerPassed, appAnrs, metrics };
 await writeFile(join(directory, 'summary.json'), JSON.stringify(result, null, 2) + '\n');
 await writeFile(join(directory, 'samples.csv'), 'journey,index,ms,warmup\n'
   + rows.map(row => [row.journey, row.index, row.ms, row.index === 0].join(',')).join('\n') + '\n');
@@ -32,7 +37,7 @@ const lines = [
   ...Object.entries(metrics).map(([id, metric]) =>
     `- ${id} · ${metric.successes}/${required} samples · p50 ${metric.p50Ms ?? '—'} ms · p95 ${metric.p95Ms ?? '—'} ms`),
   '',
-  `Verdict: **${verdict}**`,
+  `Verdict: **${verdict}** · app ANRs: ${appAnrs}`,
   '',
 ];
 if (process.env.GITHUB_STEP_SUMMARY) await appendFile(process.env.GITHUB_STEP_SUMMARY, lines.join('\n'));
