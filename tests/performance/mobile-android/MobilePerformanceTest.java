@@ -14,6 +14,7 @@ import android.provider.MediaStore;
 import androidx.test.platform.app.InstrumentationRegistry;
 import androidx.test.uiautomator.By;
 import androidx.test.uiautomator.Configurator;
+import androidx.test.uiautomator.StaleObjectException;
 import androidx.test.uiautomator.UiDevice;
 import androidx.test.uiautomator.UiObject2;
 
@@ -74,12 +75,7 @@ public class MobilePerformanceTest {
             await("display name input", () -> device.findObject(By.desc("Tên hiển thị")), FIND_TIMEOUT_MS)
                 .setText(displayName);
         }
-        if (photo) {
-            tap("Chọn ảnh");
-            await("fixture in Android photo picker",
-                () -> device.findObject(By.res(Pattern.compile(".+:id/icon_thumbnail"))), FIND_TIMEOUT_MS).click();
-            await("selected image preview", () -> device.findObject(By.desc("Ảnh đã chọn")), FIND_TIMEOUT_MS);
-        }
+        if (photo) selectPhoto();
         UiObject2 save = await("save button", () -> label("Lưu"), FIND_TIMEOUT_MS);
         long start = SystemClock.elapsedRealtimeNanos();
         save.click();
@@ -88,6 +84,28 @@ public class MobilePerformanceTest {
         long end = SystemClock.elapsedRealtimeNanos();
         if (displayName != null) await("saved display name", () -> label(displayName), FIND_TIMEOUT_MS);
         sample(name, index, start, end);
+    }
+
+    private void selectPhoto() {
+        tap("Chọn ảnh");
+        long deadline = SystemClock.elapsedRealtime() + FIND_TIMEOUT_MS;
+        long lastTap = 0;
+        do {
+            if (device.hasObject(By.desc("Ảnh đã chọn"))) return;
+            if (SystemClock.elapsedRealtime() - lastTap >= 750) {
+                UiObject2 item = device.findObject(By.descStartsWith("Photo taken on"));
+                if (item != null) {
+                    try {
+                        item.click();
+                    } catch (StaleObjectException ignored) {
+                        // The picker can move items as its system banner loads.
+                    }
+                    lastTap = SystemClock.elapsedRealtime();
+                }
+            }
+            SystemClock.sleep(50);
+        } while (SystemClock.elapsedRealtime() < deadline);
+        throw new AssertionError("Timed out selecting the fixture in Android Photo Picker");
     }
 
     private void postsSample(int index) {
