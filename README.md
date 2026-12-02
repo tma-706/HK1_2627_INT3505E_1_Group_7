@@ -16,41 +16,63 @@ Dự án tập trung thông tin mất và nhặt được đồ vào một nơi,
 
 Một người dùng có thể là người mất hoặc người nhặt tùy từng trường hợp. Khách chưa đăng nhập có thể xem và tìm kiếm bài công khai.
 
-## Phạm vi MVP đề xuất
+## Cài đặt và chạy Sprint 1
 
-MVP tập trung hoàn thành hành trình từ đăng thông tin đến trao trả:
+Mã chạy Sprint 1 nằm trên nhánh `acceptance/sprint-1`. Các lệnh dưới đây chạy từ thư mục gốc trên macOS hoặc Linux. Cần Git, Node.js 22.13 trở lên, npm, Docker Compose có hỗ trợ `up --wait`, OpenSSL và curl.
 
-- Đăng ký, đăng nhập và quản lý bài đăng cá nhân.
-- Đăng bài mất đồ hoặc nhặt được đồ; xem, tìm kiếm và lọc bài đăng.
-- Gửi và xem xét yêu cầu nhận lại đồ hoặc phản hồi cho bài mất đồ.
-- Xác minh qua câu hỏi trên bài nhặt được đồ; liên hệ sau khi yêu cầu hoặc phản hồi được chấp nhận.
-- Xác nhận trao trả và nhận thông báo về các cập nhật liên quan.
-- Bảo vệ thông tin nhạy cảm trong bài đăng và báo cáo nội dung cần xem xét.
+```sh
+git clone --branch acceptance/sprint-1 https://github.com/tma-706/HK1_2627_INT3505E_1_Group_7.git
+cd HK1_2627_INT3505E_1_Group_7
+sh infra/nginx/generate-local-tls.sh
+```
 
-### Ngoài trọng tâm MVP
+### Core tích hợp và Worker
 
-Các chức năng sau hỗ trợ mở rộng sản phẩm nhưng không phải điều kiện cốt lõi để hai bên tìm và trao trả đồ: gợi ý đối sánh bằng AI, gợi ý câu hỏi xác minh bằng AI, chia sẻ bài đăng, quản trị danh mục nâng cao và quy trình khiếu nại quyết định kiểm duyệt. Phạm vi triển khai cụ thể sẽ được thống nhất theo từng giai đoạn.
+Dùng stack này để thử đăng ký, xác minh email, đăng nhập, hồ sơ và các luồng bài đăng có dữ liệu lưu trong PostgreSQL. Compose chạy migration, nạp dữ liệu mẫu, khởi động Core, Worker, kho ảnh riêng và hộp thư Mailpit.
 
-## Nghiệp vụ chính
+```sh
+export COMPOSE_FILE=compose.yaml:compose.core.yaml
+export LF_IDENTITY_OUTBOX_KEY="$(node -p "require('node:crypto').randomBytes(32).toString('hex')")"
+docker compose up --build --wait --wait-timeout 120
+curl --cacert .local/tls/gateway-ca.crt https://127.0.0.1:8443/api/v1/posts
+```
 
-### 1. Đăng thông tin mất hoặc nhặt được đồ
+Gateway dùng cổng `8443`, media dùng cổng `8444`, và Mailpit mở tại `http://127.0.0.1:8025`. Lưu và dùng lại cùng `LF_IDENTITY_OUTBOX_KEY` khi khởi động lại với database cũ để Worker đọc được email đang chờ. Chạy `docker compose down` trong cùng cấu hình để dừng stack và giữ dữ liệu.
 
-Người dùng đăng nhập, chọn loại bài và cung cấp thông tin giúp nhận diện đồ vật, thời gian, khu vực cùng ảnh liên quan. Với bài nhặt được đồ, người đăng đặt câu hỏi xác minh để hỗ trợ nhận diện chủ sở hữu. Bài được công khai sau khi hoàn tất thông tin cần thiết.
+### Core mô phỏng (mock)
 
-### 2. Tìm bài đăng liên quan
+Dùng stack mock để thử định tuyến HTTPS và xem dữ liệu mẫu từ OpenAPI. Stack này trả phản hồi mẫu cho các API được mô phỏng. Các luồng cần database, email hoặc Worker dùng stack Core tích hợp.
 
-Người dùng hoặc khách xem bảng tin, tìm kiếm và lọc theo thông tin phù hợp. Từ bài chi tiết, người mất có thể tìm bài nhặt được đồ; người nhặt có thể tìm bài mất đồ tương ứng.
+```sh
+docker compose -f compose.yaml up --build --wait --wait-timeout 60
+curl --cacert .local/tls/gateway-ca.crt https://127.0.0.1:8443/api/v1/posts
+docker compose -f compose.yaml down
+```
 
-### 3. Yêu cầu nhận lại đồ
+Hai stack dùng chung cổng Gateway mặc định. Dừng stack đang chạy trước khi chuyển chế độ.
 
-Người cho rằng mình là chủ đồ trả lời câu hỏi xác minh trên bài nhặt được đồ và gửi yêu cầu. Người đăng xem câu trả lời, sau đó chấp nhận hoặc từ chối. Khi được chấp nhận, hai bên có thể liên hệ để sắp xếp trao trả.
+### Mobile trên Android Emulator
 
-### 4. Phản hồi bài mất đồ
+Khởi động Core tích hợp và mở emulator. Cần Android SDK và JDK 21. Android Emulator truy cập máy host qua `10.0.2.2`. Bản debug nạp CA local qua `LF_ANDROID_GATEWAY_CA`.
 
-Người nhặt được đồ gửi phản hồi cho bài mất đồ phù hợp. Người đăng xem xét và chấp nhận hoặc từ chối phản hồi. Khi được chấp nhận, hai bên có thể liên hệ để sắp xếp trao trả.
+```sh
+npm ci
+cp apps/mobile/.env.example apps/mobile/.env.local
+LF_ANDROID_GATEWAY_CA="$PWD/.local/tls/gateway-ca.crt" npm run android -w @lost-found/mobile
+```
 
-### 5. Xác nhận trao trả
+File mẫu đặt `EXPO_PUBLIC_GATEWAY_URL=https://10.0.2.2:8443`. Để mở hộp thư từ Mobile, thêm `EXPO_PUBLIC_MAILBOX_URL=http://10.0.2.2:8025` vào `apps/mobile/.env.local`. Thiết bị thật cần URL Gateway truy cập được từ thiết bị và chứng chỉ có SAN khớp địa chỉ đó.
 
-Sau khi thống nhất và trao trả đồ, một bên khởi tạo xác nhận; bên còn lại xác nhận để ghi nhận việc trao trả hoàn tất.
+### Admin trên trình duyệt
 
-Chi tiết quy tắc và các trường hợp ngoại lệ được phân tích trong tài liệu nghiệp vụ và hợp đồng API theo từng giai đoạn. Tài liệu API hiện có tại [docs/api/core/v1-notes.md](docs/api/core/v1-notes.md).
+Admin Sprint 1 hiển thị bảng tin công khai qua Gateway. Nạp `.local/tls/gateway-ca.crt` vào kho CA tin cậy của trình duyệt hoặc hệ điều hành, rồi chạy:
+
+```sh
+npm ci
+cp apps/admin/.env.example apps/admin/.env.local
+npm run dev -w @lost-found/admin
+```
+
+Mở `http://127.0.0.1:5173`. File mẫu đặt `VITE_GATEWAY_URL=https://127.0.0.1:8443`. Nếu đổi origin của Admin, cập nhật `LF_ADMIN_ORIGIN` rồi khởi động lại dịch vụ Nginx qua Compose.
+
+Xem [hướng dẫn chi tiết trên nhánh Sprint 1](https://github.com/tma-706/HK1_2627_INT3505E_1_Group_7/blob/acceptance/sprint-1/README.md), [hướng dẫn kiểm thử](https://github.com/tma-706/HK1_2627_INT3505E_1_Group_7/blob/acceptance/sprint-1/tests/README.md) và [ghi chú Core API](docs/api/core/v1-notes.md).
