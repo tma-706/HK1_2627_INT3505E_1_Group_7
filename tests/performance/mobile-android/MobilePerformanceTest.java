@@ -44,7 +44,7 @@ public class MobilePerformanceTest {
         Uri photo = insertPhoto(context);
         try {
             Intent launch = Objects.requireNonNull(context.getPackageManager().getLaunchIntentForPackage(PACKAGE));
-            context.startActivity(launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+            launchApp(context, launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
             String email = Objects.requireNonNull(args.getString("email"));
             String password = Objects.requireNonNull(args.getString("password"));
             login(email, password);
@@ -58,6 +58,26 @@ public class MobilePerformanceTest {
         } finally {
             context.getContentResolver().delete(photo, null, null);
         }
+    }
+
+    private void launchApp(Context context, Intent launch) {
+        long deadline = SystemClock.elapsedRealtime() + FIND_TIMEOUT_MS * 2;
+        long lastLaunch = 0;
+        do {
+            if (label("Hồ sơ") != null) return;
+            UiObject2 title = device.findObject(By.res("android:id/alertTitle"));
+            if (title != null && title.getText() != null
+                && title.getText().matches("(?:Pixel Launcher|Launcher3|Launcher) isn.t responding")) {
+                UiObject2 close = device.findObject(By.res("android:id/aerr_close"));
+                if (close != null) close.click();
+            }
+            if (SystemClock.elapsedRealtime() - lastLaunch >= 5_000) {
+                context.startActivity(launch);
+                lastLaunch = SystemClock.elapsedRealtime();
+            }
+            SystemClock.sleep(100);
+        } while (SystemClock.elapsedRealtime() < deadline);
+        throw new AssertionError("Unable to launch the Mobile app on the emulator");
     }
 
     private void login(String email, String password) {
