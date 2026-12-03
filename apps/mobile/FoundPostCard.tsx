@@ -1,6 +1,9 @@
+import { useState } from 'react';
 import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import type { PublicPost } from '@lost-found/public-feed';
 import { foundTimeLabel, publicAreaLabel } from './feed-post';
+
+import { colors, Icon } from './MobileUI';
 
 export function mergePosts(existing: PublicPost[], incoming: PublicPost[]) {
   const seen = new Set(existing.map(post => post.postId));
@@ -11,6 +14,19 @@ export function mergePosts(existing: PublicPost[], incoming: PublicPost[]) {
     items.push(post);
   }
   return items;
+}
+
+export function PostPhoto({ photo, large = false, feed = false }: { photo?: Pick<PublicPost['photos'][number], 'url' | 'altText'>; large?: boolean; feed?: boolean }) {
+  const [failedUrl, setFailedUrl] = useState<string>();
+  const url = photo?.url;
+  if (!url?.startsWith('https://') || failedUrl === url) {
+    if (large) return null;
+    return <View style={[styles.placeholder, feed && styles.feedPlaceholder]} accessible={false}>
+      <View style={styles.placeholderMark}><Icon name="item" color={colors.accent} size={26} /></View>
+    </View>;
+  }
+  return <Image source={{ uri: url }} style={large ? styles.largePhoto : feed ? styles.feedPhoto : styles.photo}
+    accessibilityLabel={photo?.altText ?? 'Ảnh món đồ'} onError={() => setFailedUrl(url)} />;
 }
 
 export default function FoundPostCard({ post, onPress }: { post: PublicPost; onPress: () => void }) {
@@ -31,6 +47,11 @@ export default function FoundPostCard({ post, onPress }: { post: PublicPost; onP
 }
 
 const styles = StyleSheet.create({
+  feedPhoto: { width: '100%', aspectRatio: 1.45, backgroundColor: colors.soft, resizeMode: 'cover' },
+  feedPlaceholder: { width: '100%', height: undefined, aspectRatio: 1.45, borderRadius: 0 },
+  largePhoto: { width: '100%', aspectRatio: 1.22, borderRadius: 24, backgroundColor: colors.soft, resizeMode: 'contain' },
+  placeholder: { width: 80, height: 82, borderRadius: 15, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.soft },
+  placeholderMark: { width: 45, height: 45, borderRadius: 23, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.paper },
   card: { backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: '#D5E0F0', borderRadius: 15, overflow: 'hidden' },
   photo: { width: '100%', aspectRatio: 2, backgroundColor: '#E5EBF3' },
   cardBody: { padding: 12, gap: 5 },

@@ -1,0 +1,7 @@
+Guest feed detail shows the item and first photo. Hardware back cancels login intent and returns to detail.
+Traceback (most recent call last):
+  File "/Users/hahoangloc/Working/Lost and Found/.local/uc13/mobile-native.py", line 94, in <module>
+    current = wait(question)
+  File "/Users/hahoangloc/Working/Lost and Found/.local/uc13/mobile-native.py", line 41, in wait
+    raise AssertionError("Missing UI label " + value + ". Observed " + repr([label(node) for node in current if label(node)][:14]))
+AssertionError: Missing UI label Góc trong ví có dấu vết riêng ở đâu?. Observed []

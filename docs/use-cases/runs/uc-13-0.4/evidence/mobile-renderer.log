@@ -1,0 +1,13 @@
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+Guest detail uses the four-field view, exact-ID retry, and login trigger.
+New session rereads detail before eligibility; retry is scoped to questions; handoff clears on back.
+Concealed eligibility results distinguish still-public and unavailable posts; retry rereads visibility.
+Hidden-on-login blocks eligibility. A 401 waits for the user to continue before UC02.
+Obsolete detail and question responses are discarded after switching post and session.

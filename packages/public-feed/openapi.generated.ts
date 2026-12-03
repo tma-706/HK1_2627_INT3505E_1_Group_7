@@ -50,6 +50,11 @@ export interface components {
              */
             occurredAt: string;
             /**
+             * @description Tên địa điểm công khai; không bao gồm tọa độ riêng.
+             * @example Cổng thư viện
+             */
+            publicLocationLabel?: string;
+            /**
              * @description Mã khu vực công khai ở mức khuôn viên do Core quản lý. Bài cũ có thể giữ mã lịch sử. Dữ liệu công khai không bao gồm tọa độ hoặc bán kính riêng.
              * @example item-123
              */

@@ -1,0 +1,4 @@
+Expo Android Hermes bytecode embedded into the existing native debug APK and signed with the same debug signer.
+Bundle SHA-256: d6ce63595c45fa70261031d8852c8a7559dddd871be25a06546d4f56d307c309
+APK SHA-256: 2aa1958f8e10f0f43fc6da345dc1eb83f0a8605756ef383037cf39b7dae257ff
+Functional use only. The connected emulator reports MemTotal 2531868 kB.

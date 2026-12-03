@@ -40,7 +40,7 @@ export async function revoke(accessToken: string, signal: AbortSignal) {
 export async function loadPost(postId: string, accessToken: string | undefined, signal: AbortSignal) {
   const headers: Record<string, string> = { Accept: 'application/json' };
   if (accessToken) headers.Authorization = `Bearer ${accessToken}`;
-  const response = await fetch(gateway(`posts/${encodeURIComponent(postId)}`), { headers, signal });
+  const response = await fetch(gateway(`posts/${encodeURIComponent(postId)}`), { cache: 'no-store', headers, signal });
   if (response.status === 404) return null;
   if (response.status !== 200) throw new Error('Chưa tải được bài.');
   const post: PublicPost = await response.json();

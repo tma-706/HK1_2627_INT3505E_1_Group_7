@@ -3,7 +3,6 @@ import {
   ActivityIndicator, BackHandler, KeyboardAvoidingView, Linking, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import type { PublicPost } from '@lost-found/public-feed';
 import {
   login, passwordResetLink, register, requestPasswordReset, resend, resetPassword, revoke, verificationLink, verify,
 } from './identity-api';
@@ -65,7 +64,7 @@ export default function RegistrationFlow({ feed }: { feed: (actions: FeedActions
   const [resetRetryByEmail, setResetRetryByEmail] = useState<Record<string, number>>({});
   const [session, setSession] = useState<PasswordSession>();
   const [postId, setPostId] = useState<string>();
-  const [postIntent, setPostIntent] = useState<PublicPost['type']>();
+  const [resumeClaim, setResumeClaim] = useState(false);
   const [now, setNow] = useState(Date.now);
   const active = useRef<AbortController | null>(null);
   const verificationToken = useRef<string | null>(null);
@@ -263,7 +262,7 @@ export default function RegistrationFlow({ feed }: { feed: (actions: FeedActions
           if (resumePost.current?.accountId !== issued.accountId) resumePost.current = null;
           if (myPostTarget?.accountId !== issued.accountId) setMyPostTarget(undefined);
           const next = resumePost.current?.screen ?? (resumeMyPosts.current ? 'myPosts'
-            : postId && postIntent ? 'detail' : issued.role === 'admin' ? 'admin' : 'feed');
+            : postId && resumeClaim ? 'detail' : issued.role === 'admin' ? 'admin' : 'feed');
           resumeMyPosts.current = false;
           navigate(next);
         } else if (response.status === 429 && Number.isSafeInteger(retryAfter) && retryAfter >= 1 && retryAfter <= 900) {
@@ -299,18 +298,19 @@ export default function RegistrationFlow({ feed }: { feed: (actions: FeedActions
 
   const returnToSearch = useCallback(() => {
     setPostId(undefined);
-    setPostIntent(undefined);
+    setResumeClaim(false);
     navigate('search');
   }, [navigate]);
 
   useEffect(() => {
-    if (screen !== 'detail' || !searchOpen) return;
+    if (screen !== 'login' || !postId || !resumeClaim) return;
     const back = BackHandler.addEventListener('hardwareBackPress', () => {
-      returnToSearch();
+      setResumeClaim(false);
+      navigate('detail');
       return true;
     });
     return () => back.remove();
-  }, [returnToSearch, screen, searchOpen]);
+  }, [navigate, postId, resumeClaim, screen]);
 
   function openFeed() {
     setSearchOpen(false);
@@ -318,7 +318,7 @@ export default function RegistrationFlow({ feed }: { feed: (actions: FeedActions
     resumePost.current = null;
     setMyPostTarget(undefined);
     setPostId(undefined);
-    setPostIntent(undefined);
+    setResumeClaim(false);
     navigate('feed');
   }
 
@@ -366,7 +366,7 @@ export default function RegistrationFlow({ feed }: { feed: (actions: FeedActions
       importantForAccessibility={screen === 'search' ? 'auto' : 'no-hide-descendants'}>
       <FoundPostSearch visible={screen === 'search'} onBack={openFeed} onOpenPost={id => {
         setPostId(id);
-        setPostIntent(undefined);
+        setResumeClaim(false);
         navigate('detail');
       }} />
     </View>}
@@ -380,7 +380,7 @@ export default function RegistrationFlow({ feed }: { feed: (actions: FeedActions
       openSearch: () => { setSearchOpen(true); navigate('search'); },
       openPost: id => {
         setPostId(id);
-        setPostIntent(undefined);
+        setResumeClaim(false);
         navigate('detail');
       },
       openAdmin: session?.role === 'admin' ? () => navigate('admin') : undefined,
@@ -445,9 +445,11 @@ export default function RegistrationFlow({ feed }: { feed: (actions: FeedActions
         });
       }} /> : null;
     if (screen === 'detail' && postId) return (
-      <PostDetail key={postId} postId={postId} fromFeed token={session?.accessToken} intent={postIntent}
+      <PostDetail key={JSON.stringify([postId, session?.accountId, session?.expiresAt])} postId={postId}
+        token={session?.accessToken} resumeClaim={resumeClaim}
         backLabel={searchOpen ? 'Quay lại kết quả' : undefined}
-        onBack={searchOpen ? returnToSearch : openFeed} onLogin={type => { setPostIntent(type); navigate('login'); }} />
+        onBack={searchOpen ? returnToSearch : openFeed}
+        onLogin={() => { setResumeClaim(true); setSession(undefined); navigate('login'); }} />
     );
     if (screen === 'detail') return null;
     const form = screen === 'register' || screen === 'resend' || screen === 'login' || screen === 'resetRequest';
@@ -482,7 +484,7 @@ export default function RegistrationFlow({ feed }: { feed: (actions: FeedActions
             </View>
             <View style={styles.card}>
               <Text accessibilityRole="header" style={styles.heading}>{headings[screen]}</Text>
-              {screen === 'login' && postIntent && <Text style={styles.body}>Đăng nhập để quay lại bài đã chọn.</Text>}
+              {screen === 'login' && resumeClaim && <Text style={styles.body}>Đăng nhập để quay lại bài đã chọn.</Text>}
               {form && <>
                 <Text style={styles.label}>Email</Text>
                 <TextInput accessibilityLabel="Email" value={email} onChangeText={value => edit('email', value)}
@@ -569,8 +571,8 @@ export default function RegistrationFlow({ feed }: { feed: (actions: FeedActions
                 <Text style={styles.body}>Phiên Admin đã được xác nhận. Các chức năng quản trị đang chờ triển khai.</Text>
                 <Action label="Đăng xuất" onPress={logout} disabled={pending} />
               </>}
-              {screen === 'login' && postId && postIntent &&
-                <Action label="Quay lại bài" secondary onPress={() => { setPostIntent(undefined); navigate('detail'); }} />}
+              {screen === 'login' && postId && resumeClaim &&
+                <Action label="Quay lại bài" secondary onPress={() => { setResumeClaim(false); navigate('detail'); }} />}
               <Action label="Về bảng tin" secondary onPress={openFeed} />
             </View>
           </ScrollView>

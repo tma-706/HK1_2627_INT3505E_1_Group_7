@@ -46,6 +46,13 @@ properties:
     format: date-time
     examples:
       - '2026-11-24T05:00:00Z'
+  publicLocationLabel:
+    type: string
+    minLength: 1
+    maxLength: 100
+    description: Tên địa điểm công khai; không bao gồm tọa độ riêng.
+    examples:
+      - Cổng thư viện
   areaId:
     type: string
     minLength: 1
