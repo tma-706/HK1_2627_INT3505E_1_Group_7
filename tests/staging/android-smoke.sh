@@ -5,22 +5,54 @@ artifacts=${STAGING_ARTIFACTS:?Set STAGING_ARTIFACTS to the staging artifact dir
 package=vn.campus.lostfound.offline
 hierarchy="$artifacts/feed.xml"
 
-capture() {
+trap '
   adb exec-out screencap -p > "$artifacts/emulator.png" || true
   adb logcat -d -t 500 > "$artifacts/logcat.txt" || true
-}
-trap capture EXIT
+' EXIT
 
 adb shell input keyevent KEYCODE_WAKEUP
 adb shell wm dismiss-keyguard
-adb shell svc wifi disable
-adb shell svc data disable
-test "$(adb shell settings get global wifi_on | tr -d '\r')" = 0
-test "$(adb shell settings get global mobile_data | tr -d '\r')" = 0
-adb install "$artifacts/campus-lost-found-staging-x86_64.apk"
-adb shell am start -W -n "$package/.MainActivity"
 
-for attempt in {1..15}; do
+user_ready=false
+for _ in {1..30}; do
+  if adb shell am get-started-user-state 0 | tr -d '\r' | grep -Fxq RUNNING_UNLOCKED; then
+    user_ready=true
+    break
+  fi
+  sleep 2
+done
+if [[ "$user_ready" != true ]]; then
+  echo 'Android did not unlock the emulator user.' >&2
+  exit 1
+fi
+
+adb shell cmd connectivity airplane-mode enable
+adb shell svc wifi disable
+offline=false
+for _ in {1..15}; do
+  if [[ "$(adb shell settings get global wifi_on | tr -d '\r')" == 0 &&
+    "$(adb shell settings get global airplane_mode_on | tr -d '\r')" == 1 ]]; then
+    offline=true
+    break
+  fi
+  sleep 1
+done
+if [[ "$offline" != true ]]; then
+  echo 'Android did not enable airplane mode with Wi-Fi off.' >&2
+  exit 1
+fi
+echo 'Airplane mode is enabled and Wi-Fi is off.'
+
+adb install "$artifacts/campus-lost-found-staging-x86_64.apk"
+launcher=$(adb shell cmd package resolve-activity --brief -a android.intent.action.MAIN \
+  -c android.intent.category.LAUNCHER "$package" | tail -n 1 | tr -d '\r')
+[[ "$launcher" == "$package/"* ]] || {
+  echo "Android did not resolve a launcher activity for $package." >&2
+  exit 1
+}
+adb shell am start -W -n "$launcher"
+
+for _ in {1..15}; do
   if adb shell uiautomator dump /sdcard/staging-feed.xml >/dev/null &&
     adb pull /sdcard/staging-feed.xml "$hierarchy" >/dev/null &&
     grep -Fq 'Bảng tin' "$hierarchy" &&
