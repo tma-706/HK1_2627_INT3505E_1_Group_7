@@ -28,11 +28,11 @@ STATE_EXPECTED = {
     "STATE-CREDENTIALS": {"password_audits": 1, "password_notifications": 1,
                           "self_change_revocations": 2, "reset_consumptions": 1, "reset_revocations": 1},
     "STATE-PUBLICATION": {"drafts": 1, "edited_drafts": 1, "publications": 1, "locations": 1, "outbox_events": 1},
-    "STATE-CLAIM": {"question_revision": 1, "questions": 1, "accepted_question": 1, "claims": 1,
+    "STATE-CLAIM": {"question_revision": 1, "private_note_seeded": 1, "questions": 1, "accepted_question": 1, "claims": 1,
                     "claimant_pending": 1, "answers": 1, "events": 1, "locked_post": 1},
 }
 STATE_BASELINE = {key: dict.fromkeys(values, 0) for key, values in STATE_EXPECTED.items()}
-STATE_BASELINE["STATE-CLAIM"]["questions"] = 1
+STATE_BASELINE["STATE-CLAIM"].update(questions=1, private_note_seeded=1)
 
 
 def read(name):

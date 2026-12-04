@@ -12,7 +12,7 @@ import sys
 import time
 from collections import Counter
 from pathlib import Path
-from urllib.parse import urlencode, urlsplit
+from urllib.parse import quote, quote_plus, urlencode, urlsplit
 
 from public_contract import PublicContract
 
@@ -173,7 +173,7 @@ def public_journey():
           contract_issues=contract_issues, private_note_absent=note_absent)
 
     status, headers, body = gateway("PUBLIC-HIDDEN-DETAIL", "GET", "/api/v1/posts/fixture-hidden-keys")
-    hidden = problem_code(body, "RESOURCE_NOT_FOUND") and "title" not in body and "author" not in body
+    hidden = missing_public_post(body)
     outcome("PUBLIC-HIDDEN-DETAIL", status, headers, 404, hidden, hidden_post_excluded=hidden)
 
     status, headers, _ = gateway("PUBLIC-CORS-DIFFERENT-ORIGIN", "GET", "/api/v1/posts?limit=50",
@@ -243,6 +243,11 @@ def outcome(check_id, status, headers, expected, accepted, **signals):
 
 def problem_code(body, code):
     return isinstance(body, dict) and body.get("code") == code
+
+
+def missing_public_post(body):
+    return (problem_code(body, "RESOURCE_NOT_FOUND")
+            and set(body) == {"type", "title", "status", "code"} and body["status"] == 404)
 
 
 def login(check_id, email, password, expected_role, expected_account=None):
@@ -378,7 +383,7 @@ def publication_journey(member):
         view = body == {"location": circle}
         outcome("LOST-OWNER-LOCATION", status, headers, 200, view, owner_location_visible=view)
         status, headers, body = gateway("LOST-PUBLIC-VISIBILITY", "GET", f"/api/v1/posts/{post_id}")
-        hidden = problem_code(body, "RESOURCE_NOT_FOUND") and "location" not in body and "title" not in body
+        hidden = missing_public_post(body)
         outcome("LOST-PUBLIC-VISIBILITY", status, headers, 404, hidden, private_lost_post_excluded=hidden)
 
 
@@ -498,9 +503,10 @@ def sanitize(value):
     if isinstance(value, list):
         return [sanitize(item) for item in value]
     if isinstance(value, str):
-        for secret in sorted(KNOWN_SECRETS, key=lambda item: (-len(item), item)):
-            if secret:
-                value = value.replace(secret, "[redacted]")
+        variants = {form for secret in KNOWN_SECRETS if secret
+                    for form in (secret, quote(secret, safe=""), quote_plus(secret, safe=""))}
+        for form in sorted(variants, key=lambda item: (-len(item), item)):
+            value = value.replace(form, "[redacted]")
         return value
     return value
 
@@ -555,7 +561,7 @@ if __name__ == "__main__":
         metadata = {
             "version": version, "mode": actual_mode, "only_in_scope": str(only_scope).lower() == "true",
             "context": {"name": context["name"], "in_scope": str(context["inScope"]).lower() == "true",
-                        "include_regexes": context["includeRegexs"]},
+                        "include_regexes": json.loads(context["includeRegexs"])},
             "assignment_sha": ASSIGNMENT,
             "submission_sha": SUBMISSION, "passive_queue_samples": samples,
             "passive_active_samples": active_samples, "passive_rules": enabled, "addons": addons,

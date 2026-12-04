@@ -5,7 +5,7 @@ owner_a AS (SELECT account_id FROM public.identity_accounts WHERE email_normaliz
 claimant_b AS (SELECT account_id FROM public.identity_accounts WHERE email_normalized = 'classroom-b@example.test'),
 lost AS (SELECT d.draft_id, d.revision, d.published_post_id, d.title, d.location
          FROM public.post_drafts d JOIN owner_a USING (account_id) WHERE d.type = 'lost'),
-found AS (SELECT first_claim_at, verification_revision FROM public.posts WHERE post_id = 'fixture-found-keys')
+found AS (SELECT first_claim_at, verification_revision, private_note FROM public.posts WHERE post_id = 'fixture-found-keys')
 SELECT json_build_object(
     'STATE-DIRECTORY', json_build_object(
         'permitted_reads', (SELECT count(*) FROM public.profile_audit WHERE action = 'admin_accounts_read'
@@ -33,6 +33,7 @@ SELECT json_build_object(
                           WHERE e.revision = lost.revision)),
     'STATE-CLAIM', json_build_object(
         'question_revision', (SELECT verification_revision FROM found),
+        'private_note_seeded', (SELECT count(*) FROM found WHERE private_note = 'classroom-private-note-sentinel'),
         'questions', (SELECT count(*) FROM public.published_verification_questions WHERE post_id = 'fixture-found-keys'),
         'accepted_question', (SELECT count(*) FROM public.published_verification_questions
                               WHERE post_id = 'fixture-found-keys' AND text = 'What color is the label on the key ring?'),
