@@ -214,8 +214,16 @@ def history():
     witnessed = {}
     count = Counter()
     unexpected = 0
+    placeholders = 0
     header = re.compile(r"^X-Classroom-Check: ([A-Z0-9-]+)\s*$", re.MULTILINE | re.IGNORECASE)
     for record in records:
+        # ZAP adds ancestor nodes to its site tree with an empty response or HTTP status 0.
+        # Only actual HTTP responses count as witnesses for a marked transaction.
+        raw_response = record["responseHeader"].splitlines()
+        response_status = int(raw_response[0].split(" ")[1]) if raw_response else None
+        if not response_status:
+            placeholders += 1
+            continue
         request = record["requestHeader"]
         match = header.search(request)
         if not match or match[1] not in TRANSACTIONS:
@@ -223,8 +231,6 @@ def history():
             continue
         check_id = match[1]
         method, target, _ = request.splitlines()[0].split(" ", 2)
-        raw_response = record["responseHeader"].splitlines()
-        response_status = int(raw_response[0].split(" ")[1]) if raw_response else None
         parsed = urlsplit(target)
         path = parsed.path + ("?" + parsed.query if parsed.query else "")
         matches = ((method, path, response_status) == TRANSACTIONS[check_id]
@@ -235,7 +241,7 @@ def history():
     complete = (unexpected == 0 and set(witnessed) == set(TRANSACTIONS)
                 and all(count[key] == 1 and match["matches"] for key, match in witnessed.items()))
     write_json("zap-history.json", {"complete": complete, "unexpected": unexpected,
-                                  "expected": list(TRANSACTIONS), "observed": list(witnessed.values())})
+                                  "ignored_site_tree_placeholders": placeholders, "expected": list(TRANSACTIONS), "observed": list(witnessed.values())})
 
 
 def drain():
