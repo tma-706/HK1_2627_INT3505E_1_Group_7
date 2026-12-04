@@ -8,6 +8,8 @@ hierarchy="$artifacts/feed.xml"
 trap '
   adb exec-out screencap -p > "$artifacts/emulator.png" || true
   adb logcat -d -t 500 > "$artifacts/logcat.txt" || true
+  adb logcat -d -b crash > "$artifacts/android-crash.log" || true
+  adb logcat -d -b events -s am_anr > "$artifacts/android-anr.log" || true
 ' EXIT
 
 adb shell input keyevent KEYCODE_WAKEUP
@@ -25,6 +27,12 @@ if [[ "$user_ready" != true ]]; then
   echo 'Android did not unlock the emulator user.' >&2
   exit 1
 fi
+
+# Keep unattended system dialogs, including Quickstep ANRs, off the test screen.
+adb shell settings put secure anr_show_background 0
+adb shell settings put global hide_error_dialogs 1
+adb shell wm size 720x1600
+adb shell wm density 280
 
 adb shell cmd connectivity airplane-mode enable
 adb shell svc wifi disable
