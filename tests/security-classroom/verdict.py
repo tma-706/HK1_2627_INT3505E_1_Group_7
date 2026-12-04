@@ -27,7 +27,10 @@ STATE_EXPECTED = {
     "STATE-DIRECTORY": {"permitted_reads": 1, "all_reads": 1},
     "STATE-CREDENTIALS": {"password_audits": 1, "password_notifications": 1,
                           "self_change_revocations": 2, "reset_consumptions": 1, "reset_revocations": 1},
-    "STATE-PUBLICATION": {"drafts": 1, "edited_drafts": 1, "publications": 1, "locations": 1, "outbox_events": 1},
+    "STATE-PUBLICATION": {"drafts": 1, "edited_drafts": 1,
+                          "all_owner_publications": 1, "linked_publications": 1,
+                          "all_owner_locations": 1, "linked_locations": 1,
+                          "all_owner_outbox_events": 1, "linked_outbox_events": 1},
     "STATE-CLAIM": {"question_revision": 1, "private_note_seeded": 1, "questions": 1, "accepted_question": 1, "claims": 1,
                     "claimant_pending": 1, "answers": 1, "events": 1, "locked_post": 1},
 }

@@ -5,6 +5,9 @@ owner_a AS (SELECT account_id FROM public.identity_accounts WHERE email_normaliz
 claimant_b AS (SELECT account_id FROM public.identity_accounts WHERE email_normalized = 'classroom-b@example.test'),
 lost AS (SELECT d.draft_id, d.revision, d.published_post_id, d.title, d.location
          FROM public.post_drafts d JOIN owner_a USING (account_id) WHERE d.type = 'lost'),
+owner_lost_posts AS (SELECT p.post_id, p.title, p.status
+                     FROM public.posts p JOIN owner_a ON p.author_account_id = owner_a.account_id
+                     WHERE p.type = 'lost'),
 found AS (SELECT first_claim_at, verification_revision, private_note FROM public.posts WHERE post_id = 'fixture-found-keys')
 SELECT json_build_object(
     'STATE-DIRECTORY', json_build_object(
@@ -24,13 +27,15 @@ SELECT json_build_object(
     'STATE-PUBLICATION', json_build_object(
         'drafts', (SELECT count(*) FROM lost),
         'edited_drafts', (SELECT count(*) FROM lost WHERE revision = 2 AND title = 'Classroom lost notebook'),
-        'publications', (SELECT count(*) FROM lost JOIN public.posts p ON p.post_id = lost.published_post_id
-                         JOIN owner_a ON p.author_account_id = owner_a.account_id
-                         WHERE p.type = 'lost' AND p.title = lost.title AND p.status = 'open'),
-        'locations', (SELECT count(*) FROM lost JOIN public.published_post_locations p ON p.post_id = lost.published_post_id
-                      WHERE p.post_type = 'lost' AND p.radius_m = 60),
-        'outbox_events', (SELECT count(*) FROM lost JOIN public.post_match_outbox e ON e.post_id = lost.published_post_id
-                          WHERE e.revision = lost.revision)),
+        'all_owner_publications', (SELECT count(*) FROM owner_lost_posts),
+        'linked_publications', (SELECT count(*) FROM lost d JOIN owner_lost_posts p ON p.post_id = d.published_post_id
+                                WHERE p.title = d.title AND p.status = 'open'),
+        'all_owner_locations', (SELECT count(*) FROM owner_lost_posts p JOIN public.published_post_locations l USING (post_id)),
+        'linked_locations', (SELECT count(*) FROM lost d JOIN public.published_post_locations l ON l.post_id = d.published_post_id
+                             WHERE l.post_type = 'lost' AND l.radius_m = 60),
+        'all_owner_outbox_events', (SELECT count(*) FROM owner_lost_posts p JOIN public.post_match_outbox e USING (post_id)),
+        'linked_outbox_events', (SELECT count(*) FROM lost d JOIN public.post_match_outbox e ON e.post_id = d.published_post_id
+                                 WHERE e.revision = d.revision)),
     'STATE-CLAIM', json_build_object(
         'question_revision', (SELECT verification_revision FROM found),
         'private_note_seeded', (SELECT count(*) FROM found WHERE private_note = 'classroom-private-note-sentinel'),
