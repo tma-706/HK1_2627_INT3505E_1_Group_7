@@ -1,0 +1,12 @@
+[
+  ["OBJ-DRAFT", "core-posts.unit.test.mjs", "ownDraft checks ownership, expected type and publication status before allowing writes"],
+  ["PROP-DRAFT", "core-posts.unit.test.mjs", "draft review routes mask submitted content, preserve owner source and reject unredacted labels"],
+  ["PROP-PHOTO", "core-posts.unit.test.mjs", "readPublicPhotos preserves image order and readOwnerPhotos signs only owner-scoped Lost renditions"],
+  ["AUTH-EXPIRY", "core-identity.unit.test.mjs", "withSession checks expiry and account state before invoking the operation"],
+  ["AUTH-RESET", "core-identity.unit.test.mjs", "resetPassword updates the password, consumes its token and revokes other tokens and sessions"],
+  ["LIMIT-LOGIN", "core-identity.unit.test.mjs", "createPasswordSession reports Retry-After for a login that is already locked"],
+  ["ROLE-LOOKUP", "classroom-role.test.mjs", "directory lookup requires both administrator role and explicit permission"],
+  ["FLOW-CLAIM", "core-claims.unit.test.mjs", "submitVerificationClaim validates count, rejects stale questions and enforces the rolling quota"],
+  ["DEP-MEDIA", "core-media.unit.test.mjs", "readSource pins the version and checks the bytes rather than trusting object metadata"],
+  ["DEP-AI", "verification-suggestions.test.mjs", "uses fallback even if the provider ignores cancellation"]
+]

@@ -1,0 +1,27 @@
+networks:
+  default:
+    internal: true
+
+services:
+  nginx:
+    ports: !reset []
+    depends_on:
+      mock: !reset null
+  media-edge:
+    ports: !reset []
+  mailbox:
+    ports: !reset []
+  zap:
+    image: zaproxy/zap-stable@sha256:9624669db72f54d86c4b46a7064518bd9bf79d8c61a4c31befa9923489f328af
+    init: true
+    environment:
+      ZAP_API_KEY: ${ZAP_API_KEY:?Required}
+    command:
+      - bash
+      - -ec
+      - >-
+        exec zap.sh -daemon -host 127.0.0.1 -port 8090
+        -config api.key="$$ZAP_API_KEY" -config autoupdate.checkOnStart=false
+        -config autoupdate.downloadNewRelease=false -config autoupdate.downloadAddonUpdates=false
+    volumes:
+      - ./.local/tls/gateway-ca.crt:/classroom/gateway-ca.crt:ro

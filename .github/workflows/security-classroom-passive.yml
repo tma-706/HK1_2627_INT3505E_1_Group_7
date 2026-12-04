@@ -1,0 +1,63 @@
+name: Passive ZAP classroom
+on:
+  push:
+    branches: [codex/security-classroom-passive-zap]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  gate:
+    name: Passive API gate (${{ matrix.case }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { case: product-a, mode: product }
+          - { case: product-b, mode: product }
+          - { case: synthetic-fail, mode: synthetic-fail }
+          - { case: synthetic-invalid, mode: synthetic-invalid }
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Evidence and release verdict
+        env:
+          CLASSROOM_MODE: ${{ matrix.mode }}
+        run: timeout --signal=TERM --kill-after=45s 14m tests/security-classroom/run.sh "$CLASSROOM_MODE" evidence
+      - name: Upload sanitized checks and diagnostics
+        if: always()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: classroom-${{ matrix.case }}
+          path: evidence/
+          if-no-files-found: error
+          retention-days: 30
+
+  compare:
+    name: Compare two clean product runs
+    needs: gate
+    if: ${{ always() && !cancelled() }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          pattern: classroom-product-*
+          path: evidence
+      - name: Compare matched inputs, assertions and alerts
+        run: |
+          python3 tests/security-classroom/compare.py evidence/classroom-product-a evidence/classroom-product-b > comparison.json
+          cat comparison.json
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: classroom-comparison
+          path: comparison.json
+          retention-days: 30

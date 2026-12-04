@@ -1,0 +1,91 @@
+#!/usr/bin/env bash
+set -Eeuo pipefail
+umask 077
+
+root=$(cd "$(dirname "$0")/../.." && pwd)
+suite="$root/tests/security-classroom"
+assignment=7e41ee8eba72e73a894e566dc69b25eb84a08995
+submission=$(git -C "$root" rev-parse HEAD)
+mode=${1:-product}
+case "$mode" in
+  product|synthetic-fail|synthetic-invalid) ;;
+  *) echo 'Usage: run.sh [product|synthetic-fail|synthetic-invalid] [new evidence directory]' >&2; exit 2 ;;
+esac
+out=${2:-"$root/.local/security-classroom-$mode-$(date +%s)-$$"}
+mkdir -p "$(dirname "$out")"
+mkdir "$out"
+out=$(cd "$out" && pwd)
+
+phase=prepare
+checkout=''
+project=''
+finish() {
+  local status=$?
+  trap - EXIT
+  set +e
+  if [[ -n "$project" ]]; then
+    stack ps --all --format 'table {{.Service}}\t{{.State}}\t{{.Health}}' >"$out/services.txt" 2>&1
+    stack down --volumes --remove-orphans --timeout 5 >"$out/cleanup.txt" 2>&1
+  fi
+  if [[ ! -f "$out/verdict.json" ]]; then
+    printf '{"verdict":"invalid","reason":"Required evidence unavailable during %s","assignment_sha":"%s","submission_sha":"%s","mode":"%s"}\n' \
+      "$phase" "$assignment" "$submission" "$mode" >"$out/verdict.json"
+    status=2
+  fi
+  [[ -z "$checkout" ]] || rm -rf -- "$checkout"
+  cat "$out/verdict.json"
+  exit "$status"
+}
+trap finish EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
+
+# Compose must not load developer credentials or connection overrides.
+for variable in ${!LF_@}; do unset "$variable"; done
+export LF_IDENTITY_OUTBOX_KEY ZAP_API_KEY
+LF_IDENTITY_OUTBOX_KEY=$(openssl rand -hex 32)
+ZAP_API_KEY=$(openssl rand -hex 24)
+checkout=$(mktemp -d)
+git -C "$root" archive "$assignment" | tar -xf - -C "$checkout"
+sh "$checkout/infra/nginx/generate-local-tls.sh" >"$out/tls-setup.txt" 2>&1
+
+project="lf-zap-$(openssl rand -hex 6)"
+stack() {
+  docker compose --env-file /dev/null --project-name "$project" --project-directory "$checkout" \
+    -f "$checkout/compose.yaml" -f "$checkout/compose.core.yaml" -f "$suite/compose.yaml" "$@"
+}
+
+phase=compose-validation
+stack config --services >"$out/compose-services.txt"
+phase=build
+stack build core worker object-store object-store-init >"$out/build.txt" 2>&1
+phase=startup
+stack up -d --no-build --wait --wait-timeout 150 nginx worker mailbox zap >"$out/startup.txt" 2>&1
+
+phase=versions
+for service in nginx core worker db mailbox object-store zap; do
+  container=$(stack ps -q "$service")
+  docker inspect --format '{{.Config.Image}} {{.Image}}' "$container"
+done >"$out/container-images.txt"
+stack exec -T core node --version >"$out/node-version.txt"
+stack exec -T db postgres --version >"$out/postgres-version.txt"
+stack exec -T object-store weed version >"$out/object-store-version.txt"
+
+phase=component
+# Isolated app-container processes use the compiled assignment build and its existing test files.
+stack cp "$checkout/tests" core:/app/tests
+stack cp "$suite/role.test.mjs" core:/app/tests/classroom-role.test.mjs
+stack cp "$suite/components.json" core:/tmp/components.json
+stack cp "$suite/components.mjs" core:/app/tests/classroom-components.mjs
+stack exec -T core node /app/tests/classroom-components.mjs >"$out/components.json"
+
+phase=passive
+set +e
+stack exec -T zap python3 - "$mode" "$assignment" "$submission" <"$suite/driver.py" >"$out/driver.txt" 2>&1
+driver_status=$?
+set -e
+for name in results.json zap-history.json zap-metadata.json zap-report.json; do
+  stack cp "zap:/tmp/classroom/$name" "$out/$name" 2>/dev/null || true
+done
+phase=verdict
+python3 "$suite/verdict.py" "$out" "$mode" "$assignment" "$submission" "$driver_status"

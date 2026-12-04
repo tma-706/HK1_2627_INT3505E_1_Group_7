@@ -1,0 +1,88 @@
+"""Validate evidence before applying the classroom release gate."""
+
+import json
+import sys
+from pathlib import Path
+
+path, mode, assignment, submission, driver_exit = sys.argv[1:]
+root = Path(path)
+
+HTTP_IDS = {
+    "PUBLIC-FEED", "PUBLIC-DETAIL", "PAGE-LIMIT", "AUTH-GUEST", "REGISTER-A", "REGISTER-B",
+    "VERIFY-A", "VERIFY-B", "LOGIN-A", "LOGIN-B", "PROFILE-BEFORE-B", "PROFILE-WRITE-A",
+    "PROFILE-READ-A", "PROFILE-AFTER-B", "LOGOUT", "SESSION-ENDED",
+}
+HTTP_CHECKS = HTTP_IDS | {"GATEWAY-TLS", "VERDICT-CONTROL"}
+COMPONENT_IDS = set(row[0] for row in json.loads(Path(__file__).with_name("components.json").read_text()))
+
+
+def read(name):
+    try:
+        return json.loads((root / name).read_text())
+    except (OSError, ValueError):
+        return None
+
+
+def valid_checks(checks, expected):
+    return (isinstance(checks, list) and len(checks) == len(expected)
+            and all(check.get("result") in {"pass", "check failed"} for check in checks)
+            and {check.get("id") for check in checks} == expected)
+
+
+http = read("results.json")
+component = read("components.json")
+history = read("zap-history.json")
+meta = read("zap-metadata.json")
+report = read("zap-report.json")
+failures = []
+missing = []
+alerts = []
+if not valid_checks(http, HTTP_CHECKS) or driver_exit != "0":
+    missing.append("Complete HTTP and fixture results")
+if not valid_checks(component, COMPONENT_IDS):
+    missing.append("Complete named component assertions")
+if not (history and history.get("complete") and set(history.get("expected", [])) == HTTP_IDS
+        and len(history.get("observed", [])) == len(HTTP_IDS)
+        and {item["id"] for item in history["observed"] if item.get("matches")} == HTTP_IDS):
+    missing.append("ZAP history for every intended transaction")
+if not (meta and meta.get("assignment_sha") == assignment and meta.get("submission_sha") == submission
+        and meta.get("safe_mode") and meta.get("addons") and meta.get("passive_rules")
+        and meta.get("passive_queue_samples", [])[-3:] == [0, 0, 0]):
+    missing.append("ZAP version, rules, add-ons and drained passive queue")
+try:
+    if not meta or report["@version"] != meta["version"] or not isinstance(report["site"], list):
+        raise ValueError("Report schema or version")
+    for site in report["site"]:
+        if site["@host"] != "nginx" or str(site["@ssl"]).lower() != "true":
+            raise ValueError("Unexpected report target")
+        for alert in site["alerts"]:
+            risk = int(alert["riskcode"])
+            if risk not in range(4) or int(alert["count"]) != len(alert["instances"]):
+                raise ValueError("Malformed alert")
+            alerts.append({"id": alert["pluginid"], "risk": risk, "instances": int(alert["count"])})
+except (KeyError, TypeError, ValueError):
+    missing.append("ZAP report missing or malformed")
+
+for item in (http or []) + (component or []):
+    if item.get("result") == "check failed":
+        failures.append(item["id"])
+for alert in alerts:
+    if alert["risk"] >= 3:
+        failures.append(f"ZAP-{alert['id']}")
+
+if missing:
+    verdict, exit_code = "invalid", 2
+    reason = "; ".join(missing)
+elif failures:
+    verdict, exit_code = "check failed", 1
+    reason = "Blocking assertions or passive alerts: " + ", ".join(failures)
+else:
+    verdict, exit_code = "pass", 0
+    reason = "Complete evidence and all blocking checks passed"
+
+summary = {
+    "assignment_sha": assignment, "submission_sha": submission, "mode": mode,
+    "verdict": verdict, "reason": reason, "missing": missing, "failures": failures, "alerts": alerts,
+}
+(root / "verdict.json").write_text(json.dumps(summary, indent=2) + "\n")
+sys.exit(exit_code)
