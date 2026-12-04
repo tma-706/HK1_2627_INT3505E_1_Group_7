@@ -1,0 +1,3 @@
+Android guest: chooser lists the installed receiver, cancellation returns to the same detail, and the receiver displays the exact Core link.
+Android member: the same Core link reaches the selected receiver from search detail. Returning preserves the search entry point.
+Android member: a saved detail hides its content and never presents the chooser after the fresh share read receives 404.

@@ -96,11 +96,11 @@ export const signals = {
   'uc14-share': ['http.getPublicPost'],
   'uc20-security-email': ['http.changeMyPassword', 'outcome.securityEmailVisible', 'http.createPasswordSession'],
   'uc23-text': ['http.createDraftTextRedactionReview', 'http.setDraftManualRedaction', 'http.getDraftTextRedactionReview'],
-  'uc24-image': ['http.uploadObject', 'http.confirmUpload', 'outcome.imageAwaitingRedaction',
-    'outcome.imageRedactionReady', 'outcome.uploadReady', 'http.publishPostDraft', 'http.getPublicPost'],
+  'uc24-image': ['http.uploadObject', 'http.confirmUpload',
+    'outcome.uploadReady', 'http.publishPostDraft', 'http.getPublicPost'],
   'publish-discover': ['http.publishPostDraft', 'outcome.searchVisibleAfterPublication',
     'http.getMyPost', 'http.listPublicPosts.p1', 'http.getPublicPost'],
-  'publish-five-photos': ['http.uploadObject', 'outcome.uploadReady', 'outcome.imageRedactionReady',
+  'publish-five-photos': ['http.uploadObject', 'outcome.uploadReady',
     'http.publishPostDraft', 'http.getMyPost', 'http.getPublicPost'],
 };
 

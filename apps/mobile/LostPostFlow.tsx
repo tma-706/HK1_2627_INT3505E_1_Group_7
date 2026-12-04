@@ -1,19 +1,23 @@
+import { displayablePhoto } from './photo-uri';
 import { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, BackHandler, Button, Image, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { ActivityIndicator, BackHandler, Image, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Button, colors, Header, Screen } from './MobileUI';
 import { randomUUID } from 'expo-crypto';
 import { launchImageLibraryAsync } from 'expo-image-picker';
-import { sampleCampusGeo } from '../core/src/modules/posts/campus-geo';
+import { sampleCampusGeo } from '@lost-found/post-rules/geo';
+import LostTimeRange, { dateTimeValue, lostTimeLabel, selectedDateTime, type TimeRange } from './LostTimeRange';
 import { PostLocationPicker } from './geo/PostLocationFields';
 import { FoundPostError, postDraftApi, type Draft, type LostInput, type UploadStatus } from './found-post-api';
 
-type Step = 'details' | 'location' | 'preview' | 'complete';
+type Step = 'details' | 'preview' | 'complete';
 type Api = ReturnType<typeof postDraftApi>;
+type PendingPhoto = { uri: string; key: string };
 type Issue = { message: string; field?: string; unavailable?: boolean; unknown?: boolean };
 const fields: Record<string, string> = {
-  title: 'Nhập tiêu đề từ 5 đến 100 ký tự.',
-  description: 'Nhập mô tả từ 20 đến 2.000 ký tự.',
-  occurredAt: 'Nhập thời điểm theo mẫu YYYY-MM-DD HH:mm.',
+  title: 'Nhập tiêu đề, tối đa 100 ký tự.',
+  description: 'Nhập mô tả, tối đa 2.000 ký tự.',
+  occurredAt: 'Chọn ngày và giờ bắt đầu của khoảng thời gian mất.',
+  occurredUntil: 'Chọn ngày và giờ kết thúc từ mốc bắt đầu trở đi.',
   location: 'Xác nhận khu vực mất trước khi lưu bài.',
   photoUploadIds: 'Kiểm tra ảnh hoặc gỡ ảnh chưa sẵn sàng.',
   photos: 'Chọn ảnh JPG, PNG hoặc WebP, tối đa 10 MB mỗi ảnh.',
@@ -21,13 +25,9 @@ const fields: Record<string, string> = {
   sizeBytes: 'Ảnh tối đa 10 MB.',
 };
 const photoMessages: Record<UploadStatus['status'], string> = {
-  pendingUpload: 'Chưa tải lên', processing: 'Đang xử lý', awaitingRedaction: 'Ảnh chưa sẵn sàng',
+  pendingUpload: 'Đang tải lên', processing: 'Đang xử lý',
   ready: 'Sẵn sàng', rejected: 'Tệp ảnh không hợp lệ', expired: 'Lượt tải lên đã hết hạn', failed: 'Xử lý ảnh thất bại',
 };
-
-function localDate(date: Date) {
-  return new Date(+date - date.getTimezoneOffset() * 60_000).toISOString().slice(0, 16).replace('T', ' ');
-}
 
 function activeRequest(signal: AbortSignal) {
   if (signal.aborted) throw new Error('Request cancelled');
@@ -41,9 +41,12 @@ export default function LostPostFlow({ token, resumeId, onBack, onLogin, onMyPos
   const [draft, setDraft] = useState<Draft>();
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
-  const [occurredAt, setOccurredAt] = useState(() => localDate(new Date()));
+  const [range, setRange] = useState<TimeRange>({ from: {}, to: {} });
+  const [mapInteracting, setMapInteracting] = useState(false);
   const [location, setLocation] = useState<NonNullable<LostInput['location']> | null>(null);
   const [photos, setPhotos] = useState<UploadStatus[]>([]);
+  const [pendingPhotos, setPendingPhotos] = useState<PendingPhoto[]>([]);
+  const [pickingPhotos, setPickingPhotos] = useState(false);
   const [issue, setIssue] = useState<Issue>();
   const [notice, setNotice] = useState('');
   const [busy, setBusy] = useState('');
@@ -51,7 +54,6 @@ export default function LostPostFlow({ token, resumeId, onBack, onLogin, onMyPos
   const knownDraft = useRef(resumeId);
   const active = useRef<AbortController | null>(null);
   const verifyBeforeWrite = useRef(false);
-  const uploadKeys = useRef(new Map<string, string>());
 
   function remember(saved: Draft) {
     if (saved.type !== 'lost' || (knownDraft.current && saved.draftId !== knownDraft.current)) {
@@ -105,7 +107,7 @@ export default function LostPostFlow({ token, resumeId, onBack, onLogin, onMyPos
       remember(saved);
       setTitle(saved.title);
       setDescription(saved.description);
-      setOccurredAt(localDate(new Date(saved.occurredAt)));
+      setRange({ from: dateTimeValue(new Date(saved.occurredAt)), to: dateTimeValue(new Date(saved.occurredUntil ?? saved.occurredAt)) });
       setLocation(saved.location?.kind === 'circle' ? saved.location : null);
     });
   }
@@ -141,7 +143,7 @@ export default function LostPostFlow({ token, resumeId, onBack, onLogin, onMyPos
   }, [step, token, uploadIds]);
 
   function back() {
-    if (busy) return;
+    if (busy || pickingPhotos) return;
     if (issue?.unavailable || issue?.unknown || step === 'complete' || step === 'details') onBack();
     else { setIssue(undefined); setStep('details'); }
   }
@@ -152,56 +154,71 @@ export default function LostPostFlow({ token, resumeId, onBack, onLogin, onMyPos
   });
 
   async function save(api: Api, signal: AbortSignal) {
-    if ([...title].length < 5 || [...title].length > 100 || !title.trim()) throw new FoundPostError(400, 'title');
-    if ([...description].length < 20 || [...description].length > 2000 || !description.trim()) {
+    if ([...title].length > 100 || !title.trim()) throw new FoundPostError(400, 'title');
+    if ([...description].length > 2000 || !description.trim()) {
       throw new FoundPostError(400, 'description');
     }
-    const date = new Date(occurredAt.replace(' ', 'T'));
-    if (!/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$/.test(occurredAt) || !Number.isFinite(+date) || localDate(date) !== occurredAt) {
-      throw new FoundPostError(400, 'occurredAt');
-    }
-    const values = { title, description, occurredAt: date.toISOString() };
+    const from = selectedDateTime(range.from);
+    const to = selectedDateTime(range.to);
+    if (!from) throw new FoundPostError(400, 'occurredAt');
+    if (!to) throw new FoundPostError(400, 'occurredUntil', 'Chọn ngày và giờ kết thúc.');
+    if (to < from) throw new FoundPostError(400, 'occurredUntil');
+    const values = { title, description, occurredAt: from.toISOString(), occurredUntil: to.toISOString() };
     const id = knownDraft.current;
     if (id && verifyBeforeWrite.current) {
       const current = await api.draft(id);
       activeRequest(signal);
       remember(current);
     }
-    const saved = id
+    let saved = id
       ? await api.update(id, { ...values, location })
       : await api.create({ type: 'lost', ...values, ...(location && { location }) });
     activeRequest(signal);
     remember(saved);
     verifyBeforeWrite.current = false;
+    for (const { uri, key } of pendingPhotos) {
+      const photo = await api.uploadPhoto(saved.draftId, uri);
+      activeRequest(signal);
+      if (photo.status === 'expired' || photo.status === 'failed' || photo.status === 'rejected') {
+        setPendingPhotos(items => items.map(item => item.key === key ? { ...item, key: randomUUID() } : item));
+        throw new FoundPostError(422, 'photos');
+      }
+      if (!saved.photoUploadIds.includes(photo.uploadId)) {
+        saved = await api.update(saved.draftId, { photoUploadIds: [...saved.photoUploadIds, photo.uploadId] });
+        activeRequest(signal);
+        remember(saved);
+      }
+      setPendingPhotos(items => items.filter(item => item.key !== key));
+    }
     return saved;
   }
 
-  function addPhotos() {
-    run('Đang tải ảnh…', async (api, signal) => {
-      const remaining = 5 - (draft?.photoUploadIds.length ?? 0);
-      if (remaining < 1) throw new FoundPostError(422, 'photoUploadIds');
+  const photoCount = (uploadIds?.length ?? 0) + pendingPhotos.length;
+
+  async function addPhotos() {
+    const remaining = 5 - photoCount;
+    if (active.current || pickingPhotos || remaining <= 0) return;
+    setPickingPhotos(true);
+    if (issue?.field === 'photos') setIssue(undefined);
+    try {
       const selection = await launchImageLibraryAsync({
-        mediaTypes: ['images'], allowsMultipleSelection: true, selectionLimit: remaining,
+        mediaTypes: ['images'], allowsMultipleSelection: remaining > 1, orderedSelection: remaining > 1, selectionLimit: remaining,
       });
-      activeRequest(signal);
       if (selection.canceled) return;
-      let saved = await save(api, signal);
-      for (const { uri } of selection.assets.slice(0, 5 - saved.photoUploadIds.length)) {
-        const key = uploadKeys.current.get(uri) ?? randomUUID();
-        uploadKeys.current.set(uri, key);
-        const photo = await api.uploadPhoto(saved.draftId, uri, key);
-        activeRequest(signal);
-        if (photo.status === 'expired' || photo.status === 'failed' || photo.status === 'rejected') {
-          uploadKeys.current.delete(uri);
-          throw new FoundPostError(422, 'photos');
-        }
-        if (!saved.photoUploadIds.includes(photo.uploadId)) {
-          saved = await api.update(saved.draftId, { photoUploadIds: [...saved.photoUploadIds, photo.uploadId] });
-          activeRequest(signal);
-          remember(saved);
-        }
-      }
-    });
+      setPendingPhotos(items => {
+        const used = new Set(items.map(item => item.uri));
+        const selected = selection.assets.flatMap(({ uri }) => {
+          if (used.has(uri)) return [];
+          used.add(uri);
+          return [{ uri, key: randomUUID() }];
+        });
+        return [...items, ...selected.slice(0, remaining)];
+      });
+    } catch {
+      setIssue({ field: 'photos', message: 'Chưa mở được thư viện ảnh. Hãy thử lại.' });
+    } finally {
+      setPickingPhotos(false);
+    }
   }
 
   function removePhoto(id: string) {
@@ -249,48 +266,42 @@ export default function LostPostFlow({ token, resumeId, onBack, onLogin, onMyPos
   const photoRows = draft?.photoUploadIds.map((id, index) => {
     const photo = photos.find(value => value.uploadId === id);
     return <View style={styles.card} key={id}>
-      {photo?.previewUrl?.startsWith('https://') && <Image source={{ uri: photo.previewUrl }}
+      {photo && displayablePhoto(photo.previewUrl) && <Image source={{ uri: photo.previewUrl }}
         style={styles.photo} accessibilityLabel={`Ảnh ${index + 1}`} />}
       <Text>{`Ảnh ${index + 1} · ${photo ? photoMessages[photo.status] : 'Đang tải trạng thái'}`}</Text>
       {step === 'details' && <Button title="Gỡ ảnh" disabled={!!busy} onPress={() => removePhoto(id)} />}
     </View>;
   });
 
-  return <SafeAreaView style={styles.screen}>
-    <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-      <Text accessibilityRole="header" style={styles.heading}>{step === 'location' ? 'Chọn khu vực mất' : 'Báo mất'}</Text>
+  return <Screen>
+    <Header title="Báo mất" onBack={back} disabled={!!busy || pickingPhotos} />
+    <ScrollView scrollEnabled={!mapInteracting} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
       {!!busy && <View style={styles.status}><ActivityIndicator /><Text accessibilityLiveRegion="polite">{busy}</Text></View>}
-      {issue && <Text accessibilityRole="alert" style={styles.error}>{issue.message}</Text>}
+      {issue && issue.field !== 'photos' && <Text accessibilityRole="alert" style={styles.error}>{issue.message}</Text>}
       {!!notice && <Text accessibilityLiveRegion="polite" style={styles.callout}>{notice}</Text>}
-      {issue?.unavailable ? <Button title="Quay lại" onPress={onBack} /> : issue?.unknown ? <>
+      {issue?.unavailable ? null : issue?.unknown ? <>
         <Button title="Kiểm tra bài của tôi" onPress={() => onMyPosts()} />
-        <Button title="Về bảng tin" onPress={onBack} />
       </> : step === 'complete' ? <>
         <Text style={styles.heading}>Đã lưu bài báo mất</Text>
-        <Text style={styles.callout}>Chỉ bạn có thể xem bài này. Bài đã vào hàng đợi đối sánh.</Text>
+        <Text style={styles.callout}>Chỉ bạn có thể xem bài đã lưu trên thiết bị này.</Text>
         <Button title="Xem bài của tôi" onPress={() => onMyPosts(postId)} />
-        <Button title="Về bảng tin" onPress={onBack} />
-      </> : step === 'location' ? <>
-        <PostLocationPicker campus={sampleCampusGeo} type="lost" initialLocation={location}
-          onConfirm={selected => { if (selected.kind === 'circle') setLocation(selected); setStep('details'); }} />
-        <Button title="Quay lại biểu mẫu" onPress={back} />
       </> : step === 'preview' && draft ? <>
         <Text style={styles.heading}>Xem trước</Text>
         <Text style={styles.callout}>Chỉ bạn có thể xem bài báo mất.</Text>
         <View style={styles.card}>
           <Text style={styles.label}>{draft.title}</Text>
           <Text>{draft.description}</Text>
-          <Text>{localDate(new Date(draft.occurredAt))}</Text>
+          <Text>Từ {lostTimeLabel(new Date(draft.occurredAt))}</Text>
+          <Text>Đến {lostTimeLabel(new Date(draft.occurredUntil ?? draft.occurredAt))}</Text>
           <Text>{draft.location?.kind === 'circle'
             ? `VNU Xuân Thủy · Bán kính ${draft.location.radiusM} m` : fields.location}</Text>
         </View>
         {photoRows}
         {!ready && <Text accessibilityRole="alert" style={styles.error}>{draft.location ? fields.photoUploadIds : fields.location}</Text>}
         <Button title="Sửa thông tin" onPress={back} disabled={!!busy} />
-        <Button title="Xác nhận báo mất" color="#1E4BDD" onPress={publish} disabled={!!busy || !ready} />
+        <Button title="Xác nhận báo mất" tone="primary" onPress={publish} disabled={!!busy || !ready} />
       </> : resumeId && !draft ? <>
         <Button title="Thử tải lại bản nháp" onPress={loadDraft} disabled={!!busy} />
-        <Button title="Về bảng tin" onPress={back} disabled={!!busy} />
       </> : <>
         <Text style={styles.label}>Tiêu đề</Text>
         <TextInput accessibilityLabel="Tiêu đề" value={title} onChangeText={setTitle} editable={!busy} style={styles.input} />
@@ -299,38 +310,46 @@ export default function LostPostFlow({ token, resumeId, onBack, onLogin, onMyPos
         <TextInput accessibilityLabel="Mô tả" value={description} onChangeText={setDescription}
           editable={!busy} multiline style={[styles.input, styles.multiline]} />
         {issue?.field === 'description' && <Text style={styles.error}>{issue.message}</Text>}
-        <Text style={styles.label}>Thời điểm mất</Text>
-        <TextInput accessibilityLabel="Thời điểm mất" value={occurredAt} onChangeText={setOccurredAt}
-          editable={!busy} placeholder="YYYY-MM-DD HH:mm" style={styles.input} />
-        {issue?.field === 'occurredAt' && <Text style={styles.error}>{issue.message}</Text>}
         <Text style={styles.label}>Khu vực mất</Text>
-        {location && <Text>{`VNU Xuân Thủy · Bán kính ${location.radiusM} m`}</Text>}
-        <Button title={location ? 'Chỉnh sửa khu vực' : 'Chọn khu vực mất'} onPress={() => setStep('location')} disabled={!!busy} />
-        {location && <Button title="Bỏ khu vực" onPress={() => setLocation(null)} disabled={!!busy} />}
-        <Text style={styles.label}>Ảnh tùy chọn · {uploadIds?.length ?? 0}/5</Text>
+        <PostLocationPicker onMapInteraction={setMapInteracting} campus={sampleCampusGeo} type="lost" circle={location} onCircleChange={setLocation} />
+        {location && <Button title="Bỏ khu vực" tone="plain" onPress={() => setLocation(null)} disabled={!!busy} />}
+        <LostTimeRange range={range} onChange={setRange} disabled={!!busy} />
+        <Text style={styles.label}>Ảnh tùy chọn · {photoCount}/5</Text>
         {photoRows}
-        <Button title="Thêm ảnh" onPress={addPhotos} disabled={!!busy || (uploadIds?.length ?? 0) >= 5} />
-        <Button title="Lưu nháp" onPress={() => run('Đang lưu nháp…', async (api, signal) => {
-          await save(api, signal);
-          setNotice('Đã lưu nháp.');
-        })} disabled={!!busy} />
-        <Button title="Xem trước" color="#1E4BDD" onPress={preview} disabled={!!busy} />
-        <Button title="Về bảng tin" onPress={back} disabled={!!busy} />
+        {pendingPhotos.map(({ uri, key }, index) => <View key={key} style={styles.card}>
+          <Image source={{ uri }} style={styles.photo} accessibilityLabel={`Ảnh đã chọn ${index + 1}`} />
+          <Text>Đã chọn · ảnh sẽ được lưu cùng bài</Text>
+          <Button title="Gỡ ảnh" disabled={!!busy || pickingPhotos}
+            onPress={() => setPendingPhotos(items => items.filter(item => item.key !== key))} />
+        </View>)}
+        {issue?.field === 'photos' && <Text accessibilityRole="alert" style={styles.error}>{issue.message}</Text>}
+        <Button title="Thêm ảnh" onPress={() => void addPhotos()} disabled={!!busy || pickingPhotos || photoCount >= 5} />
       </>}
     </ScrollView>
-  </SafeAreaView>;
+    {step === 'details' && !issue?.unavailable && !issue?.unknown && (!resumeId || draft) && <View style={styles.footer}>
+      <Button tone="plain" title="Lưu nháp" onPress={() => run('Đang lưu nháp…', async (api, signal) => {
+        await save(api, signal);
+        setNotice('Đã lưu nháp.');
+      })} disabled={!!busy || pickingPhotos} />
+      <View style={styles.next}>
+        <Button title="Xem trước" tone="primary" onPress={preview} disabled={!!busy || pickingPhotos} />
+      </View>
+    </View>}
+  </Screen>;
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: '#F8FAFC' },
-  content: { padding: 24, gap: 12 },
-  heading: { color: '#10192C', fontSize: 23, fontWeight: '700' },
-  label: { color: '#10192C', fontSize: 15, fontWeight: '600' },
-  input: { backgroundColor: '#fff', borderColor: '#D8E3F2', borderWidth: 1, borderRadius: 11, padding: 12, minHeight: 48 },
+  content: { padding: 18, paddingBottom: 24, gap: 12 },
+  footer: { paddingHorizontal: 18, paddingVertical: 10, flexDirection: 'row', alignItems: 'center', gap: 8,
+    backgroundColor: colors.surface, borderTopWidth: 1, borderColor: colors.border },
+  next: { flex: 1 },
+  heading: { color: colors.ink, fontSize: 23, fontWeight: '700' },
+  label: { color: colors.ink, fontSize: 15, fontWeight: '600' },
+  input: { backgroundColor: colors.surface, borderColor: colors.border, borderWidth: 1, borderRadius: 15, padding: 12, minHeight: 48 },
   multiline: { minHeight: 80, textAlignVertical: 'top' },
   status: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  callout: { padding: 12, borderRadius: 12, backgroundColor: '#EEF5FF', color: '#294782' },
-  error: { color: '#A72735', fontSize: 14 },
-  card: { gap: 8, padding: 14, borderRadius: 12, backgroundColor: '#fff', borderColor: '#D8E3F2', borderWidth: 1 },
+  callout: { padding: 12, borderRadius: 12, backgroundColor: colors.soft, color: colors.ink },
+  error: { color: colors.error, fontSize: 14 },
+  card: { gap: 8, padding: 14, borderRadius: 12, backgroundColor: colors.surface, borderColor: colors.border, borderWidth: 1 },
   photo: { height: 130, borderRadius: 8 },
 });

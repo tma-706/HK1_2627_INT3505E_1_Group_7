@@ -1,6 +1,7 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { ActivityIndicator, BackHandler, FlatList, Image, Pressable, ScrollView, StatusBar, StyleSheet, Text, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { displayablePhoto } from './photo-uri';
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { ActivityIndicator, BackHandler, FlatList, Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { colors, Header, Screen } from './MobileUI';
 import VerificationQuestionEditor from './VerificationQuestionEditor';
 import {
   getMyPost, listMyPostHistory, listMyPosts, MyPostsError, type HistoryEvent, type MyPost, type PostType,
@@ -53,7 +54,7 @@ function Loading() {
 
 function PostPhoto({ photo }: { photo?: MyPost['photos'][number] }) {
   const [failed, setFailed] = useState(false);
-  return photo?.url.startsWith('https://') && !failed
+  return photo && displayablePhoto(photo.url) && !failed
     ? <Image source={{ uri: photo.url }} accessibilityLabel={photo.altText ?? 'Ảnh đồ vật'}
         resizeMode="cover" style={styles.photo} onError={() => setFailed(true)} />
     : <View style={[styles.photo, styles.placeholder]}><Text style={styles.muted}>Ảnh</Text></View>;
@@ -80,9 +81,10 @@ function pageMessage(failure: Failure, history = false) {
 }
 
 export default function MyPostsFlow({ token, onBack, onLogin, onQuestionLogin, initialType = 'lost', initialPostId,
-  initialEditQuestions = false }: {
+  initialEditQuestions = false, profileHeader, onSettings }: {
   token: string; onBack: () => void; onLogin: () => void; initialType?: PostType; initialPostId?: string;
   onQuestionLogin: (postId: string) => void; initialEditQuestions?: boolean;
+  profileHeader?: ReactNode; onSettings?: () => void;
 }) {
   const [type, setType] = useState<PostType>(initialType);
   const [list, setList] = useState<Page<MyPost>>(emptyPage);
@@ -265,11 +267,11 @@ export default function MyPostsFlow({ token, onBack, onLogin, onQuestionLogin, i
     else loadHistory(selected, error.mode, error.cursor);
   }
 
-  if (editingQuestions && detail?.type === 'found' && !terminal) return <SafeAreaView style={styles.screen}>
-    <View style={styles.header}><Action label="Quay lại" onPress={back} /></View>
+  if (editingQuestions && detail?.type === 'found' && !terminal) return <Screen>
+    <Header title="Câu hỏi xác minh" onBack={back} />
     <ScrollView contentContainerStyle={styles.list} keyboardShouldPersistTaps="handled">
       <VerificationQuestionEditor key={detail.postId} token={token}
-        target={{ kind: 'post', id: detail.postId }} onBack={back} onLogin={() => onQuestionLogin(detail.postId)}
+        target={{ kind: 'post', id: detail.postId }} onLogin={() => onQuestionLogin(detail.postId)}
         onDenied={status => {
           if (status === 401) {
             setQuestionLoginTarget(detail.postId);
@@ -280,21 +282,20 @@ export default function MyPostsFlow({ token, onBack, onLogin, onQuestionLogin, i
           }
         }} />
     </ScrollView>
-  </SafeAreaView>;
+  </Screen>;
 
-  return <SafeAreaView style={styles.screen}>
-    <StatusBar barStyle="dark-content" />
-    <View style={styles.header}>
-      {terminal !== 401 && <Action label="Quay lại" onPress={back} />}
-      <Text accessibilityRole="header" style={styles.heading}>{selected && !terminal ? 'Chi tiết bài viết' : 'Bài viết của tôi'}</Text>
-    </View>
+  return <Screen>
+    {terminal === 401 ? <Text accessibilityRole="header" style={styles.heading}>Bài viết của tôi</Text>
+      : <Header title={selected && !terminal ? 'Chi tiết bài viết' : profileHeader ? 'Hồ sơ' : 'Bài viết của tôi'}
+          onBack={back} onSettings={selected || terminal ? undefined : onSettings} />}
     {terminal ? terminal === 401
       ? <Notice message="Phiên đã hết hạn. Hãy đăng nhập lại để tiếp tục." action="Đăng nhập"
         onPress={() => questionLoginTarget ? onQuestionLogin(questionLoginTarget) : onLogin()} />
-      : <Notice message="Không thể truy cập." action="Về hồ sơ" onPress={back} />
+      : <Notice message="Không thể truy cập." />
       : <>
         <View style={selected ? styles.hidden : styles.content} accessibilityElementsHidden={Boolean(selected)}
           importantForAccessibility={selected ? 'no-hide-descendants' : 'auto'}>
+          {profileHeader}
           <View style={styles.tabs}>
             {(['lost', 'found'] as const).map(value => <Pressable key={value} accessibilityRole="tab"
               accessibilityState={{ selected: type === value }} onPress={() => selectTab(value)}
@@ -318,7 +319,7 @@ export default function MyPostsFlow({ token, onBack, onLogin, onQuestionLogin, i
             ListHeaderComponent={list.error?.mode === 'refresh'
               ? <Notice message={pageMessage(list.error)} action="Thử lại" onPress={() => retryList(list.error!)} /> : undefined}
             ListEmptyComponent={list.busy === 'initial' ? <Loading /> : list.error?.mode === 'initial'
-              ? <Notice message={pageMessage(list.error)} action={list.error.status === 400 ? 'Về hồ sơ' : 'Thử lại'}
+              ? <Notice message={pageMessage(list.error)} action={list.error.status === 400 ? undefined : 'Thử lại'}
                   onPress={() => retryList(list.error!)} />
               : !list.error && !list.busy ? <Notice message={type === 'lost' ? 'Chưa có bài mất.' : 'Chưa có bài nhặt.'} /> : undefined}
             ListFooterComponent={list.busy === 'more' ? <Loading /> : list.error?.mode === 'more'
@@ -345,6 +346,9 @@ export default function MyPostsFlow({ token, onBack, onLogin, onQuestionLogin, i
               <View style={styles.card}>
                 <PostPhoto key={detail.photos?.[0]?.url} photo={detail.photos?.[0]} />
                 <Text accessibilityRole="header" style={styles.heading}>{detail.title}</Text>
+                {detail.occurredUntil && <Text style={styles.text}>
+                  {new Date(detail.occurredAt).toLocaleString('vi-VN')} – {new Date(detail.occurredUntil).toLocaleString('vi-VN')}
+                </Text>}
                 <PostFacts post={detail} />
                 <Text style={styles.text}>{detail.description}</Text>
                 {detail.privateNote != null && <Text style={styles.text}>Ghi chú riêng · {detail.privateNote}</Text>}
@@ -365,31 +369,29 @@ export default function MyPostsFlow({ token, onBack, onLogin, onQuestionLogin, i
               <Text style={styles.muted}>{new Date(item.occurredAt).toLocaleString('vi-VN')}</Text>
             </View>} />)}
       </>}
-  </SafeAreaView>;
+  </Screen>;
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: '#F1F5FC' },
   content: { flex: 1 },
   hidden: { display: 'none' },
-  header: { paddingHorizontal: 16, backgroundColor: '#fff', flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 56 },
-  heading: { flexShrink: 1, color: '#132450', fontSize: 23, fontWeight: '700' },
-  tabs: { paddingHorizontal: 16, flexDirection: 'row', backgroundColor: '#fff' },
+  heading: { padding: 18, color: colors.ink, fontSize: 23, fontWeight: '800' },
+  tabs: { paddingHorizontal: 16, flexDirection: 'row', backgroundColor: colors.surface },
   tab: { flex: 1, minHeight: 48, paddingVertical: 10, alignItems: 'center', justifyContent: 'center', borderBottomWidth: 2, borderColor: 'transparent' },
-  tabActive: { borderColor: '#1E4BDD' },
+  tabActive: { borderColor: colors.accent },
   action: { minHeight: 48, paddingHorizontal: 8, justifyContent: 'center' },
-  actionText: { color: '#1E4BDD', fontSize: 15, fontWeight: '600' },
+  actionText: { color: colors.accent, fontSize: 15, fontWeight: '600' },
   list: { padding: 16, gap: 12, flexGrow: 1 },
-  row: { flexDirection: 'row', alignItems: 'flex-start', gap: 12, borderRadius: 12, backgroundColor: '#fff', padding: 12 },
-  card: { backgroundColor: '#fff', padding: 16, gap: 8, borderRadius: 12, marginBottom: 16 },
+  row: { flexDirection: 'row', alignItems: 'flex-start', gap: 12, borderRadius: 12, backgroundColor: colors.surface, padding: 12 },
+  card: { backgroundColor: colors.surface, padding: 16, gap: 8, borderRadius: 12, marginBottom: 16 },
   facts: { flex: 1, gap: 4 },
   photo: { width: 62, height: 62, borderRadius: 8 },
-  placeholder: { backgroundColor: '#EBF2FF', alignItems: 'center', justifyContent: 'center' },
-  title: { color: '#132450', fontSize: 17, fontWeight: '700' },
-  text: { color: '#233656', fontSize: 15 },
-  muted: { color: '#516382', fontSize: 14 },
-  count: { color: '#1E4BDD', fontWeight: '600', fontSize: 14 },
-  event: { padding: 12, gap: 4, backgroundColor: '#fff', borderRadius: 12 },
+  placeholder: { backgroundColor: colors.soft, alignItems: 'center', justifyContent: 'center' },
+  title: { color: colors.ink, fontSize: 17, fontWeight: '700' },
+  text: { color: colors.ink, fontSize: 15 },
+  muted: { color: colors.muted, fontSize: 14 },
+  count: { color: colors.accent, fontWeight: '600', fontSize: 14 },
+  event: { padding: 12, gap: 4, backgroundColor: colors.surface, borderRadius: 12 },
   notice: { alignItems: 'center', padding: 16, gap: 4 },
   loading: { margin: 20 },
 });

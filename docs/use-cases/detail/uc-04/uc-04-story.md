@@ -7,7 +7,7 @@ Sự kiện kích hoạt: Người dùng mở "Hồ sơ", rồi chọn "Chỉnh 
 Luồng chính (đổi tên hiển thị, ảnh đại diện)
 Hệ thống hiển thị hồ sơ của chính người dùng (ảnh, tên, email chỉ đọc)
 Người dùng chọn "Chỉnh sửa hồ sơ", sửa tên và/hoặc chọn ảnh mới, rồi chọn "Lưu"
-Máy chủ kiểm tra phiên, tình trạng khoá, tên hiển thị (2–50 ký tự, không chứa email, số điện thoại, số giấy tờ, liên kết) và ảnh (JPG/PNG/WEBP, ≤ 10 MB)
+Máy chủ kiểm tra phiên, tình trạng khoá, tên hiển thị (bắt buộc, tối đa 50 ký tự, không chứa email, số điện thoại, số giấy tờ, liên kết) và ảnh (JPG/PNG/WEBP, ≤ 10 MB)
 Hệ thống loại EXIF/GPS khỏi ảnh, lưu (hoặc lưu hết, hoặc không lưu gì), ghi nhật ký và báo "Đã cập nhật hồ sơ"
 Luồng phụ và ngoại lệ
 Đổi mật khẩu: nhập mật khẩu hiện tại, mật khẩu mới, nhập lại. Máy chủ kiểm tra mật khẩu hiện tại đúng, mật khẩu mới đạt chính sách, khác mật khẩu cũ, hai lần khớp. Sau đó lưu dạng băm, vô hiệu các phiên khác, gửi email bảo mật (UC20), ghi nhật ký

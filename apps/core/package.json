@@ -10,6 +10,7 @@
     "@aws-sdk/client-s3": "3.1179.0",
     "@aws-sdk/s3-presigned-post": "3.1179.0",
     "@aws-sdk/s3-request-presigner": "3.1179.0",
+    "@lost-found/post-rules": "file:../../packages/post-rules",
     "fastify": "5.12.8",
     "pg": "8.23.1",
     "sharp": "0.35.5"

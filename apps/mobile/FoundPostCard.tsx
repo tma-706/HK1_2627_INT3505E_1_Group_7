@@ -1,8 +1,8 @@
+import { displayablePhoto } from './photo-uri';
 import { useState } from 'react';
 import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import type { PublicPost } from '@lost-found/public-feed';
-import { foundTimeLabel, publicAreaLabel } from './feed-post';
-
+import { displayLocation, foundTimeLabel } from './feed-post';
 import { colors, Icon } from './MobileUI';
 
 export function mergePosts(existing: PublicPost[], incoming: PublicPost[]) {
@@ -16,46 +16,54 @@ export function mergePosts(existing: PublicPost[], incoming: PublicPost[]) {
   return items;
 }
 
-export function PostPhoto({ photo, large = false, feed = false }: { photo?: Pick<PublicPost['photos'][number], 'url' | 'altText'>; large?: boolean; feed?: boolean }) {
+export function PostPhoto({ photo, feed = false }: { photo?: PublicPost['photos'][number]; feed?: boolean }) {
   const [failedUrl, setFailedUrl] = useState<string>();
   const url = photo?.url;
-  if (!url?.startsWith('https://') || failedUrl === url) {
-    if (large) return null;
-    return <View style={[styles.placeholder, feed && styles.feedPlaceholder]} accessible={false}>
+  if (!displayablePhoto(url) || failedUrl === url) {
+    if (!feed) return null;
+    return <View style={[styles.feedTile, styles.placeholder]} accessible={false}>
       <View style={styles.placeholderMark}><Icon name="item" color={colors.accent} size={26} /></View>
     </View>;
   }
-  return <Image source={{ uri: url }} style={large ? styles.largePhoto : feed ? styles.feedPhoto : styles.photo}
+  return <Image source={{ uri: url }} style={feed ? styles.feedTile : styles.largePhoto}
+    resizeMode={feed ? 'cover' : 'contain'}
     accessibilityLabel={photo?.altText ?? 'Ảnh món đồ'} onError={() => setFailedUrl(url)} />;
 }
 
 export default function FoundPostCard({ post, onPress }: { post: PublicPost; onPress: () => void }) {
-  const photo = post.photos[0];
   return (
-    <Pressable accessibilityRole="button" style={styles.card} onPress={onPress}>
-      {photo?.url.startsWith('https://') && <Image source={{ uri: photo.url }} style={styles.photo}
-        accessibilityLabel={photo.altText ?? 'Ảnh đồ nhặt'} />}
+    <Pressable accessibilityRole="button" onPress={onPress}
+      style={({ pressed }) => [styles.card, pressed && styles.pressed]}>
+      <View style={styles.feedPhotos}>
+        <View style={styles.feedRow}>
+          {post.photos.length ? post.photos.slice(0, 3).map(photo =>
+            <PostPhoto key={photo.imageId} photo={photo} feed />) : <PostPhoto feed />}
+        </View>
+        {post.photos.length > 3 && <View style={styles.feedRow}>
+          {post.photos.slice(3).map(photo => <PostPhoto key={photo.imageId} photo={photo} feed />)}
+        </View>}
+      </View>
       <View style={styles.cardBody}>
         <Text style={styles.title}>{post.title}</Text>
-        <View style={styles.facts}>
-          <Text style={styles.body}>{publicAreaLabel(post.areaId)}</Text>
-          <Text style={styles.body}>{foundTimeLabel(post.occurredAt)}</Text>
-        </View>
+        <Text style={styles.area}>{displayLocation(post.areaId, post.publicLocationLabel)}</Text>
+        <Text style={styles.date}>{foundTimeLabel(post.occurredAt)}</Text>
       </View>
     </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
-  feedPhoto: { width: '100%', aspectRatio: 1.45, backgroundColor: colors.soft, resizeMode: 'cover' },
-  feedPlaceholder: { width: '100%', height: undefined, aspectRatio: 1.45, borderRadius: 0 },
-  largePhoto: { width: '100%', aspectRatio: 1.22, borderRadius: 24, backgroundColor: colors.soft, resizeMode: 'contain' },
-  placeholder: { width: 80, height: 82, borderRadius: 15, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.soft },
+  card: { backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, borderRadius: 23,
+    overflow: 'hidden', gap: 0 },
+  pressed: { backgroundColor: colors.soft },
+  feedPhotos: { width: '100%', aspectRatio: 1.45, gap: 2 },
+  feedRow: { flex: 1, flexDirection: 'row', gap: 2 },
+  feedTile: { flex: 1, height: '100%', backgroundColor: colors.soft },
+  largePhoto: { width: '100%', aspectRatio: 1.22, borderRadius: 24, backgroundColor: colors.soft },
+  placeholder: { alignItems: 'center', justifyContent: 'center' },
   placeholderMark: { width: 45, height: 45, borderRadius: 23, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.paper },
-  card: { backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: '#D5E0F0', borderRadius: 15, overflow: 'hidden' },
-  photo: { width: '100%', aspectRatio: 2, backgroundColor: '#E5EBF3' },
-  cardBody: { padding: 12, gap: 5 },
-  title: { color: '#10192C', fontSize: 17, fontWeight: '800' },
-  facts: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 14, rowGap: 4 },
-  body: { color: '#405675', fontSize: 14 },
+  cardBody: { padding: 14, gap: 5 },
+  title: { color: colors.ink, fontSize: 17, fontWeight: '800', letterSpacing: -0.25 },
+  area: { color: colors.accent, fontSize: 13, fontWeight: '700' },
+  date: { color: colors.muted, fontSize: 12 },
 });

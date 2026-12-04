@@ -1,6 +1,6 @@
 # UC-12 · Giao diện tìm bài báo nhặt
 
-**Giao diện 0.6 · Chờ duyệt** · [Story 0.5](uc-12-story.md) · [Đặc tả 0.5](uc-12-spec.md) · [Mở bản thử](ui/index.html)
+**Giao diện 0.7 · Chờ duyệt** · [Story 0.5](uc-12-story.md) · [Đặc tả 0.6](uc-12-spec.md) · [Mở bản thử](ui/index.html)
 
 Nguồn đối chiếu là [bản thử HTML](ui/index.html) và [logic tương tác](ui/preview.js). UC-12 chỉ hiển thị bài báo nhặt công khai đang mở và đang hiển thị trên mọi trang. Từ khóa, vùng tròn và khoảng ngày là ba tiêu chí tùy chọn. Bố cục A áp dụng [hướng dẫn UI 0.2](../../../design/ui-guidelines.md) và dùng lại [ảnh mẫu UC-11](../uc-11/ui/vat-pham.webp).
 
@@ -23,7 +23,7 @@ Màn **Bộ lọc** hiển thị bản đồ ở trên và lịch chọn ngày �
 
 ![Vùng tròn và thanh bán kính dưới bản đồ](ui/chon-khu-vuc.png)
 
-Chạm bản đồ để đặt tâm. Vòng tròn xuất hiện cùng thanh **Bán kính** và số mét. Kéo thanh để xem vòng thay đổi ngay. Chạm điểm khác sẽ chuyển tâm và giữ bán kính đang chọn. **Bỏ vùng** đưa bộ lọc vị trí về trạng thái trống. Thao tác bàn phím trong bản thử dùng Enter để đặt tâm, phím mũi tên để dịch tâm và thanh trượt để đổi bán kính. Giữ giá trị khởi tạo 150 m, khoảng 50–400 m và bước 25 m như bản thử. Mobile giới hạn tâm trong hoặc trên biên campus. Khi chạm ngoài campus, nhắc chọn tâm trong khuôn viên và giữ tâm cũ. [SCN-UC12-07](uc-12-spec.md#scn-uc12-07)
+Chạm bản đồ để đặt tâm. Vòng tròn xuất hiện cùng thanh **Bán kính** và số mét. Kéo thanh để xem vòng thay đổi ngay. Chạm điểm khác sẽ chuyển tâm và giữ bán kính đang chọn. **Bỏ vùng** đưa bộ lọc vị trí về trạng thái trống. Thao tác bàn phím trong bản thử dùng Enter để đặt tâm, phím mũi tên để dịch tâm và thanh trượt để đổi bán kính. Giá trị khởi tạo là 25 m, thanh trượt có khoảng 5–100 m và bước 5 m. Mobile giới hạn tâm trong hoặc trên biên campus. Khi chạm ngoài campus, nhắc chọn tâm trong khuôn viên và giữ tâm cũ. [SCN-UC12-07](uc-12-spec.md#scn-uc12-07)
 
 <a name="tam-ngoai-campus"></a>
 ### Chạm ngoài khuôn viên
@@ -44,7 +44,7 @@ Dùng nút tháng trước hoặc tháng sau để di chuyển trên lịch. Ch�
 
 ![Danh sách kết quả và biểu tượng hiển thị số tiêu chí](ui/da-loc.png)
 
-Mỗi thẻ bài báo nhặt dùng tiêu đề, ảnh đầu tiên nếu có, nhãn khu vực công khai và thời điểm nhặt. Khi có kết quả với vòng tròn, vùng kết quả ghi **Kết quả theo khu vực công khai gần đúng**. **Xem thêm** xuất hiện khi còn trang và giữ nguyên từ khóa, vùng, khoảng ngày cùng phạm vi bài báo nhặt. [A3](uc-12-spec.md#luồng-phụ)
+Mỗi thẻ bài báo nhặt dùng tiêu đề, tất cả ảnh công khai theo thứ tự nếu có, nhãn khu vực công khai và thời điểm nhặt. Khi có kết quả với vòng tròn, vùng kết quả ghi **Kết quả theo khu vực công khai gần đúng**. **Xem thêm** xuất hiện khi còn trang và giữ nguyên từ khóa, vùng, khoảng ngày cùng phạm vi bài báo nhặt. [A3](uc-12-spec.md#luồng-phụ)
 
 <a name="dang-tim"></a>
 ### Đang tìm
@@ -128,3 +128,7 @@ Khi UC13 trả trạng thái không còn khả dụng, **Quay lại kết quả*
 Màn tìm và màn lọc UC12 chưa có mã SCR trong nguồn hiện hành. Trạng thái dùng anchor ASCII theo mục đích. Điểm đến UC13 cũng chưa có mã SCR trong Story. [Phạm vi UC13](../uc-13/uc-13-story.md)
 
 Ảnh xuất từ bản thử HTML cục bộ ở khung 390 × 760. Dữ liệu mẫu dùng điểm đại diện tiểu khu tổng hợp trên sơ đồ campus minh họa. Bản thử tìm theo tiêu đề mẫu, phân trang cục bộ và mở lịch ở tháng 11/2026. Lỗi tải, lỗi bản đồ, cursor và chi tiết không khả dụng được mô phỏng. Quy đổi múi giờ, khoảng cách theo hợp đồng, phân quyền và hiệu năng cần nghiệm thu với dữ liệu tích hợp. [Bàn giao triển khai](uc-12-spec.md#bàn-giao-triển-khai)
+
+## Đối chiếu với Mobile
+
+Hàng tìm kiếm ưu tiên từ khóa, nút lọc có nhãn hỗ trợ và chỉ báo số nhóm đã áp dụng. Giữ một thao tác **Xem kết quả** cho cả vùng và ngày. Kết quả có thể hiển thị nhãn địa điểm Found đã duyệt cùng tên khu vực. Bộ hình HTML hiện có dùng UI 0.2. [Hướng dẫn UI 0.3](../../../design/ui-guidelines.md)

@@ -60,49 +60,95 @@ async function awaitState(uploadId, token, expected) {
 
 assert.equal(sql("SELECT version FROM public.schema_migrations WHERE version = '009'"), '009');
 const [owner, other] = await Promise.all([account(), account()]);
-const body = { type: 'found', title: 'Ví xanh báo nhặt', description: 'Một chiếc ví xanh được tìm thấy ở thư viện.',
-  occurredAt: new Date().toISOString(), custody: 'heldByFinder', privateNote: `Private fixture ${randomUUID()}` };
+const body = { type: 'found', title: 'Ví', description: 'Ví xanh',
+  occurredAt: new Date().toISOString(), custody: 'heldByFinder', publicLocationLabel: '  Cổng thư viện  ', privateNote: `Private fixture ${randomUUID()}` };
 const created = await api('post-drafts', 201, { method: 'POST', token: owner, body });
 assert.equal(created.headers.get('cache-control'), 'no-store');
 const draft = await created.json();
 assert.equal(draft.categoryId, 'uncategorized');
 assert.equal(draft.location, null);
+assert.equal(draft.publicLocationLabel, 'Cổng thư viện');
 const base = 'post-drafts/' + draft.draftId;
+await api(base, 400, {method:'PATCH', token:owner, body:{publicLocationLabel:'x'.repeat(101)}});
+assert.equal((await (await api(base, 200, {token:owner})).json()).publicLocationLabel, 'Cổng thư viện');
+await api(base, 200, {method:'PATCH', token:owner, body:{publicLocationLabel:'  '}});
+assert.equal((await (await api(base, 200, {token:owner})).json()).publicLocationLabel, undefined);
+await api(base, 200, {method:'PATCH', token:owner, body:{publicLocationLabel:'界'.repeat(100)}});
+assert.equal((await (await api(base, 200, {token:owner})).json()).publicLocationLabel, '界'.repeat(100));
+await api(base, 200, {method:'PATCH', token:owner, body:{publicLocationLabel:'a@b.co '.repeat(14)}});
+const longReview = await (await api(base+'/text-redaction-reviews', 201, {method:'POST',token:owner,body:{title:body.title,description:body.description}})).json();
+assert.equal(longReview.mode, 'manualRequired');
+assert.equal(longReview.publishable, false);
+const fixedReview = await (await api(base+'/text-redaction-reviews/'+longReview.reviewId+'/manual-redaction',200,{method:'PUT',token:owner,body:{titlePreview:body.title,descriptionPreview:body.description,publicLocationLabelPreview:'Khu thư viện'}})).json();
+assert.equal(fixedReview.publicLocationLabelPreview,'Khu thư viện');
+await api(base, 200, {method:'PATCH', token:owner, body:{publicLocationLabel:'Gần test@example.test'}});
+await api(base + '/text-redaction-reviews/' + fixedReview.reviewId, 404, { token: owner });
+
 assert.equal(created.headers.get('location'), '/api/v1/' + base);
 assert.equal((await api(base, 401)).headers.get('www-authenticate'), 'Bearer');
 assert.equal((await api(base, 404, { token: other })).headers.get('cache-control'), 'no-store');
 await api(base + '/publications', 422, { method: 'POST', token: owner, body: { textReviewId: randomUUID() } });
+const outsideCampus = await api(base, 422, { method: 'PATCH', token: owner, body: { location: {
+  kind: 'point', point: { latitude: 21.038, longitude: 105.780 },
+} } });
+assert.equal((await outsideCampus.json()).errors[0].code, 'LOCATION_OUTSIDE_SERVICE_AREA');
 await api(base, 200, { method: 'PATCH', token: owner, body: { location: {
-  kind: 'point', point: { latitude: 21.037, longitude: 105.782 },
+  kind: 'point', point: { latitude: 21.04015, longitude: 105.7823 },
 } } });
 await api(base + '/verification-questions', 400, { method: 'PUT', token: owner, body: { questions: [] } });
-await api(base + '/verification-questions', 200, { method: 'PUT', token: owner, body: { questions: ['Chiếc ví màu gì?'] } });
+await api(base + '/verification-questions', 200, { method: 'PUT', token: owner, body: { questions: ['Màu gì?'] } });
+
+const { reviewId: reviewWithoutPhoto } = await (await api(base + '/text-redaction-reviews', 201, {
+  method: 'POST', token: owner, body: { title: body.title, description: body.description },
+})).json();
+assert.equal((await (await api(base + '/text-redaction-reviews/' + reviewWithoutPhoto, 200, {token:owner})).json()).publicLocationLabelPreview, 'Gần [đã che]');
+const noPhoto = await (await api(base + '/publications', 422, {
+  method: 'POST', token: owner, body: { textReviewId: reviewWithoutPhoto },
+})).json();
+assert.equal(noPhoto.errors[0].field, 'photoUploadIds');
+assert.equal(noPhoto.errors[0].code, 'PHOTO_REQUIRED');
 
 const bytes = await sharp({ create: { width: 32, height: 24, channels: 3, background: '#ff0000' } })
   .jpeg().withExif({ IFD0: { Artist: 'Synthetic fixture' } }).toBuffer();
 const descriptor = { contentType: 'image/jpeg', sizeBytes: bytes.length, sha256: createHash('sha256').update(bytes).digest('hex') };
 const grantRequest = { method: 'POST', token: owner, headers: { 'Idempotency-Key': randomUUID() }, body: descriptor };
-const grant = await (await api(base + '/uploads', 201, grantRequest)).json();
-assert.deepEqual(await (await api(base + '/uploads', 201, grantRequest)).json(), grant);
-const form = new FormData();
-for (const [name, value] of Object.entries(grant.formFields)) form.append(name, value);
-form.append('file', new Blob([bytes], { type: descriptor.contentType }), 'fixture.jpg');
-const upload = await fetch(grant.uploadUrl, { method: 'POST', body: form, signal: AbortSignal.timeout(15_000) });
-assert.ok(upload.ok);
-const version = upload.headers.get('x-amz-version-id');
-const confirmation = { method: 'POST', token: owner, body: version ? { objectVersion: version } : {} };
-await api(`uploads/${grant.uploadId}/confirmations`, 202, confirmation);
-await api(`uploads/${grant.uploadId}/confirmations`, 200, confirmation);
-const awaiting = await awaitState(grant.uploadId, owner, 'awaitingRedaction');
-assert.ok(awaiting.previewUrl);
-await api(`uploads/${grant.uploadId}`, 404, { token: other });
-await api(base, 200, { method: 'PATCH', token: owner, body: { photoUploadIds: [grant.uploadId] } });
-await api(`uploads/${grant.uploadId}/redaction-regions`, 202, {
-  method: 'PUT', token: owner, body: { regions: [{ x: 0, y: 0, width: 1, height: 1 }] },
-});
-const ready = await awaitState(grant.uploadId, owner, 'ready');
-const readyPreview = await fetch(ready.previewUrl, { signal: AbortSignal.timeout(10_000) });
-assert.equal(readyPreview.status, 200);
+async function uploadAndPreview(photoBytes, uploadRequest) {
+  const grant = await (await api(base + '/uploads', 201, uploadRequest)).json();
+  assert.deepEqual(await (await api(base + '/uploads', 201, uploadRequest)).json(), grant);
+  const form = new FormData();
+  for (const [name, value] of Object.entries(grant.formFields)) form.append(name, value);
+  form.append('file', new Blob([photoBytes], { type: uploadRequest.body.contentType }), 'fixture.jpg');
+  const upload = await fetch(grant.uploadUrl, { method: 'POST', body: form, signal: AbortSignal.timeout(15_000) });
+  assert.ok(upload.ok);
+  const version = upload.headers.get('x-amz-version-id');
+  const confirmation = { method: 'POST', token: owner, body: version ? { objectVersion: version } : {} };
+  await api(`uploads/${grant.uploadId}/confirmations`, 202, confirmation);
+  await api(`uploads/${grant.uploadId}/confirmations`, 200, confirmation);
+  const ready = await awaitState(grant.uploadId, owner, 'ready');
+  assert.equal(ready.redactionMode, null);
+  const readyPreview = await fetch(ready.previewUrl, { signal: AbortSignal.timeout(10_000) });
+  assert.equal(readyPreview.status, 200);
+  await api(`uploads/${grant.uploadId}`, 404, { token: other });
+  return grant.uploadId;
+}
+
+const secondImage = await sharp({ create: { width: 48, height: 24, channels: 3, background: '#0033ff' } }).jpeg().toBuffer();
+const photoUploadIds = [
+  await uploadAndPreview(bytes, grantRequest),
+  await uploadAndPreview(secondImage, { ...grantRequest, headers: { 'Idempotency-Key': randomUUID() },
+    body: { ...descriptor, sizeBytes: secondImage.length, sha256: createHash('sha256').update(secondImage).digest('hex') } }),
+];
+const attached = await (await api(base, 200, { method: 'PATCH', token: owner, body: { photoUploadIds } })).json();
+assert.deepEqual(attached.photoUploadIds, photoUploadIds);
+
+await api(base, 200, { method: 'PATCH', token: owner, body: { publicLocationLabel: 'Cổng màu đỏ' } });
+await api(base + '/verification-questions', 200, { method: 'PUT', token: owner, body: { questions: ['Cổng màu gì ở đâu?'] } });
+const labelReview = await (await api(base + '/text-redaction-reviews', 201, { method: 'POST', token: owner,
+  body: { title: body.title, description: body.description } })).json();
+const labelWarnings = await (await api(base + '/text-redaction-reviews/' + labelReview.reviewId, 200, { token: owner })).json();
+assert.equal(labelWarnings.verificationQuestionWarnings[0].publicFields.filter(field => field === 'publicLocationLabel').length, 1);
+await api(base, 200, { method: 'PATCH', token: owner, body: { publicLocationLabel: 'Gần test@example.test' } });
+await api(base + '/verification-questions', 200, { method: 'PUT', token: owner, body: { questions: ['Màu gì?'] } });
 
 const { reviewId } = await (await api(base + '/text-redaction-reviews', 201, { method: 'POST', token: owner,
   body: { title: body.title, description: body.description },
@@ -114,28 +160,41 @@ const publications = await Promise.all([1, 2].map(() => request(base + '/publica
 })));
 assert.deepEqual(publications.map(response => response.status).sort(), [201, 409]);
 const published = await publications.find(response => response.status === 201).json();
+assert.equal(published.publicLocationLabel, 'Gần [đã che]');
 assert.equal(published.privateNote, body.privateNote);
 assert.equal(published.status, 'open');
 assert.equal(published.visibility, 'visible');
 assert.equal(sql(`SELECT count(*) FROM public.post_match_outbox WHERE post_id = '${published.postId}'`), '1');
 
 const publicPost = await (await api('posts/' + published.postId, 200)).json();
+assert.equal(publicPost.title, body.title);
+assert.equal(publicPost.description, body.description);
+assert.equal(publicPost.publicLocationLabel, 'Gần [đã che]');
 assert.equal(publicPost.privateNote, undefined);
 assert.equal(publicPost.location, undefined);
-assert.equal(publicPost.photos.length, 1);
-const photo = await fetch(publicPost.photos[0].url, { signal: AbortSignal.timeout(10_000) });
-assert.equal(photo.status, 200);
-assert.equal(photo.headers.get('content-type'), 'image/webp');
-assert.equal(photo.headers.get('cache-control'), 'no-store');
-assert.equal((await sharp(Buffer.from(await photo.arrayBuffer())).metadata()).exif, undefined);
+const feed = await (await api('posts?type=found&limit=20', 200)).json();
+for (const result of [published, publicPost, feed.items.find(item => item.postId === published.postId)]) {
+  assert.deepEqual(result?.photos.map(photo => photo.imageId), photoUploadIds);
+}
+for (const [index, item] of publicPost.photos.entries()) {
+  const photo = await fetch(item.url, { signal: AbortSignal.timeout(10_000) });
+  assert.equal(photo.status, 200);
+  assert.equal(photo.headers.get('content-type'), 'image/webp');
+  assert.equal(photo.headers.get('cache-control'), 'no-store');
+  const metadata = await sharp(Buffer.from(await photo.arrayBuffer())).metadata();
+  assert.equal(metadata.exif, undefined);
+  assert.equal(metadata.width, [32, 48][index]);
+}
 sql(`UPDATE public.posts SET visibility = 'hidden' WHERE post_id = '${published.postId}' AND status = 'open'`);
-assert.equal((await fetch(publicPost.photos[0].url, { signal: AbortSignal.timeout(10_000) })).status, 404);
+for (const item of publicPost.photos) {
+  assert.equal((await fetch(item.url, { signal: AbortSignal.timeout(10_000) })).status, 404);
+}
 console.log('UC-06 Gateway draft, verification, versioned media, publication, outbox and public projection passed.');
 
 assert.equal(sql("SELECT version FROM public.schema_migrations WHERE version = '010'"), '010');
 const lostText = `UC05 private fixture ${randomUUID()}`;
 const lost = await (await api('post-drafts', 201, { method: 'POST', token: owner, body: {
-  type: 'lost', title: 'Ví bị mất', description: lostText, occurredAt: new Date().toISOString(),
+  type: 'lost', title: 'Ví', description: lostText, occurredAt: new Date().toISOString(),
 } })).json();
 const lostPath = 'post-drafts/' + lost.draftId;
 assert.equal(lost.categoryId, 'uncategorized');

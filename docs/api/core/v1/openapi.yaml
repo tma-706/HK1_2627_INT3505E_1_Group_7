@@ -5,6 +5,7 @@ info:
   description: >-
     Hợp đồng REST thiết kế cho UC01–UC30 ngày 24/11/2026. URL nghiệp vụ qua gateway dùng /api/v1. Hợp đồng thực
     nghiệm 0.3.0 và readiness nằm trong openapi.json.
+    UC28 và các operation danh mục thuộc bề mặt kế thừa sau quyết định phạm vi ngày 01/12/2026.
     Xem [GEO v1](../../../core-api/geo.md) cho vị trí riêng, mã khu vực và tương thích dữ liệu cũ.
 servers:
   - url: /api/v1
@@ -23,11 +24,11 @@ tags:
   - name: AI và dữ liệu đã che
     description: Đối sánh bài đăng, xem trước và che văn bản, gợi ý câu hỏi xác minh.
   - name: Ảnh và upload
-    description: Cấp quyền tải tệp trực tiếp, xác nhận upload, theo dõi xử lý và chỉnh vùng che ảnh.
+    description: Cấp quyền tải tệp trực tiếp, xác nhận upload, và theo dõi xử lý ảnh.
   - name: Kiểm duyệt
     description: Xử lý báo cáo, tài khoản vi phạm, trao trả cần xem xét và khiếu nại.
   - name: Danh mục
-    description: Tra cứu, quản lý và ánh xạ danh mục đồ vật.
+    description: Tra cứu, quản lý và ánh xạ danh mục đồ vật trong bề mặt hợp đồng kế thừa.
 paths:
   /accounts:
     $ref: ./paths/accounts.yaml#/~1accounts
@@ -157,8 +158,6 @@ paths:
     $ref: ./paths/media.yaml#/~1uploads~1{uploadId}~1confirmations
   /uploads/{uploadId}:
     $ref: ./paths/media.yaml#/~1uploads~1{uploadId}
-  /uploads/{uploadId}/redaction-regions:
-    $ref: ./paths/media.yaml#/~1uploads~1{uploadId}~1redaction-regions
   /posts/{postId}/reports:
     $ref: ./paths/moderation.yaml#/~1posts~1{postId}~1reports
   /me/reports/{reportId}:
@@ -394,10 +393,6 @@ components:
       $ref: ./components/schemas/AppealEvidenceUploadRequest.yaml
     UploadConfirmation:
       $ref: ./components/schemas/UploadConfirmation.yaml
-    RedactionRegion:
-      $ref: ./components/schemas/RedactionRegion.yaml
-    RedactionRegionWrite:
-      $ref: ./components/schemas/RedactionRegionWrite.yaml
     ReportedPostSummary:
       $ref: ./components/schemas/ReportedPostSummary.yaml
     ModerationReport:

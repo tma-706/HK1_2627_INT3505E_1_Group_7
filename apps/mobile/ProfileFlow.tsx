@@ -1,22 +1,20 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, Image, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { displayablePhoto } from './photo-uri';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { ActivityIndicator, Alert, BackHandler, Image, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Button, colors, Header, Screen as MobileScreen } from './MobileUI';
 import { launchImageLibraryAsync } from 'expo-image-picker';
 import { changePassword, loadProfile, prepareAvatar, ProfileError, saveProfile, type Profile, type ProfileUpdate } from './profile-api';
 
 const perfBuild = process.env.EXPO_PUBLIC_MOBILE_PERF === '1';
 
-type Screen = 'profile' | 'edit' | 'password';
+type Screen = 'profile' | 'settings' | 'edit' | 'password';
 type Notice = { message: string; field?: string; next?: 'login' | 'leave' };
 type DraftImage = { abort: AbortController; uri: string; result: Promise<string | null> };
 
 function Action({ label, onPress, disabled = false, secondary = false }: {
   label: string; onPress: () => void; disabled?: boolean; secondary?: boolean;
 }) {
-  return <Pressable accessibilityRole="button" accessibilityState={{ disabled }} disabled={disabled} onPress={onPress}
-    style={[style.button, secondary && style.secondary, disabled && style.disabled]}>
-    <Text style={[style.buttonLabel, (secondary || disabled) && style.secondaryLabel]}>{label}</Text>
-  </Pressable>;
+  return <Button title={label} onPress={onPress} disabled={disabled} tone={secondary ? 'secondary' : 'primary'} />;
 }
 
 export function AuthorAvatar({ uri, name, small = false }: { uri?: string | null; name: string; small?: boolean }) {
@@ -24,15 +22,15 @@ export function AuthorAvatar({ uri, name, small = false }: { uri?: string | null
   const [loaded, setLoaded] = useState<string>();
   useEffect(() => { setFailed(false); }, [uri]);
   const frame = [style.avatar, small && style.smallAvatar];
-  return uri?.startsWith('https://') && !failed
+  return displayablePhoto(uri) && !failed
     ? <Image accessibilityLabel="Ảnh đại diện" source={{ uri }} style={frame} onError={() => setFailed(true)}
         onLoad={perfBuild ? () => setLoaded(uri) : undefined}
         testID={perfBuild && loaded === uri ? 'mobile-perf-avatar-ready' : undefined} />
     : <View style={frame}><Text style={style.initial}>{name.trim().slice(0, 1).toUpperCase()}</Text></View>;
 }
 
-export default function ProfileFlow({ token, onBack, onLogin, onVerifyPassword, onMyPosts }: {
-  token: string; onBack: () => void; onLogin: () => void; onVerifyPassword: () => void; onMyPosts: () => void;
+export default function ProfileFlow({ token, onBack, onLogin, renderPosts, onLogout, logoutPending, logoutMessage }: {
+  token: string; onBack: () => void; onLogin: () => void; renderPosts: (identity: ReactNode, openSettings: () => void) => ReactNode; onLogout: () => void; logoutPending: boolean; logoutMessage?: string;
 }) {
   const [screen, setScreen] = useState<Screen>('profile');
   const [profile, setProfile] = useState<Profile>();
@@ -174,12 +172,17 @@ export default function ProfileFlow({ token, onBack, onLogin, onVerifyPassword, 
     nameEdited.current = false;
     clearPasswords();
     setNotice(undefined);
-    setScreen('profile');
+    setScreen('settings');
   }
 
   function back() {
     if (active.current || pickerOpen.current) return;
     if (screen === 'profile' || notice?.next === 'leave' || notice?.next === 'login') return onBack();
+    if (screen === 'settings') {
+      setNotice(undefined);
+      setScreen('profile');
+      return;
+    }
     const dirty = screen === 'edit' ? nameEdited.current || image : current || next || confirmation;
     if (!dirty) return discard();
     Alert.alert('Bỏ thay đổi?', 'Các chỉnh sửa đang nhập sẽ mất.', [
@@ -192,8 +195,8 @@ export default function ProfileFlow({ token, onBack, onLogin, onVerifyPassword, 
     setNotice(undefined);
     const patch: ProfileUpdate = {};
     if (nameEdited.current && name !== profile.displayName) patch.displayName = name;
-    if (patch.displayName !== undefined && (!name.trim() || [...name].length < 2 || [...name].length > 50)) {
-      return setNotice({ field: 'displayName', message: 'Nhập tên hiển thị từ 2 đến 50 ký tự.' });
+    if (patch.displayName !== undefined && (!name.trim() || [...name].length > 50)) {
+      return setNotice({ field: 'displayName', message: 'Nhập tên hiển thị, tối đa 50 ký tự.' });
     }
     const draft = selected.current;
     void run(async signal => {
@@ -207,6 +210,7 @@ export default function ProfileFlow({ token, onBack, onLogin, onVerifyPassword, 
       if (!mounted.current || signal.aborted) return;
       setProfile(result);
       discard();
+      setScreen('profile');
       setNotice({ message: 'Đã cập nhật hồ sơ' });
     }, error => {
       if (denied(error)) return;
@@ -260,21 +264,41 @@ export default function ProfileFlow({ token, onBack, onLogin, onVerifyPassword, 
     {notice?.field === key && <Text accessibilityRole="alert" style={style.error}>{notice.message}</Text>}
   </>;
   const terminal = !profile || notice?.next === 'leave' || notice?.next === 'login';
-  const heading = screen === 'edit' ? 'Chỉnh sửa hồ sơ' : screen === 'password' ? 'Đổi mật khẩu' : 'Hồ sơ';
-  return <SafeAreaView style={style.screen}>
+  const showPosts = !terminal && screen === 'profile';
+  const goBack = notice?.next === 'login' && profile ? discard : back;
+  useEffect(() => {
+    if (showPosts) return;
+    const subscription = BackHandler.addEventListener('hardwareBackPress', () => { goBack(); return true; });
+    return () => subscription.remove();
+  });
+
+  if (showPosts) return renderPosts(
+    <>
+      <View style={style.identity}>
+        <AuthorAvatar uri={profile.avatarUrl} name={profile.displayName} />
+        <View style={style.identityText}>
+          <Text style={style.heading}>{profile.displayName}</Text>
+          <Text style={style.identityEmail}>{profile.email}</Text>
+        </View>
+      </View>
+      {notice && <Text accessibilityRole="alert" style={[style.notice, style.profileNotice]}>{notice.message}</Text>}
+    </>,
+    () => { setNotice(undefined); setScreen('settings'); },
+  );
+
+  const heading = screen === 'edit' ? 'Chỉnh sửa hồ sơ' : screen === 'password' ? 'Đổi mật khẩu'
+    : screen === 'settings' ? 'Cài đặt' : 'Hồ sơ';
+  return <MobileScreen>
+    <Header title={heading} onBack={goBack} disabled={busy} />
     <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={style.content}>
-      <Text accessibilityRole="header" style={style.heading}>{heading}</Text>
-      {busy && <ActivityIndicator accessibilityLabel="Đang xử lý" color="#1E4BDD" />}
+      {busy && <ActivityIndicator accessibilityLabel="Đang xử lý" color={colors.accent} />}
       {notice && !notice.field && <Text accessibilityRole="alert" style={style.notice}>{notice.message}</Text>}
       {notice?.next === 'login' && <Action label={profile ? 'Đăng nhập lại để kiểm tra' : 'Đăng nhập'}
-        onPress={profile ? onVerifyPassword : onLogin} />}
-      {notice?.next === 'leave' && <Action label="Về bảng tin" onPress={onBack} />}
+        onPress={onLogin} />}
       {!profile && !busy && !notice?.next && <Action label="Thử tải lại" onPress={() => reload()} />}
-      {!terminal && screen === 'profile' && <>
-        <AuthorAvatar uri={profile.avatarUrl} name={profile.displayName} />
-        <Text style={style.heading}>{profile.displayName}</Text><Text style={style.body}>{profile.email}</Text>
-        <Action label="Bài viết của tôi" onPress={onMyPosts} />
-        <Action label="Chỉnh sửa hồ sơ" onPress={() => {
+      {!terminal && screen === 'settings' && <>
+        {logoutMessage && <Text accessibilityRole="alert" style={style.notice}>{logoutMessage}</Text>}
+        <Action label="Chỉnh sửa hồ sơ" secondary onPress={() => {
           initialName.current = profile.displayName;
           nameEdited.current = false;
           setName(profile.displayName);
@@ -282,6 +306,7 @@ export default function ProfileFlow({ token, onBack, onLogin, onVerifyPassword, 
           setScreen('edit');
         }} />
         <Action label="Đổi mật khẩu" secondary onPress={() => { setNotice(undefined); setScreen('password'); }} />
+        <Button title="Đăng xuất" tone="plain" onPress={onLogout} disabled={logoutPending || busy} />
       </>}
       {!terminal && screen === 'edit' && <>
         {showSavedProfile && <View style={style.notice}>
@@ -310,23 +335,24 @@ export default function ProfileFlow({ token, onBack, onLogin, onVerifyPassword, 
         {seconds > 0 && <Text accessibilityRole="alert" style={style.notice}>Đổi mật khẩu bị khóa tạm. Thử lại sau {Math.floor(seconds / 60)} phút {seconds % 60} giây.</Text>}
         <Action label={busy ? 'Đang đổi mật khẩu…' : 'Đổi mật khẩu'} disabled={busy || seconds > 0} onPress={submitPassword} />
       </>}
-      {notice?.next !== 'leave' && <Action label={screen === 'profile' ? 'Về bảng tin' : 'Quay lại'} secondary disabled={busy}
-        onPress={notice?.next === 'login' && profile ? discard : back} />}
     </ScrollView>
-  </SafeAreaView>;
+  </MobileScreen>;
 }
 
 const style = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: '#FFFFFF' }, content: { padding: 24, gap: 12 },
-  heading: { color: '#10192C', fontSize: 23, fontWeight: '700', marginBottom: 8 },
-  label: { fontSize: 15, fontWeight: '600', color: '#10192C' }, body: { fontSize: 15, color: '#506279' },
-  avatar: { width: 80, height: 80, borderRadius: 40, backgroundColor: '#EEF5FF', alignItems: 'center', justifyContent: 'center' },
-  smallAvatar: { width: 36, height: 36, borderRadius: 18 }, initial: { color: '#1E4BDD', fontWeight: '700' },
-  notice: { color: '#294782', backgroundColor: '#EEF5FF', borderRadius: 12, padding: 12 },
-  error: { color: '#A72735', fontSize: 14 },
-  input: { minHeight: 48, borderRadius: 11, borderWidth: 1, borderColor: '#D8E3F2', paddingHorizontal: 14, color: '#10192C' },
-  button: { minHeight: 48, borderRadius: 11, backgroundColor: '#1E4BDD', alignItems: 'center', justifyContent: 'center', padding: 8 },
-  secondary: { backgroundColor: '#FFFFFF', borderColor: '#D8E3F2', borderWidth: 1 },
-  disabled: { backgroundColor: '#E5EDFA' },
-  buttonLabel: { fontWeight: '700', fontSize: 16, color: '#FFFFFF' }, secondaryLabel: { color: '#1E4BDD' },
+  content: { paddingHorizontal: 18, paddingTop: 12, paddingBottom: 28, gap: 12 },
+  identity: { backgroundColor: colors.dark, padding: 16, borderRadius: 24, flexDirection: 'row', alignItems: 'center', gap: 14, margin: 16, marginTop: 6 },
+  identityText: { flex: 1, gap: 4 },
+  heading: { color: colors.surface, fontSize: 23, fontWeight: '800' },
+  identityEmail: { color: colors.paper, fontSize: 14 },
+  label: { fontSize: 15, fontWeight: '600', color: colors.ink },
+  body: { fontSize: 15, color: colors.muted },
+  avatar: { width: 80, height: 80, borderRadius: 40, backgroundColor: colors.soft, alignItems: 'center', justifyContent: 'center' },
+  smallAvatar: { width: 36, height: 36, borderRadius: 18 },
+  initial: { color: colors.accent, fontWeight: '800', fontSize: 17 },
+  profileNotice: { marginHorizontal: 16, marginBottom: 8 },
+  notice: { color: colors.ink, backgroundColor: colors.soft, borderRadius: 15, padding: 12 },
+  error: { color: colors.error, fontSize: 14 },
+  input: { minHeight: 48, borderRadius: 15, borderWidth: 1, backgroundColor: colors.surface, borderColor: colors.border,
+    paddingHorizontal: 14, color: colors.ink },
 });

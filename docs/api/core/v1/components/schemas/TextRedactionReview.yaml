@@ -13,6 +13,12 @@ properties:
     minLength: 1
     examples:
       - item-123
+  publicLocationLabelPreview:
+    description: Nhãn địa điểm sau rà soát; null nghĩa là không hiển thị nhãn riêng.
+    anyOf:
+      - type: string
+        maxLength: 100
+      - type: 'null'
   titlePreview:
     type: string
     minLength: 1
@@ -66,6 +72,7 @@ properties:
               - description
               - occurredAt
               - areaId
+              - publicLocationLabel
               - photos
               - custody
   reviewedAt:

@@ -1,22 +1,35 @@
+import { requireNativeModule } from 'expo';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, BackHandler, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Alert, BackHandler, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Button, colors, Header, Icon, Screen } from './MobileUI';
 import { PostPhoto } from './FoundPostCard';
 import type { PublicPost } from '@lost-found/public-feed';
 import { loadPost } from './identity-api';
+import { readWithTimeout } from './post-detail-requests';
 import { displayLocation, foundTimeLabel } from './feed-post';
-import { loadClaimQuestions } from './claim-questions-api';
-import type { VerificationQuestions } from './found-post-api';
+import { createOfflinePostShare, type NativePostShare, type ShareMode } from './offline/share-post';
 
 type Result = { kind: 'loading' | 'missing' | 'error' } | { kind: 'ready'; post: PublicPost };
 
-export function FeedPostDetails({ title, type, areaId, publicLocationLabel, occurredAt, photo }: Pick<PublicPost, 'title' | 'type' | 'occurredAt'> & {
+function chooseShareMode() {
+  return new Promise<ShareMode | undefined>(resolve => {
+    Alert.alert('Chia sẻ bài đăng', 'Ảnh tổng hợp giữ tên, vị trí và thời gian ngay trên ảnh.', [
+      { text: 'Hủy', style: 'cancel', onPress: () => resolve(undefined) },
+      { text: 'Từng ảnh kèm chữ', onPress: () => resolve('photos') },
+      { text: 'Ảnh tổng hợp', onPress: () => resolve('card') },
+    ], { cancelable: true, onDismiss: () => resolve(undefined) });
+  });
+}
+
+const nativeShare: NativePostShare = (...args) =>
+  requireNativeModule<{ share: NativePostShare }>('OfflinePostShareModule').share(...args);
+
+export function FeedPostDetails({ title, type, areaId, publicLocationLabel, occurredAt, photos }: Pick<PublicPost, 'title' | 'type' | 'occurredAt' | 'photos'> & {
   areaId?: string;
   publicLocationLabel?: string;
-  photo?: Pick<PublicPost['photos'][number], 'url' | 'altText'>;
 }) {
   return <>
-    <PostPhoto photo={photo} large />
+    {photos.map(photo => <PostPhoto key={photo.imageId} photo={photo} />)}
     <View style={styles.card}>
       <PostHeading title={title} type={type} />
       <View style={styles.facts}>
@@ -37,136 +50,59 @@ function PostHeading({ title, type }: Pick<PublicPost, 'title' | 'type'>) {
   </>;
 }
 
-type Claim =
-  | { kind: 'idle' | 'checking' | 'checkError' | 'confirming' | 'confirmError' | 'denied' | 'expired' }
-  | { kind: 'allowed'; questions: VerificationQuestions };
-
-function readWithTimeout<T>(read: (signal: AbortSignal) => Promise<T>, receive: (value: T) => void, fail: () => void) {
-  const controller = new AbortController();
-  const timer = setTimeout(() => {
-    controller.abort();
-    fail();
-  }, 12_000);
-  void read(controller.signal).then(value => {
-    if (!controller.signal.aborted) receive(value);
-  }).catch(() => {
-    if (!controller.signal.aborted) fail();
-  }).finally(() => clearTimeout(timer));
-
-  return () => {
-    clearTimeout(timer);
-    controller.abort();
-  };
-}
-
-export default function PostDetail({ postId, token, resumeClaim, backLabel = 'Quay lại bảng tin', onBack, onLogin }: {
+export default function PostDetail({ postId, token, backLabel = 'Quay lại bảng tin', onBack }: {
   postId: string;
   token?: string;
-  resumeClaim: boolean;
   backLabel?: string;
   onBack: () => void;
-  onLogin: () => void;
 }) {
   const [result, setResult] = useState<Result>({ kind: 'loading' });
   const [attempt, setAttempt] = useState(0);
-  const [claim, setClaim] = useState<Claim>({ kind: resumeClaim && token ? 'checking' : 'idle' });
+  const [shareFailed, setShareFailed] = useState(false);
+  const [shareOffline] = useState(() => createOfflinePostShare(chooseShareMode, nativeShare));
   const post = result.kind === 'ready' ? result.post : undefined;
+
+  function sharePost() {
+    if (!post) return;
+    setShareFailed(false);
+    void shareOffline(post).catch(() => setShareFailed(true));
+  }
 
   useEffect(() => readWithTimeout(
     signal => loadPost(postId, token, signal),
-    value => {
-      setResult(value ? { kind: 'ready', post: value } : { kind: 'missing' });
-      if (!value) setClaim({ kind: 'idle' });
-    },
+    value => setResult(value ? { kind: 'ready', post: value } : { kind: 'missing' }),
     () => setResult({ kind: 'error' }),
   ), [attempt, postId, token]);
 
   useEffect(() => {
-    if (!post || !token) return;
-    if (claim.kind === 'checking') {
-      return readWithTimeout(
-        signal => loadClaimQuestions(postId, token, signal),
-        value => {
-          if (value.kind === 'allowed') setClaim(value);
-          else setClaim({ kind: value.kind === 'checkVisibility' ? 'confirming' : value.kind });
-        },
-        () => setClaim({ kind: 'checkError' }),
-      );
-    }
-    if (claim.kind === 'confirming') {
-      return readWithTimeout(
-        signal => loadPost(postId, token, signal),
-        value => {
-          setResult(value ? { kind: 'ready', post: value } : { kind: 'missing' });
-          setClaim({ kind: value ? 'denied' : 'idle' });
-        },
-        () => setClaim({ kind: 'confirmError' }),
-      );
-    }
-  }, [claim.kind, post, postId, token]);
-
-  const inHandoff = Boolean(post && token && claim.kind === 'allowed');
-  function goBack() {
-    if (inHandoff) setClaim({ kind: 'idle' });
-    else onBack();
-  }
-
-  useEffect(() => {
     const back = BackHandler.addEventListener('hardwareBackPress', () => {
-      goBack();
+      onBack();
       return true;
     });
     return () => back.remove();
-  });
+  }, [onBack]);
 
-  if (inHandoff && claim.kind === 'allowed') {
-    return <Screen>
-      <Header title="Yêu cầu nhận đồ" onBack={goBack} backLabel="Quay lại chi tiết bài" />
-      <ScrollView contentContainerStyle={styles.content}>
-        <View style={styles.card}>
-          <Text accessibilityRole="header" style={styles.area}>Câu hỏi xác minh</Text>
-          {claim.questions.map(question => <Text key={question.questionId} style={styles.body}>{question.text}</Text>)}
-        </View>
-      </ScrollView>
-    </Screen>;
-  }
-
-  const readFailed = result.kind === 'error' || claim.kind === 'confirmError';
-  const checking = claim.kind === 'checking' || claim.kind === 'confirming';
-  const confirming = claim.kind === 'confirming';
-  const showPost = post && !readFailed && !confirming;
   return (
     <Screen>
-      <Header title="Chi tiết bài" onBack={goBack} backLabel={backLabel} />
+      <Header title="Chi tiết bài" onBack={onBack} backLabel={backLabel}
+        action={post && <Button title="Chia sẻ" tone="plain" onPress={sharePost} />} />
       <ScrollView contentContainerStyle={styles.content}>
-        {(result.kind === 'loading' || confirming) && <ActivityIndicator color={colors.accent} accessibilityLabel="Đang tải chi tiết bài" />}
+        {result.kind === 'loading' && <ActivityIndicator color={colors.accent} accessibilityLabel="Đang tải chi tiết bài" />}
         {result.kind === 'missing' && <Text accessibilityRole="alert" style={styles.body}>Bài không còn khả dụng.</Text>}
-        {readFailed && <>
+        {result.kind === 'error' && <>
           <Text accessibilityRole="alert" style={styles.body}>Chưa tải được bài. Bạn có thể thử lại.</Text>
           <Button title="Tải lại bài" tone="primary" onPress={() => {
-            if (claim.kind === 'confirmError') setClaim({ kind: 'confirming' });
-            else {
-              setResult({ kind: 'loading' });
-              setAttempt(value => value + 1);
-            }
+            setResult({ kind: 'loading' });
+            setAttempt(value => value + 1);
           }} />
         </>}
-        {showPost && <FeedPostDetails title={post.title} type={post.type} areaId={post.areaId}
-          publicLocationLabel={post.publicLocationLabel} occurredAt={post.occurredAt} photo={post.photos[0]} />}
-      </ScrollView>
-      {showPost && <View style={styles.footer}>
-        {checking && <ActivityIndicator color={colors.accent} accessibilityLabel="Đang kiểm tra quyền nhận đồ" />}
-        {claim.kind === 'denied' && <Text accessibilityRole="alert" style={styles.notice}>Thao tác chưa khả dụng.</Text>}
-        {claim.kind === 'checkError' && <>
-          <Text accessibilityRole="alert" style={styles.notice}>Chưa kiểm tra được quyền nhận đồ.</Text>
-          <Button title="Thử lại" tone="primary" onPress={() => setClaim({ kind: 'checking' })} />
+        {post && shareFailed && <>
+          <Text accessibilityRole="alert" style={styles.body}>Chưa chia sẻ được bài.</Text>
+          <Button title="Thử lại" accessibilityLabel="Thử chia sẻ lại" onPress={sharePost} />
         </>}
-        {(claim.kind === 'idle' || claim.kind === 'expired') && <Button title="Yêu cầu nhận đồ" tone="primary"
-          onPress={() => {
-            if (!token || claim.kind === 'expired') onLogin();
-            else setClaim({ kind: 'checking' });
-          }} />}
-      </View>}
+        {post && <FeedPostDetails title={post.title} type={post.type} areaId={post.areaId}
+          publicLocationLabel={post.publicLocationLabel} occurredAt={post.occurredAt} photos={post.photos} />}
+      </ScrollView>
     </Screen>
   );
 }
@@ -182,6 +118,4 @@ const styles = StyleSheet.create({
   facts: { gap: 4 },
   area: { color: colors.accent, fontSize: 15, fontWeight: '700' },
   body: { fontSize: 15, color: colors.muted, lineHeight: 22, flexShrink: 1 },
-  footer: { gap: 8, paddingHorizontal: 18, paddingVertical: 12, borderTopWidth: 1, borderColor: colors.border, backgroundColor: colors.surface },
-  notice: { padding: 12, borderRadius: 15, backgroundColor: colors.soft, color: colors.muted, textAlign: 'center', fontSize: 14 },
 });

@@ -1,0 +1,2 @@
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+Mobile renderer: first request timed out; retry requested same ID and shared once. A late 404 from first request was ignored, preserving the current UI.

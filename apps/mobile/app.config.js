@@ -1,16 +1,20 @@
-const androidMapsKey = process.env.GOOGLE_MAPS_ANDROID_API_KEY?.trim();
-
 module.exports = {
-  name: 'Campus Lost & Found',
+  name: 'Campus Lost & Found Offline',
   slug: 'campus-lost-found',
-  scheme: 'campus-lost-found',
+  scheme: 'campus-lost-found-offline',
   version: '0.1.0',
-  android: { package: 'vn.campus.lostfound' },
+  android: {
+    package: 'vn.campus.lostfound.offline',
+    allowBackup: false,
+    blockedPermissions: ['android.permission.INTERNET'],
+  },
   ios: { bundleIdentifier: 'vn.campus.lostfound' },
-  extra: { geoAndroidMapsConfigured: Boolean(androidMapsKey) },
   plugins: [
-    './with-local-gateway-ca.cjs',
-    ...(androidMapsKey ? [['react-native-maps', { androidGoogleMapsApiKey: androidMapsKey }]] : []),
+    // Android needs byte-range reads from assets for the bundled PMTiles source.
+    ['@maplibre/maplibre-react-native', { android: { nativeVersion: '13.8.0' } }],
+    './offline/with-bundled-assets.cjs',
+    './offline/with-native-password.cjs',
+    './offline/with-debug-metro.cjs',
     ['expo-image-picker', {
       photosPermission: 'Cho phép chọn ảnh đại diện từ thư viện.',
       cameraPermission: false,

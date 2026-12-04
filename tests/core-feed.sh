@@ -54,6 +54,32 @@ case "$result" in
 esac
 echo 'PostgreSQL fixtures, filtering, pagination and cursor binding verified'
 
+circle() {
+  request --data-urlencode type=found --data-urlencode searchLat=21.0383464 \
+    --data-urlencode searchLng=105.7833447 "$@"
+}
+
+page fixture-found-keys --data-urlencode type=found --data-urlencode searchLat=21.0383464 \
+  --data-urlencode searchLng=105.7833447 --data-urlencode searchRadiusM=5 \
+  --data-urlencode areaId=library --data-urlencode 'q=chìa khóa'
+page fixture-found-bottle --data-urlencode type=found --data-urlencode searchLat=21.03994340 \
+  --data-urlencode searchLng=105.78219180 --data-urlencode searchRadiusM=100
+for radius in 4 101 150; do
+  case "$(circle --data-urlencode "searchRadiusM=$radius")" in
+    '400 application/problem+json'*) ;;
+    *) echo 'Expected out-of-range radius rejection' >&2; exit 1 ;;
+  esac
+done
+case "$(circle)" in
+  '400 application/problem+json'*) ;;
+  *) echo 'Expected incomplete circle rejection' >&2; exit 1 ;;
+esac
+case "$(circle --data-urlencode searchRadiusM=50 --data-urlencode searchRadiusM=60)" in
+  '400 application/problem+json'*) ;;
+  *) echo 'Expected repeated radius rejection' >&2; exit 1 ;;
+esac
+echo 'Public circle filtering, legacy area intersection and radius limits verified'
+
 cors_headers() {
   curl --disable --noproxy '*' --fail --silent --show-error --max-time 5 \
     --cacert .local/tls/gateway-ca.crt --header "Origin: $1" \

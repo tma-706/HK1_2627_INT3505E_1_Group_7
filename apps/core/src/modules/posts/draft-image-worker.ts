@@ -2,19 +2,14 @@ import { randomUUID } from 'node:crypto';
 import type { Pool } from 'pg';
 import sharp from 'sharp';
 import { formats } from '../profile/media.js';
-import { draftPhotoKey, type Region } from './draft-images.js';
+import { draftPhotoKey } from './draft-images.js';
 import type { PostStorage } from './post-photos.js';
 
 type Job = {
   upload_id: string; content_type: keyof typeof formats; size_bytes: number; sha256: string;
-  source_version: string; regions: Region[] | null; attempts: number; post_type: 'lost' | 'found';
+  source_version: string; attempts: number; post_type: 'lost' | 'found';
 };
-export type ImageRedactionDetector = (image: Buffer) => Promise<Region[] | null>;
-const entireImage = { x: 0, y: 0, width: 1, height: 1 };
-const covers = (mask: Region, required: Region) => mask.x <= required.x && mask.y <= required.y &&
-  mask.x + mask.width >= required.x + required.width && mask.y + mask.height >= required.y + required.height;
-
-// The local clue reviewer reads only the final rendition, including its masks.
+// The clue reviewer reads only the final rendition.
 async function photoClues(bytes: Buffer) {
   const { dominant: { r, g, b } } = await sharp(bytes).stats();
   if (r > g + 45 && r > b + 45) return ['đỏ'];
@@ -23,7 +18,7 @@ async function photoClues(bytes: Buffer) {
   return [];
 }
 
-export function createDraftImageWorker(db: Pool, storage: PostStorage, detect: ImageRedactionDetector = async () => null) {
+export function createDraftImageWorker(db: Pool, storage: PostStorage) {
   return async () => {
     const lease = randomUUID();
     const { rows: [job] } = await db.query<Job>(`
@@ -33,63 +28,43 @@ export function createDraftImageWorker(db: Pool, storage: PostStorage, detect: I
         ORDER BY next_attempt_at, upload_id LIMIT 1 FOR UPDATE SKIP LOCKED
       ) UPDATE public.draft_photo_uploads u SET lease_id = $1, lease_until = now() + interval '30 seconds',
         attempts = attempts + 1 FROM due WHERE u.upload_id = due.upload_id
-      RETURNING u.upload_id, u.content_type, u.size_bytes, u.sha256, u.source_version, u.regions, u.attempts,
+      RETURNING u.upload_id, u.content_type, u.size_bytes, u.sha256, u.source_version, u.attempts,
         (SELECT policy.post_type FROM public.draft_photo_processing_policy policy
           WHERE policy.upload_id = u.upload_id) AS post_type`, [lease]);
     if (!job) return 'idle';
-    const finish = (status: string, mode: string | null, failure: string | null, key?: string, clues?: string[]) =>
-      db.query(`UPDATE public.draft_photo_uploads SET status = $3, redaction_mode = $4, failure_code = $5, rendition_key = $6,
-        public_clues = $7, lease_id = NULL, lease_until = NULL, updated_at = now() WHERE upload_id = $1 AND lease_id = $2`,
-        [job.upload_id, lease, status, mode, failure, key ?? null, clues ?? null]);
+    const finish = (status: string, failure: string | null, key?: string, clues?: string[]) =>
+      db.query(`UPDATE public.draft_photo_uploads SET status = $3, failure_code = $4, rendition_key = $5,
+        public_clues = $6, lease_id = NULL, lease_until = NULL, updated_at = now() WHERE upload_id = $1 AND lease_id = $2`,
+        [job.upload_id, lease, status, failure, key ?? null, clues ?? null]);
     if (job.attempts > 4) {
-      await finish('failed', null, 'PROCESSING_UNAVAILABLE');
+      await finish('failed', 'PROCESSING_UNAVAILABLE');
       return 'failed';
     }
     try {
       const source = await storage.readSource({ ...job, object_key: draftPhotoKey(job.upload_id) }, job.source_version);
       if (!source) {
-        await finish('rejected', null, 'CHECKSUM_MISMATCH');
+        await finish('rejected', 'CHECKSUM_MISMATCH');
         return 'rejected';
       }
-      let image: { data: Buffer; info: { width: number; height: number } };
+      let image: Buffer;
       try {
         const input = sharp(source, { limitInputPixels: 16_000_000, failOn: 'warning' });
         const meta = await input.metadata();
         if (meta.format !== formats[job.content_type] || (meta.pages ?? 1) > 1) throw new Error('Unsupported image');
         image = await input.autoOrient().resize({ width: 1280, height: 1280, fit: 'inside', withoutEnlargement: true })
-          .webp().toBuffer({ resolveWithObject: true });
+          .webp().toBuffer();
       } catch {
-        await finish('rejected', null, 'INVALID_IMAGE');
+        await finish('rejected', 'INVALID_IMAGE');
         return 'rejected';
       }
       const key = `renditions/posts/${job.upload_id}/${lease}.webp`;
-      if (job.post_type === 'lost') {
-        await storage.writeAvatar(key, image.data);
-        await finish('ready', null, null, key, []);
-        return 'ready';
-      }
-      // An unavailable detector cannot vouch for a visible pixel. A full manually
-      // applied mask is the only local fallback that provides that guarantee.
-      const detected = await detect(image.data).catch(() => null);
-      const masks = job.regions ?? detected;
-      if (!masks || !(detected ?? [entireImage]).every(required => masks.some(mask => covers(mask, required)))) {
-        await finish('awaitingRedaction', 'manualRequired', 'REDACTION_REQUIRED');
-        return 'awaitingRedaction';
-      }
-      const { width, height } = image.info;
-      const overlays = masks.map(mask => {
-        const left = Math.floor(mask.x * width), top = Math.floor(mask.y * height);
-        return { left, top, input: { create: { width: Math.ceil((mask.x + mask.width) * width) - left,
-          height: Math.ceil((mask.y + mask.height) * height) - top, channels: 3 as const, background: '#121826' } } };
-      });
-      const safe = overlays.length ? await sharp(image.data).composite(overlays).webp().toBuffer() : image.data;
-      const clues = masks.some(mask => covers(mask, entireImage)) ? [] : await photoClues(safe);
-      await storage.writeAvatar(key, safe);
-      await finish('ready', job.regions ? 'manual' : 'assisted', null, key, clues);
+      const clues = job.post_type === 'found' ? await photoClues(image) : [];
+      await storage.writeAvatar(key, image);
+      await finish('ready', null, key, clues);
       return 'ready';
     } catch {
       if (job.attempts >= 4) {
-        await finish('failed', null, 'PROCESSING_UNAVAILABLE');
+        await finish('failed', 'PROCESSING_UNAVAILABLE');
         return 'failed';
       }
       await db.query(`UPDATE public.draft_photo_uploads SET lease_id = NULL, lease_until = NULL,

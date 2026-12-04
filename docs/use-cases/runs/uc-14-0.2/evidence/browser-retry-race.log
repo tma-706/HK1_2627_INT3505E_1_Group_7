@@ -1,0 +1,1 @@
+Chrome using bundled web routes and controlled transport: first fetch timed out and was aborted; the two reads used the same ID and no-store. First fetch delivered 404 after retry 200. The retry result stayed visible.

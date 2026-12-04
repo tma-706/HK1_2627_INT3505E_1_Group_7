@@ -1,0 +1,28 @@
+{
+  "revision": "447989698ab7fe669414dd32025c0f31fee133ad2bbe86fb8c0dec0adf4aba49",
+  "environment": "Headless Chrome 158; 390x820 emulated mobile viewport; same device and HTTPS test gateway; no throttling or background load",
+  "measured": "synthetic browser touch click event to second animation frame after content or expected unavailable state becomes visible",
+  "samples_ms": {
+    "public": [
+      71.3,
+      82.6,
+      48.3,
+      64.6,
+      148.5,
+      81.5,
+      48.1,
+      66.6
+    ],
+    "expected_404": [
+      82.5,
+      131.9,
+      48.5,
+      129.7,
+      64.7,
+      47.5,
+      47.7,
+      48.1
+    ]
+  },
+  "errors": 0
+}

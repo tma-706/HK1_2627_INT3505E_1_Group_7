@@ -94,7 +94,9 @@ await api('me/profile', 401);
 assert.deepEqual(await profile(token), { accountId: owner.accountId, email: owner.email, displayName: 'Thành viên', avatarUrl: null });
 assert.equal((await profile(other.accessToken)).accountId, other.accountId);
 await patch(token, { email: other.email }, 400);
-for (const [displayName, code] of [['A', 400], ['  ', 400], ['AB', 200], ['Á'.repeat(50), 200],
+await patch(token, { displayName: 'A' });
+assert.equal((await profile(token)).displayName, 'A');
+for (const [displayName, code] of [['', 400], ['  ', 400], ['AB', 200], ['Á'.repeat(50), 200],
   ['Á'.repeat(51), 400], ['name@example.test', 400], ['090 123 4567', 400], ['012345678901', 400], ['https://example.test', 400]]) {
   await patch(token, { displayName }, code);
 }
@@ -118,12 +120,12 @@ assert.equal(published.headers.get('x-content-type-options'), 'nosniff');
 assert.equal((await sharp(Buffer.from(await published.arrayBuffer())).metadata()).exif, undefined);
 const post = `profile-fixture-${randomUUID()}`;
 sql(`INSERT INTO public.posts (post_id,type,title,description,category_id,area_id,occurred_at,published_at,
-  status,visibility,author_display_name,share_url,author_account_id)
-  VALUES ('${post}','lost','Profile fixture','Profile synthetic fixture','wallets','gym',now(),now(),
-  'open','visible','Fixture','https://example.test/profiles','${owner.accountId}');`);
+  status,visibility,author_display_name,share_url,author_account_id,custody)
+  VALUES ('${post}','found','Profile fixture','Profile synthetic fixture ${post}','wallets','gym',now(),now(),
+  'open','visible','Fixture','https://example.test/profiles','${owner.accountId}','heldByFinder');`);
 const { author } = await (await api(`posts/${post}`, 200)).json();
 assert.deepEqual(author, { displayName: 'Mai Anh', avatarUrl: updated.avatarUrl });
-const feed = await (await api('posts?q=Profile%20synthetic%20fixture', 200)).json();
+const feed = await (await api(`posts?q=${encodeURIComponent(post)}`, 200)).json();
 assert.deepEqual(feed.items[0].author, author);
 await patch(token, { avatarUploadId: null });
 assert.equal((await fetch(updated.avatarUrl)).status, 404);

@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="vi">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bản minh họa UC-13</title>
+<style>
+  :root { font: 16px/1.45 system-ui, sans-serif; color: #291e2c; background: #fbf8f7; }
+  * { box-sizing: border-box; }
+  body { margin: 0; }
+  .screen { height: 100dvh; width: min(100%, 390px); display: flex; flex-direction: column; }
+  header { min-height: 73px; display: flex; align-items: center; gap: 9px; padding: 10px 18px; }
+  h1, h2, p { margin: 0; }
+  h1 { font-size: 20px; font-weight: 800; }
+  h2 { font-size: 26px; line-height: 1.25; font-weight: 800; }
+  button { font: inherit; }
+  .back { min-width: 48px; min-height: 48px; color: inherit; background: white; border: 1px solid #e9dfe5; border-radius: 18px; font-size: 24px; }
+  main { display: grid; gap: 14px; padding: 4px 18px 18px; align-content: start; overflow: auto; }
+  .card { padding: 20px; display: grid; gap: 12px; border: 1px solid #e9dfe5; border-radius: 25px; background: white; }
+  .photo { width: 100%; height: 205px; overflow: hidden; border-radius: 24px; }
+  .photo img { display: block; width: 100%; height: 200%; object-fit: cover; }
+  .place { font-weight: 700; color: #92294c; }
+  .muted { color: #695c68; }
+  footer { display: grid; gap: 10px; margin-top: auto; padding: 12px 18px 22px; border-top: 1px solid #e9dfe5; background: white; }
+  .action { min-height: 50px; width: 100%; padding: 11px 16px; border: 0; border-radius: 18px; color: white; background: #92294c; font-weight: 700; }
+  .action:disabled { color: #695c68; background: #f4ebef; }
+  .message { display: grid; gap: 8px; padding: 20px; border-radius: 20px; background: #f4ebef; }
+  .message strong { font-size: 17px; }
+  .message.error strong { color: #a33245; }
+  .loading { display: flex; align-items: center; gap: 12px; color: #695c68; }
+  .spinner { width: 21px; height: 21px; border: 3px solid #d8b7c4; border-top-color: #92294c; border-radius: 50%; }
+  textarea { min-height: 110px; width: 100%; font: inherit; padding: 12px; border: 1px solid #a592a0; border-radius: 16px; resize: vertical; }
+</style>
+<div class="screen" id="screen"></div>
+<script>
+  const state = new URLSearchParams(location.search).get('state') || 'chi-tiet';
+  const search = ['chi-tiet-tim-kiem', 'khong-co-anh', 'khong-du-quyen', 'loi-kiem-quyen'].includes(state);
+  const title = state === 'tiep-tuc-uc15' ? 'Yêu cầu nhận đồ' : 'Chi tiết bài';
+  const postTitle = 'Ví vải màu xanh';
+  const shelf = (html) => '<footer>' + html + '</footer>';
+  const card = (html) => '<div class="card">' + html + '</div>';
+  const message = (title, desc = '', error = false) => '<div class="message' + (error ? ' error' : '') + '" role="status"><strong>' + title + '</strong>' + (desc ? '<p class="muted">' + desc + '</p>' : '') + '</div>';
+  const action = (label, disabled = false) => '<button class="action"' + (disabled ? ' disabled' : '') + '>' + label + '</button>';
+  const photo = '<div class="photo"><img alt="Ảnh công khai của ví vải màu xanh" src="../../detail/uc-11/ui/vat-pham.webp"></div>';
+  const loading = (label) => '<div class="message loading" role="status"><span class="spinner" aria-hidden="true"></span>' + label + '</div>';
+  const facts = '<h2>' + postTitle + '</h2><div><p class="place">Cổng thư viện · VNU Xuân Thủy</p><p class="muted">24/11/2026 · 12:00</p></div>';
+  const details = (showPhoto = true) => (showPhoto ? photo : '') + card(facts);
+  const views = {
+    'chi-tiet': [details(), shelf(action('Yêu cầu nhận đồ'))],
+    'chi-tiet-tim-kiem': [details(), shelf(action('Yêu cầu nhận đồ'))],
+    'khong-co-anh': [details(false), shelf(action('Yêu cầu nhận đồ'))],
+    'dang-tai': [loading('Đang tải chi tiết bài')],
+    'khong-kha-dung': [message('Bài không còn khả dụng', 'Bạn có thể quay lại danh sách.', true)],
+    'tai-lai': [message('Chưa tải được bài', 'Bạn có thể thử lại.', true), shelf(action('Tải lại bài'))],
+    'kiem-quyen': [loading('Đang kiểm tra quyền nhận đồ')],
+    'khong-du-quyen': [details(), shelf(message('Thao tác chưa khả dụng', 'Tài khoản này hiện không thể yêu cầu nhận đồ cho bài này.'))],
+    'loi-kiem-quyen': [details(), shelf(message('Chưa kiểm tra được quyền nhận đồ', '', true) + action('Thử lại'))],
+    'tiep-tuc-uc15': [card('<h2>' + postTitle + '</h2><label for="answer">Khóa kéo của chiếc ví có đặc điểm gì?</label><textarea id="answer"></textarea>'), shelf(action('Gửi yêu cầu', true))],
+  };
+  const [content, footer = ''] = views[state] || views['chi-tiet'];
+  const backLabel = search ? 'Quay lại kết quả' : state === 'tiep-tuc-uc15' ? 'Quay lại chi tiết' : 'Quay lại';
+  document.querySelector('#screen').innerHTML = '<header><button class="back" aria-label="' + backLabel + '">←</button><h1>' + title + '</h1></header><main>' + content + '</main>' + footer;
+</script>
+</html>

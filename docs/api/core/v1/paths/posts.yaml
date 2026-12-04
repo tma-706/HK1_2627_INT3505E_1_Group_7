@@ -266,12 +266,13 @@
       Core lưu riêng nội dung, vùng mất và 0–5 ảnh hợp lệ; không yêu cầu duyệt che để công khai.
       Nếu client gửi textReviewId, Core kiểm review thuộc nháp và khớp revision, còn bài Lost vẫn lưu riêng.
       Với Found, Core yêu cầu textReviewId thuộc nháp và còn khớp nội dung, bản che văn bản đạt yêu cầu,
-      ảnh đủ điều kiện công khai và 1–3 câu hỏi hợp lệ. Thiếu hoặc sai điều kiện trả 422.
+      vị trí và thời điểm nhặt hợp lệ, ít nhất một ảnh đủ điều kiện công khai và 1–3 câu hỏi hợp lệ.
+      Thiếu hoặc sai điều kiện trả 422. Nếu thiếu ảnh, dùng PHOTO_REQUIRED tại photoUploadIds.
       Cảnh báo câu hỏi dễ có tính tư vấn. Bản công khai Found chỉ dùng dữ liệu và ảnh được phép hiển thị.
       Ghi chú Found chỉ trả cho tác giả.
       Mỗi nháp tạo tối đa một bài. Core ghi bài open, visibility visible và sự kiện UC21 cho revision vừa ghi
       trong cùng giao dịch. Với Lost, visible biểu thị bài không bị kiểm duyệt ẩn hoặc gỡ và bài vẫn riêng tư.
-      201 xác nhận bài và sự kiện đã được lưu bền vững. Worker xử lý đối sánh bất đồng bộ sau commit.
+      201 xác nhận bài và sự kiện đã được lưu bền vững. Tiếp nhận sự kiện và đối sánh thuộc tích hợp UC21.
     operationId: publishPostDraft
     x-use-cases:
       - UC05
@@ -431,7 +432,7 @@
     summary: Đặt câu hỏi cho bản nháp Found
     description: >-
       Tài khoản đã xác thực email, có phiên hiệu lực. Core kiểm lại chính sách khóa và quyền theo tài nguyên.
-      Chỉ tác giả nháp Found được thay toàn bộ 1–3 câu hỏi tự luận, mỗi câu 10–200 ký tự. Nháp Lost
+      Chỉ tác giả nháp Found được thay toàn bộ 1–3 câu hỏi tự luận, mỗi câu tối đa 200 ký tự. Nháp Lost
       và nháp ngoài quyền cùng trả 404. Core kiểm toàn bộ danh sách trước khi ghi và trả 400 cho
       dữ liệu sai số lượng, độ dài hoặc có trường ngoài schema. Core chỉ lưu câu hỏi, không nhận đáp
       án mẫu hay tự chấm câu trả lời của người gửi claim. Tác giả tự đối chiếu khi duyệt.
@@ -924,7 +925,8 @@
       cũ chưa có tọa độ. Gửi location để thay toàn bộ vị trí theo loại bài, vùng phục vụ và bán kính.
       Core tự gán areaId. Vị trí sai cấu trúc trả 400, không đạt điều kiện nghiệp vụ trả 422.
       Nội dung văn bản thay đổi phải kèm textReviewId cho đúng bản sửa, ảnh thêm hoặc thay phải sẵn sàng và
-      thuộc bài. Giữ revision công khai hiện hành đến khi bản sửa đạt kiểm tra. Giữ nguyên publishedAt và
+      thuộc bài. Bản sửa Found phải giữ tiêu đề, mô tả, vị trí, thời điểm nhặt và ít nhất một ảnh đủ điều kiện
+      công khai. Bỏ ảnh cuối cùng trả 422. Giữ revision công khai hiện hành đến khi bản sửa đạt kiểm tra. Giữ nguyên publishedAt và
       quyết định ẩn/gỡ. Revision Lost luôn riêng tư. Đưa bài đủ điều kiện vào matching sau thay đổi.
       Quản lý câu hỏi qua replacePostVerificationQuestions để áp dụng khóa sau claim đầu tiên.
     operationId: updatePost
@@ -1015,14 +1017,23 @@
       - Bài đăng
     summary: Xem và chia sẻ chi tiết công khai
     description: >-
-      Guest và người dùng đã đăng nhập. Thao tác này sử dụng dữ liệu công khai hoặc dữ liệu xác thực ở đầu vào.
-      Chỉ trả Found đang open và visible, kèm ảnh và mô tả đã che, khu vực được phép, tên hiển thị và avatar
-      đã xử lý nếu có. Bài Lost trả cùng 404 như ID không tồn tại, kể cả khi người gọi là tác giả.
-      areaId chỉ mô tả khu vực công khai của revision hiện hành. Phản hồi loại tọa độ và bán kính riêng.
-      shareUrl trỏ trang công khai và áp cùng quy tắc với API, kể cả sau khi bài bị ẩn hoặc đóng.
-      Mobile chuyển khách sang UC02 khi khách chọn thao tác yêu cầu phiên. Sau đăng nhập, Mobile tải lại
-      chi tiết công khai trước khi tiếp tục. Operation của thao tác được chọn kiểm CoreSession, loại bài,
-      trạng thái và quyền của chủ thể theo quy tắc áp dụng cho thao tác đó.
+      Khách và người dùng đã đăng nhập, kể cả tác giả, nhận cùng bản PublicPost công khai theo postId.
+      Đây là thao tác đọc. Core kiểm lại điều kiện Found, open và visible ở mỗi lượt, kể cả khi mở thẻ cũ.
+      Bài Lost, bài Found ngoài phạm vi công khai và ID không tồn tại đều trả cùng 404.
+      Bản công khai gồm tiêu đề và mô tả đã xử lý, ảnh đã xử lý khi có, occurredAt là thời điểm nhặt,
+      trạng thái và phạm vi hiển thị, cùng tên hiển thị và avatar đã xử lý khi có.
+      areaId là mã khu vực công khai của revision hiện hành. publicLocationLabel chỉ có khi có nhãn công khai.
+      Found mới xuất bản có ít nhất một ảnh. Dữ liệu cũ có thể trả photos rỗng. Mỗi URL ảnh dẫn đến bản công khai
+      qua getPublicPostPhoto.
+      Phản hồi loại ghim và bán kính riêng, ghi chú riêng, câu hỏi xác minh, yêu cầu và câu trả lời nhận đồ,
+      phản hồi riêng, tin nhắn, dữ liệu cá nhân ngoài phạm vi công khai và bản gốc chưa che.
+      UC14 dùng shareUrl trong phản hồi 200 để mở trang chia sẻ web của bài công khai.
+      Mỗi lần mở liên kết, kể cả liên kết đã gửi trước đó, áp dụng lại điều kiện Found, open và visible.
+      Nếu bài đang chờ xác nhận trả đồ, đã đóng, đã trả, bị ẩn hoặc bị gỡ, API trả cùng 404
+      với ID không tồn tại và giữ nội dung cùng trạng thái cụ thể của bài ngoài phản hồi.
+      Mobile giữ postId, điểm vào và thao tác đã chọn khi chuyển khách sang UC02. Sau đăng nhập, Mobile
+      tải lại chi tiết công khai. Khi tiếp tục luồng nhận đồ UC15, getClaimQuestions và submitClaim kiểm
+      CoreSession, loại bài, trạng thái và quyền của chủ thể theo quy tắc của từng thao tác.
     operationId: getPublicPost
     x-use-cases:
       - UC02
@@ -1051,11 +1062,11 @@
               publishedAt: '2026-11-24T05:00:00Z'
               photos:
                 - imageId: item-123
-                  url: https://example.test/resource
+                  url: https://example.test/api/v1/posts/item-123/photos/item-123
               author:
                 displayName: Lan
-                avatarUrl: https://example.test/avatars/lan.webp
-              shareUrl: https://example.test/posts/item-123
+                avatarUrl: https://example.test/api/v1/avatars/715b1a2f-25db-43b7-a129-29afe33f2e88
+              shareUrl: https://example.test/share/posts/item-123
               custody: heldByFinder
         headers:
           Cache-Control:
@@ -1463,10 +1474,10 @@
       thiếu một phần bộ ba, lặp tham số vòng tròn hoặc dùng vòng tròn thiếu type=found trả 400.
       Khi đổi tham số hoặc tải lại trang đầu, bỏ cursor.
 
-      Mỗi thẻ Bảng tin UC11 theo phương án A chỉ hiển thị bốn nội dung: tiêu đề từ title, ảnh công khai
-      đã xử lý từ photos[0].url, vùng tìm thấy theo nhãn khu vực công khai của areaId và thời gian tìm
-      thấy từ occurredAt. Khi photos rỗng, bỏ phần ảnh. Giữ thứ tự Core trả về theo publishedAt giảm dần,
-      rồi postId giảm dần. Mobile dùng postId để mở chi tiết và nextCursor để tải thêm.
+      Mỗi thẻ Bảng tin UC11 theo phương án A dùng title, ảnh công khai đầu tiên nếu có, địa điểm từ
+      publicLocationLabel và areaId, cùng thời gian nhặt từ occurredAt. Quy tắc hiển thị ảnh thuộc đặc tả UC11.
+      Core sắp theo publishedAt rồi postId, cùng theo thứ tự giảm dần. Mobile dùng postId để mở chi tiết và
+      nextCursor để tải thêm.
       Phản hồi dùng đầy đủ schema PublicPostPage chia sẻ với các use case khác.
     operationId: listPublicPosts
     x-use-cases:
@@ -1532,13 +1543,13 @@
             - 105.782
       - in: query
         name: searchRadiusM
-        description: Bán kính tìm kiếm tính bằng mét. Gửi cùng searchLat, searchLng và type=found.
+        description: Bán kính tìm kiếm từ 5 đến 100 mét. Gửi cùng searchLat, searchLng và type=found.
         schema:
           type: integer
-          minimum: 50
-          maximum: 400
+          minimum: 5
+          maximum: 100
           examples:
-            - 150
+            - 25
       - in: query
         name: from
         schema:
@@ -1546,7 +1557,7 @@
           format: date-time
           examples:
             - '2026-11-24T00:00:00+07:00'
-        description: Cận dưới bao gồm của occurredAt, thời điểm mất hoặc nhặt đồ ghi trong bài.
+        description: Cận dưới bao gồm của occurredAt, thời điểm nhặt đồ ghi trong bài Found.
       - in: query
         name: to
         schema:
@@ -1587,11 +1598,11 @@
                       publishedAt: '2026-11-24T05:00:00Z'
                       photos:
                         - imageId: image-123
-                          url: https://example.test/media/image-123.webp
+                          url: https://example.test/api/v1/posts/item-123/photos/image-123
                           altText: Ví vải màu xanh trên bàn gỗ
                       author:
                         displayName: Lan
-                      shareUrl: https://example.test/posts/item-123
+                      shareUrl: https://example.test/share/posts/item-123
                       custody: heldByFinder
                     - postId: item-122
                       type: found
@@ -1606,7 +1617,7 @@
                       photos: []
                       author:
                         displayName: Minh
-                      shareUrl: https://example.test/posts/item-122
+                      shareUrl: https://example.test/share/posts/item-122
                       custody: heldByFinder
                   nextCursor: null
               emptyFeed:

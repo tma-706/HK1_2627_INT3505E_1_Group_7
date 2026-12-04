@@ -1,6 +1,6 @@
 # UC-12 · Tìm bài báo nhặt công khai
 
-**Đặc tả 0.5 · Chờ duyệt** · [Story 0.5](uc-12-story.md) · [Giao diện 0.6](uc-12-ui.md)
+**Đặc tả 0.6 · Chờ duyệt** · [Story 0.5](uc-12-story.md) · [Giao diện 0.7](uc-12-ui.md)
 
 ## Mục tiêu và phạm vi
 
@@ -36,9 +36,9 @@ Nguồn áp dụng gồm Story 0.5, Core REST v1.0.0 / OpenAPI 3.1.0 tại `f894
 
 ## Bàn giao triển khai
 
-- **Mobile.** Tách tiêu chí đang nhập, bộ lọc nháp và truy vấn đã áp dụng. Cắt khoảng trắng đầu cuối và bỏ `q` rỗng. Khi đủ hai ngày, gửi `from` là đầu ngày bắt đầu và `to` là đầu ngày kế tiếp sau ngày cuối theo `Asia/Ho_Chi_Minh`. Chỉ gửi bộ ba tọa độ tâm và bán kính khi có vùng. Bán kính mặc định trên UI là 150 m, bước 25 m trong khoảng 50–400 m. Mobile giữ dữ liệu trang trước để phục hồi lỗi phân trang. [Giao diện 0.6](uc-12-ui.md)
+- **Mobile.** Tách tiêu chí đang nhập, bộ lọc nháp và truy vấn đã áp dụng. Cắt khoảng trắng đầu cuối và bỏ `q` rỗng. Khi đủ hai ngày, gửi `from` là đầu ngày bắt đầu và `to` là đầu ngày kế tiếp sau ngày cuối theo `Asia/Ho_Chi_Minh`. Chỉ gửi bộ ba tọa độ tâm và bán kính khi có vùng. Bán kính mặc định trên UI là 25 m, bước 5 m trong khoảng 5–100 m. Mobile giữ dữ liệu trang trước để phục hồi lỗi phân trang. [Giao diện 0.7](uc-12-ui.md)
 - **Core API.** `GET /api/v1/posts` (`listPublicPosts`) là điểm đọc công khai, có `Cache-Control: no-store`. Core so từ khóa theo chuỗi con không phân biệt hoa thường trên tiêu đề và mô tả công khai đã xử lý, lọc `occurredAt` theo cận đầu gồm và cận cuối loại trừ. Khi có vùng, `searchLat`, `searchLng`, `searchRadiusM` đi cùng `type=found`. Cursor gắn với bộ lọc, thứ tự và kích thước trang hiệu lực, thêm bộ ba đã chuẩn hóa và phiên bản hình học khi lọc vùng. Chi tiết đi qua `getPublicPost`. [Operation, tham số và ví dụ](../../../api/core/v1/paths/posts.yaml#L1442) · [PublicPostPage](../../../api/core/v1/components/schemas/PublicPostPage.yaml)
-- **Vị trí và quyền riêng tư.** Core đọc điểm đại diện từ danh mục tiểu khu và lựa chọn đã công bố của tác giả. PublicPost chỉ trả `areaId` để hiển thị khu vực. Gateway, Core và Mobile bảo vệ tọa độ và bán kính truy vấn khỏi log, trace và analytics. Rollout vùng cần Core nhận bộ ba, danh mục campus đã nạp và luồng ghi từ UC06/09 đã hoạt động. [Biên quyền và rollout GEO](../../../core-api/geo.md#uc12--tiểu-khu-tìm-kiếm-công-khai)
+- **Vị trí và quyền riêng tư.** Core đọc điểm đại diện từ danh mục tiểu khu và lựa chọn đã công bố của tác giả. PublicPost trả `areaId` và nhãn đã duyệt `publicLocationLabel` nếu có. Mã tiểu khu và tọa độ vắng trong phản hồi công khai. Gateway, Core và Mobile bảo vệ tọa độ và bán kính truy vấn khỏi log, trace và analytics. Rollout vùng cần Core nhận bộ ba, danh mục campus đã nạp và luồng ghi từ UC06/09 đã hoạt động. [Biên quyền và rollout GEO](../../../core-api/geo.md#uc12--tiểu-khu-tìm-kiếm-công-khai)
 - **Vận hành.** Trang mặc định 20 và tối đa 50 bài. Có thể đo từ **Tìm** hoặc **Xem kết quả** đến khi Mobile hiển thị kết quả đầu hoặc thông báo rỗng, kèm độ trễ Core để chẩn đoán. Ngưỡng PERF UC12 chưa được chốt. Worker và Matching nằm ngoài đường truy vấn. [Nghiệm thu Core](../../../core-api/acceptance-tests.md#uc12--tìm-bài-báo-nhặt)
 
 ## Kịch bản nghiệm thu
@@ -79,5 +79,7 @@ Nguồn áp dụng gồm Story 0.5, Core REST v1.0.0 / OpenAPI 3.1.0 tại `f894
 **Người dùng, Mobile + `listPublicPosts`.** Chọn tâm hợp lệ, thử ngoài biên campus, đổi bán kính, dời tâm, bỏ vùng, hủy chỉnh sửa và mô phỏng lỗi bản đồ. Đạt khi hủy giữ truy vấn cũ, lỗi có đường thử lại hoặc bỏ vùng, và thay vùng tạo truy vấn mới. Dùng tiểu khu trong, trên biên và ngoài vòng, bài thiếu tiểu khu và hai bài cùng tiểu khu có ghim riêng khác nhau. Hai bài cùng tiểu khu phải có cùng điều kiện khớp vùng. Thử bộ ba thiếu hoặc lặp, bán kính ngoài khoảng, và đổi hình học với cursor cũ. **Đối chiếu** TC2–TC4, M2–M3, A1, E3, E5 và quyết định GEO. SEC quyền dùng dữ liệu vị trí và ràng buộc cursor.
 
 ## Điều kiện bàn giao và nghiệm thu
+
+Đã kiểm Core lọc bán kính, phân trang và cursor trên fixture. Cấu hình hiện có hai điểm đại diện tổng hợp. Bài mới xuất bản hiện chưa có mã tiểu khu. Ca nghiệm thu tích hợp của SCN-UC12-07 cần dùng bài Found vừa đăng bằng luồng sản phẩm, có tiểu khu do tác giả xác nhận. [GEO v1](../../../core-api/geo.md#uc12--tiểu-khu-tìm-kiếm-công-khai)
 
 Có thể dùng SCN-UC12-01, 03–06 và phần từ khóa/ngày của SCN-UC12-02 để triển khai và nghiệm thu trước. Phần vòng tròn của SCN-UC12-02 và SCN-UC12-07 có quy tắc kiểm đầy đủ, cần Core, danh mục và luồng ghi tiểu khu để nghiệm thu tích hợp. E3, E5 và thông báo khu vực gần đúng chờ duyệt cùng giao diện 0.6. Đo PERF trên thiết bị và Core thực sau khi có ngưỡng.

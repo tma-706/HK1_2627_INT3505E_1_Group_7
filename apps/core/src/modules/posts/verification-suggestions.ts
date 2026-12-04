@@ -25,7 +25,7 @@ async function generate(input: NonNullable<SuggestionSnapshot['input']>, provide
       const images = await Promise.all(input.renditionKeys.map(key => storage?.readAvatar(key)));
       if (signal.aborted || images.some(image => !image)) return [];
       const results = await provider({ description: input.description, images: images.filter(image => image != null) }, signal);
-      return [...new Set(results.filter(candidate => draftText(candidate, 10, 200)))].slice(0, 5);
+      return [...new Set(results.filter(candidate => draftText(candidate, 1, 200)))].slice(0, 5);
     };
     return await Promise.race([fallback, candidates()]);
   } catch {

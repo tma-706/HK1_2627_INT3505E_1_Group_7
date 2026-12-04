@@ -1,8 +1,13 @@
 {
   "name": "campus-lost-found",
   "private": true,
-  "workspaces": ["apps/mobile", "packages/public-feed"],
+  "workspaces": [
+    "apps/mobile",
+    "packages/public-feed",
+    "packages/post-rules"
+  ],
   "scripts": {
+    "test:qa:fast": "npm run build --prefix apps/core && node --test tests/*.test.mjs",
     "generate:feed": "node packages/public-feed/generate-types.mjs",
     "generate:identity": "node apps/mobile/generate-identity-types.mjs",
     "generate:profile": "node apps/mobile/generate-profile-types.mjs",

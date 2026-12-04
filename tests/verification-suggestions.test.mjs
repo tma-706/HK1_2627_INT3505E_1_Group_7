@@ -6,7 +6,7 @@ import { verificationSuggestions } from '../apps/core/dist/modules/posts/verific
 
 const token = 'a'.repeat(43);
 const headers = { authorization: 'Bearer ' + token };
-const aiQuestions = ['Bên trong ví có đường chỉ màu gì?', 'Móc khóa có dấu hiệu riêng nào?', 'Có vết xước ở góc nào của ví?'];
+const aiQuestions = ['Chữ gì?', 'Móc khóa có dấu hiệu riêng nào?', 'Có vết xước ở góc nào của ví?'];
 
 async function setup(t, provider, image) {
   const app = Fastify();

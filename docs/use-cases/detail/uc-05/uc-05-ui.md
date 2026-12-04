@@ -1,6 +1,6 @@
 # UC-05 · Giao diện đăng bài báo mất
 
-**Giao diện 0.2 · Chờ duyệt** · 01/12/2026 · [Đặc tả UC-05 0.2](uc-05-spec.md)
+**Giao diện 0.3 · Chờ duyệt** · 03/12/2026 · [Đặc tả UC-05 0.3](uc-05-spec.md)
 
 Áp dụng [hướng dẫn UI Lost & Found 0.2 · Chờ duyệt](../../../design/ui-guidelines.md), blob `579a82cf46bafbfc40461766d27bae5c88c1ee13`. Khung SVG cục bộ 390 × 760 dùng dữ liệu tổng hợp, [ảnh ví mẫu từ UC11](../uc-11/ui/vat-pham.webp) và sơ đồ GEO mô phỏng. Khung có thể chỉnh trực tiếp trong SVG. SCR ID các màn mới chờ xác nhận. Điểm trở về danh sách bài mất thuộc SCR-03 của UC08. [Điểm chờ duyệt](uc-05-spec.md#diem-cho-duyet)
 
@@ -9,7 +9,7 @@
 | Điểm vào hoặc màn | Trạng thái và bước tiếp theo |
 | --- | --- |
 | Bảng tin và loại bài | Từ [Bảng tin thành viên](../uc-11/uc-11-ui.md#bang-tin-thanh-vien) chọn **Đăng bài** → [Báo mất](#chon-bao-mat) → [Thông tin](#thong-tin). **Báo nhặt** mở UC06. **Về bảng tin** từ màn kết quả mở UC11. |
-| Nhập thông tin | Nhập tiêu đề và mô tả, rồi chọn [thời điểm mất](#chon-thoi-gian) và khu vực mất. Hủy bộ chọn giờ giữ giá trị trước đó. Lỗi hiển thị [ngay dưới trường](#can-sua-thong-tin). |
+| Nhập thông tin | Nhập tiêu đề và mô tả. Chọn [mốc đầu và cuối](#chon-thoi-gian), sau đó chọn khu vực mất. Hủy bộ chọn giữ giá trị trước đó. Lỗi hiển thị [ngay dưới trường](#can-sua-thong-tin). |
 | Khu vực mất | [Chọn tâm và bán kính](#chon-vung) rồi quay lại [Khu vực và ảnh](#vi-tri-va-anh). Khi [GPS gián đoạn](#vi-tri-gian-doan), vẫn đặt tâm bằng tay nếu nền có sẵn. Khi [lỗi nền](#ban-do-loi), cho thử lại hoặc quay về giữ vùng đã xác nhận. Chạm ngoài khuôn viên hiển thị lời nhắc trong vùng bản đồ và khôi phục tâm hợp lệ gần nhất. |
 | Lưu nháp | **Lưu nháp** → [Đang lưu](#luu-nhap) → [Đã lưu](#nhap-da-luu) hoặc [gián đoạn](#gian-doan). Tên nút và lời báo phản ánh dữ liệu đã được Core xác nhận. |
 | Tải ảnh | [Khu vực và ảnh](#vi-tri-va-anh) → [trình chọn ảnh hệ thống](#chon-anh) → cùng biểu mẫu. Ảnh đợi có ID nháp trước khi xin grant. Hiện trạng thái [đang xử lý](#anh-dang-xu-ly), [sẵn sàng](#anh-da-san-sang) hoặc [cần sửa](#anh-can-sua) bên cạnh từng tệp. Có thể bỏ ảnh và tiếp tục với 0 ảnh. |
@@ -40,14 +40,14 @@
 
 ![Thông tin cần sửa](ui/can-sua-thong-tin.svg)
 
-**Màn** Báo mất · **Bước hoặc nhánh** E1. Ví dụ lỗi tiêu đề quá ngắn. Đưa tiêu điểm đến trường lỗi và giữ các trường hợp lệ. [SCN-UC05-01](uc-05-spec.md#scn-uc05-01) · [SCN-UC05-02](uc-05-spec.md#scn-uc05-02)
+**Màn** Báo mất · **Bước hoặc nhánh** E1. Ví dụ lỗi tiêu đề còn trống. Đưa tiêu điểm đến trường lỗi và giữ các trường hợp lệ. [SCN-UC05-01](uc-05-spec.md#scn-uc05-01) · [SCN-UC05-02](uc-05-spec.md#scn-uc05-02)
 
 <a name="chon-thoi-gian"></a>
 ### Chọn ngày và giờ mất
 
 ![Chọn ngày và giờ mất](ui/chon-thoi-gian.svg)
 
-**Màn** Thời điểm mất · **Bước hoặc nhánh** M1. Minh họa điểm chuyển sang bộ chọn hệ thống. Xác nhận đưa ngày giờ về nháp. Hủy giữ giá trị trước đó. [SCN-UC05-01](uc-05-spec.md#scn-uc05-01)
+**Màn** Thời điểm mất · **Bước hoặc nhánh** M1. Hình cũ minh họa một mốc. Bản Mobile hiện có hai hàng Từ và Đến, mỗi hàng mở lịch và giờ trong ứng dụng. Khi mở nháp cũ, hai hàng khởi tạo cùng thời điểm. Hủy giữ giá trị trước đó. [SCN-UC05-01](uc-05-spec.md#scn-uc05-01)
 
 <a name="chon-vung"></a>
 ### Chọn tâm và bán kính

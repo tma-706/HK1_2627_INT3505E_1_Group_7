@@ -52,8 +52,8 @@ export function Icon({ name, color = colors.ink, size = 22 }: {
   return <Image accessible={false} source={images[name]} style={{ width: size, height: size, tintColor: color }} />;
 }
 
-export function Header({ title, onBack, backLabel = 'Quay lại', disabled, onSettings }: {
-  title: string; onBack: () => void; backLabel?: string; disabled?: boolean; onSettings?: () => void;
+export function Header({ title, onBack, backLabel = 'Quay lại', disabled, onSettings, action }: {
+  title: string; onBack: () => void; backLabel?: string; disabled?: boolean; onSettings?: () => void; action?: ComponentProps<typeof View>['children'];
 }) {
   return <View style={styles.header}>
     <Pressable accessibilityRole="button" accessibilityLabel={backLabel} accessibilityState={{ disabled }}
@@ -62,6 +62,7 @@ export function Header({ title, onBack, backLabel = 'Quay lại', disabled, onSe
       <Icon name="back" />
     </Pressable>
     <Text accessibilityRole="header" style={styles.headerTitle}>{title}</Text>
+    {action}
     {onSettings && <Pressable accessibilityRole="button" accessibilityLabel="Cài đặt"
       onPress={onSettings} style={({ pressed }) => [styles.back, pressed && styles.pressed]}>
       <Icon name="settings" size={25} />

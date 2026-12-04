@@ -1,9 +1,10 @@
 import * as Location from 'expo-location';
-import type { GpsSource } from './location-effects';
+import { GPS_WAIT_MS, type GpsSource } from './location-effects';
 
 export const androidGps: GpsSource = {
   requestPermission: async () => (await Location.requestForegroundPermissionsAsync()).granted,
   locate: signal => new Promise((resolve, reject) => {
+    const oldestFix = Date.now() - GPS_WAIT_MS;
     let subscription: Location.LocationSubscription | undefined;
     let stopped = false;
     const stop = () => {
@@ -22,9 +23,9 @@ export const androidGps: GpsSource = {
     if (signal.aborted) return cancel();
     signal.addEventListener('abort', cancel, { once: true });
     void Location.watchPositionAsync(
-      { accuracy: Location.Accuracy.Balanced, mayShowUserSettingsDialog: false },
-      ({ coords: { latitude, longitude } }) => {
-        if (stopped) return;
+      { accuracy: Location.Accuracy.High, mayShowUserSettingsDialog: false },
+      ({ coords: { latitude, longitude }, timestamp }) => {
+        if (stopped || timestamp < oldestFix) return;
         stop();
         resolve({ latitude, longitude });
       },

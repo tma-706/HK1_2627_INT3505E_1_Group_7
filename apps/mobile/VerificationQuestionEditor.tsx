@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ComponentRef } from 'react';
-import { ActivityIndicator, Button, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Button, colors } from './MobileUI';
 import { foundPostApi, FoundPostError, type QuestionSuggestions, type QuestionTarget, type VerificationQuestions } from './found-post-api';
 
 type Mode = 'load' | 'save' | 'suggest' | 'compare';
@@ -7,14 +8,14 @@ type Failure = 'load' | 'save' | 'suggest' | 'session' | 'forbidden' | 'missing'
 
 const valid = (value: string) => {
   const length = [...value].length;
-  return length >= 10 && length <= 200 && Boolean(value.trim()) && !value.includes('\0');
+  return length <= 200 && Boolean(value.trim()) && !value.includes('\0');
 };
 
 export default function VerificationQuestionEditor({
-  token, target, initial, focusId, disabled = false, onSaved, onLogin, onBack, onDenied,
+  token, target, initial, focusId, disabled = false, onSaved, onLogin, onDenied,
 }: {
   token: string; target: QuestionTarget; initial?: VerificationQuestions; focusId?: string; disabled?: boolean;
-  onSaved?: (questions: VerificationQuestions) => void; onLogin: () => void; onBack: () => void;
+  onSaved?: (questions: VerificationQuestions) => void; onLogin: () => void;
   onDenied: (status: 401 | 403 | 404) => void;
 }) {
   const [stored, setStored] = useState<VerificationQuestions | undefined>(initial);
@@ -157,7 +158,6 @@ export default function VerificationQuestionEditor({
   </View>;
   if (failure === 'forbidden' || failure === 'missing') return <View style={styles.group}>
     <Text accessibilityRole="alert">{failure === 'forbidden' ? 'Bạn không có quyền thao tác.' : 'Bài viết không khả dụng.'}</Text>
-    <Button title="Quay lại" onPress={onBack} />
   </View>;
   if (failure === 'load') return <View style={styles.group}>
     <Text accessibilityRole="alert">{locked ? 'Câu hỏi đã khóa. Chưa tải được danh sách đã lưu.' : 'Chưa tải được câu hỏi.'}</Text>
@@ -170,7 +170,6 @@ export default function VerificationQuestionEditor({
     {stored.map((question, index) => <View key={question.questionId} style={styles.card}>
       <Text style={styles.label}>Câu hỏi {index + 1}</Text><Text>{question.text}</Text>
     </View>)}
-    <Button title="Quay lại bài viết" onPress={onBack} />
   </View>;
   if (suggestions || mode === 'suggest' || failure === 'suggest') return <View style={styles.group}>
     <Text style={styles.title}>Gợi ý câu hỏi</Text>
@@ -208,14 +207,14 @@ export default function VerificationQuestionEditor({
 
   return <View style={styles.group}>
     <Text accessibilityRole="header" style={styles.title}>Câu hỏi xác minh</Text>
-    <Text>Đặt 1–3 câu về dấu hiệu riêng của đồ vật. Mỗi câu dài 10–200 ký tự.</Text>
+    <Text>Đặt 1–3 câu về dấu hiệu riêng của đồ vật. Mỗi câu tối đa 200 ký tự.</Text>
     {entries.map((value, index) => <View key={index} style={styles.group}>
       <Text style={styles.label}>Câu hỏi {index + 1}</Text>
       <TextInput ref={field => { fields.current[index] = field; }} accessibilityLabel={`Câu hỏi ${index + 1}`}
         editable={!busy && !unknownSave} multiline style={[styles.card, validate && !valid(value) && styles.invalid]}
         value={value} onChangeText={text => setEntries(items => items.map((item, i) => i === index ? text : item))} />
       <Text style={styles.count}>{[...value].length}/200</Text>
-      {validate && !valid(value) && <Text accessibilityRole="alert" style={styles.error}>Nhập câu hỏi hợp lệ dài 10–200 ký tự.</Text>}
+      {validate && !valid(value) && <Text accessibilityRole="alert" style={styles.error}>Nhập câu hỏi, tối đa 200 ký tự.</Text>}
       {entries.length > 1 && <Button title={`Bỏ câu ${index + 1}`} disabled={busy || unknownSave}
         onPress={() => setEntries(items => items.filter((_, i) => i !== index))} />}
     </View>)}
@@ -224,7 +223,7 @@ export default function VerificationQuestionEditor({
       {comparison ? <>
         <Text style={styles.label}>Bản đã lưu</Text>
         {comparison.length ? comparison.map(question => <Text key={question.questionId}>{question.text}</Text>) : <Text>Chưa có câu hỏi.</Text>}
-        <Button title="Quay lại chỉnh hoặc lưu" onPress={() => {
+        <Button title="Chỉnh câu hỏi đang nhập" onPress={() => {
           setStored(comparison);
           setComparison(undefined);
           setUnknownSave(false);
@@ -238,7 +237,7 @@ export default function VerificationQuestionEditor({
         setEntries(previous => [...previous, '']);
       }} />}
       <Button title="Gợi ý câu hỏi" disabled={busy || slots < 1} onPress={suggest} />
-      <Button title={mode === 'save' ? 'Đang lưu…' : target.kind === 'draft' ? 'Xem trước' : 'Lưu câu hỏi'}
+      <Button tone="primary" title={mode === 'save' ? 'Đang lưu…' : target.kind === 'draft' ? 'Xem trước' : 'Lưu câu hỏi'}
         disabled={busy} onPress={save} />
     </>}
   </View>;
@@ -246,12 +245,12 @@ export default function VerificationQuestionEditor({
 
 const styles = StyleSheet.create({
   group: { gap: 10 },
-  title: { color: '#10192C', fontSize: 23, fontWeight: '700' },
-  label: { color: '#10192C', fontWeight: '600' },
-  card: { minHeight: 48, borderWidth: 1, borderColor: '#D8E3F2', borderRadius: 11,
-    backgroundColor: '#fff', color: '#10192C', padding: 12, justifyContent: 'center' },
-  checked: { borderColor: '#1E4BDD', backgroundColor: '#EEF5FF' },
-  count: { color: '#506279', textAlign: 'right' },
-  invalid: { borderColor: '#D44B52' },
-  error: { color: '#A72735' },
+  title: { color: colors.ink, fontSize: 23, fontWeight: '700' },
+  label: { color: colors.ink, fontWeight: '600' },
+  card: { minHeight: 48, borderWidth: 1, borderColor: colors.border, borderRadius: 11,
+    backgroundColor: colors.surface, color: colors.ink, padding: 12, justifyContent: 'center' },
+  checked: { borderColor: colors.accent, backgroundColor: colors.soft },
+  count: { color: colors.muted, textAlign: 'right' },
+  invalid: { borderColor: colors.error },
+  error: { color: colors.error },
 });

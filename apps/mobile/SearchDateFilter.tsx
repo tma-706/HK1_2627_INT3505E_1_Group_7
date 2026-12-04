@@ -1,9 +1,12 @@
 import { useState } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { Button, colors, Header, Screen } from './MobileUI';
+import { sampleCampusGeo, type SearchCircle } from '@lost-found/post-rules/geo';
+import { PostLocationPicker } from './geo/PostLocationFields';
 import type { FoundPostSearchQuery } from '@lost-found/public-feed';
 
 export type DateRange = { start: string; end: string };
+export type SearchFilters = { range?: DateRange; circle?: SearchCircle };
 const campusZone = 'Asia/Ho_Chi_Minh';
 const campusMonth = new Intl.DateTimeFormat('en', { timeZone: campusZone, year: 'numeric', month: 'numeric' });
 
@@ -28,11 +31,14 @@ function monthStart(day?: string) {
 
 const weekdays = ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'];
 
-export default function SearchDateFilter({ range, onCancel, onApply }: {
-  range?: DateRange;
+export default function SearchDateFilter({ filters, onCancel, onApply }: {
+  filters: SearchFilters;
   onCancel: () => void;
-  onApply: (range?: DateRange) => void;
+  onApply: (filters: SearchFilters) => void;
 }) {
+  const { range } = filters;
+  const [circle, setCircle] = useState(filters.circle);
+  const [mapInteracting, setMapInteracting] = useState(false);
   const [start, setStart] = useState(range?.start);
   const [end, setEnd] = useState(range?.end);
   const [month, setMonth] = useState(() => monthStart(range?.start));
@@ -60,18 +66,17 @@ export default function SearchDateFilter({ range, onCancel, onApply }: {
       setMissingEnd(true);
       return;
     }
-    onApply(start && end ? { start, end } : undefined);
+    onApply({ circle, range: start && end ? { start, end } : undefined });
   }
 
   return <Modal animationType="slide" onRequestClose={onCancel}>
-    <SafeAreaView style={styles.screen}>
-      <View style={styles.header}>
-        <Pressable style={styles.action} accessibilityRole="button" accessibilityLabel="Hủy chỉnh sửa bộ lọc" onPress={onCancel}>
-          <Text style={styles.link}>‹</Text>
-        </Pressable>
-        <Text accessibilityRole="header" style={styles.heading}>Bộ lọc</Text>
-      </View>
-      <ScrollView contentContainerStyle={styles.content}>
+    <Screen>
+      <Header title="Bộ lọc" backLabel="Hủy chỉnh sửa bộ lọc" onBack={onCancel} />
+      <ScrollView contentContainerStyle={styles.content} scrollEnabled={!mapInteracting}>
+        <Text style={styles.heading}>Vị trí tìm kiếm</Text>
+        <PostLocationPicker type="search" campus={sampleCampusGeo} circle={circle} onCircleChange={setCircle}
+          onMapInteraction={setMapInteracting} />
+        {circle && <Button title="Bỏ vùng tìm kiếm" tone="plain" onPress={() => setCircle(undefined)} />}
         <Text style={styles.heading}>Khoảng thời gian nhặt đồ</Text>
         <View style={styles.month}>
           <Pressable accessibilityRole="button" accessibilityLabel="Tháng trước" style={styles.action}
@@ -111,31 +116,26 @@ export default function SearchDateFilter({ range, onCancel, onApply }: {
         </Text>}
       </ScrollView>
       <View style={styles.footer}>
-        <Pressable style={[styles.action, styles.apply]} accessibilityRole="button" onPress={apply}>
-          <Text style={[styles.link, styles.white]}>Xem kết quả</Text>
-        </Pressable>
+        <Button title="Xem kết quả" tone="primary" onPress={apply} />
       </View>
-    </SafeAreaView>
+    </Screen>
   </Modal>;
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: '#FFF' },
-  header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 8, borderBottomWidth: 1, borderColor: '#D5E0F0' },
-  heading: { color: '#10192C', fontSize: 19, fontWeight: '800' },
+  heading: { color: colors.ink, fontSize: 19, fontWeight: '800' },
   content: { padding: 16, gap: 12 },
   month: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  monthLabel: { color: '#10192C', fontSize: 16, fontWeight: '700' },
+  monthLabel: { color: colors.ink, fontSize: 16, fontWeight: '700' },
   grid: { flexDirection: 'row', flexWrap: 'wrap' },
   cell: { width: '14.28%', minHeight: 44, alignItems: 'center', justifyContent: 'center' },
-  weekday: { textAlign: 'center', textAlignVertical: 'center', lineHeight: 44, color: '#405675', fontWeight: '700' },
-  day: { color: '#10192C', fontSize: 16 },
-  inside: { backgroundColor: '#EAF1FF' },
-  boundary: { backgroundColor: '#1E4BDD', borderRadius: 10 },
-  error: { color: '#A62A27' },
+  weekday: { textAlign: 'center', textAlignVertical: 'center', lineHeight: 44, color: colors.muted, fontWeight: '700' },
+  day: { color: colors.ink, fontSize: 16 },
+  inside: { backgroundColor: colors.soft },
+  boundary: { backgroundColor: colors.accent, borderRadius: 10 },
+  error: { color: colors.error },
   action: { minWidth: 48, minHeight: 48, justifyContent: 'center', alignItems: 'center', paddingHorizontal: 12 },
-  link: { color: '#1E4BDD', fontSize: 16, fontWeight: '700' },
-  white: { color: '#FFF' },
-  footer: { borderTopWidth: 1, borderColor: '#D5E0F0', padding: 12 },
-  apply: { backgroundColor: '#1E4BDD', borderRadius: 12 },
+  link: { color: colors.accent, fontSize: 16, fontWeight: '700' },
+  white: { color: colors.surface },
+  footer: { borderTopWidth: 1, borderColor: colors.border, padding: 18, backgroundColor: colors.surface },
 });

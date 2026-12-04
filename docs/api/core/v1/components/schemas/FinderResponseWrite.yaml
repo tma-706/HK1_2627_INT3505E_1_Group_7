@@ -5,7 +5,7 @@ required:
 properties:
   description:
     type: string
-    minLength: 20
+    minLength: 1
     maxLength: 1000
     examples:
       - Mình đang giữ món đồ tìm được ở thư viện.

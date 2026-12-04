@@ -81,7 +81,8 @@ export interface components {
             };
             /**
              * Format: uri
-             * @example https://example.test/resource
+             * @description URI HTTPS tuyệt đối của trang web để chuyển nguyên giá trị sang kênh chia sẻ. URI chỉ tham chiếu bài Found công khai, không mang credential hoặc dữ liệu riêng. Quyền đọc phụ thuộc vào trạng thái open và visible tại thời điểm mở liên kết. Client dùng giá trị Core trả về.
+             * @example https://example.test/share/posts/item-123
              */
             shareUrl: string;
             /** @enum {string} */
@@ -112,17 +113,23 @@ export interface operations {
                 cursor?: components["parameters"]["Cursor"];
                 /** @description Số phần tử tối đa trong trang. Mặc định 20, giới hạn 50 là quyết định thiết kế v1. */
                 limit?: components["parameters"]["Limit"];
-                /** @description Từ khóa trên trường công khai đã xử lý. */
+                /** @description So khớp chuỗi con nguyên văn, không phân biệt hoa thường, trên title và description công khai đã xử lý, nối bằng một khoảng trắng. Mobile UC12 cắt khoảng trắng đầu cuối trước khi gửi và bỏ q nếu kết quả cắt là rỗng. */
                 q?: string;
                 /** @description Gửi found hoặc bỏ tham số để truy vấn Found. Gửi lost nhận kết quả rỗng. */
                 type?: components["schemas"]["PostType"];
                 /** @description Danh mục hiện tại hoặc danh mục lịch sử dùng để lọc. */
                 categoryId?: string;
-                /** @description So khớp chính xác mã khu vực công khai của revision đã xuất bản, gồm vnu-xuan-thuy và các mã lịch sử như library hoặc gym. Bỏ tham số để nhận mọi bài đủ điều kiện, kể cả bài thiếu tọa độ riêng. */
+                /** @description So khớp chính xác mã khu vực công khai của revision đã xuất bản, gồm vnu-xuan-thuy và các mã lịch sử như library hoặc gym. Bỏ tham số để không lọc theo mã khu vực. */
                 areaId?: string;
-                /** @description Mốc bắt đầu bao gồm. Thiết kế hiện dùng thời điểm mất/nhặt occurredAt, chờ đối chiếu Q-11. */
+                /** @description Vĩ độ WGS84 của tâm do người tìm chọn. Gửi cùng searchLng, searchRadiusM và type=found. */
+                searchLat?: number;
+                /** @description Kinh độ WGS84 của tâm do người tìm chọn. Gửi cùng searchLat, searchRadiusM và type=found. */
+                searchLng?: number;
+                /** @description Bán kính tìm kiếm từ 5 đến 100 mét. Gửi cùng searchLat, searchLng và type=found. */
+                searchRadiusM?: number;
+                /** @description Cận dưới bao gồm của occurredAt, thời điểm nhặt đồ ghi trong bài Found. */
                 from?: string;
-                /** @description Mốc kết thúc loại trừ. Phải sau from nếu có cả hai mốc. */
+                /** @description Cận trên loại trừ của occurredAt. Phải sau from nếu có cả hai mốc, nếu sai trả 400. */
                 to?: string;
                 /** @description Thời điểm công khai giảm dần rồi postId giảm dần. */
                 sort?: "newest";

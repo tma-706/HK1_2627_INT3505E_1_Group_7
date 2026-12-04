@@ -17,12 +17,16 @@
       - Ảnh và upload
     summary: Đọc bản ảnh công khai đã xử lý
     description: >-
-      Chỉ trả ảnh thuộc revision công khai của bài Found đang open và visible. Ảnh Lost trả cùng 404 như ảnh
-      không tồn tại, kể cả khi người gọi là tác giả.
+      Khách và người dùng đã đăng nhập nhận cùng bản WebP đã xử lý. Core kiểm lại ở mỗi lượt đọc rằng
+      imageId thuộc revision công khai hiện hành của postId và bài là Found, open và visible.
+      Ảnh sai bài, ảnh ngoài revision công khai, ảnh của bài ngoài phạm vi công khai và ảnh không tồn tại
+      đều trả cùng 404, kể cả khi người gọi là tác giả. URL ảnh dùng trong chi tiết và đích chia sẻ
+      áp cùng điều kiện.
     operationId: getPublicPostPhoto
     x-use-cases:
       - UC06
       - UC13
+      - UC14
     x-access: guest
     security: []
     responses:
@@ -591,12 +595,11 @@
     description: >-
       Phiên Bearer của người bị ảnh hưởng hoặc Bearer giới hạn cho khiếu nại do Core cấp sau xác minh. Quyền chỉ
       áp dụng cho quyết định của chính chủ thể. Chỉ chủ thể sở hữu lượt upload. Với Bearer giới hạn khiếu nại,
-      chỉ xử lý lượt đúng quyết định khiếu nại của chủ thể. Preview ngắn hạn thuộc bản đã xử lý hoặc bản xem
-      trước do tác giả được xem. Ảnh gốc và metadata không thuộc hình công khai. Với avatar, yêu cầu
+      chỉ xử lý lượt đúng quyết định khiếu nại của chủ thể. Preview ngắn hạn dùng bản đã xử lý, chỉ cấp cho chủ upload sau khi ảnh ready. Ảnh gốc và metadata không thuộc hình công khai. Với avatar, yêu cầu
       CoreSession của chủ upload. Trạng thái ready xác nhận đã có bản xử lý sạch EXIF/GPS.
       Tệp avatar sai định dạng, vượt 10.000.000 byte hoặc hỏng có status rejected và failureCode nêu lý do.
-      Ảnh Lost sai định dạng, vượt 10.000.000 byte, hỏng hoặc sai checksum cũng trả rejected với failureCode
-      cho uploadId tương ứng. URL xem trước ảnh Lost chỉ cấp sau khi kiểm quyền tác giả.
+      Ảnh bài đăng sai định dạng, vượt 10.000.000 byte, hỏng hoặc sai checksum cũng trả rejected với failureCode
+      cho uploadId tương ứng. URL xem trước ảnh bài đăng chỉ cấp sau khi kiểm quyền tác giả.
     operationId: getUploadStatus
     x-use-cases:
       - UC04
@@ -639,86 +642,5 @@
         $ref: ../components/responses.yaml#/forbidden
       '404':
         $ref: ../components/responses.yaml#/concealed
-      '503':
-        $ref: ../components/responses.yaml#/unavailable
-/uploads/{uploadId}/redaction-regions:
-  parameters:
-    - name: uploadId
-      in: path
-      required: true
-      description: ID tài nguyên uploadId.
-      schema:
-        type: string
-        minLength: 1
-        examples:
-          - item-123
-  put:
-    tags:
-      - Ảnh và upload
-    summary: Điều chỉnh vùng che ảnh
-    description: >-
-      Tài khoản đã xác thực email, có phiên hiệu lực. Core kiểm lại chính sách khóa và quyền theo tài nguyên.
-      Chỉ tác giả của bản nháp hoặc bài đang chỉnh. Tọa độ chuẩn hóa theo ảnh định hướng đúng, gốc góc trên
-      trái. Core kiểm x + width và y + height không vượt 1. Có thể điều chỉnh đề xuất hoặc che thủ công nếu AI
-      lỗi. Bản công khai chỉ đi qua trạng thái ready khi che đủ thông tin rủi ro cao, loại EXIF/GPS và làm phẳng
-      vùng che.
-    operationId: setPhotoRedactionRegions
-    x-use-cases:
-      - UC06
-      - UC24
-    x-access: member
-    security:
-      - CoreSession: []
-    requestBody:
-      required: true
-      content:
-        application/json:
-          schema:
-            $ref: ../components/schemas/RedactionRegionWrite.yaml
-          example:
-            regions:
-              - x: 0.2
-                y: 0.2
-                width: 0.2
-                height: 0.2
-    responses:
-      '202':
-        description: Yêu cầu đã được tiếp nhận. Theo dõi tài nguyên được nêu trong Location.
-        headers:
-          Location:
-            description: 'URI tham chiếu của tài nguyên. Mẫu: /api/v1/uploads/{uploadId}'
-            schema:
-              type: string
-              format: uri-reference
-            required: true
-          Cache-Control:
-            description: Phản hồi riêng tư hoặc chứa dữ liệu xác thực.
-            schema:
-              type: string
-              const: no-store
-            required: true
-        content:
-          application/json:
-            schema:
-              $ref: ../components/schemas/UploadStatus.yaml
-            example:
-              uploadId: item-123
-              status: processing
-              updatedAt: '2026-11-24T05:00:00Z'
-              redactionMode: null
-              failureCode: null
-              previewUrl: null
-      '400':
-        $ref: ../components/responses.yaml#/invalidRequest
-      '401':
-        $ref: ../components/responses.yaml#/unauthorized
-      '403':
-        $ref: ../components/responses.yaml#/forbidden
-      '404':
-        $ref: ../components/responses.yaml#/concealed
-      '409':
-        $ref: ../components/responses.yaml#/conflict
-      '422':
-        $ref: ../components/responses.yaml#/unprocessable
       '503':
         $ref: ../components/responses.yaml#/unavailable

@@ -1,0 +1,13 @@
+# UC-14 0.2 · Kiểm toán cuối
+
+GPT-6.1 Terra, medium, đánh giá Prompts D và E trên revision `447989698ab7fe669414dd32025c0f31fee133ad2bbe86fb8c0dec0adf4aba49`. Kết quả 7 `met`, 0 `unmet`, 0 `not_evaluable`. [Manifest](repair-002-source.json) · [Nghiệm thu](final-verification.md)
+
+- **SR-UC14-01 · met.** `feed.ts:48–52,67–80` và `PostDetail.tsx:91–129`. Quyền khách, URL giống nhau, dữ liệu bài giữ nguyên và tối đa một handoff mỗi lượt. Kiểm native Android với ứng dụng nhận tổng hợp và kiểm renderer với chạm lặp. [Android](android.log) · [Mobile](mobile-controlled.log) · [Core](runtime.log)
+- **SR-UC14-02 · met.** `feed.ts:44–52`, `post-photos.ts:50–61` và `public-share-browser.ts:73–89,119–130`. Đối chiếu ba nhóm người đọc, phạm vi hiển thị, WebP đã xử lý, không có dấu dữ liệu tổng hợp riêng và trường hợp ảnh thiếu/lỗi. Log tóm tắt kiểm tra trên byte ảnh và DOM. [Core và browser](runtime.log)
+- **SR-UC14-03 · met.** `010_lost_post_privacy.sql:1–7`, `post-photos.ts:50–61` và `public-share-browser.ts:94–135`. Kiểm chung 404 qua năm thay đổi trạng thái, bài Lost, ID vắng, ảnh sai bài và ảnh thay bằng ID mới. Phiên bản ảnh cũ được đại diện bởi ID ảnh đã thay. Sau hai 404 ảnh, kiểm kết quả đọc chi tiết cuối ở cả nhánh 200 và 404. Native dừng handoff khi bài bị ẩn. [Core và browser](runtime.log) · [404 ảnh](photo-retry.log) · [Android](android.log)
+- **SR-UC14-04 · met.** `feed.ts:71`, `post-photos.ts:52` và `public-share.ts:66–75`. Kiểm chính sách no-store của API và HTML. Core và Nginx trả no-store trên 200/404 bài và ảnh. Chrome đọc lại và xóa nội dung sau sự kiện khôi phục được mô phỏng. [Core và browser](runtime.log)
+- **SR-UC14-05 · met.** `PostDetail.tsx:83–129,165–170` và `public-share-browser.ts:94–145`. Kiểm lỗi 400/503, lỗi mạng và thao tác mở bảng bằng transport có điều khiển. Đọc lại đúng ID, bỏ phản hồi của màn đã rời và bỏ 404 đến muộn sau khi thử lại đã nhận 200. [Core và browser](runtime.log) · [Mobile](mobile-controlled.log) · [Thử lại Mobile](mobile-retry-race.log) · [Thử lại web](browser-retry-race.log)
+- **SR-UC14-06 · met.** `api.ts:36–37`, `feed.ts:50–52` và `public-share.ts:66–75`. URL chi tiết và danh sách cùng dùng origin HTTPS cấu hình. URL cũ cùng gateway trả JSON, URL mới mở web, và kiểm kiểu client đạt. [Core và browser](runtime.log) · [Client](clients.log)
+- **SR-UC14-07 · met.** `public-share.ts:31–38`. HTML ban đầu dùng tiêu đề chung. Kiểm phản hồi gốc không có metadata riêng của bài. [Core và browser](runtime.log)
+
+Prompt D có chứng cứ build Core, QA nhanh, kiểm kiểu, Compose thật, thử trình duyệt và Android. Các giới hạn gồm phạm vi Android, trình đọc màn hình, host lịch sử ngoài quyền phục vụ, preview bên thứ ba và quy mô phép đo local. [Nghiệm thu và giới hạn](final-verification.md)

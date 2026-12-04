@@ -15,9 +15,24 @@ test('Found draft accepts omitted category and optional location', () => {
   const draft = draftFields(found);
   assert.equal(draft.category_id, 'uncategorized');
   assert.equal(draft.location, null);
-  assert.throws(() => draftFields({ ...found, title: 'Ví' }), { status: 400 });
+  const short = draftFields({ ...found, title: 'Ví', description: 'Đỏ' });
+  assert.equal(short.title, 'Ví');
+  assert.equal(short.description, 'Đỏ');
+  assert.equal(publishableText(short.title, short.description), true);
+  assert.throws(() => draftFields({ ...found, title: '' }), { status: 400, field: 'title' });
+  assert.throws(() => draftFields({ ...found, description: ' ' }), { status: 400, field: 'description' });
   assert.throws(() => draftFields({ ...found, occurredAt: '2026-02-30T09:00:00Z' }), { status: 400 });
   assert.throws(() => draftFields({ ...found, location: { kind: 'point', point: { latitude: 0, longitude: 0 } } }), { status: 422 });
+});
+
+test('draft PATCH preserves older coordinates unless a replacement is supplied', () => {
+  const legacyLocation = { kind: 'point', point: { latitude: 21.038, longitude: 105.780 } };
+  const prior = { ...draftFields(found), location: legacyLocation, area_id: 'vnu-xuan-thuy' };
+  const saved = draftFields({ title: 'Ví' }, prior);
+  assert.deepEqual(saved.location, legacyLocation);
+  assert.equal(saved.area_id, prior.area_id);
+  assert.throws(() => draftFields({ location: legacyLocation }, prior), { status: 422, field: 'location' });
+  assert.equal(draftFields({ location: null }, prior).location, null);
 });
 
 test('warning review uses public text and processed image clues', () => {
@@ -48,12 +63,12 @@ test('draft HTTP rules refuse missing and unauthorized sessions with private hea
   } finally { await app.close(); }
 });
 
-test('worker requires a full mask when the detector is unavailable and stores clues only for the final rendition', async () => {
+test('Found image processing preserves visible content, strips metadata and reads clues from the rendition', async () => {
   const source = await sharp({ create: { width: 32, height: 24, channels: 3, background: '#ff0000' } })
     .jpeg().withExif({ IFD0: { Artist: 'Synthetic fixture' } }).toBuffer();
   assert.ok((await sharp(source).metadata()).exif);
   const input = { upload_id: 'post-fixture', content_type: 'image/jpeg', size_bytes: source.length,
-    sha256: 'fixture', source_version: 'fixture-version', regions: null, attempts: 1, post_type: 'found' };
+    sha256: 'fixture', source_version: 'fixture-version', attempts: 1, post_type: 'found' };
   let saved, completion;
   const storage = {
     readSource: async () => source,
@@ -64,15 +79,12 @@ test('worker requires a full mask when the detector is unavailable and stores cl
     completion = params;
     return { rows: [] };
   } });
-  assert.equal(await createDraftImageWorker(db(input), storage)(), 'awaitingRedaction');
-  assert.equal(saved, undefined);
-  const mask = { x: 0, y: 0, width: 1, height: 1 };
-  assert.equal(await createDraftImageWorker(db({ ...input, regions: [mask] }), storage)(), 'ready');
-  assert.deepEqual(completion[6], []);
-  assert.equal((await sharp(saved).metadata()).exif, undefined);
-  assert.equal((await sharp(saved).metadata()).format, 'webp');
-  assert.equal(await createDraftImageWorker(db(input), storage, async () => [])(), 'ready');
-  assert.deepEqual(completion[6], ['đỏ']);
+  assert.equal(await createDraftImageWorker(db(input), storage)(), 'ready');
+  assert.equal(completion[2], 'ready');
+  assert.deepEqual(completion[5], ['đỏ']);
+  const metadata = await sharp(saved).metadata();
+  assert.equal(metadata.exif, undefined);
+  assert.equal(metadata.format, 'webp');
 });
 
 test('Lost drafts default category and keep legacy category values when patched', () => {
@@ -85,23 +97,22 @@ test('Lost drafts default category and keep legacy category values when patched'
   assert.equal(updated.area_id, null);
 });
 
-test('Lost image processing produces a private WebP without the Found detector', async () => {
+test('Lost image processing produces a private WebP without public clues', async () => {
   const source = await sharp({ create: { width: 32, height: 24, channels: 3, background: '#ff0000' } })
     .jpeg().withExif({ IFD0: { Artist: 'Synthetic Lost fixture' } }).toBuffer();
   const job = { upload_id: 'post-lost-fixture', content_type: 'image/jpeg', size_bytes: source.length,
-    sha256: 'fixture', source_version: 'fixture-version', regions: null, attempts: 1, post_type: 'lost' };
-  let saved, completion, detectorCalled = false;
+    sha256: 'fixture', source_version: 'fixture-version', attempts: 1, post_type: 'lost' };
+  let saved, completion;
   const storage = { readSource: async () => source, writeAvatar: async (_key, bytes) => { saved = bytes; } };
   const db = { query: async (statement, params) => {
     if (statement.includes('WITH due')) return { rows: [job] };
     completion = params;
     return { rows: [] };
   } };
-  assert.equal(await createDraftImageWorker(db, storage, async () => { detectorCalled = true; return null; })(), 'ready');
-  assert.equal(detectorCalled, false);
+  assert.equal(await createDraftImageWorker(db, storage)(), 'ready');
   assert.equal(completion[2], 'ready');
   assert.equal(completion[3], null);
-  assert.deepEqual(completion[6], []);
+  assert.deepEqual(completion[5], []);
   const metadata = await sharp(saved).metadata();
   assert.equal(metadata.format, 'webp');
   assert.equal(metadata.exif, undefined);

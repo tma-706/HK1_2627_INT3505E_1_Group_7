@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
+import { createRequire } from 'node:module';
 import { execFileSync } from 'node:child_process';
 import { setTimeout as delay } from 'node:timers/promises';
 
@@ -9,22 +10,22 @@ const project = process.env.COMPOSE_PROJECT_NAME ?? 'campus-uc07';
 const password = 'synthetic-test-uc07-password';
 const unique = /^[a-f\d]{8}-(?:[a-f\d]{4}-){3}[a-f\d]{12}$/i;
 const q = 'Góc trong ví có dấu vết riêng ở đâu?';
-const q2 = 'Móc khóa có chi tiết nào dễ nhận biết?';
+const q2 = 'Móc?';
 
 function sql(statement) {
   return execFileSync('docker', ['exec', '-i', project + '-db-1', 'psql', '-XAtq', '-v', 'ON_ERROR_STOP=1',
     '-U', 'campus_admin', '-d', 'campus'], { input: statement, encoding: 'utf8' }).trim();
 }
 
-function request(path, token, method = 'GET', body) {
+function request(path, token, method = 'GET', body, headers = {}) {
   return fetch(new URL('/api/v1/' + path, gateway), { method, signal: AbortSignal.timeout(15000), redirect: 'error',
-    headers: { ...(token && { Authorization: 'Bearer ' + token }),
+    headers: { ...headers, ...(token && { Authorization: 'Bearer ' + token }),
       ...(body !== undefined && { 'Content-Type': 'application/json' }) },
     body: body === undefined ? undefined : JSON.stringify(body) });
 }
 
-async function api(path, status, token, method, body) {
-  const response = await request(path, token, method, body);
+async function api(path, status, token, method, body, headers) {
+  const response = await request(path, token, method, body, headers);
   assert.equal(response.status, status, `${method ?? 'GET'} ${path}`);
   return response;
 }
@@ -50,6 +51,31 @@ async function account() {
 assert.equal(sql("SELECT version FROM public.schema_migrations WHERE version = '011'"), '011');
 const [owner, claimant, unrelated] = await Promise.all([account(), account(), account()]);
 
+const sharp = createRequire(new URL('../apps/core/package.json', import.meta.url))('sharp');
+
+async function attachFixturePhoto(base) {
+  const bytes = await sharp({ create: { width: 32, height: 24, channels: 3, background: '#f00' } }).jpeg().toBuffer();
+  const descriptor = { contentType: 'image/jpeg', sizeBytes: bytes.length, sha256: createHash('sha256').update(bytes).digest('hex') };
+  const grant = await (await api(base + '/uploads', 201, owner, 'POST', descriptor, { 'Idempotency-Key': randomUUID() })).json();
+  const form = new FormData();
+  for (const [name, value] of Object.entries(grant.formFields)) form.append(name, value);
+  form.append('file', new Blob([bytes], { type: descriptor.contentType }), 'fixture.jpg');
+  const uploaded = await fetch(grant.uploadUrl, { method: 'POST', body: form, signal: AbortSignal.timeout(15_000) });
+  assert.ok(uploaded.ok);
+  const path = 'uploads/' + grant.uploadId;
+  const version = uploaded.headers.get('x-amz-version-id');
+  await api(path + '/confirmations', 202, owner, 'POST', version ? { objectVersion: version } : {});
+  await api(base, 200, owner, 'PATCH', { photoUploadIds: [grant.uploadId] });
+
+  for (let attempt = 0; attempt < 48; attempt++) {
+    const { status } = await (await api(path, 200, owner)).json();
+    if (status === 'ready') return;
+    assert.equal(status, 'processing');
+    await delay(350);
+  }
+  assert.fail('Fixture photo did not become ready');
+}
+
 async function draftAndPublish() {
   const fields = { type: 'found', title: 'Ví thử UC07', description: 'Một chiếc ví được tìm thấy ở thư viện.',
     occurredAt: new Date().toISOString(), custody: 'heldByFinder',
@@ -58,6 +84,7 @@ async function draftAndPublish() {
   const base = 'post-drafts/' + draft.draftId;
   const fallback = await (await api(base + '/verification-question-suggestions', 200, owner, 'POST')).json();
   assert.equal(fallback.source, 'categoryTemplate');
+  await attachFixturePhoto(base);
   await api(base + '/verification-questions', 200, owner, 'PUT', { questions: [q] });
   const { reviewId: firstReviewId } = await (await api(base + '/text-redaction-reviews', 201, owner, 'POST',
     { title: fields.title, description: fields.description })).json();
@@ -87,7 +114,7 @@ await api(endpoint, 404, claimant, 'PUT', { questions: [q2] });
 await api(base + '/claim-questions', 404, owner);
 assert.equal((await api(endpoint, 200, owner)).headers.get('cache-control'), 'no-store');
 assert.equal((await (await api(base, 200)).json()).verificationQuestions, undefined);
-for (const questions of [[], [q, q, q, q], ['x'.repeat(9)], ['x'.repeat(201)], [' '.repeat(10)], [q + '\0']]) {
+for (const questions of [[], [q, q, q, q], [''], ['x'.repeat(201)], [' '.repeat(10)], [q + '\0']]) {
   await api(endpoint, 400, owner, 'PUT', { questions });
 }
 await api(endpoint, 400, owner, 'PUT', { questions: [q], correctAnswer: 'fixture' });

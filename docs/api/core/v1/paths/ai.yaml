@@ -19,8 +19,8 @@
       Bài Lost đủ điều kiện sau khi lưu riêng tư. Bài Found dùng revision công khai hiện hành.
       Không trả bài Lost làm candidate, kể cả cho tác giả Found. Nếu không có ứng viên được phép, trả items rỗng.
       Matching chạy khi xác nhận đăng, khi sửa hợp lệ và rà định kỳ 24
-      giờ; ưu tiên danh mục cùng hoặc liên quan khi cả hai bài đã được phân loại. Mã uncategorized là tín hiệu
-      danh mục chưa xác định nên cặp bài vẫn đủ điều kiện đối sánh theo quy tắc chung. Trọng số ảnh/mô tả/khu
+      giờ. Giá trị danh mục cùng hoặc liên quan chỉ có ý nghĩa với dữ liệu kế thừa đã phân loại. Luồng hiện hành
+      dùng mã mặc định uncategorized và xét cặp bài theo quy tắc chung. Trọng số ảnh/mô tả/khu
       vực/thời gian là 35/30/20/15. Trả tối đa
       5 gợi ý không trùng, điểm tối thiểu 65/100, giảm dần theo điểm rồi ID. Dữ liệu dùng giải thích phải được
       phép công khai hoặc đã xử lý. Không trả tọa độ hoặc bán kính riêng trong lời giải thích.
@@ -53,7 +53,7 @@
                 - suggestionId: item-123
                   candidatePostId: item-123
                   score: 78
-                  explanation: Cùng danh mục và cùng khu vực Xuân Thủy.
+                  explanation: Cùng khu vực Xuân Thủy.
                   feedback: null
       '400':
         $ref: ../components/responses.yaml#/invalidRequest
@@ -125,7 +125,7 @@
               suggestionId: item-123
               candidatePostId: item-123
               score: 78
-              explanation: Cùng danh mục và cùng khu vực Xuân Thủy.
+              explanation: Cùng khu vực Xuân Thủy.
               feedback: null
       '400':
         $ref: ../components/responses.yaml#/invalidRequest
@@ -155,10 +155,10 @@
       - AI và dữ liệu đã che
     summary: Tạo bản xem trước che văn bản
     description: >-
-      Tài khoản đã xác thực email, có phiên hiệu lực. Core kiểm lại chính sách khóa và quyền theo tài nguyên.
-      Chỉ tác giả. Tìm và đề xuất che số điện thoại, email, số giấy tờ, số thẻ, liên kết mạng xã hội, địa chỉ cụ
-      thể và thông tin nhận dạng. Rủi ro cao bắt buộc được che. AI lỗi trả bản manualRequired; công khai vẫn bị
-      chặn. Bản gốc được lưu riêng và mã hóa, không gửi bản gốc hoặc ghi chú riêng cho AI bên thứ ba.
+      Chỉ tác giả có phiên hợp lệ. Tiêu đề và mô tả gửi lên phải khớp nháp hiện hành, nếu lệch trả 409.
+      Core lấy nhãn địa điểm gốc từ nháp và áp dụng cùng quy tắc che văn bản cho nhãn, tiêu đề và mô tả.
+      Bản xem trước gắn với revision. Nếu quy tắc cục bộ chưa tạo được bản xem trước có thể dùng, Core trả
+      manualRequired và chặn xuất bản Found cho đến khi bản che đạt điều kiện.
     operationId: createDraftTextRedactionReview
     x-use-cases:
       - UC05
@@ -172,7 +172,18 @@
       content:
         application/json:
           schema:
-            $ref: ../components/schemas/OriginalPostText.yaml
+            type: object
+            additionalProperties: false
+            required: [title, description]
+            properties:
+              title:
+                type: string
+                minLength: 1
+                maxLength: 100
+              description:
+                type: string
+                minLength: 1
+                maxLength: 2000
           example:
             title: Ví vải màu xanh
             description: Ví vải màu xanh được tìm thấy gần thư viện.
@@ -247,7 +258,7 @@
       Với bản nháp Found, Core kiểm câu hỏi đã lưu trên cùng snapshot với nội dung dự kiến công khai.
       Khi bản che văn bản hiện hành đạt yêu cầu, vị trí hợp lệ, có 1–3 câu hỏi và mọi ảnh đính kèm đã ready,
       phản hồi kèm verificationQuestionWarnings. Đối chiếu câu hỏi với tiêu đề, mô tả và ảnh sau khi che,
-      mã khu vực, thời gian và hình thức bảo quản sẽ công khai. Cảnh báo khi có thể đọc hoặc suy ra
+      mã khu vực, nhãn địa điểm đã che, thời gian và hình thức bảo quản sẽ công khai. Cảnh báo khi có thể đọc hoặc suy ra
       câu trả lời trực tiếp từ các thông tin đó. Chỉ gửi mã cảnh báo và trường liên quan cho tác giả.
       Kết quả gắn với dữ liệu đã kiểm. Mobile đọc lại bản xem trước trước khi xác nhận xuất bản nếu câu hỏi
       hoặc dữ liệu dự kiến công khai thay đổi. Cảnh báo có tính tư vấn, tác giả có thể sửa câu hỏi hoặc xác
@@ -369,7 +380,7 @@
               reviewId: item-123
               titlePreview: Ví vải màu xanh
               descriptionPreview: Ví vải màu xanh được tìm thấy gần thư viện.
-              mode: assisted
+              mode: manual
               publishable: true
               reviewedAt: '2026-11-24T05:00:00Z'
       '400':
@@ -467,7 +478,8 @@
       Tài khoản đã xác thực email, có phiên hiệu lực. Core kiểm lại chính sách khóa và quyền theo tài nguyên.
       Chỉ tác giả. Tìm và đề xuất che số điện thoại, email, số giấy tờ, số thẻ, liên kết mạng xã hội, địa chỉ cụ
       thể và thông tin nhận dạng. Rủi ro cao bắt buộc được che. AI lỗi trả bản manualRequired; công khai vẫn bị
-      chặn. Bản gốc được lưu riêng và mã hóa, không gửi bản gốc hoặc ghi chú riêng cho AI bên thứ ba.
+      chặn. Giới hạn bản gốc cho chủ thể được cấp quyền. Bằng chứng mã hóa dữ liệu lưu trữ thuộc hồ sơ triển khai.
+      Không gửi bản gốc hoặc ghi chú riêng cho AI bên thứ ba.
     operationId: createPostTextRedactionReview
     x-use-cases:
       - UC09
@@ -746,7 +758,7 @@
     description: >-
       Tài khoản đã xác thực email, có phiên hiệu lực. Core kiểm lại chính sách khóa và quyền theo tài nguyên.
       Chỉ tác giả của bản nháp Found chủ động yêu cầu. Đầu vào AI chỉ dùng mô tả công khai đã xử lý
-      và ảnh đã che nếu có. Khi AI không khả dụng, trả câu mẫu chung. Kiểm lại quyền và revision
+      và ảnh đã xử lý nếu có. Khi AI không khả dụng, trả câu mẫu chung. Kiểm lại quyền và revision
       trước khi trả kết quả. Nếu revision đã đổi, trả 409 để Mobile có thể yêu cầu lại.
       Câu hỏi mở, có thể kiểm chứng trực tiếp, không lặp thông tin công khai, không yêu cầu đủ số
       giấy tờ và không chứa đáp án. Mobile cho tác giả chọn và sửa tối đa 3 câu để lưu qua UC07.
@@ -800,7 +812,7 @@
     description: >-
       Tài khoản đã xác thực email, có phiên hiệu lực và có quyền chỉnh bài Found của mình.
       Bài Lost và bài ngoài quyền cùng trả 404. Áp dụng cùng quy tắc dữ liệu đầu vào và câu mẫu
-      chung như suggestVerificationQuestions, dùng mô tả công khai đã xử lý và ảnh đã che của
+      chung như suggestVerificationQuestions, dùng mô tả công khai đã xử lý và ảnh đã xử lý của
       revision hiện hành. Trước khi trả gợi ý, Core kiểm lại quyền sửa, revision và khóa câu hỏi.
       Nếu claim đầu tiên đã được ghi, trả 409 VERIFICATION_QUESTIONS_LOCKED. Revision thay đổi
       trả 409 xung đột. Mobile chỉ ghi lựa chọn của tác giả qua replacePostVerificationQuestions.

@@ -26,13 +26,13 @@ properties:
     const: found
   title:
     type: string
-    minLength: 5
+    minLength: 1
     maxLength: 100
     examples:
       - Ví vải màu xanh
   description:
     type: string
-    minLength: 20
+    minLength: 1
     maxLength: 2000
     examples:
       - Ví vải màu xanh được tìm thấy gần thư viện.
@@ -97,8 +97,12 @@ properties:
   shareUrl:
     type: string
     format: uri
+    description: >-
+      URI HTTPS tuyệt đối của trang web để chuyển nguyên giá trị sang kênh chia sẻ. URI chỉ tham chiếu bài Found công khai,
+      không mang credential hoặc dữ liệu riêng. Quyền đọc phụ thuộc vào trạng thái open và visible
+      tại thời điểm mở liên kết. Client dùng giá trị Core trả về.
     examples:
-      - https://example.test/resource
+      - https://example.test/share/posts/item-123
   custody:
     type: string
     enum:
