@@ -14,7 +14,7 @@
 ## Luồng chính
 
 1. **M1 · Mobile.** UC06 mở bước xác minh sau khi có `draftId`. UC09 mở từ bài Found chính chủ đang sửa. Hiện [Đang tải](uc-07-ui.md#dang-tai) nếu cần đọc `getMyPostDraft` hoặc `getPostVerificationQuestions`, rồi mở [Câu hỏi trong nháp](uc-07-ui.md#cau-hoi-nhap) hoặc [Câu hỏi trong bài đã đăng](uc-07-ui.md#cau-hoi-da-dang). [SCN-UC07-02](#scn-uc07-02)
-2. **M2 · Tác giả.** Nhập, thêm hoặc bỏ câu tại [biểu mẫu](uc-07-ui.md#cau-hoi-nhap). Giữ 1–3 câu tự luận, mỗi câu 10–200 ký tự Unicode. Ưu tiên dấu hiệu riêng có thể kiểm tra trực tiếp. Có thể mở UC25 qua **Gợi ý câu hỏi**. [SCN-UC07-01](#scn-uc07-01)
+2. **M2 · Tác giả.** Nhập, thêm hoặc bỏ câu tại [biểu mẫu](uc-07-ui.md#cau-hoi-nhap). Giữ 1–3 câu tự luận, mỗi câu 1–200 ký tự Unicode. Ưu tiên dấu hiệu riêng có thể kiểm tra trực tiếp. Có thể mở UC25 qua **Gợi ý câu hỏi**. [SCN-UC07-01](#scn-uc07-01)
 3. **M3 · Mobile và Core.** Chọn **Xem trước** trong UC06 hoặc **Lưu câu hỏi** trong UC09. Mobile hiện [Đang lưu](uc-07-ui.md#dang-luu), gửi toàn bộ danh sách bằng đúng PUT và chặn gửi lặp tại màn. Core kiểm quyền tác giả, loại bài, dữ liệu và khóa trước khi ghi. [SCN-UC07-01](#scn-uc07-01) · [SCN-UC07-04](#scn-uc07-04)
 4. **M4 · Mobile.** Sau `200`, giữ danh sách và ID vừa trả theo đúng tài nguyên. Nháp chuyển sang [kiểm bản xem trước UC06](uc-07-ui.md#tiep-tuc-xem-truoc). Bài đã đăng hiện [Đã lưu câu hỏi](uc-07-ui.md#da-luu) rồi cho quay lại ngữ cảnh sửa UC09. [SCN-UC07-01](#scn-uc07-01)
 

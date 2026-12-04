@@ -114,7 +114,7 @@ jobs:
           retention-days: 14
 
   core:
-    name: Deploy / Core and Worker / HTTPS smoke
+    name: Deploy / Core and Worker / HTTPS smoke and UC integration
     needs: [unit, spectral, contract]
     if: github.ref == 'refs/heads/staging/sprint-1'
     runs-on: ubuntu-24.04
@@ -143,6 +143,31 @@ jobs:
             'https://127.0.0.1:8443/api/v1/posts?limit=1' |
             jq -e '.items | length == 1' >/dev/null
           docker compose ps --status running --services | grep -Fx worker
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 22.x
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - name: Run Newman integration scenarios by UC
+        id: newman
+        env:
+          NODE_EXTRA_CA_CERTS: ${{ github.workspace }}/.local/tls/gateway-ca.crt
+          LF_UC_REPORT_DIR: ${{ runner.temp }}/staging-newman
+        run: |
+          status=0
+          npm run test:integration:core || status=$?
+          if test -f "$LF_UC_REPORT_DIR/newman-summary.md"; then
+            cat "$LF_UC_REPORT_DIR/newman-summary.md" >> "$GITHUB_STEP_SUMMARY"
+          fi
+          exit "$status"
+      - name: Upload Newman scenario reports
+        if: ${{ !cancelled() && steps.newman.outcome != 'skipped' }}
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: staging-newman-${{ github.sha }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/staging-newman/
+          if-no-files-found: error
+          retention-days: 14
       - name: Remove the disposable stack
         if: ${{ always() && env.LF_IDENTITY_OUTBOX_KEY != '' }}
         run: |
@@ -184,6 +209,8 @@ jobs:
           test -r /dev/kvm && test -w /dev/kvm
       - run: npm ci --no-audit --no-fund
       - run: npm run check:clients
+      - name: Run Mobile SQLite integration scenarios
+        run: npm run test:integration:mobile
       - name: Build the offline APK for the emulator
         working-directory: apps/mobile
         run: |

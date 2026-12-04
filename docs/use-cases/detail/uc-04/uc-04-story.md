@@ -2,12 +2,12 @@
 
 Mục tiêu: Cho phép người dùng đã đăng nhập xem hồ sơ và tự cập nhật tên hiển thị, ảnh đại diện, mật khẩu. Thông tin liên hệ và dữ liệu nhận dạng không công khai; chỉ chủ tài khoản được xem và sửa hồ sơ
 Người thực hiện: Người dùng đã đăng nhập. Admin chỉ truy cập khi được cấp quyền quản trị và có ghi nhật ký
-Tiền điều kiện: Đã đăng nhập (UC02), tài khoản đã xác thực email (UC01), không bị khoá (UC02, UC27), có Internet.
+Tiền điều kiện: Đã đăng nhập (UC02), tài khoản đã xác thực email (UC01), không bị khoá (UC02, UC27), Core cần kết nối tới máy chủ. Bản Android lưu hồ sơ và mật khẩu cục bộ.
 Sự kiện kích hoạt: Người dùng mở "Hồ sơ", rồi chọn "Chỉnh sửa hồ sơ" hoặc "Đổi mật khẩu"
 Luồng chính (đổi tên hiển thị, ảnh đại diện)
 Hệ thống hiển thị hồ sơ của chính người dùng (ảnh, tên, email chỉ đọc)
 Người dùng chọn "Chỉnh sửa hồ sơ", sửa tên và/hoặc chọn ảnh mới, rồi chọn "Lưu"
-Máy chủ kiểm tra phiên, tình trạng khoá, tên hiển thị (2–50 ký tự, không chứa email, số điện thoại, số giấy tờ, liên kết) và ảnh (JPG/PNG/WEBP, ≤ 10 MB)
+Máy chủ kiểm tra phiên, tình trạng khoá, tên hiển thị (1–50 ký tự, không chứa email, số điện thoại, số giấy tờ, liên kết) và ảnh (JPG/PNG/WEBP, ≤ 10 MB)
 Hệ thống loại EXIF/GPS khỏi ảnh, lưu (hoặc lưu hết, hoặc không lưu gì), ghi nhật ký và báo "Đã cập nhật hồ sơ"
 Luồng phụ và ngoại lệ
 Đổi mật khẩu: nhập mật khẩu hiện tại, mật khẩu mới, nhập lại. Máy chủ kiểm tra mật khẩu hiện tại đúng, mật khẩu mới đạt chính sách, khác mật khẩu cũ, hai lần khớp. Sau đó lưu dạng băm, vô hiệu các phiên khác, gửi email bảo mật (UC20), ghi nhật ký
