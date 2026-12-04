@@ -75,9 +75,9 @@ stack config --services >"$out/compose-services.txt"
 phase=build
 stack build core worker object-store object-store-init >"$out/build.txt" 2>&1
 phase=startup
-if ! stack_timed 175 up -d --no-build --wait --wait-timeout 150 nginx worker mailbox zap >"$out/startup.txt" 2>&1; then
+if ! stack_timed 175 up -d --no-build --wait --wait-timeout 150 nginx media-edge worker mailbox zap >"$out/startup.txt" 2>&1; then
   # Only pre-traffic logs are eligible. They cannot contain journey credentials.
-  stack_timed 15 logs --no-color --tail 40 core worker migrate object-store-init nginx zap >"$checkout/startup-details" 2>&1 || true
+  stack_timed 15 logs --no-color --tail 40 core worker migrate object-store-init nginx media-edge zap >"$checkout/startup-details" 2>&1 || true
   ZAP_API_KEY="$ZAP_API_KEY" LF_IDENTITY_OUTBOX_KEY="$LF_IDENTITY_OUTBOX_KEY" python3 -c '
 import os, sys
 content = sys.stdin.read()
@@ -89,7 +89,7 @@ sys.stdout.write(content)
 fi
 
 phase=versions
-for service in nginx core worker db mailbox object-store zap; do
+for service in nginx media-edge core worker db mailbox object-store zap; do
   container=$(stack ps -q "$service")
   docker inspect --format '{{.Config.Image}} {{.Image}}' "$container"
 done >"$out/container-images.txt"
@@ -124,6 +124,13 @@ stack cp "$suite/public_contract.py" zap:/tmp/public_contract.py
 stack cp "$suite/contract_test.py" zap:/tmp/contract_test.py
 stack exec -T zap python3 /tmp/contract_test.py /tmp/classroom-contract >"$out/contract-regression.json"
 stack cp "$suite/driver.py" zap:/tmp/classroom-driver.py
+stack exec -T core node --input-type=module -e '
+import sharp from "sharp";
+const image = await sharp({ create: { width: 32, height: 24, channels: 3, background: "#253d82" } })
+  .jpeg().withExif({ IFD0: { Artist: "Classroom original fixture" } }).toBuffer();
+process.stdout.write(image);
+' >"$checkout/.local/classroom-original.jpg"
+stack cp "$checkout/.local/classroom-original.jpg" zap:/tmp/classroom-original.jpg
 
 phase=passive
 set +e
@@ -131,7 +138,7 @@ stack exec -T -e CLASSROOM_ADMIN_PASSWORD zap python3 /tmp/classroom-driver.py \
   "$mode" "$assignment" "$submission" >"$out/driver.txt" 2>&1
 driver_status=$?
 set -e
-for name in results.json zap-history.json zap-metadata.json zap-report.json; do
+for name in results.json zap-history.json zap-metadata.json zap-report.json media-proof.json; do
   stack cp "zap:/tmp/classroom/$name" "$out/$name" 2>/dev/null || true
 done
 phase=state-verification

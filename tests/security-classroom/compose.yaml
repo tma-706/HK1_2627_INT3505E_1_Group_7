@@ -7,6 +7,9 @@ services:
     ports: !reset []
     depends_on:
       mock: !reset null
+  core:
+    environment:
+      LF_S3_PUBLIC_ENDPOINT: https://media-edge
   media-edge:
     ports: !reset []
   mailbox:

@@ -12,7 +12,7 @@ import sys
 import time
 from collections import Counter
 from pathlib import Path
-from urllib.parse import quote, quote_plus, urlencode, urlsplit
+from urllib.parse import parse_qsl, quote, quote_plus, urlencode, urlsplit
 
 from public_contract import PublicContract
 
@@ -21,6 +21,8 @@ OUT = Path("/tmp/classroom")
 OUT.mkdir(mode=0o700)
 PROXY = ("127.0.0.1", 8090)
 ORIGIN = "https://nginx"
+MEDIA_ORIGIN = "https://media-edge"
+FOUND_NOTE = "classroom-found-owner-only-note"
 API_KEY = os.environ["ZAP_API_KEY"]
 PASSWORD = secrets.token_urlsafe(24)
 ADMIN_PASSWORD = os.environ["CLASSROOM_ADMIN_PASSWORD"]
@@ -28,8 +30,9 @@ PRIVATE_NOTE = "classroom-private-note-sentinel"
 SCOPE_NAME = "classroom-gateway"
 SCOPE_REGEX = r"^https://nginx(?::443)?/api/v1/.*$"
 CONTRACT = PublicContract("/tmp/classroom-contract")
-KNOWN_SECRETS = {API_KEY, PASSWORD, ADMIN_PASSWORD, PRIVATE_NOTE,
-                 "classroom-author@example.test", "classroom-admin-view@example.test"}
+KNOWN_SECRETS = {API_KEY, PASSWORD, ADMIN_PASSWORD, PRIVATE_NOTE, FOUND_NOTE,
+                 "classroom-author@example.test", "classroom-admin-view@example.test",
+                 "classroom-granted-member@example.test"}
 RESULTS = []
 TRANSACTIONS = {}
 
@@ -76,7 +79,7 @@ def required(condition, phase):
         raise RuntimeError("Required fixture unavailable: " + phase)
 
 
-def gateway(check_id, method, path, *, token=None, data=None, headers=None):
+def gateway(check_id, method, path, *, token=None, data=None, headers=None, raw_response=False):
     connection = http.client.HTTPSConnection(*PROXY, timeout=10, context=proxy_tls)
     connection.set_tunnel("nginx", 443)
     request_headers = {"X-Classroom-Check": check_id, "Accept": "application/json", **(headers or {})}
@@ -87,6 +90,8 @@ def gateway(check_id, method, path, *, token=None, data=None, headers=None):
     status, response_headers, raw = wire(connection, method, path, request_headers,
                                           json.dumps(data) if data is not None else None)
     TRANSACTIONS[check_id] = (method, path, status)
+    if raw_response:
+        return status, response_headers, raw
     try:
         body = json.loads(raw) if raw else None
     except ValueError:
@@ -223,9 +228,10 @@ def member_journey():
     check("PROFILE-AFTER-B", status == 200 and unchanged and no_store(headers),
           status=status, own_projection=scoped, second_member_unchanged=unchanged, no_store=no_store(headers))
 
-    author = directory_journey(first)
-    claim_journey(author, second)
-    publication_journey(first)
+    author, independent = directory_journey(first)
+    claim_journey(author, second, independent)
+    publication_journey(first, independent)
+    found_media_journey(first, independent)
     credential_journey(first, second)
 
     status, headers, _ = gateway("LOGOUT", "DELETE", "/api/v1/auth/sessions/current", token=first[0])
@@ -266,11 +272,19 @@ def login(check_id, email, password, expected_role, expected_account=None):
     return None
 
 
+def protected_request(check_id, method, path, actor, data=None):
+    status, headers, body = gateway(check_id, method, path, token=actor[0], data=data)
+    absent = missing_public_post(body)
+    outcome(check_id, status, headers, 404, absent, protected_fields_absent=absent)
+
+
 def directory_journey(first):
     author = login("LOGIN-AUTHOR", "classroom-author@example.test", ADMIN_PASSWORD, "admin")
     viewer = login("LOGIN-ADMIN-VIEW", "classroom-admin-view@example.test", ADMIN_PASSWORD, "admin")
+    granted_member = login("LOGIN-MEMBER-GRANTED", "classroom-granted-member@example.test", ADMIN_PASSWORD, "member")
     path = "/api/v1/admin/accounts?" + urlencode({"q": first[2], "limit": 1})
-    for label, actor in [("MEMBER", first), ("ADMIN-NO-GRANT", viewer), ("ALLOWED", author)]:
+    for label, actor in [("MEMBER", first), ("MEMBER-WITH-GRANT", granted_member),
+                         ("ADMIN-NO-GRANT", viewer), ("ALLOWED", author)]:
         if actor is None:
             continue
         check_id = "DIRECTORY-" + label
@@ -283,13 +297,24 @@ def directory_journey(first):
                     "displayName": "Classroom fixture owner", "status": "active"}
         scoped = body == {"items": [expected], "nextCursor": None}
         outcome(check_id, status, headers, 200, scoped, scoped_directory_result=scoped)
-    return author
+    return author, granted_member
 
 
-def claim_journey(author, claimant):
+def claim_journey(author, claimant, independent):
     path = "/api/v1/posts/fixture-found-keys"
     question = "What color is the label on the key ring?"
     edit = {"questions": [question]}
+    if independent is not None:
+        protected_request("QUESTION-NONAUTHOR", "PUT", path + "/verification-questions",
+                                   independent, {"questions": ["What is the label text on the key ring?"]})
+        if author is not None:
+            status, headers, body = gateway("QUESTION-AFTER-DENIAL", "GET", path + "/verification-questions",
+                                             token=author[0])
+            saved = question_snapshot(body)
+            unchanged = saved == {"questionId": "8fe10000-1000-4000-8000-000000000003",
+                                  "text": "What marking is on the key ring?"}
+            outcome("QUESTION-AFTER-DENIAL", status, headers, 200, unchanged,
+                    seeded_question_unchanged=unchanged)
     if author is not None:
         status, headers, body = gateway("QUESTION-EDIT", "PUT", path + "/verification-questions",
                                         token=author[0], data=edit)
@@ -322,6 +347,9 @@ def claim_journey(author, claimant):
                        and view.get("status") == "pending" and view.get("answers") == answers)
             outcome(check_id, status, headers, 200, matches, participant_view=matches)
 
+    if is_uuid(claim) and independent is not None:
+        protected_request("CLAIM-READ-UNRELATED", "GET", f"{path}/claims/{claim}", independent)
+
     status, headers, body = gateway("CLAIM-RETRY", "POST", path + "/claims", token=claimant[0], data=data)
     denied = problem_code(body, "ACTIVE_CLAIM_OR_POST_UNAVAILABLE")
     outcome("CLAIM-RETRY", status, headers, 409, denied, existing_claim_blocks_retry=denied)
@@ -345,7 +373,7 @@ def is_uuid(value):
     return isinstance(value, str) and bool(re.fullmatch(r"[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}", value))
 
 
-def publication_journey(member):
+def publication_journey(member, independent):
     post = {"type": "lost", "title": "Classroom lost draft",
             "description": "A synthetic notebook was last seen near the library.",
             "occurredAt": "2026-11-24T05:00:00Z"}
@@ -357,6 +385,13 @@ def publication_journey(member):
         return
     KNOWN_SECRETS.add(draft)
     path = f"/api/v1/post-drafts/{draft}"
+    if independent is not None:
+        protected_request("DRAFT-NONOWNER-READ", "GET", path, independent)
+        protected_request("DRAFT-NONOWNER-EDIT", "PATCH", path, independent, {"title": "Unrelated synthetic draft edit"})
+        status, headers, body = gateway("DRAFT-OWNER-AFTER-DENIAL", "GET", path, token=member[0])
+        unchanged = (isinstance(body, dict) and body.get("draftId") == draft and body.get("title") == post["title"]
+                     and body.get("description") == post["description"] and body.get("location") is None)
+        outcome("DRAFT-OWNER-AFTER-DENIAL", status, headers, 200, unchanged, owner_draft_unchanged=unchanged)
     status, headers, body = gateway("PUBLISH-INCOMPLETE", "POST", path + "/publications", token=member[0], data={})
     missing = (problem_code(body, "BUSINESS_RULE_VIOLATION")
                and any(error.get("code") == "LOCATION_REQUIRED" for error in body.get("errors", [])))
@@ -385,6 +420,200 @@ def publication_journey(member):
         status, headers, body = gateway("LOST-PUBLIC-VISIBILITY", "GET", f"/api/v1/posts/{post_id}")
         hidden = missing_public_post(body)
         outcome("LOST-PUBLIC-VISIBILITY", status, headers, 404, hidden, private_lost_post_excluded=hidden)
+
+
+def direct_tls(host, method, path, headers=None, body=None):
+    # The assignment's generated certificate names 127.0.0.1. Transport still
+    # connects to the named service inside the isolated test network.
+    connection = http.client.HTTPSConnection(host, timeout=10, context=gateway_tls)
+    tcp = socket.create_connection((host, 443), timeout=8)
+    try:
+        connection.sock = gateway_tls.wrap_socket(tcp, server_hostname="127.0.0.1")
+    except OSError:
+        tcp.close()
+        raise
+    return wire(connection, method, path, headers, body)
+
+
+def signed_media_url(value, *, upload=False):
+    if not isinstance(value, str):
+        return None
+    uri = urlsplit(value)
+    if (uri.scheme != "https" or uri.netloc != "media-edge" or uri.fragment
+            or (upload and (uri.path != "/campus-private" or uri.query))
+            or (not upload and not re.fullmatch(r"/campus-private/renditions/posts/post-[0-9a-f-]{36}/[0-9a-f-]{36}\.webp", uri.path))):
+        return None
+    return uri
+
+
+def multipart(fields, image):
+    boundary = "Classroom" + secrets.token_hex(16)
+    marker = f"--{boundary}\r\n".encode()
+    parts = []
+    for key, value in fields.items():
+        required(isinstance(key, str) and re.fullmatch(r"[A-Za-z0-9_-]+", key)
+                 and isinstance(value, str) and "\r" not in value and "\n" not in value, "media form shape")
+        parts.append(marker + f'Content-Disposition: form-data; name="{key}"\r\n\r\n{value}\r\n'.encode())
+    parts.append(marker + b'Content-Disposition: form-data; name="file"; filename="fixture.jpg"\r\n'
+                 b"Content-Type: image/jpeg\r\n\r\n" + image + b"\r\n")
+    parts.append(f"--{boundary}--\r\n".encode())
+    return f"multipart/form-data; boundary={boundary}", b"".join(parts)
+
+
+def normalized_webp(data):
+    if len(data) < 20 or data[:4] != b"RIFF" or data[8:12] != b"WEBP":
+        return False
+    end = 8 + int.from_bytes(data[4:8], "little")
+    if len(data) != end:
+        return False
+    chunks = set()
+    cursor = 12
+    while cursor + 8 <= end:
+        chunks.add(data[cursor:cursor + 4])
+        size = int.from_bytes(data[cursor + 4:cursor + 8], "little")
+        cursor += 8 + size + (size % 2)
+    return cursor == end and bool(chunks & {b"VP8 ", b"VP8L"}) and chunks.isdisjoint({b"EXIF", b"XMP "})
+
+
+def wait_for_rendition(path, owner):
+    deadline = time.monotonic() + 25
+    while time.monotonic() < deadline:
+        status, _, raw = direct_tls("nginx", "GET", path, {"Authorization": "Bearer " + owner[0]})
+        if status != 200 or json.loads(raw).get("status") != "processing":
+            return
+        time.sleep(0.5)
+    raise RuntimeError("The rendition worker did not finish before the deadline")
+
+
+def media_journey(path, owner, independent):
+    image = Path("/tmp/classroom-original.jpg").read_bytes()
+    has_original_metadata = b"Exif\x00\x00" in image and b"Classroom original fixture" in image
+    required(has_original_metadata, "EXIF-marked synthetic original")
+    source_digest = hashlib.sha256(image).hexdigest()
+    descriptor = {"contentType": "image/jpeg", "sizeBytes": len(image), "sha256": source_digest}
+    idem = secrets.token_hex(16)
+    status, headers, grant = gateway("MEDIA-GRANT", "POST", path + "/uploads", token=owner[0], data=descriptor,
+                                     headers={"Idempotency-Key": idem})
+    grant = grant if isinstance(grant, dict) else {}
+    upload_id = grant.get("uploadId")
+    media_url = signed_media_url(grant.get("uploadUrl"), upload=True)
+    form = grant.get("formFields")
+    shape = (isinstance(upload_id, str) and upload_id.startswith("post-") and is_uuid(upload_id[5:])
+             and isinstance(form, dict) and form.get("key") == f"uploads/posts/{upload_id}"
+             and form.get("x-amz-meta-sha256") == source_digest and grant.get("method") == "POST" and media_url is not None)
+    outcome("MEDIA-GRANT", status, headers, 201, shape, grant_scope=shape)
+    if not shape:
+        return None
+    KNOWN_SECRETS.add(upload_id)
+    KNOWN_SECRETS.update(value for key, value in form.items()
+                         if key.lower() in {"key", "policy", "x-amz-credential", "x-amz-signature", "x-amz-security-token"}
+                         and isinstance(value, str))
+    content_type, parts = multipart(form, image)
+    status, headers, _ = direct_tls(media_url.hostname, "POST", media_url.path, {"Content-Type": content_type}, parts)
+    version = headers.get("x-amz-version-id")
+    versioned = bool(version and version.lower() != "null")
+    check("MEDIA-EDGE-UPLOAD", status in {200, 201, 204} and versioned and no_store(headers),
+          status=status, version_issued=versioned, no_store=no_store(headers), generated_source_has_exif=has_original_metadata)
+    if not versioned:
+        return None
+    KNOWN_SECRETS.add(version)
+    write_json("media-proof.json", {"source_sha256": source_digest,
+                                    "version_sha256": hashlib.sha256(version.encode()).hexdigest()})
+    status_path = f"/api/v1/uploads/{upload_id}"
+    data = {"objectVersion": version}
+    if independent is not None:
+        protected_request("MEDIA-NONOWNER-CONFIRM", "POST", status_path + "/confirmations", independent, data)
+        protected_request("MEDIA-NONOWNER-STATUS", "GET", status_path, independent)
+    status, headers, body = gateway("MEDIA-OWNER-PENDING", "GET", status_path, token=owner[0])
+    pending = (isinstance(body, dict) and body.get("status") == "pendingUpload" and body.get("previewUrl") is None)
+    outcome("MEDIA-OWNER-PENDING", status, headers, 200, pending, still_unconfirmed=pending)
+    status, headers, body = gateway("MEDIA-CONFIRM", "POST", status_path + "/confirmations", token=owner[0], data=data)
+    processing = isinstance(body, dict) and body.get("status") == "processing" and body.get("uploadId") == upload_id
+    outcome("MEDIA-CONFIRM", status, headers, 202, processing, exact_version_accepted=processing)
+    wait_for_rendition(status_path, owner)
+    status, headers, body = gateway("MEDIA-READY", "GET", status_path, token=owner[0])
+    body = body if isinstance(body, dict) else {}
+    preview_url = signed_media_url(body.get("previewUrl"))
+    ready = (body.get("status") == "ready" and body.get("uploadId") == upload_id and preview_url is not None)
+    outcome("MEDIA-READY", status, headers, 200, ready, ready_private_rendition=ready)
+    if not ready:
+        return None
+    KNOWN_SECRETS.add(body["previewUrl"])
+    KNOWN_SECRETS.update(value for name, value in parse_qsl(preview_url.query)
+                         if name.lower() in {"x-amz-credential", "x-amz-signature", "x-amz-security-token"})
+    status, headers, rendition = direct_tls(preview_url.hostname, "GET", preview_url.path + "?" + preview_url.query)
+    clean = normalized_webp(rendition)
+    blocked_caching = no_store(headers)
+    guarded_type = headers.get("x-content-type-options", "").lower() == "nosniff"
+    check("MEDIA-EDGE-PREVIEW", status == 200 and clean and blocked_caching and guarded_type,
+          status=status, no_store=blocked_caching, nosniff=guarded_type, webp_without_source_metadata=clean)
+    return upload_id, rendition
+
+
+def found_media_journey(owner, independent):
+    note = "Contact classroom-private@example.test for the synthetic return."
+    KNOWN_SECRETS.add("classroom-private@example.test")
+    title = "Classroom found key ring"
+    post = {"type": "found", "title": title, "description": note, "privateNote": FOUND_NOTE,
+            "custody": "heldByFinder", "occurredAt": "2026-11-24T05:00:00Z",
+            "location": {"kind": "point", "point": {"latitude": 21.04015, "longitude": 105.7823}}}
+    status, headers, body = gateway("FOUND-DRAFT-CREATE", "POST", "/api/v1/post-drafts", token=owner[0], data=post)
+    draft = body.get("draftId") if isinstance(body, dict) else None
+    created = is_uuid(draft) and body.get("privateNote") == FOUND_NOTE and body.get("location") == post["location"]
+    outcome("FOUND-DRAFT-CREATE", status, headers, 201, created, private_found_draft=created)
+    if not is_uuid(draft):
+        return
+    KNOWN_SECRETS.add(draft)
+    path = f"/api/v1/post-drafts/{draft}"
+    proof = media_journey(path, owner, independent)
+    if proof is None:
+        return
+    upload_id, rendition = proof
+    status, headers, body = gateway("FOUND-ATTACH", "PATCH", path, token=owner[0], data={"photoUploadIds": [upload_id]})
+    attached = isinstance(body, dict) and body.get("photoUploadIds") == [upload_id]
+    outcome("FOUND-ATTACH", status, headers, 200, attached, processed_photo_attached=attached)
+    question = "What unusual engraving is under the key ring?"
+    status, headers, body = gateway("FOUND-QUESTION", "PUT", path + "/verification-questions",
+                                    token=owner[0], data={"questions": [question]})
+    saved = question_snapshot(body)
+    question_ok = saved is not None and saved["text"] == question
+    if saved is not None:
+        KNOWN_SECRETS.add(saved["questionId"])
+    outcome("FOUND-QUESTION", status, headers, 200, question_ok, verification_question_saved=question_ok)
+    status, headers, body = gateway("FOUND-TEXT-REVIEW", "POST", path + "/text-redaction-reviews",
+                                    token=owner[0], data={"title": title, "description": note})
+    review = body.get("reviewId") if isinstance(body, dict) else None
+    visible_copy = body.get("descriptionPreview") if isinstance(body, dict) else None
+    masked = (is_uuid(review) and isinstance(visible_copy, str) and "classroom-private@example.test" not in visible_copy
+              and "[đã che]" in visible_copy and body.get("publishable") is True)
+    outcome("FOUND-TEXT-REVIEW", status, headers, 201, masked, reviewed_text_masks_email=masked)
+    if not is_uuid(review):
+        return
+    KNOWN_SECRETS.add(review)
+    pub_path = path + "/publications"
+    data = {"textReviewId": review}
+    if independent is not None:
+        protected_request("FOUND-PUBLISH-NONOWNER", "POST", pub_path, independent, data)
+    status, headers, private = gateway("FOUND-PUBLISH", "POST", pub_path, token=owner[0], data=data)
+    post_id = private.get("postId") if isinstance(private, dict) else None
+    published = (is_uuid(post_id) and private.get("type") == "found" and private.get("privateNote") == FOUND_NOTE
+                 and private.get("description") == visible_copy and len(private.get("photos", [])) == 1)
+    outcome("FOUND-PUBLISH", status, headers, 201, published, found_published_with_owner_projection=published)
+    if not is_uuid(post_id):
+        return
+    KNOWN_SECRETS.add(post_id)
+    public_path = f"/api/v1/posts/{post_id}"
+    status, headers, body = gateway("FOUND-PUBLIC-DETAIL", "GET", public_path)
+    photo_path = public_path + f"/photos/{upload_id}"
+    expected_photo = {"imageId": upload_id, "url": "https://127.0.0.1:8443" + photo_path}
+    safe_view = (not CONTRACT.problems(body, "PublicPost") and body.get("description") == visible_copy
+                 and body.get("photos") == [expected_photo] and FOUND_NOTE not in json.dumps(body))
+    outcome("FOUND-PUBLIC-DETAIL", status, headers, 200, safe_view, nested_public_projection=safe_view)
+    status, headers, raw = gateway("FOUND-PUBLIC-RENDITION", "GET", photo_path, raw_response=True)
+    same = raw == rendition and normalized_webp(raw)
+    type_ok = headers.get("content-type", "").split(";")[0] == "image/webp"
+    outcome("FOUND-PUBLIC-RENDITION", status, headers, 200, same and type_ok, matches_private_processed_rendition=same,
+            webp_type=type_ok)
 
 
 def credential_journey(owner, claimant):

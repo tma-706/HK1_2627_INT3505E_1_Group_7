@@ -2,6 +2,7 @@
 
 import hashlib
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -20,22 +21,36 @@ HTTP_IDS = {
     "LOGIN-SPARE", "PASSWORD-SAME", "PASSWORD-CHANGE", "PASSWORD-OTHER-ENDED",
     "PASSWORD-CURRENT-KEPT", "PASSWORD-NEW-LOGIN", "PASSWORD-NEW-CURRENT",
     "RESET-REQUEST", "RESET-CONSUME", "RESET-LINK-ENDED", "RESET-SESSION-ENDED", "RESET-NEW-LOGIN",
+    "LOGIN-MEMBER-GRANTED", "DIRECTORY-MEMBER-WITH-GRANT",
+    "QUESTION-NONAUTHOR", "QUESTION-AFTER-DENIAL", "CLAIM-READ-UNRELATED",
+    "DRAFT-NONOWNER-READ", "DRAFT-NONOWNER-EDIT", "DRAFT-OWNER-AFTER-DENIAL",
+    "FOUND-DRAFT-CREATE", "MEDIA-GRANT", "MEDIA-NONOWNER-CONFIRM", "MEDIA-NONOWNER-STATUS",
+    "MEDIA-OWNER-PENDING", "MEDIA-CONFIRM", "MEDIA-READY", "FOUND-ATTACH", "FOUND-QUESTION",
+    "FOUND-TEXT-REVIEW", "FOUND-PUBLISH-NONOWNER", "FOUND-PUBLISH", "FOUND-PUBLIC-DETAIL",
+    "FOUND-PUBLIC-RENDITION",
 }
-HTTP_CHECKS = HTTP_IDS | {"GATEWAY-TLS", "VERDICT-CONTROL"}
+HTTP_CHECKS = HTTP_IDS | {"GATEWAY-TLS", "VERDICT-CONTROL", "MEDIA-EDGE-UPLOAD", "MEDIA-EDGE-PREVIEW"}
 COMPONENT_IDS = set(row[0] for row in json.loads(Path(__file__).with_name("components.json").read_text()))
 STATE_EXPECTED = {
-    "STATE-DIRECTORY": {"permitted_reads": 1, "all_reads": 1},
+    "STATE-DIRECTORY": {"member_grant_fixture": 1, "permitted_reads": 1, "all_reads": 1},
     "STATE-CREDENTIALS": {"password_audits": 1, "password_notifications": 1,
                           "self_change_revocations": 2, "reset_consumptions": 1, "reset_revocations": 1},
     "STATE-PUBLICATION": {"drafts": 1, "edited_drafts": 1,
                           "all_owner_publications": 1, "linked_publications": 1,
                           "all_owner_locations": 1, "linked_locations": 1,
                           "all_owner_outbox_events": 1, "linked_outbox_events": 1},
+    "STATE-FOUND-MEDIA": {"found_drafts": 1, "found_posts": 1, "owner_link_with_private_note": 1,
+                          "uploads": 1, "worker_ready_upload": 1,
+                          "version_matches_edge": True, "source_matches_edge": True,
+                          "protected_source_and_public_rendition": 1, "verification_questions": 1,
+                          "outbox_events": 1},
     "STATE-CLAIM": {"question_revision": 1, "private_note_seeded": 1, "questions": 1, "accepted_question": 1, "claims": 1,
                     "claimant_pending": 1, "answers": 1, "events": 1, "locked_post": 1},
 }
 STATE_BASELINE = {key: dict.fromkeys(values, 0) for key, values in STATE_EXPECTED.items()}
 STATE_BASELINE["STATE-CLAIM"].update(questions=1, private_note_seeded=1)
+STATE_BASELINE["STATE-DIRECTORY"]["member_grant_fixture"] = 1
+STATE_BASELINE["STATE-FOUND-MEDIA"].update(version_matches_edge=False, source_matches_edge=False)
 
 
 def read(name):
@@ -79,10 +94,27 @@ if not (meta and meta.get("assignment_sha") == assignment and meta.get("submissi
         and meta.get("passive_active_samples", [])[-3:] == [0, 0, 0]):
     missing.append("ZAP mode, context, passive rules, add-ons and drained passive queue")
 
+def media_state(record, proof):
+    if not isinstance(record, dict):
+        return None
+    result = dict(record)
+    for field, match_key in [("version", "version_matches_edge"), ("source", "source_matches_edge")]:
+        digest = result.pop(field + "_digest", None)
+        result[match_key] = isinstance(digest, str) and digest == proof.get(field + "_sha256")
+    return result
+
+
+media = read("media-proof.json")
+if not (isinstance(media, dict) and set(media) == {"source_sha256", "version_sha256"}
+        and all(isinstance(value, str) and re.fullmatch("[0-9a-f]{64}", value) for value in media.values())):
+    missing.append("Source and version witnesses from the isolated media edge")
+    media = {}
 state = []
 for check_id, expected in STATE_EXPECTED.items():
     initial = before.get(check_id) if isinstance(before, dict) else None
     observed = after.get(check_id) if isinstance(after, dict) else None
+    if check_id == "STATE-FOUND-MEDIA":
+        initial, observed = media_state(initial, media), media_state(observed, media)
     if initial != STATE_BASELINE[check_id] or not isinstance(observed, dict) or observed.keys() != expected.keys():
         status = "invalid"
         missing.append(check_id + " requires a verified initial and final database witness")
