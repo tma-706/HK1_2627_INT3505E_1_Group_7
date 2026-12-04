@@ -164,7 +164,7 @@ export function client(target, observe = unmeasured) {
     });
   }
 
-  async function upload({ token, draftPath, mask = false, bytes = image }) {
+  async function upload({ token, draftPath, bytes = image }) {
     const descriptor = imageDescriptor(bytes);
     const grant = await api(draftPath ? 'createDraftPhotoUpload' : 'createAuxiliaryUpload',
       draftPath ? draftPath + '/uploads' : 'me/uploads', 201, {
@@ -202,18 +202,8 @@ export function client(target, observe = unmeasured) {
       throw new CaseError('upload_readiness_timeout');
     }
 
-    const ready = await observe('outcome.uploadReady', async () => {
-      if (mask) {
-        await observe('outcome.imageAwaitingRedaction',
-          () => waitForState('awaitingRedaction', ['processing'], confirmedAt), confirmedAt);
-        const maskAt = performance.now();
-        await api('setPhotoRedactionRegions', uploadPath + '/redaction-regions', 202, {
-          token, method: 'PUT', body: { regions: [{ x: 0, y: 0, width: 1, height: 1 }] },
-        });
-        return observe('outcome.imageRedactionReady', () => waitForState('ready', ['processing'], maskAt), maskAt);
-      }
-      return waitForState('ready', ['processing'], confirmedAt);
-    }, confirmedAt);
+    const ready = await observe('outcome.uploadReady',
+      () => waitForState('ready', ['processing'], confirmedAt), confirmedAt);
     return ready.uploadId;
   }
 
@@ -259,14 +249,14 @@ export function client(target, observe = unmeasured) {
     return read;
   }
 
-  async function publish(token, type, { photos = 0, manual = false, title, photo } = {}) {
+  async function publish(token, type, { photos = type === 'found' ? 1 : 0, manual = false, title, photo } = {}) {
     const postDraft = await draft(token, type, title);
     const path = 'post-drafts/' + id(postDraft.draftId);
     if (type === 'found') await saveQuestions('setDraftVerificationQuestions', path, token);
     if (photos) {
       const photoUploadIds = [];
       for (let index = 0; index < photos; index++) {
-        photoUploadIds.push(await upload({ token, draftPath: path, mask: type === 'found', bytes: photo }));
+        photoUploadIds.push(await upload({ token, draftPath: path, bytes: photo }));
       }
       await api('updatePostDraft', path, 200, { token, method: 'PATCH', body: { photoUploadIds } });
     }
@@ -477,12 +467,14 @@ export const journeys = {
   'uc11-feed': (c, f, i) => c.browse(false, i % 2 ? f.token : undefined),
   'uc12-search': (c, f, i) => c.browse(true, i % 2 ? f.token : undefined),
   async 'uc12-radius'(c) {
-    const query = { type: 'found', q: marker, searchLat: '21.037', searchLng: '105.782',
-      searchRadiusM: '400', limit: '1' };
-    const first = await c.page('listPublicPosts.radius', 'posts', query, undefined, data =>
-      check(data.items.length === 1 && data.items[0].type === 'found' && data.nextCursor, 'missing_radius_fixture'));
+    const query = { type: 'found', searchLat: '21.0383464', searchLng: '105.7833447',
+      searchRadiusM: '100', limit: '1' };
+    await c.page('listPublicPosts.radius', 'posts', query, undefined, data =>
+      check(data.items[0]?.postId === 'fixture-found-keys', 'missing_radius_fixture'));
+    const first = await c.page('listPublicPosts', 'posts', { type: 'found', limit: '1' }, undefined, data =>
+      check(data.nextCursor, 'missing_feed_cursor'));
     await c.api('listPublicPosts.radiusCursorMismatch', 'posts?' + new URLSearchParams({
-      ...query, searchRadiusM: '50', cursor: first.nextCursor,
+      ...query, cursor: first.nextCursor,
     }), 400, { validate: data => check(data?.status === 400 && data?.code, 'invalid_cursor_problem') });
   },
   async 'owner-volume'(c, f) {
@@ -498,7 +490,7 @@ export const journeys = {
   async 'uc14-share'(c, f, i) {
     const post = await c.publicDetail(f.found.postId, i % 2 ? f.token : undefined);
     const share = new URL(post.shareUrl);
-    check(share.href === c.target.gateway + '/api/v1/posts/' + id(f.found.postId), 'invalid_public_share_target');
+    check(share.href === c.target.gateway + '/share/posts/' + id(f.found.postId), 'invalid_public_share_target');
     await c.publicDetail(f.found.postId);
   },
   async 'uc20-security-email'(c) {

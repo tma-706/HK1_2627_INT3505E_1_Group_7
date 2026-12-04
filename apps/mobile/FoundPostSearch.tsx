@@ -1,14 +1,15 @@
+import { gatewayFetch, localGateway } from './identity-api';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import {
-  ActivityIndicator, BackHandler, FlatList, Keyboard, Pressable, StatusBar, StyleSheet, Text,
+  ActivityIndicator, BackHandler, FlatList, Keyboard, Pressable, StyleSheet, Text,
   TextInput, View,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { Button, colors, Header, Screen } from './MobileUI';
 import {
   loadPublicPosts, PublicFeedError, type FoundPostSearchQuery, type PublicPost, type PublicPostPage,
 } from '@lost-found/public-feed';
 import FoundPostCard, { mergePosts } from './FoundPostCard';
-import SearchDateFilter, { dateQuery, type DateRange } from './SearchDateFilter';
+import SearchDateFilter, { dateQuery, type SearchFilters } from './SearchDateFilter';
 
 type Result = { kind: 'loading' | 'error' } | {
   kind: 'page';
@@ -22,7 +23,8 @@ export default function FoundPostSearch({ visible, onBack, onOpenPost }: {
   onOpenPost: (postId: string) => void;
 }) {
   const [keyword, setKeyword] = useState('');
-  const [range, setRange] = useState<DateRange>();
+  const [filters, setFilters] = useState<SearchFilters>({});
+  const filterCount = Number(Boolean(filters.circle)) + Number(Boolean(filters.range));
   const [filterOpen, setFilterOpen] = useState(false);
   const [result, setResult] = useState<Result>({ kind: 'loading' });
   const applied = useRef<FoundPostSearchQuery>({});
@@ -57,8 +59,8 @@ export default function FoundPostSearch({ visible, onBack, onOpenPost }: {
     }, 12_000);
     pending.current = { controller, timer };
     setResult(previous ? { kind: 'page', page: previous, more: 'loading' } : { kind: 'loading' });
-    void loadPublicPosts(process.env.EXPO_PUBLIC_GATEWAY_URL, controller.signal,
-      previous?.nextCursor ?? undefined, applied.current)
+    void loadPublicPosts(localGateway, controller.signal,
+      previous?.nextCursor ?? undefined, applied.current, gatewayFetch)
       .then(page => settle({
         kind: 'page',
         page: { items: mergePosts(previous?.items ?? [], page.items), nextCursor: page.nextCursor },
@@ -92,10 +94,15 @@ export default function FoundPostSearch({ visible, onBack, onOpenPost }: {
     load();
   }
 
-  function search(nextRange: DateRange | undefined) {
+  function search(nextFilters: SearchFilters) {
     Keyboard.dismiss();
-    applied.current = { q: keyword.trim() || undefined, ...dateQuery(nextRange) };
-    setRange(nextRange);
+    const { circle } = nextFilters;
+    applied.current = {
+      q: keyword.trim() || undefined,
+      ...dateQuery(nextFilters.range),
+      ...(circle && { searchLat: circle.center.latitude, searchLng: circle.center.longitude, searchRadiusM: circle.radiusM }),
+    };
+    setFilters(nextFilters);
     setFilterOpen(false);
     firstPage();
   }
@@ -108,25 +115,24 @@ export default function FoundPostSearch({ visible, onBack, onOpenPost }: {
   }
 
   return (
-    <SafeAreaView style={styles.screen}>
-      {visible && <StatusBar barStyle="dark-content" />}
-      <View style={styles.header}>
-        <Action label="‹" accessibilityLabel="Quay lại bảng tin" onPress={onBack} />
-        <Text accessibilityRole="header" style={styles.heading}>Tìm bài đăng</Text>
-      </View>
+    <Screen showStatusBar={visible}>
+      <Header title="Tìm bài đăng" backLabel="Quay lại bảng tin" onBack={onBack} />
       <View style={styles.controls}>
-        <TextInput style={styles.input} accessibilityLabel="Từ khóa" placeholder="Nhập từ khóa"
-          value={keyword} onChangeText={setKeyword} returnKeyType="search" onSubmitEditing={() => search(range)} />
+        <TextInput style={styles.input} accessibilityLabel="Từ khóa" placeholder="Tên hoặc mô tả món đồ" placeholderTextColor={colors.muted}
+          value={keyword} onChangeText={setKeyword} returnKeyType="search" onSubmitEditing={() => search(filters)} />
         <Pressable style={styles.filter} accessibilityRole="button"
-          accessibilityLabel={range ? 'Bộ lọc, 1 tiêu chí đã áp dụng' : 'Bộ lọc'}
+          accessibilityLabel={filterCount ? `Bộ lọc, ${filterCount} tiêu chí đã áp dụng` : 'Bộ lọc'}
           onPress={() => { Keyboard.dismiss(); setFilterOpen(true); }}>
           <View accessible={false} style={styles.filterTop} />
           <View accessible={false} style={styles.filterMiddle} />
           <View accessible={false} style={styles.filterBottom} />
-          {range && <Text style={styles.badge}>1</Text>}
+          {filterCount > 0 && <Text style={styles.badge}>{filterCount}</Text>}
         </Pressable>
-        <Action label="Tìm" primary onPress={() => search(range)} />
+        <Button title="Tìm" tone="primary" onPress={() => search(filters)} />
       </View>
+      {filters.circle && <Text style={styles.locationNotice}>
+        Trong vùng {filters.circle.radiusM} m · dựa trên khu vực công khai gần đúng
+      </Text>}
       <FlatList ref={list} data={page?.items ?? []} keyExtractor={item => item.postId}
         contentContainerStyle={styles.list} keyboardShouldPersistTaps="handled"
         renderItem={({ item }) => <FoundPostCard post={item} onPress={() => {
@@ -139,25 +145,16 @@ export default function FoundPostSearch({ visible, onBack, onOpenPost }: {
         ListFooterComponent={more === 'loading' ? <Loading label="Đang tải thêm…" /> :
           more === 'error' ? <Notice message="Chưa tải thêm được bài." action="Thử lại" onPress={nextPage} /> :
             more === 'cursor' ? <Notice message="Cần tải lại kết quả từ đầu." action="Tải lại kết quả" onPress={firstPage} /> :
-              page?.nextCursor ? <Action label="Xem thêm" onPress={nextPage} /> : undefined}
+              page?.nextCursor ? <Button title="Xem thêm" onPress={nextPage} /> : undefined}
       />
-      {filterOpen && <SearchDateFilter range={range} onCancel={() => setFilterOpen(false)} onApply={search} />}
-    </SafeAreaView>
+      {filterOpen && <SearchDateFilter filters={filters} onCancel={() => setFilterOpen(false)} onApply={search} />}
+    </Screen>
   );
-}
-
-function Action({ label, accessibilityLabel, onPress, primary }: {
-  label: string; accessibilityLabel?: string; onPress: () => void; primary?: boolean;
-}) {
-  return <Pressable accessibilityRole="button" accessibilityLabel={accessibilityLabel} onPress={onPress}
-    style={[styles.action, primary && styles.primary]}>
-    <Text style={[styles.actionLabel, primary && styles.primaryLabel]}>{label}</Text>
-  </Pressable>;
 }
 
 function Loading({ label }: { label: string }) {
   return <View style={styles.notice} accessibilityLiveRegion="polite">
-    <ActivityIndicator color="#1E4BDD" />
+    <ActivityIndicator color={colors.accent} />
     <Text style={styles.message}>{label}</Text>
   </View>;
 }
@@ -165,29 +162,23 @@ function Loading({ label }: { label: string }) {
 function Notice({ message, action, onPress }: { message: string; action: string; onPress: () => void }) {
   return <View style={styles.notice}>
     <Text accessibilityRole="alert" style={styles.message}>{message}</Text>
-    <Action label={action} onPress={onPress} />
+    <Button title={action} onPress={onPress} />
   </View>;
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: '#F3F6FA' },
-  header: { flexDirection: 'row', alignItems: 'center', backgroundColor: '#FFF', paddingHorizontal: 8 },
-  heading: { flex: 1, color: '#10192C', fontSize: 23, fontWeight: '800' },
-  controls: { flexDirection: 'row', padding: 12, gap: 8, backgroundColor: '#FFF' },
-  input: { flex: 1, minHeight: 48, borderWidth: 1, borderColor: '#ABB8CF', borderRadius: 12, paddingHorizontal: 12,
-    fontSize: 16, color: '#10192C' },
-  action: { minHeight: 48, minWidth: 48, paddingHorizontal: 12, justifyContent: 'center', alignItems: 'center', borderRadius: 12 },
-  actionLabel: { color: '#1E4BDD', fontWeight: '700', fontSize: 16 },
-  primary: { backgroundColor: '#1E4BDD' },
-  primaryLabel: { color: '#FFF' },
-  filter: { width: 48, minHeight: 48, justifyContent: 'center', alignItems: 'center', gap: 3,
-    borderColor: '#ABB8CF', borderWidth: 1, borderRadius: 12 },
-  filterTop: { height: 2, width: 19, backgroundColor: '#1E4BDD' },
-  filterMiddle: { height: 2, width: 13, backgroundColor: '#1E4BDD' },
-  filterBottom: { height: 2, width: 6, backgroundColor: '#1E4BDD' },
-  badge: { position: 'absolute', right: 2, top: 0, color: '#FFF', backgroundColor: '#1E4BDD',
+  controls: { flexDirection: 'row', paddingHorizontal: 18, paddingVertical: 10, gap: 7 },
+  input: { flex: 1, minHeight: 50, borderWidth: 1, borderColor: colors.border, borderRadius: 17, paddingHorizontal: 13,
+    fontSize: 15, color: colors.ink, backgroundColor: colors.surface },
+  filter: { width: 48, minHeight: 50, justifyContent: 'center', alignItems: 'center', gap: 3,
+    backgroundColor: colors.soft, borderRadius: 17 },
+  filterTop: { height: 2, width: 19, backgroundColor: colors.accent },
+  filterMiddle: { height: 2, width: 13, backgroundColor: colors.accent },
+  filterBottom: { height: 2, width: 6, backgroundColor: colors.accent },
+  badge: { position: 'absolute', right: 3, top: 2, color: colors.surface, backgroundColor: colors.accent,
     borderRadius: 8, minWidth: 15, textAlign: 'center', fontSize: 11, overflow: 'hidden' },
-  list: { flexGrow: 1, padding: 12, gap: 10 },
+  locationNotice: { color: colors.muted, paddingHorizontal: 18, paddingBottom: 8, fontSize: 13 },
+  list: { flexGrow: 1, paddingHorizontal: 18, paddingTop: 4, paddingBottom: 18, gap: 10 },
   notice: { alignItems: 'center', padding: 10 },
-  message: { color: '#405675', textAlign: 'center', padding: 8 },
+  message: { color: colors.muted, textAlign: 'center', padding: 8 },
 });

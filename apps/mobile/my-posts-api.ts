@@ -1,4 +1,4 @@
-import { gateway } from './identity-api';
+import { gateway, gatewayFetch } from './identity-api';
 import type { components } from './my-posts-api.generated';
 
 type Schemas = components['schemas'];
@@ -15,7 +15,7 @@ export class MyPostsError extends Error {
 }
 
 async function get<T>(path: string, token: string, signal: AbortSignal): Promise<T> {
-  const response = await fetch(gateway(path), {
+  const response = await gatewayFetch(gateway(path), {
     signal, cache: 'no-store', headers: { Authorization: `Bearer ${token}`, Accept: 'application/json' },
   });
   if (response.status !== 200) throw new MyPostsError(response.status);

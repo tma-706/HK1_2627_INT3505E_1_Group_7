@@ -1,6 +1,7 @@
+import { gatewayFetch, localGateway } from './identity-api';
 import { useCallback, useLayoutEffect, useRef, useState } from 'react';
-import { ActivityIndicator, FlatList, Image, Pressable, StatusBar, StyleSheet, Text, View, type ImageSourcePropType } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Button, colors, Icon, Screen } from './MobileUI';
 import { loadPublicPosts, PublicFeedError, type PublicPost, type PublicPostPage } from '@lost-found/public-feed';
 import FoundPostCard, { mergePosts } from './FoundPostCard';
 import type { FeedActions } from './RegistrationFlow';
@@ -19,47 +20,35 @@ type Request = {
   deadline?: ReturnType<typeof setTimeout>;
 };
 
-function Action({ label, onPress, disabled }: { label: string; onPress: () => void; disabled?: boolean }) {
-  return (
-    <Pressable accessibilityRole="button" disabled={disabled} onPress={onPress} style={styles.action}>
-      <Text style={styles.actionLabel}>{label}</Text>
-    </Pressable>
-  );
-}
-
 function Notice({ message, label, onPress }: { message: string; label: string; onPress: () => void }) {
   return <View style={styles.notice}>
     <Text accessibilityRole="alert" style={styles.body}>{message}</Text>
-    <Action label={label} onPress={onPress} />
+    <Button title={label} onPress={onPress} />
   </View>;
 }
 
 function Loading({ label }: { label: string }) {
   return <View accessibilityLiveRegion="polite" style={styles.loading}>
-    <ActivityIndicator color="#1E4BDD" />
+    <ActivityIndicator color={colors.accent} />
     <Text style={styles.body}>{label}</Text>
   </View>;
 }
 
-const tabIcons = {
-  feed: require('./assets/feed/feed.png'),
-  post: require('./assets/feed/post.png'),
-  notifications: require('./assets/feed/bell.png'),
-  profile: require('./assets/feed/profile.png'),
-} satisfies Record<string, ImageSourcePropType>;
-
 function Tab({ label, icon, selected, onPress, disabled }: {
-  label: string; icon: keyof typeof tabIcons; selected?: boolean; onPress: () => void; disabled?: boolean;
+  label: string; icon: 'feed' | 'post' | 'notifications' | 'profile';
+  selected?: boolean; onPress: () => void; disabled?: boolean;
 }) {
   return <Pressable accessibilityRole="tab" accessibilityState={{ selected: Boolean(selected), disabled: Boolean(disabled) }}
-    disabled={disabled} onPress={onPress} style={[styles.tab, selected && styles.selectedTab]}>
-    <Image accessible={false} source={tabIcons[icon]} style={[styles.tabIcon, selected && styles.selectedIcon]} />
+    disabled={disabled} onPress={onPress} style={styles.tab}>
+    <View style={[styles.tabIcon, selected && styles.selectedTab]}>
+      <Icon name={icon} color={selected ? colors.accent : colors.muted} size={21} />
+    </View>
     <Text style={[styles.tabLabel, selected && styles.selectedLabel]}>{label}</Text>
   </Pressable>;
 }
 
 export default function Feed({
-  openRegistration, openLogin, openSearch, openPost, openAdmin, openProfile, openPostMenu, logout, pending, message,
+  openRegistration, openLogin, openSearch, openPost, openAdmin, openProfile, openPostMenu, signedIn, pending, message,
 }: FeedActions) {
   const [state, setState] = useState<FeedState>({ busy: 'initial' });
   const [notificationsUnavailable, setNotificationsUnavailable] = useState(false);
@@ -117,7 +106,7 @@ export default function Feed({
       fail();
       request.controller.abort();
     }, 12_000);
-    void loadPublicPosts(process.env.EXPO_PUBLIC_GATEWAY_URL, request.controller.signal, mode === 'more' ? cursor ?? undefined : undefined)
+    void loadPublicPosts(localGateway, request.controller.signal, mode === 'more' ? cursor ?? undefined : undefined, {}, gatewayFetch)
       .then(page => settle({
         page: { items: mergePosts(mode === 'more' ? previous.page?.items ?? [] : [], page.items), nextCursor: page.nextCursor },
       }), fail);
@@ -135,27 +124,29 @@ export default function Feed({
 
   const { page, busy, initialError, refreshError, moreError } = state;
   return (
-    <SafeAreaView style={styles.screen}>
-      <StatusBar barStyle="dark-content" />
+    <Screen>
       <View style={styles.header}>
         <View style={styles.headerRow}>
-          <Text style={styles.brand}>Lost &amp; Found</Text>
+          <View style={styles.wordmark}>
+            <View style={styles.brandMark}><Icon name="item" color={colors.paper} size={22} /></View>
+            <Text style={styles.brand}>Lost &amp; Found</Text>
+          </View>
           <View style={styles.headerActions}>
-            {logout ? <>
-              {openAdmin && <Action label="Quản trị" onPress={openAdmin} disabled={pending} />}
-              <Action label="Đăng xuất" onPress={logout} disabled={pending} />
-            </> : <>
-              <Action label="Đăng ký" onPress={openRegistration} />
-              <Action label="Đăng nhập" onPress={openLogin} />
+            {signedIn ? openAdmin && <Button title="Quản trị" tone="plain" onPress={openAdmin} disabled={pending} /> : <>
+              <Button title="Đăng ký" tone="plain" onPress={openRegistration} />
+              <Button title="Đăng nhập" onPress={openLogin} />
             </>}
           </View>
         </View>
-        <View style={styles.headerRow}>
-          <Text accessibilityRole="header" style={styles.heading}>Bảng tin</Text>
-          <Action label="Tìm bài đăng" onPress={openSearch} />
-        </View>
+        <Pressable accessibilityRole="button" accessibilityLabel="Tìm bài đăng" onPress={openSearch}
+          style={({ pressed }) => [styles.search, pressed && styles.searchPressed]}>
+          <View style={styles.searchIcon}><Icon name="search" color={colors.paper} /></View>
+          <Text style={styles.searchTitle}>Tìm đồ thất lạc</Text>
+          <Icon name="next" color={colors.paper} />
+        </Pressable>
+        <Text accessibilityRole="header" style={styles.heading}>Bảng tin</Text>
         {message && <Text accessibilityRole="alert" style={styles.body}>{message}</Text>}
-        {notificationsUnavailable && logout && <Text accessibilityRole="alert" style={styles.body}>Thông báo chưa khả dụng.</Text>}
+        {notificationsUnavailable && signedIn && <Text accessibilityRole="alert" style={styles.body}>Thông báo chưa khả dụng.</Text>}
       </View>
       {busy === 'refresh' && <Loading label="Đang cập nhật" />}
       {refreshError && <Notice message="Chưa cập nhật được bảng tin." label="Thử lại" onPress={refresh} />}
@@ -181,32 +172,36 @@ export default function Feed({
       <View style={styles.tabs} accessibilityRole="tablist">
         <Tab label="Bảng tin" icon="feed" selected onPress={refresh} />
         <Tab label="Đăng bài" icon="post" onPress={openPostMenu ?? openLogin} disabled={pending} />
-        <Tab label="Thông báo" icon="notifications" onPress={logout ? () => setNotificationsUnavailable(true) : openLogin} disabled={pending} />
+        <Tab label="Thông báo" icon="notifications" onPress={signedIn ? () => setNotificationsUnavailable(true) : openLogin} disabled={pending} />
         <Tab label="Hồ sơ" icon="profile" onPress={openProfile ?? openLogin} disabled={pending} />
       </View>
-    </SafeAreaView>
+    </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: '#F3F6FA' },
-  header: { backgroundColor: '#FFFFFF', paddingHorizontal: 16, paddingVertical: 12, gap: 6, borderBottomWidth: 1, borderColor: '#D5E0F0' },
-  headerRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap' },
-  headerActions: { flexDirection: 'row', flexWrap: 'wrap' },
-  brand: { color: '#263E71', fontSize: 15, fontWeight: '700' },
-  heading: { fontSize: 26, fontWeight: '800', color: '#10192C' },
-  action: { paddingHorizontal: 8, minWidth: 48, minHeight: 48, justifyContent: 'center', alignSelf: 'flex-start' },
-  actionLabel: { color: '#1E4BDD', fontWeight: '700' },
-  list: { flexGrow: 1, padding: 12, gap: 10 },
-  body: { color: '#405675', fontSize: 14 },
-  notice: { padding: 12, backgroundColor: '#FFFFFF', gap: 4 },
+  header: { paddingHorizontal: 18, paddingTop: 7, gap: 13 },
+  headerRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8, minHeight: 46 },
+  wordmark: { flexDirection: 'row', alignItems: 'center', gap: 9 },
+  brandMark: { backgroundColor: colors.accent, width: 34, height: 34, borderRadius: 11, alignItems: 'center', justifyContent: 'center' },
+  headerActions: { flexDirection: 'row', flexWrap: 'wrap', gap: 2 },
+  brand: { color: colors.ink, fontSize: 19, fontWeight: '800', letterSpacing: -0.65 },
+  search: { backgroundColor: colors.dark, minHeight: 66, borderRadius: 21, padding: 11, gap: 12,
+    flexDirection: 'row', alignItems: 'center' },
+  searchPressed: { opacity: 0.82 },
+  searchIcon: { width: 42, height: 42, borderRadius: 15, alignItems: 'center', justifyContent: 'center', backgroundColor: '#5B3B56' },
+  searchTitle: { flex: 1, color: colors.surface, fontSize: 17, fontWeight: '700', letterSpacing: -0.2 },
+  heading: { fontSize: 29, fontWeight: '800', color: colors.ink, letterSpacing: -0.9, marginTop: 2 },
+  list: { flexGrow: 1, paddingHorizontal: 18, paddingTop: 10, paddingBottom: 18, gap: 10 },
+  body: { color: colors.muted, fontSize: 14, lineHeight: 20 },
+  notice: { padding: 12, backgroundColor: colors.surface, borderRadius: 16, gap: 5 },
   loading: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', padding: 12, gap: 8 },
-  empty: { textAlign: 'center', color: '#405675', padding: 18 },
-  tabs: { flexDirection: 'row', backgroundColor: '#FFFFFF', borderTopWidth: 1, borderColor: '#D5E0F0', padding: 4 },
-  tab: { flex: 1, minHeight: 52, gap: 2, justifyContent: 'center', alignItems: 'center', paddingHorizontal: 3, borderRadius: 12 },
-  tabIcon: { width: 20, height: 20, tintColor: '#405675' },
-  selectedIcon: { tintColor: '#1E4BDD' },
-  tabLabel: { color: '#405675', fontSize: 13, fontWeight: '700', textAlign: 'center' },
-  selectedTab: { backgroundColor: '#EEF3FF' },
-  selectedLabel: { color: '#1E4BDD' },
+  empty: { textAlign: 'center', color: colors.muted, padding: 18 },
+  tabs: { flexDirection: 'row', backgroundColor: colors.surface, borderTopWidth: 1,
+    borderColor: colors.border, paddingHorizontal: 8, paddingVertical: 6 },
+  tab: { flex: 1, minHeight: 50, gap: 3, justifyContent: 'center', alignItems: 'center', paddingHorizontal: 2 },
+  tabIcon: { width: 47, height: 31, borderRadius: 16, justifyContent: 'center', alignItems: 'center' },
+  selectedTab: { backgroundColor: colors.soft },
+  tabLabel: { color: colors.muted, fontSize: 12, fontWeight: '600', textAlign: 'center' },
+  selectedLabel: { color: colors.accent, fontWeight: '800' },
 });

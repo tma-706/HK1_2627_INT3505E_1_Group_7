@@ -155,9 +155,9 @@ GRANT SELECT, INSERT, DELETE ON public.draft_verification_questions TO core_iden
 GRANT INSERT ON public.posts, public.published_post_locations, public.published_verification_questions,
     public.published_post_photos, public.post_match_outbox TO core_identity;
 GRANT SELECT ON public.public_post_renditions TO core_reader, core_identity;
-GRANT SELECT (upload_id, content_type, size_bytes, sha256, source_version, status, regions, next_attempt_at,
+GRANT SELECT (upload_id, content_type, size_bytes, sha256, source_version, status, next_attempt_at,
     attempts, lease_id, lease_until) ON public.draft_photo_uploads TO identity_worker;
-GRANT UPDATE (status, rendition_key, redaction_mode, failure_code, updated_at, next_attempt_at, attempts,
+GRANT UPDATE (status, rendition_key, failure_code, updated_at, next_attempt_at, attempts,
     lease_id, lease_until, public_clues) ON public.draft_photo_uploads TO identity_worker;
 
 SELECT NOT EXISTS (SELECT FROM public.schema_migrations WHERE version = '010') AS apply_migration \gset
@@ -170,6 +170,38 @@ SELECT NOT EXISTS (SELECT FROM public.schema_migrations WHERE version = '011') A
 \if :apply_migration
     \ir migrations/011_verification_claims.sql
     INSERT INTO public.schema_migrations VALUES ('011');
+\endif
+
+SELECT NOT EXISTS (SELECT FROM public.schema_migrations WHERE version = '012') AS apply_migration \gset
+\if :apply_migration
+    \ir migrations/012_public_search_areas.sql
+    INSERT INTO public.schema_migrations VALUES ('012');
+\endif
+
+SELECT NOT EXISTS (SELECT FROM public.schema_migrations WHERE version = '013') AS apply_migration \gset
+\if :apply_migration
+    \ir migrations/013_lost_time_range.sql
+    INSERT INTO public.schema_migrations VALUES ('013');
+\endif
+
+SELECT NOT EXISTS (SELECT FROM public.schema_migrations WHERE version = '014') AS apply_migration \gset
+\if :apply_migration
+    \ir migrations/014_public_location_label.sql
+    INSERT INTO public.schema_migrations VALUES ('014');
+\endif
+
+GRANT SELECT (public_location_label) ON public.posts TO core_reader, core_identity;
+
+SELECT NOT EXISTS (SELECT FROM public.schema_migrations WHERE version = '015') AS apply_migration \gset
+\if :apply_migration
+    \ir migrations/015_short_text_content.sql
+    INSERT INTO public.schema_migrations VALUES ('015');
+\endif
+
+SELECT NOT EXISTS (SELECT FROM public.schema_migrations WHERE version = '016') AS apply_migration \gset
+\if :apply_migration
+    \ir migrations/016_disable_manual_photo_redaction.sql
+    INSERT INTO public.schema_migrations VALUES ('016');
 \endif
 
 \ir fixtures/public-posts.sql

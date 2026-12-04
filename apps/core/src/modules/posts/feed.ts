@@ -1,6 +1,9 @@
+import { publicSharePath } from './public-share.js';
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import type { FastifyInstance, FastifyReply } from 'fastify';
 import type { Pool } from 'pg';
+import { sampleCampusGeo, searchRadius, validateSearchCircle } from '@lost-found/post-rules/geo';
+import { matchingPublicSearchAreas, searchGeometryVersion } from './public-search-areas.js';
 import { avatarUrl } from '../profile/http.js';
 import { readPublicPhotos, type postPhoto } from './post-photos.js';
 
@@ -9,6 +12,9 @@ interface FeedQuery {
   type?: 'lost' | 'found';
   categoryId?: string;
   areaId?: string;
+  searchLat?: number;
+  searchLng?: number;
+  searchRadiusM?: number;
   from?: string;
   to?: string;
   sort?: 'newest';
@@ -23,27 +29,26 @@ interface FeedRow {
   description: string;
   categoryId: string;
   areaId: string;
+  publicLocationLabel: string | null;
   occurredAt: Date;
   publishedAt: Date;
   status: 'open';
   visibility: 'visible';
   author: { displayName: string };
   avatarPublicId: string | null;
-  shareUrl: string;
   custody: string | null;
 }
 
 const nonempty = { type: 'string', minLength: 1 };
 const dateTime = { type: 'string', format: 'date-time' };
 const publicColumns = `post_id AS "postId", type, title, description, category_id AS "categoryId",
-  area_id AS "areaId", occurred_at AS "occurredAt", published_at AS "publishedAt",
+  area_id AS "areaId", public_location_label AS "publicLocationLabel", occurred_at AS "occurredAt", published_at AS "publishedAt",
   status, visibility, json_build_object('displayName', COALESCE(author.display_name, author_display_name)) AS author,
-  author.avatar_public_id AS "avatarPublicId",
-  share_url AS "shareUrl", custody`;
+  author.avatar_public_id AS "avatarPublicId", custody`;
 const publicCondition = "type = 'found' AND status = 'open' AND visibility = 'visible'";
 
-function publicPost({ custody, avatarPublicId, ...post }: FeedRow, origin: string, photos: ReturnType<typeof postPhoto>[] = []) {
-  return { ...post, ...(custody ? { custody } : {}), photos,
+function publicPost({ custody, avatarPublicId, publicLocationLabel, ...post }: FeedRow, origin: string, photos: ReturnType<typeof postPhoto>[] = []) {
+  return { ...post, shareUrl: origin + publicSharePath(post.postId), ...(publicLocationLabel && { publicLocationLabel }), ...(custody ? { custody } : {}), photos,
     author: { ...post.author, ...(avatarPublicId ? { avatarUrl: avatarUrl(origin, avatarPublicId) } : {}) } };
 }
 
@@ -88,6 +93,9 @@ export function registerPosts(app: FastifyInstance, db: Pool, cursorSecret: stri
           q: nonempty, categoryId: nonempty, areaId: nonempty,
           type: { type: 'string', enum: ['lost', 'found'] },
           from: dateTime, to: dateTime,
+          searchLat: { type: 'number', minimum: -90, maximum: 90 },
+          searchLng: { type: 'number', minimum: -180, maximum: 180 },
+          searchRadiusM: { type: 'integer', minimum: searchRadius.min, maximum: searchRadius.max },
           sort: { type: 'string', enum: ['newest'] },
           limit: { type: 'integer', minimum: 1, maximum: 50, default: 20 },
           cursor: { ...nonempty, maxLength: 2048 },
@@ -99,6 +107,14 @@ export function registerPosts(app: FastifyInstance, db: Pool, cursorSecret: stri
     if (request.validationError) return problem(reply, 400);
 
     const { limit, q, type, categoryId, areaId, from, to, cursor } = request.query;
+    const { searchLat, searchLng, searchRadiusM } = request.query;
+    let circle;
+    if (searchLat !== undefined || searchLng !== undefined || searchRadiusM !== undefined) {
+      if (type !== 'found' || searchLat === undefined || searchLng === undefined || searchRadiusM === undefined) return problem(reply, 400);
+      circle = validateSearchCircle({ latitude: searchLat, longitude: searchLng }, searchRadiusM, sampleCampusGeo);
+      if (!circle) return problem(reply, 400);
+    }
+    const matchingAreas = circle ? matchingPublicSearchAreas(circle) : null;
     const fromDate = from ? new Date(from) : undefined;
     const toDate = to ? new Date(to) : undefined;
     if ((fromDate && !Number.isFinite(+fromDate)) ||
@@ -108,7 +124,8 @@ export function registerPosts(app: FastifyInstance, db: Pool, cursorSecret: stri
     }
 
     // The first slice serves only public data. Every caller uses the same guest scope.
-    const scope = JSON.stringify(['guest', q, type, categoryId, areaId, fromDate, toDate, 'newest', limit]);
+    const scope = JSON.stringify(['guest', q, type, categoryId, areaId, fromDate, toDate, 'newest', limit,
+      ...(circle ? [circle.center.latitude, circle.center.longitude, circle.radiusM, searchGeometryVersion] : [])]);
     const sign = (payload: string) => createHmac('sha256', cursorSecret).update(scope + '.' + payload).digest();
     let after: [string, string] | undefined;
     if (cursor) {
@@ -134,9 +151,13 @@ export function registerPosts(app: FastifyInstance, db: Pool, cursorSecret: stri
           AND ($5::timestamptz IS NULL OR occurred_at >= $5)
           AND ($6::timestamptz IS NULL OR occurred_at < $6)
           AND ($7::timestamptz IS NULL OR (published_at, post_id) < ($7, $8::text))
+          AND ($10::text[] IS NULL OR EXISTS (
+            SELECT 1 FROM public.published_post_search_areas AS search_area
+            WHERE search_area.post_id = posts.post_id AND search_area.subarea_id = ANY($10)
+          ))
         ORDER BY published_at DESC, post_id DESC
         LIMIT $9
-      `, [q, type, categoryId, areaId, fromDate, toDate, after?.[0], after?.[1], limit + 1]);
+      `, [q, type, categoryId, areaId, fromDate, toDate, after?.[0], after?.[1], limit + 1, matchingAreas]);
 
       const page = rows.slice(0, limit);
       let nextCursor = null;

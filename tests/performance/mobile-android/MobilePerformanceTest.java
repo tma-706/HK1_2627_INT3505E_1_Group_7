@@ -86,10 +86,11 @@ public class MobilePerformanceTest {
         await("password input", () -> device.findObject(By.desc("Mật khẩu")), FIND_TIMEOUT_MS).setText(password);
         await("login submit", () -> id("mobile-perf-login"), FIND_TIMEOUT_MS).click();
         tap("Hồ sơ");
-        await("loaded profile", () -> label("Chỉnh sửa hồ sơ"), FIND_TIMEOUT_MS);
+        await("loaded profile", () -> label("Cài đặt"), FIND_TIMEOUT_MS);
     }
 
     private void profileSample(String name, String displayName, boolean photo, int index) {
+        tap("Cài đặt");
         tap("Chỉnh sửa hồ sơ");
         if (displayName != null) {
             await("display name input", () -> device.findObject(By.desc("Tên hiển thị")), FIND_TIMEOUT_MS)
@@ -129,14 +130,13 @@ public class MobilePerformanceTest {
     }
 
     private void postsSample(int index) {
-        UiObject2 open = await("my posts button", () -> label("Bài viết của tôi"), FIND_TIMEOUT_MS);
+        tap("Quay lại");
+        UiObject2 open = await("profile tab", () -> label("Hồ sơ"), FIND_TIMEOUT_MS);
         long start = SystemClock.elapsedRealtimeNanos();
         open.click();
         await("rendered first row of a 20-item page", () -> id("mobile-perf-post-page-ready"), SAMPLE_TIMEOUT_MS);
         long end = SystemClock.elapsedRealtimeNanos();
         sample("uc08-first-page", index, start, end);
-        tap("Quay lại");
-        await("profile after returning from my posts", () -> label("Chỉnh sửa hồ sơ"), FIND_TIMEOUT_MS);
     }
 
     private void sample(String name, int index, long start, long end) {

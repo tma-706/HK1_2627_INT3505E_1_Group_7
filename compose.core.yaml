@@ -14,6 +14,10 @@ x-store-worker: &store-worker
   LF_S3_WORKER_ACCESS_KEY: ${LF_S3_WORKER_ACCESS_KEY:-local-avatar-worker}
   LF_S3_WORKER_SECRET_KEY: ${LF_S3_WORKER_SECRET_KEY:-local-avatar-worker-secret}
 
+x-core-build: &core-build
+  context: .
+  dockerfile: apps/core/Dockerfile
+
 services:
   db:
     image: postgres:17-alpine
@@ -56,7 +60,7 @@ services:
       - object-data:/data
 
   object-store-init:
-    build: ./apps/core
+    build: *core-build
     networks: [media]
     depends_on:
       object-store:
@@ -89,7 +93,7 @@ services:
   core:
     networks: [default, media]
     init: true
-    build: ./apps/core
+    build: *core-build
     depends_on:
       migrate:
         condition: service_completed_successfully
@@ -130,7 +134,7 @@ services:
   worker:
     networks: [default, media]
     init: true
-    build: ./apps/core
+    build: *core-build
     command: ["node", "dist/worker.js"]
     depends_on:
       migrate:

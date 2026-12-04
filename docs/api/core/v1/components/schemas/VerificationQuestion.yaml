@@ -11,7 +11,7 @@ properties:
       - item-123
   text:
     type: string
-    minLength: 10
+    minLength: 1
     maxLength: 200
     examples:
       - Khóa kéo của chiếc ví có đặc điểm gì?

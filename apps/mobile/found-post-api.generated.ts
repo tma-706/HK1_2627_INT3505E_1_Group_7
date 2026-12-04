@@ -19,6 +19,16 @@ export interface components {
              */
             occurredAt: string;
             /**
+             * Format: date-time
+             * @description Mốc kết thúc của khoảng thời gian mất. Chỉ áp dụng cho Lost và không trước occurredAt.
+             */
+            occurredUntil?: string;
+            /**
+             * @description Tên địa điểm công khai; không bao gồm tọa độ riêng.
+             * @example Cổng thư viện
+             */
+            publicLocationLabel?: string;
+            /**
              * @description Mã khu vực do Core gán khi bản nháp có vị trí hợp lệ.
              * @example vnu-xuan-thuy
              */
@@ -54,6 +64,11 @@ export interface components {
              * @example 2026-11-24T05:00:00Z
              */
             occurredAt: string;
+            /**
+             * Format: date-time
+             * @description Mốc kết thúc của khoảng thời gian mất. Chỉ áp dụng cho Lost và không trước occurredAt.
+             */
+            occurredUntil?: string;
             location?: components["schemas"]["LostPostLocation"];
             photoUploadIds?: string[];
         } | {
@@ -73,6 +88,11 @@ export interface components {
              * @example 2026-11-24T05:00:00Z
              */
             occurredAt: string;
+            /**
+             * @description Tên địa điểm công khai tùy chọn. Core bỏ khoảng trắng hai đầu rồi kiểm giới hạn 100 ký tự. Null hoặc chuỗi trắng được coi là trống.
+             * @example Cổng thư viện
+             */
+            publicLocationLabel?: string | null;
             location?: components["schemas"]["FoundPostLocation"];
             photoUploadIds?: string[];
             /** @enum {string} */
@@ -93,6 +113,13 @@ export interface components {
              * @example 2026-11-24T05:00:00Z
              */
             occurredAt?: string;
+            /**
+             * Format: date-time
+             * @description Mốc kết thúc của khoảng thời gian mất. Chỉ áp dụng cho Lost và không trước occurredAt.
+             */
+            occurredUntil?: string;
+            /** @description Chỉ áp dụng Found; sau khi bỏ khoảng trắng hai đầu tối đa 100 ký tự; null hoặc chuỗi trắng xóa, bỏ trường giữ nguyên. */
+            publicLocationLabel?: string | null;
             /** @description Thay toàn bộ vị trí bằng giá trị phù hợp với loại bản nháp. Gửi null để xóa vị trí hiện tại. Bỏ trường để giữ nguyên. */
             location?: components["schemas"]["PostLocation"] | null;
             /** @description Thay thế danh sách ảnh được gắn vào bản nháp. Mảng rỗng gỡ toàn bộ ảnh khỏi bản nháp khi trạng thái cho phép sửa. */
@@ -116,6 +143,8 @@ export interface components {
         TextRedactionReview: {
             /** @example item-123 */
             reviewId: string;
+            /** @description Nhãn địa điểm sau rà soát; null nghĩa là không hiển thị nhãn riêng. */
+            publicLocationLabelPreview?: string | null;
             /** @example Ví vải màu xanh */
             titlePreview: string;
             /** @example Ví vải màu xanh được tìm thấy gần thư viện. */
@@ -129,7 +158,7 @@ export interface components {
                 questionId: string;
                 /** @constant */
                 code: "VERIFICATION_QUESTION_TOO_EASY";
-                publicFields: ("title" | "description" | "occurredAt" | "areaId" | "photos" | "custody")[];
+                publicFields: ("title" | "description" | "occurredAt" | "areaId" | "publicLocationLabel" | "photos" | "custody")[];
             }[];
             /**
              * Format: date-time
@@ -138,6 +167,8 @@ export interface components {
             reviewedAt: string;
         };
         RedactedTextWrite: {
+            /** @description Nhãn địa điểm sau rà soát; null nghĩa là không hiển thị nhãn riêng. */
+            publicLocationLabelPreview?: string | null;
             /** @example Ví vải màu xanh */
             titlePreview: string;
             /** @example Ví vải màu xanh được tìm thấy gần thư viện. */
@@ -177,26 +208,17 @@ export interface components {
             /** @example item-123 */
             uploadId: string;
             /** @enum {string} */
-            status: "pendingUpload" | "processing" | "awaitingRedaction" | "ready" | "rejected" | "expired" | "failed";
+            status: "pendingUpload" | "processing" | "ready" | "rejected" | "expired" | "failed";
             /**
              * Format: date-time
              * @example 2026-11-24T05:00:00Z
              */
             updatedAt: string;
-            redactionMode: ("assisted" | "manualRequired" | "manual") | null;
+            /** @description Trường giữ tương thích cấu trúc phản hồi v1. Hiện chưa áp dụng che ảnh tự động. */
+            redactionMode: null;
             failureCode: string | null;
             /** @description URL xem trước có thời hạn, chỉ cấp sau khi kiểm quyền. Có thể null trước khi tạo bản xem trước. */
             previewUrl: string | null;
-        };
-        RedactionRegion: {
-            /** @example 0.2 */
-            x: number;
-            /** @example 0.2 */
-            y: number;
-            /** @example 0.2 */
-            width: number;
-            /** @example 0.2 */
-            height: number;
         };
         Problem: {
             /**

@@ -19,6 +19,16 @@ export interface components {
              */
             occurredAt: string;
             /**
+             * Format: date-time
+             * @description Mốc kết thúc của khoảng thời gian mất. Chỉ áp dụng cho Lost và không trước occurredAt.
+             */
+            occurredUntil?: string;
+            /**
+             * @description Tên địa điểm công khai; không bao gồm tọa độ riêng.
+             * @example Cổng thư viện
+             */
+            publicLocationLabel?: string;
+            /**
              * @description Mã khu vực của revision đã ghi. Chỉ Found đủ điều kiện mới công khai mã này. Bài cũ có thể giữ mã lịch sử.
              * @example item-123
              */

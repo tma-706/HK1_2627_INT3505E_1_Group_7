@@ -1,10 +1,7 @@
-import { useCallback, useEffect, useRef, useState, type ComponentType, type Ref } from 'react';
-import Constants from 'expo-constants';
-import { ActivityIndicator, Button, Platform, StyleSheet, Text, View } from 'react-native';
-import MapView, { Circle, Marker, Polygon, PROVIDER_GOOGLE } from 'react-native-maps';
-import type { CampusGeo, Coordinates, PostLocation } from '../../core/src/modules/posts/campus-geo';
+import { useEffect, useRef, useState, type ComponentType, type Ref } from 'react';
+import { ActivityIndicator, Button, Platform, StyleSheet, Text, TurboModuleRegistry, View } from 'react-native';
+import type { CampusGeo, Coordinates, PostLocation } from '@lost-found/post-rules/geo';
 import { MAP_WAIT_MS } from './location-effects';
-import { SimulatedMap } from './SimulatedMap';
 
 export type CameraHandle = { moveTo: (point: Coordinates) => void };
 
@@ -12,58 +9,33 @@ export type MapSurfaceProps = {
   campus: CampusGeo;
   location: PostLocation | null;
   onPick?: (point: Coordinates) => void;
+  onMapInteraction?: (active: boolean) => void;
   onLoaded: () => void;
   onFailure: () => void;
   cameraRef?: Ref<CameraHandle>;
 };
 
-export type MapSurface = ComponentType<MapSurfaceProps>;
+// MapLibre's native modules are resolved at import time. Check before loading it.
+const NativeMap: ComponentType<MapSurfaceProps> | undefined = Platform.OS === 'android'
+  && TurboModuleRegistry.get('MLRNMapViewModule')
+  ? require('./OpenFreeMap').OpenFreeMap
+  : undefined;
 
-const androidMapsConfigured = Platform.OS === 'android' && Constants.expoConfig?.extra?.geoAndroidMapsConfigured === true;
+type MapProps = Omit<MapSurfaceProps, 'onLoaded' | 'onFailure'>;
 
-export function GoogleMap({ campus, location, onPick, onLoaded, onFailure, cameraRef }: MapSurfaceProps) {
-  const attachMap = useCallback((map: MapView | null) => {
-    const camera = map ? { moveTo: (center: Coordinates) => map.animateCamera({ center }) } : null;
-    if (typeof cameraRef === 'function') cameraRef(camera);
-    else if (cameraRef) cameraRef.current = camera;
-  }, [cameraRef]);
-  useEffect(() => {
-    if (!androidMapsConfigured) onFailure();
-  }, [onFailure]);
-  if (!androidMapsConfigured) return null;
-  const position = location?.kind === 'point' ? location.point : location?.center;
-  return (
-    <MapView
-      ref={attachMap}
-      provider={PROVIDER_GOOGLE}
-      style={StyleSheet.absoluteFill}
-      initialRegion={{ ...campus.camera, ...(onPick ? undefined : position) }}
-      onMapLoaded={onLoaded}
-      onPress={onPick && (event => onPick(event.nativeEvent.coordinate))}
-      toolbarEnabled={false}
-      showsMyLocationButton={false}
-    >
-      <Polygon coordinates={[...campus.polygon]} strokeColor="#1E4BDD" fillColor="#1E4BDD14" />
-      {position && <Marker coordinate={position} tappable={false} />}
-      {location?.kind === 'circle' && <Circle center={location.center} radius={location.radiusM}
-        strokeColor="#1E4BDD" fillColor="#1E4BDD38" />}
-    </MapView>
-  );
-}
-
-const defaultMapSurface = androidMapsConfigured ? GoogleMap : SimulatedMap;
-
-export function LocationMap({ surface: Surface = defaultMapSurface, onRetry, ...props }:
-  Omit<MapSurfaceProps, 'onLoaded' | 'onFailure'> & { surface?: MapSurface; onRetry?: () => void }) {
+export function LocationMap({ onRetry, ...props }: MapProps & { onRetry?: () => void }) {
   const [attempt, setAttempt] = useState(0);
-  return <MapAttempt key={attempt} surface={Surface} {...props} retry={() => {
+  if (!NativeMap) return <View style={styles.unavailable}>
+    <Text accessibilityRole="alert">Bản đồ cần bản ứng dụng Android có MapLibre.</Text>
+  </View>;
+  return <MapAttempt key={attempt} surface={NativeMap} {...props} retry={() => {
     onRetry?.();
     setAttempt(n => n + 1);
   }} />;
 }
 
-function MapAttempt({ surface: Surface, retry, onPick, ...props }:
-  Omit<MapSurfaceProps, 'onLoaded' | 'onFailure'> & { surface: MapSurface; retry: () => void }) {
+function MapAttempt({ surface: Surface, retry, onPick, cameraRef, ...props }:
+  MapProps & { surface: ComponentType<MapSurfaceProps>; retry: () => void }) {
   const [status, setStatus] = useState<'loading' | 'ready' | 'failed'>('loading');
   const { current: handlers } = useRef({
     onLoaded: () => setStatus(current => current === 'loading' ? 'ready' : current),
@@ -77,6 +49,7 @@ function MapAttempt({ surface: Surface, retry, onPick, ...props }:
   return (
     <View style={styles.frame}>
       {status !== 'failed' && <Surface {...props}
+        cameraRef={status === 'ready' ? cameraRef : undefined}
         onPick={onPick && (point => { if (status === 'ready') onPick(point); })}
         {...handlers}
       />}
@@ -93,5 +66,6 @@ function MapAttempt({ surface: Surface, retry, onPick, ...props }:
 
 const styles = StyleSheet.create({
   frame: { height: 270, overflow: 'hidden', borderRadius: 12, backgroundColor: '#EEF5FF' },
+  unavailable: { padding: 16, borderRadius: 12, backgroundColor: '#EEF5FF' },
   notice: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center', gap: 8 },
 });

@@ -19,3 +19,8 @@ export function foundTimeLabel(occurredAt: string) {
   const date = new Date(occurredAt);
   return `${timeFormat.format(date)} · ${dateFormat.format(date)}`;
 }
+
+export function displayLocation(areaId: string, label?: string | null) {
+  const area = publicAreaLabel(areaId);
+  return label ? `${label} · ${area}` : area + (['library', 'gym'].includes(areaId) ? ' · VNU Xuân Thủy' : '');
+}

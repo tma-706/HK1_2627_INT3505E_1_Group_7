@@ -17,7 +17,7 @@ export interface components {
         };
         ProfileUpdate: {
             /**
-             * @description Từ 2 đến 50 ký tự Unicode. Core từ chối tên chỉ có khoảng trắng hoặc chứa email, số điện thoại, số giấy tờ hay liên kết.
+             * @description Tối đa 50 ký tự Unicode. Core từ chối tên chỉ có khoảng trắng hoặc chứa email, số điện thoại, số giấy tờ hay liên kết.
              * @example Lan
              */
             displayName?: string;
@@ -67,13 +67,14 @@ export interface components {
             /** @example item-123 */
             uploadId: string;
             /** @enum {string} */
-            status: "pendingUpload" | "processing" | "awaitingRedaction" | "ready" | "rejected" | "expired" | "failed";
+            status: "pendingUpload" | "processing" | "ready" | "rejected" | "expired" | "failed";
             /**
              * Format: date-time
              * @example 2026-11-24T05:00:00Z
              */
             updatedAt: string;
-            redactionMode: ("assisted" | "manualRequired" | "manual") | null;
+            /** @description Trường giữ tương thích cấu trúc phản hồi v1. Hiện chưa áp dụng che ảnh tự động. */
+            redactionMode: null;
             failureCode: string | null;
             /** @description URL xem trước có thời hạn, chỉ cấp sau khi kiểm quyền. Có thể null trước khi tạo bản xem trước. */
             previewUrl: string | null;

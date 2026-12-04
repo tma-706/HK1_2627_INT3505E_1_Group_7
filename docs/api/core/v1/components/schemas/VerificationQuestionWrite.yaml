@@ -8,7 +8,7 @@ properties:
     description: Toàn bộ danh sách câu hỏi tự luận theo thứ tự tác giả muốn hiển thị.
     items:
       type: string
-      minLength: 10
+      minLength: 1
       maxLength: 200
       pattern: '^(?=[\s\S]*\S)[^\x00]+$'
       examples:

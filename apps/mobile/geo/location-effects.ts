@@ -1,7 +1,7 @@
-import type { Coordinates } from '../../core/src/modules/posts/campus-geo';
+import type { Coordinates } from '@lost-found/post-rules/geo';
 
 export const GPS_WAIT_MS = 5_000;
-export const MAP_WAIT_MS = 8_000;
+export const MAP_WAIT_MS = 30_000;
 
 export type GpsSource = {
   requestPermission: () => Promise<boolean>;

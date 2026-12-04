@@ -7,6 +7,7 @@ import { registerMedia } from './modules/media/routes.js';
 import { createMediaStorage } from './modules/media/storage.js';
 import { registerMyPosts } from './modules/posts/my-posts.js';
 import { registerPosts } from './modules/posts/feed.js';
+import { registerPublicShare } from './modules/posts/public-share.js';
 import { registerPostDrafts } from './modules/posts/drafts.js';
 import { registerVerificationRoutes } from './modules/posts/verification-routes.js';
 import { registerDraftUploads, draftPhotoHandlers } from './modules/posts/draft-images.js';
@@ -86,6 +87,7 @@ app.get('/ready', async (_request, reply) => {
   }
 });
 registerPosts(app, db, cursorSecret, origin.origin);
+registerPublicShare(app);
 
 process.once('SIGTERM', () => void app.close());
 process.once('SIGINT', () => void app.close());

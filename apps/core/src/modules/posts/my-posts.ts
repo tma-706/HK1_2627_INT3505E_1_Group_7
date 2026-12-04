@@ -16,7 +16,9 @@ type PostRow = {
   description: string;
   categoryId: string;
   areaId: string;
+  publicLocationLabel: string | null;
   occurredAt: Date;
+  occurredUntil: Date | null;
   publishedAt: Date;
   status: string;
   visibility: string;
@@ -28,7 +30,7 @@ type PostRow = {
 type HistoryRow = { eventId: string; interactionId: string; type: string; occurredAt: Date };
 
 const postColumns = `p.post_id AS "postId", p.type, p.title, p.description, p.category_id AS "categoryId",
-  p.area_id AS "areaId", p.occurred_at AS "occurredAt", p.published_at AS "publishedAt",
+  p.area_id AS "areaId", p.public_location_label AS "publicLocationLabel", p.occurred_at AS "occurredAt", p.occurred_until AS "occurredUntil", p.published_at AS "publishedAt",
   p.status, p.visibility, p.custody`;
 // Code shared by the count, accepted interaction and history projections.
 const authorReadable = 'i.post_id = p.post_id AND i.author_readable';
@@ -38,9 +40,11 @@ const interactionColumns = `
   (SELECT i.interaction_id FROM public.post_interactions i
     WHERE ${authorReadable} AND i.status IN ('approved', 'accepted')) AS "acceptedInteractionId"`;
 
-function postDto({ custody, privateNote, pendingCount, ...post }: PostRow, photos: ReturnType<typeof postPhoto>[] = []) {
+function postDto({ custody, privateNote, occurredUntil, pendingCount, publicLocationLabel, ...post }: PostRow, photos: ReturnType<typeof postPhoto>[] = []) {
   return {
     ...post, photos,
+    ...(publicLocationLabel && { publicLocationLabel }),
+    ...(occurredUntil && { occurredUntil }),
     newClaimCount: post.type === 'found' ? pendingCount : 0,
     newResponseCount: post.type === 'lost' ? pendingCount : 0,
     ...(custody !== null ? { custody } : {}),
@@ -125,7 +129,8 @@ export async function registerMyPosts(app: FastifyInstance, identity: IdentitySe
 
     const { rows } = await client.query<PostRow>(`
       SELECT ${postColumns}, ${interactionColumns} FROM (
-        SELECT post_id, type, title, description, category_id, area_id, occurred_at, published_at, status, visibility, custody
+        SELECT post_id, type, title, description, category_id, area_id, public_location_label,
+          occurred_at, occurred_until, published_at, status, visibility, custody
         FROM public.posts
         WHERE author_account_id = $1
           AND ($2::text IS NULL OR type = $2)

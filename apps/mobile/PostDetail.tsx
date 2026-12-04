@@ -1,106 +1,121 @@
+import { requireNativeModule } from 'expo';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, Button, Image, Pressable, ScrollView, StatusBar, StyleSheet, Text, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { ActivityIndicator, Alert, BackHandler, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Button, colors, Header, Icon, Screen } from './MobileUI';
+import { PostPhoto } from './FoundPostCard';
 import type { PublicPost } from '@lost-found/public-feed';
 import { loadPost } from './identity-api';
-import { foundTimeLabel, publicAreaLabel } from './feed-post';
-import { AuthorAvatar } from './ProfileFlow';
+import { readWithTimeout } from './post-detail-requests';
+import { displayLocation, foundTimeLabel } from './feed-post';
+import { createOfflinePostShare, type NativePostShare, type ShareMode } from './offline/share-post';
 
 type Result = { kind: 'loading' | 'missing' | 'error' } | { kind: 'ready'; post: PublicPost };
 
-export default function PostDetail({ postId, fromFeed, token, intent, backLabel = 'Quay lại bảng tin', onBack, onLogin }: {
+function chooseShareMode() {
+  return new Promise<ShareMode | undefined>(resolve => {
+    Alert.alert('Chia sẻ bài đăng', 'Ảnh tổng hợp giữ tên, vị trí và thời gian ngay trên ảnh.', [
+      { text: 'Hủy', style: 'cancel', onPress: () => resolve(undefined) },
+      { text: 'Từng ảnh kèm chữ', onPress: () => resolve('photos') },
+      { text: 'Ảnh tổng hợp', onPress: () => resolve('card') },
+    ], { cancelable: true, onDismiss: () => resolve(undefined) });
+  });
+}
+
+const nativeShare: NativePostShare = (...args) =>
+  requireNativeModule<{ share: NativePostShare }>('OfflinePostShareModule').share(...args);
+
+export function FeedPostDetails({ title, type, areaId, publicLocationLabel, occurredAt, photos }: Pick<PublicPost, 'title' | 'type' | 'occurredAt' | 'photos'> & {
+  areaId?: string;
+  publicLocationLabel?: string;
+}) {
+  return <>
+    {photos.map(photo => <PostPhoto key={photo.imageId} photo={photo} />)}
+    <View style={styles.card}>
+      <PostHeading title={title} type={type} />
+      <View style={styles.facts}>
+        <Text style={styles.area}>{areaId ? displayLocation(areaId, publicLocationLabel) : 'Chưa chọn điểm nhặt'}</Text>
+        <Text style={styles.body}>{foundTimeLabel(occurredAt)}</Text>
+      </View>
+    </View>
+  </>;
+}
+
+function PostHeading({ title, type }: Pick<PublicPost, 'title' | 'type'>) {
+  return <>
+    {type !== 'found' && <View style={styles.pill}>
+      <Icon name="item" color={colors.accent} size={22} />
+      <Text style={styles.kind}>Bài báo mất đồ</Text>
+    </View>}
+    <Text accessibilityRole="header" style={styles.heading}>{title}</Text>
+  </>;
+}
+
+export default function PostDetail({ postId, token, backLabel = 'Quay lại bảng tin', onBack }: {
   postId: string;
-  fromFeed?: boolean;
   token?: string;
-  intent?: PublicPost['type'];
   backLabel?: string;
   onBack: () => void;
-  onLogin: (type: PublicPost['type']) => void;
 }) {
   const [result, setResult] = useState<Result>({ kind: 'loading' });
   const [attempt, setAttempt] = useState(0);
+  const [shareFailed, setShareFailed] = useState(false);
+  const [shareOffline] = useState(() => createOfflinePostShare(chooseShareMode, nativeShare));
+  const post = result.kind === 'ready' ? result.post : undefined;
+
+  function sharePost() {
+    if (!post) return;
+    setShareFailed(false);
+    void shareOffline(post).catch(() => setShareFailed(true));
+  }
+
+  useEffect(() => readWithTimeout(
+    signal => loadPost(postId, token, signal),
+    value => setResult(value ? { kind: 'ready', post: value } : { kind: 'missing' }),
+    () => setResult({ kind: 'error' }),
+  ), [attempt, postId, token]);
 
   useEffect(() => {
-    const controller = new AbortController();
-    const timer = setTimeout(() => {
-      controller.abort();
-      setResult({ kind: 'error' });
-    }, 12_000);
-    setResult({ kind: 'loading' });
-    loadPost(postId, token, controller.signal).then(post => {
-      if (!controller.signal.aborted) setResult(post ? { kind: 'ready', post } : { kind: 'missing' });
-    }).catch(() => {
-      if (!controller.signal.aborted) setResult({ kind: 'error' });
-    }).finally(() => clearTimeout(timer));
-    return () => {
-      clearTimeout(timer);
-      controller.abort();
-    };
-  }, [attempt, postId, token]);
-
-  const photo = result.kind === 'ready' ? result.post.photos[0] : undefined;
+    const back = BackHandler.addEventListener('hardwareBackPress', () => {
+      onBack();
+      return true;
+    });
+    return () => back.remove();
+  }, [onBack]);
 
   return (
-    <SafeAreaView style={styles.screen}>
-      {fromFeed && <StatusBar barStyle="dark-content" />}
-      <View style={styles.header}>
-        <Pressable accessibilityRole="button" accessibilityLabel={backLabel} onPress={onBack}
-          style={styles.backButton}>
-          <View accessible={false} style={styles.backIcon}>
-            <View style={styles.backHead} />
-            <View style={styles.backShaft} />
-          </View>
-        </Pressable>
-        <Text accessibilityRole="header" style={styles.headerTitle}>Chi tiết bài</Text>
-      </View>
+    <Screen>
+      <Header title="Chi tiết bài" onBack={onBack} backLabel={backLabel}
+        action={post && <Button title="Chia sẻ" tone="plain" onPress={sharePost} />} />
       <ScrollView contentContainerStyle={styles.content}>
-        {result.kind === 'loading' && <ActivityIndicator accessibilityLabel="Đang tải chi tiết bài" />}
-        {result.kind === 'missing' && <Text accessibilityRole="alert">Bài không còn khả dụng.</Text>}
+        {result.kind === 'loading' && <ActivityIndicator color={colors.accent} accessibilityLabel="Đang tải chi tiết bài" />}
+        {result.kind === 'missing' && <Text accessibilityRole="alert" style={styles.body}>Bài không còn khả dụng.</Text>}
         {result.kind === 'error' && <>
-          <Text accessibilityRole="alert">Chưa tải được bài. Bạn có thể thử lại.</Text>
-          <Button title="Tải lại bài" onPress={() => { setResult({ kind: 'loading' }); setAttempt(value => value + 1); }} />
+          <Text accessibilityRole="alert" style={styles.body}>Chưa tải được bài. Bạn có thể thử lại.</Text>
+          <Button title="Tải lại bài" tone="primary" onPress={() => {
+            setResult({ kind: 'loading' });
+            setAttempt(value => value + 1);
+          }} />
         </>}
-        {result.kind === 'ready' && <>
-          {!fromFeed && <Text style={styles.kind}>{result.post.type === 'found' ? 'Bài báo nhặt đồ' : 'Bài báo mất đồ'}</Text>}
-          <Text accessibilityRole="header" style={styles.heading}>{result.post.title}</Text>
-          {fromFeed && <>
-            {photo?.url.startsWith('https://') && <Image source={{ uri: photo.url }} style={styles.photo}
-              accessibilityLabel={photo.altText ?? 'Ảnh đồ nhặt'} />}
-            <Text style={styles.body}>{publicAreaLabel(result.post.areaId)} · {foundTimeLabel(result.post.occurredAt)}</Text>
-          </>}
-          {!fromFeed && <>
-            <Text style={styles.body}>{result.post.description}</Text>
-            <View style={styles.author}>
-              <AuthorAvatar uri={result.post.author.avatarUrl} name={result.post.author.displayName} small />
-              <Text style={styles.body}>{result.post.author.displayName}</Text>
-            </View>
-          </>}
-          {token
-            ? <Text accessibilityRole="alert">{intent && intent !== result.post.type
-              ? 'Thao tác đã chọn không phù hợp với loại bài hiện tại.'
-              : 'Thao tác trên bài này chưa khả dụng.'}</Text>
-            : <Button title={result.post.type === 'found' ? 'Yêu cầu nhận đồ' : 'Gửi phản hồi'}
-              onPress={() => onLogin(result.post.type)} />}
+        {post && shareFailed && <>
+          <Text accessibilityRole="alert" style={styles.body}>Chưa chia sẻ được bài.</Text>
+          <Button title="Thử lại" accessibilityLabel="Thử chia sẻ lại" onPress={sharePost} />
         </>}
+        {post && <FeedPostDetails title={post.title} type={post.type} areaId={post.areaId}
+          publicLocationLabel={post.publicLocationLabel} occurredAt={post.occurredAt} photos={post.photos} />}
       </ScrollView>
-    </SafeAreaView>
+    </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  photo: { width: '100%', aspectRatio: 2, borderRadius: 15 },
-  author: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  screen: { flex: 1, backgroundColor: '#F8FAFC' },
-  header: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 8,
-    backgroundColor: '#FFFFFF', borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: '#D5E0F0' },
-  backButton: { width: 48, height: 48, alignItems: 'center', justifyContent: 'center' },
-  backIcon: { width: 24, height: 24 },
-  backHead: { position: 'absolute', top: 7, left: 5, width: 10, height: 10, borderColor: '#263E71',
-    borderLeftWidth: 2, borderBottomWidth: 2, transform: [{ rotate: '45deg' }] },
-  backShaft: { position: 'absolute', top: 11, left: 4, width: 16, height: 2, backgroundColor: '#263E71', borderRadius: 1 },
-  headerTitle: { flex: 1, fontSize: 18, color: '#10192C', fontWeight: '700' },
-  content: { padding: 24, gap: 16 },
-  heading: { fontSize: 23, color: '#10192C', fontWeight: '700' },
-  kind: { fontSize: 15, color: '#1E4BDD', fontWeight: '600' },
-  body: { fontSize: 15, color: '#506279', lineHeight: 22 },
+  content: { paddingHorizontal: 18, paddingTop: 12, paddingBottom: 24, gap: 14 },
+  card: { padding: 20, gap: 13, borderRadius: 25, backgroundColor: colors.surface,
+    borderWidth: 1, borderColor: colors.border },
+  pill: { flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', gap: 7, backgroundColor: colors.soft,
+    borderRadius: 16, paddingHorizontal: 10, paddingVertical: 4 },
+  heading: { fontSize: 29, fontWeight: '800', color: colors.ink, letterSpacing: -0.8 },
+  kind: { color: colors.accent, fontWeight: '700', fontSize: 13, flexShrink: 1 },
+  facts: { gap: 4 },
+  area: { color: colors.accent, fontSize: 15, fontWeight: '700' },
+  body: { fontSize: 15, color: colors.muted, lineHeight: 22, flexShrink: 1 },
 });

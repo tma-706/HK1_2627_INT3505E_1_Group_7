@@ -1,0 +1,127 @@
+name: Staging
+
+on:
+  push:
+    branches: [staging/sprint-1]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: staging
+  cancel-in-progress: false
+
+jobs:
+  core:
+    name: Core and Worker / HTTPS smoke
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      COMPOSE_FILE: compose.yaml:compose.core.yaml
+      COMPOSE_PROJECT_NAME: lf-staging-${{ github.run_id }}-${{ github.run_attempt }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Generate disposable staging credentials and TLS
+        run: |
+          key=$(openssl rand -hex 32)
+          echo "::add-mask::$key"
+          printf 'LF_IDENTITY_OUTBOX_KEY=%s\n' "$key" >> "$GITHUB_ENV"
+          sh infra/nginx/generate-local-tls.sh
+      - name: Start Core, Worker, and gateway
+        run: |
+          docker compose up -d --build --wait --wait-timeout 180 core worker media-edge
+          docker compose up -d --no-deps --wait --wait-timeout 90 nginx
+      - name: Check the public feed through the staging gateway
+        run: |
+          curl --disable --noproxy '*' --fail --silent --show-error --max-time 10 \
+            --cacert .local/tls/gateway-ca.crt \
+            'https://127.0.0.1:8443/api/v1/posts?limit=1' |
+            jq -e '.items | length == 1' >/dev/null
+          docker compose ps --status running --services | grep -Fx worker
+      - name: Remove the disposable stack
+        if: ${{ always() && env.LF_IDENTITY_OUTBOX_KEY != '' }}
+        run: |
+          docker compose ps --all
+          docker compose down --volumes --remove-orphans
+
+  android:
+    name: Mobile / Android emulator offline
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    env:
+      EXPO_NO_DOTENV: '1'
+      STAGING_ARTIFACTS: ${{ github.workspace }}/.local/staging-android
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 22.x
+          cache: npm
+      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/setup-gradle@0723195856401067f7a2779048b490ace7a47d7c # v5
+      - name: Install Android SDK packages and enable KVM
+        run: |
+          sdk_manager=$(find "${ANDROID_HOME:?}/cmdline-tools" -path '*/bin/sdkmanager' -type f -print -quit)
+          test -x "$sdk_manager"
+          "$sdk_manager" "platforms;android-37.0" "build-tools;37.0.0" "ndk;27.1.12297006"
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' |
+            sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          sudo udevadm settle
+          test -r /dev/kvm && test -w /dev/kvm
+      - run: npm ci --no-audit --no-fund
+      - run: npm run check:clients
+      - name: Build the offline APK for the emulator
+        working-directory: apps/mobile
+        run: |
+          npx --no-install expo prebuild --clean --platform android --no-install
+          cd android
+          ./gradlew :app:assembleRelease --build-cache --max-workers=2 \
+            -PreactNativeArchitectures=x86_64 -Pandroid.enableMinifyInReleaseBuilds=false \
+            -Dorg.gradle.jvmargs='-Xmx3g -XX:MaxMetaspaceSize=768m'
+          ./gradlew --stop
+          mkdir -p "$STAGING_ARTIFACTS"
+          cp app/build/outputs/apk/release/app-release.apk "$STAGING_ARTIFACTS/campus-lost-found-staging-x86_64.apk"
+      - name: Launch the APK and verify the seeded feed offline
+        uses: ReactiveCircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
+        with:
+          api-level: 35
+          target: default
+          arch: x86_64
+          profile: pixel_6
+          cores: 2
+          ram-size: 4096M
+          emulator-options: -no-window -gpu swiftshader -no-snapshot -no-audio -no-boot-anim -camera-back none
+          script: bash tests/staging/android-smoke.sh
+      - name: Upload the staging APK and emulator evidence
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: staging-android-${{ github.sha }}-${{ github.run_attempt }}
+          path: ${{ env.STAGING_ARTIFACTS }}
+          retention-days: 14
+
+  deployment:
+    name: Record the verified staging deployment
+    needs: [core, android]
+    if: github.ref == 'refs/heads/staging/sprint-1'
+    runs-on: ubuntu-24.04
+    environment:
+      name: staging
+      url: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+    steps:
+      - run: |
+          {
+            echo '### Staging verified'
+            echo 'Core and Worker ran on the job runner. The Android APK showed its SQLite sample feed on the offline emulator.'
+            echo 'Download the APK and emulator evidence from this run. The runner and its services are temporary.'
+          } >> "$GITHUB_STEP_SUMMARY"
