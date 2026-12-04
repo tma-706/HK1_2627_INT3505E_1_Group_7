@@ -24,7 +24,6 @@ services:
       - -ec
       - >-
         exec zap.sh -daemon -silent -host 127.0.0.1 -port 8090
-        -config view.processImages=1
         -config api.key="$$ZAP_API_KEY" -config autoupdate.checkOnStart=false
         -config autoupdate.downloadNewRelease=false -config autoupdate.downloadAddonUpdates=false
     healthcheck:

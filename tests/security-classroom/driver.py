@@ -78,7 +78,7 @@ def required(condition, phase):
         raise RuntimeError("Required fixture unavailable: " + phase)
 
 
-def gateway(check_id, method, path, *, token=None, data=None, headers=None, raw_response=False):
+def gateway(check_id, method, path, *, token=None, data=None, headers=None):
     connection = http.client.HTTPSConnection(*PROXY, timeout=10, context=proxy_tls)
     connection.set_tunnel("nginx", 443)
     request_headers = {"X-Classroom-Check": check_id, "Accept": "application/json", **(headers or {})}
@@ -89,8 +89,6 @@ def gateway(check_id, method, path, *, token=None, data=None, headers=None, raw_
     status, response_headers, raw = wire(connection, method, path, request_headers,
                                           json.dumps(data) if data is not None else None)
     TRANSACTIONS[check_id] = (method, path, status)
-    if raw_response:
-        return status, response_headers, raw
     try:
         body = json.loads(raw) if raw else None
     except ValueError:
@@ -630,7 +628,9 @@ def found_media_journey(owner, independent):
     safe_view = (not CONTRACT.problems(body, "PublicPost") and body.get("description") == visible_copy
                  and body.get("photos") == [expected_photo] and FOUND_NOTE not in json.dumps(body))
     outcome("FOUND-PUBLIC-DETAIL", status, headers, 200, safe_view, nested_public_projection=safe_view)
-    status, headers, raw = gateway("FOUND-PUBLIC-RENDITION", "GET", photo_path, raw_response=True)
+    # The pinned headless history API omits binary image messages. Verify the
+    # public bytes over the same Gateway TLS route with independent evidence.
+    status, headers, raw = direct_tls("nginx", "GET", photo_path, {"Accept": "image/webp"})
     same = raw == rendition and normalized_webp(raw)
     type_ok = headers.get("content-type", "").split(";")[0] == "image/webp"
     outcome("FOUND-PUBLIC-RENDITION", status, headers, 200, same and type_ok, matches_private_processed_rendition=same,
