@@ -46,8 +46,10 @@ export LF_IDENTITY_OUTBOX_KEY ZAP_API_KEY
 LF_IDENTITY_OUTBOX_KEY=$(openssl rand -hex 32)
 ZAP_API_KEY=$(openssl rand -hex 24)
 checkout=$(mktemp -d)
-git -C "$root" archive "$assignment" | tar -xf - -C "$checkout"
+# Keep tracked build inputs readable by the non-root runtime users.
+git -C "$root" archive "$assignment" | (umask 022; tar -xf - -C "$checkout")
 sh "$checkout/infra/nginx/generate-local-tls.sh" >"$out/tls-setup.txt" 2>&1
+chmod a+r "$checkout/.local/tls/gateway-ca.crt"
 
 project="lf-zap-$(openssl rand -hex 6)"
 stack() {
