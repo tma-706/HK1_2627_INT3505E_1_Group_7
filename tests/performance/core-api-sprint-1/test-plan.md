@@ -60,7 +60,7 @@ Job `latency` ghi trung vị của ba p95 cho từng ca và operation vào GitHu
 
 ## Chạy lại và lấy artifact
 
-Workflow [Core API performance](../../../.github/workflows/performance-core-api.yml) chạy các job độc lập `uc`, `cluster` (gồm ca 5 ảnh), `sprint`, `latency` và `spike` cho PR/push thay đổi trong phạm vi. Chọn `latency`, `contract`, `photos`, `spike`, `soak`, `stress` hoặc `breakpoint` với `workflow_dispatch` khi workflow có trên nhánh mặc định. CI lưu SHA ảnh container và mã phiên bản, lệnh, `samples.csv`, `summary.json`, `report.html` và trạng thái container kể cả khi smoke/pha tải thất bại. Báo cáo chỉ lưu tên operation, số đo và mã lỗi đã chọn. Runner hỗ trợ Node 22 và HTTPS cục bộ.
+Ở bản chạy CI trước đây, workflow [Core API performance](https://github.com/tma-706/HK1_2627_INT3505E_1_Group_7/blob/28b0be61a074f164c15f775ad8fb9d7ab58a6aa9/.github/workflows/performance-core-api.yml) chạy các job độc lập `uc`, `cluster` (gồm ca 5 ảnh), `sprint`, `latency` và `spike` cho PR/push thay đổi trong phạm vi. Chọn `latency`, `contract`, `photos`, `spike`, `soak`, `stress` hoặc `breakpoint` với `workflow_dispatch` khi workflow có trên nhánh mặc định. CI lưu SHA ảnh container và mã phiên bản, lệnh, `samples.csv`, `summary.json`, `report.html` và trạng thái container kể cả khi smoke/pha tải thất bại. Báo cáo chỉ lưu tên operation, số đo và mã lỗi đã chọn. Runner hỗ trợ Node 22 và HTTPS cục bộ.
 
 Chạy trên checkout riêng với các cổng Compose local còn trống.
 
