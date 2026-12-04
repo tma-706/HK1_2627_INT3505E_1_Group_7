@@ -14,6 +14,8 @@ from collections import Counter
 from pathlib import Path
 from urllib.parse import urlencode, urlsplit
 
+from public_contract import PublicContract
+
 MODE, ASSIGNMENT, SUBMISSION = sys.argv[1:]
 OUT = Path("/tmp/classroom")
 OUT.mkdir(mode=0o700)
@@ -21,7 +23,13 @@ PROXY = ("127.0.0.1", 8090)
 ORIGIN = "https://nginx"
 API_KEY = os.environ["ZAP_API_KEY"]
 PASSWORD = secrets.token_urlsafe(24)
-KNOWN_SECRETS = {API_KEY, PASSWORD}
+ADMIN_PASSWORD = os.environ["CLASSROOM_ADMIN_PASSWORD"]
+PRIVATE_NOTE = "classroom-private-note-sentinel"
+SCOPE_NAME = "classroom-gateway"
+SCOPE_REGEX = r"^https://nginx(?::443)?/api/v1/.*$"
+CONTRACT = PublicContract("/tmp/classroom-contract")
+KNOWN_SECRETS = {API_KEY, PASSWORD, ADMIN_PASSWORD, PRIVATE_NOTE,
+                 "classroom-author@example.test", "classroom-admin-view@example.test"}
 RESULTS = []
 TRANSACTIONS = {}
 
@@ -96,11 +104,11 @@ def mailbox(path):
     return json.loads(raw)
 
 
-def verification_token(email):
+def verification_token(email, subject="Xác thực email Campus Lost & Found"):
     deadline = time.monotonic() + 25
     while time.monotonic() < deadline:
         for message in mailbox("/api/v1/messages?limit=20")["messages"]:
-            if any(recipient["Address"] == email for recipient in message["To"]):
+            if message["Subject"] == subject and any(recipient["Address"] == email for recipient in message["To"]):
                 message_id = message["ID"]
                 required(re.fullmatch(r"[A-Za-z0-9_-]+", message_id), "local mailbox message ID")
                 content = mailbox("/api/v1/message/" + message_id)["Text"]
@@ -147,18 +155,31 @@ def public_journey():
     items = body.get("items", []) if isinstance(body, dict) else []
     expected = {"fixture-found-keys", "fixture-found-bottle"}
     visible_ids = {item.get("postId") for item in items if isinstance(item, dict)}
-    feed_ok = visible_ids == expected
+    contract_issues = CONTRACT.problems(body, "PublicPostPage")
+    feed_ok = visible_ids == expected and len(items) == len(expected)
+    note_absent = PRIVATE_NOTE not in json.dumps(body)
     origin_ok = headers.get("access-control-allow-origin") == "http://127.0.0.1:5173"
-    check("PUBLIC-FEED", status == 200 and feed_ok and no_store(headers) and origin_ok,
-          status=status, count=len(items), fixture_projection=feed_ok, no_store=no_store(headers), cors=origin_ok)
+    check("PUBLIC-FEED", status == 200 and feed_ok and no_store(headers) and origin_ok
+          and not contract_issues and note_absent, status=status, count=len(items),
+          fixture_projection=feed_ok, no_store=no_store(headers), cors=origin_ok,
+          contract_issues=contract_issues, private_note_absent=note_absent)
 
     status, headers, body = gateway("PUBLIC-DETAIL", "GET", f"/api/v1/posts/{fixture}")
-    allowed = {"postId", "type", "title", "description", "categoryId", "areaId", "occurredAt", "occurredUntil",
-               "publicLocationLabel", "publishedAt", "status", "visibility", "author", "shareUrl", "custody", "photos"}
-    shape_ok = (isinstance(body, dict) and body.get("postId") == fixture and set(body) <= allowed
-                and isinstance(body.get("author"), dict) and set(body["author"]) == {"displayName"})
-    check("PUBLIC-DETAIL", status == 200 and no_store(headers) and shape_ok,
-          status=status, no_store=no_store(headers), public_allowlist=shape_ok)
+    contract_issues = CONTRACT.problems(body, "PublicPost")
+    shape_ok = isinstance(body, dict) and body.get("postId") == fixture and not contract_issues
+    note_absent = PRIVATE_NOTE not in json.dumps(body)
+    check("PUBLIC-DETAIL", status == 200 and no_store(headers) and shape_ok and note_absent,
+          status=status, no_store=no_store(headers), public_contract=shape_ok,
+          contract_issues=contract_issues, private_note_absent=note_absent)
+
+    status, headers, body = gateway("PUBLIC-HIDDEN-DETAIL", "GET", "/api/v1/posts/fixture-hidden-keys")
+    hidden = problem_code(body, "RESOURCE_NOT_FOUND") and "title" not in body and "author" not in body
+    outcome("PUBLIC-HIDDEN-DETAIL", status, headers, 404, hidden, hidden_post_excluded=hidden)
+
+    status, headers, _ = gateway("PUBLIC-CORS-DIFFERENT-ORIGIN", "GET", "/api/v1/posts?limit=50",
+                                 headers={"Origin": "https://other-classroom.example.test"})
+    closed = "access-control-allow-origin" not in headers and "origin" in headers.get("vary", "").lower()
+    outcome("PUBLIC-CORS-DIFFERENT-ORIGIN", status, headers, 200, closed, cors_not_granted=closed)
 
     status, headers, body = gateway("PAGE-LIMIT", "GET", "/api/v1/posts?limit=1")
     page_ok = (isinstance(body, dict) and len(body.get("items", [])) == 1
@@ -202,6 +223,11 @@ def member_journey():
     check("PROFILE-AFTER-B", status == 200 and unchanged and no_store(headers),
           status=status, own_projection=scoped, second_member_unchanged=unchanged, no_store=no_store(headers))
 
+    author = directory_journey(first)
+    claim_journey(author, second)
+    publication_journey(first)
+    credential_journey(first, second)
+
     status, headers, _ = gateway("LOGOUT", "DELETE", "/api/v1/auth/sessions/current", token=first[0])
     check("LOGOUT", status == 204 and no_store(headers), status=status, no_store=no_store(headers))
     status, headers, body = gateway("SESSION-ENDED", "GET", "/api/v1/auth/sessions/current", token=first[0])
@@ -210,8 +236,202 @@ def member_journey():
           status=status, session_ended=ended, no_store=no_store(headers))
 
 
+def outcome(check_id, status, headers, expected, accepted, **signals):
+    check(check_id, status == expected and no_store(headers) and accepted,
+          status=status, no_store=no_store(headers), **signals)
+
+
+def problem_code(body, code):
+    return isinstance(body, dict) and body.get("code") == code
+
+
+def login(check_id, email, password, expected_role, expected_account=None):
+    status, headers, body = gateway(check_id, "POST", "/api/v1/auth/sessions",
+                                    data={"email": email, "password": password})
+    token = body.get("accessToken") if isinstance(body, dict) else None
+    account = body.get("accountId") if isinstance(body, dict) else None
+    usable = isinstance(token, str) and bool(re.fullmatch(r"[A-Za-z0-9_-]{43}", token))
+    scoped = (usable and isinstance(account, str) and body.get("role") == expected_role
+              and body.get("tokenType") == "Bearer"
+              and (expected_account is None or account == expected_account))
+    outcome(check_id, status, headers, 200, scoped, scoped_session=scoped)
+    if usable and isinstance(account, str):
+        KNOWN_SECRETS.update([token, account])
+        return token, account, email
+    return None
+
+
+def directory_journey(first):
+    author = login("LOGIN-AUTHOR", "classroom-author@example.test", ADMIN_PASSWORD, "admin")
+    viewer = login("LOGIN-ADMIN-VIEW", "classroom-admin-view@example.test", ADMIN_PASSWORD, "admin")
+    path = "/api/v1/admin/accounts?" + urlencode({"q": first[2], "limit": 1})
+    for label, actor in [("MEMBER", first), ("ADMIN-NO-GRANT", viewer), ("ALLOWED", author)]:
+        if actor is None:
+            continue
+        check_id = "DIRECTORY-" + label
+        status, headers, body = gateway(check_id, "GET", path, token=actor[0])
+        if label != "ALLOWED":
+            denied = problem_code(body, "FORBIDDEN") and "items" not in body
+            outcome(check_id, status, headers, 403, denied, directory_data_absent=denied)
+            continue
+        expected = {"accountId": first[1], "email": first[2], "role": "member",
+                    "displayName": "Classroom fixture owner", "status": "active"}
+        scoped = body == {"items": [expected], "nextCursor": None}
+        outcome(check_id, status, headers, 200, scoped, scoped_directory_result=scoped)
+    return author
+
+
+def claim_journey(author, claimant):
+    path = "/api/v1/posts/fixture-found-keys"
+    question = "What color is the label on the key ring?"
+    edit = {"questions": [question]}
+    if author is not None:
+        status, headers, body = gateway("QUESTION-EDIT", "PUT", path + "/verification-questions",
+                                        token=author[0], data=edit)
+        updated = question_snapshot(body)
+        outcome("QUESTION-EDIT", status, headers, 200, updated is not None and updated["text"] == question,
+                question_replaced=updated is not None and updated["text"] == question)
+    status, headers, body = gateway("CLAIM-QUESTIONS", "GET", path + "/claim-questions", token=claimant[0])
+    current = question_snapshot(body)
+    accessible = current is not None and current["text"] == question
+    outcome("CLAIM-QUESTIONS", status, headers, 200, accessible, current_question_visible=accessible)
+    if current is None:
+        return
+    answer = "The label is green."
+    answers = [{"questionId": current["questionId"], "answer": answer}]
+    KNOWN_SECRETS.update([current["questionId"], answer])
+    data = {"answers": answers}
+    status, headers, body = gateway("CLAIM-SUBMIT", "POST", path + "/claims", token=claimant[0], data=data)
+    claim = body.get("claimId") if isinstance(body, dict) else None
+    claim_ready = (is_uuid(claim) and body.get("status") == "pending" and body.get("answers") == answers
+                   and headers.get("location") == f"{path}/claims/{claim}")
+    outcome("CLAIM-SUBMIT", status, headers, 201, claim_ready, pending_claim=claim_ready)
+    if is_uuid(claim):
+        KNOWN_SECRETS.add(claim)
+        for label, actor in [("SENDER", claimant), ("AUTHOR", author)]:
+            if actor is None:
+                continue
+            check_id = "CLAIM-READ-" + label
+            status, headers, view = gateway(check_id, "GET", f"{path}/claims/{claim}", token=actor[0])
+            matches = (isinstance(view, dict) and view.get("claimId") == claim
+                       and view.get("status") == "pending" and view.get("answers") == answers)
+            outcome(check_id, status, headers, 200, matches, participant_view=matches)
+
+    status, headers, body = gateway("CLAIM-RETRY", "POST", path + "/claims", token=claimant[0], data=data)
+    denied = problem_code(body, "ACTIVE_CLAIM_OR_POST_UNAVAILABLE")
+    outcome("CLAIM-RETRY", status, headers, 409, denied, existing_claim_blocks_retry=denied)
+    if author is not None:
+        status, headers, body = gateway("QUESTION-LOCK", "PUT", path + "/verification-questions",
+                                        token=author[0], data={"questions": ["What is the shape of the key ring?"]})
+        locked = problem_code(body, "VERIFICATION_QUESTIONS_LOCKED")
+        outcome("QUESTION-LOCK", status, headers, 409, locked, claim_locks_questions=locked)
+
+
+def question_snapshot(data):
+    items = data.get("questions") if isinstance(data, dict) else None
+    if isinstance(items, list) and len(items) == 1:
+        item = items[0]
+        if isinstance(item, dict) and is_uuid(item.get("questionId")) and isinstance(item.get("text"), str):
+            return item
+    return None
+
+
+def is_uuid(value):
+    return isinstance(value, str) and bool(re.fullmatch(r"[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}", value))
+
+
+def publication_journey(member):
+    post = {"type": "lost", "title": "Classroom lost draft",
+            "description": "A synthetic notebook was last seen near the library.",
+            "occurredAt": "2026-11-24T05:00:00Z"}
+    status, headers, body = gateway("DRAFT-CREATE", "POST", "/api/v1/post-drafts", token=member[0], data=post)
+    draft = body.get("draftId") if isinstance(body, dict) else None
+    valid = is_uuid(draft) and body.get("title") == post["title"] and body.get("location") is None
+    outcome("DRAFT-CREATE", status, headers, 201, valid, private_draft_created=valid)
+    if not is_uuid(draft):
+        return
+    KNOWN_SECRETS.add(draft)
+    path = f"/api/v1/post-drafts/{draft}"
+    status, headers, body = gateway("PUBLISH-INCOMPLETE", "POST", path + "/publications", token=member[0], data={})
+    missing = (problem_code(body, "BUSINESS_RULE_VIOLATION")
+               and any(error.get("code") == "LOCATION_REQUIRED" for error in body.get("errors", [])))
+    outcome("PUBLISH-INCOMPLETE", status, headers, 422, missing, missing_location_rejected=missing)
+
+    circle = {"kind": "circle", "center": {"latitude": 21.037, "longitude": 105.782}, "radiusM": 60}
+    title = "Classroom lost notebook"
+    status, headers, body = gateway("DRAFT-EDIT", "PATCH", path, token=member[0],
+                                    data={"title": title, "location": circle})
+    edited = isinstance(body, dict) and body.get("title") == title and body.get("location") == circle
+    outcome("DRAFT-EDIT", status, headers, 200, edited, owner_edit_visible=edited)
+    status, headers, body = gateway("PUBLISH-LOST", "POST", path + "/publications", token=member[0], data={})
+    post_id = body.get("postId") if isinstance(body, dict) else None
+    published = (is_uuid(post_id) and body.get("type") == "lost" and body.get("title") == title
+                 and headers.get("location") == f"/api/v1/me/posts/{post_id}")
+    outcome("PUBLISH-LOST", status, headers, 201, published, owner_publication_created=published)
+    status, headers, body = gateway("PUBLISH-RETRY", "POST", path + "/publications", token=member[0], data={})
+    closed = problem_code(body, "STATE_CONFLICT")
+    outcome("PUBLISH-RETRY", status, headers, 409, closed, draft_cannot_publish_twice=closed)
+    if is_uuid(post_id):
+        KNOWN_SECRETS.add(post_id)
+        status, headers, body = gateway("LOST-OWNER-LOCATION", "GET", f"/api/v1/me/posts/{post_id}/location",
+                                        token=member[0])
+        view = body == {"location": circle}
+        outcome("LOST-OWNER-LOCATION", status, headers, 200, view, owner_location_visible=view)
+        status, headers, body = gateway("LOST-PUBLIC-VISIBILITY", "GET", f"/api/v1/posts/{post_id}")
+        hidden = problem_code(body, "RESOURCE_NOT_FOUND") and "location" not in body and "title" not in body
+        outcome("LOST-PUBLIC-VISIBILITY", status, headers, 404, hidden, private_lost_post_excluded=hidden)
+
+
+def credential_journey(owner, claimant):
+    replacement = secrets.token_urlsafe(24)
+    reset_password = secrets.token_urlsafe(24)
+    KNOWN_SECRETS.update([replacement, reset_password])
+    other_session = login("LOGIN-SPARE", owner[2], PASSWORD, "member", owner[1])
+    endpoint = "/api/v1/me/password"
+    status, headers, body = gateway("PASSWORD-SAME", "PUT", endpoint, token=owner[0],
+                                    data={"currentPassword": PASSWORD, "newPassword": PASSWORD})
+    refused = (problem_code(body, "BUSINESS_RULE_VIOLATION")
+               and any(error.get("code") == "SAME_PASSWORD" for error in body.get("errors", [])))
+    outcome("PASSWORD-SAME", status, headers, 422, refused, unchanged_password_rejected=refused)
+    status, headers, body = gateway("PASSWORD-CHANGE", "PUT", endpoint, token=owner[0],
+                                    data={"currentPassword": PASSWORD, "newPassword": replacement})
+    outcome("PASSWORD-CHANGE", status, headers, 204, body is None, empty_response=body is None)
+    if other_session is not None:
+        verify_session("PASSWORD-OTHER-ENDED", other_session, False)
+    verify_session("PASSWORD-CURRENT-KEPT", owner, True)
+    current = login("PASSWORD-NEW-LOGIN", owner[2], replacement, "member", owner[1])
+    if current is not None:
+        verify_session("PASSWORD-NEW-CURRENT", current, True)
+
+    status, headers, body = gateway("RESET-REQUEST", "POST", "/api/v1/password-reset-requests",
+                                    data={"email": claimant[2]})
+    receipt = isinstance(body, dict) and set(body) == {"receivedAt", "requestId", "status"}
+    outcome("RESET-REQUEST", status, headers, 202, receipt, private_receipt=receipt)
+    if status != 202 or not receipt:
+        return
+    KNOWN_SECRETS.add(body["requestId"])
+    link = verification_token(claimant[2], subject="Đặt lại mật khẩu Campus Lost & Found")
+    data = {"token": link, "newPassword": reset_password}
+    status, headers, body = gateway("RESET-CONSUME", "POST", "/api/v1/password-resets", data=data)
+    outcome("RESET-CONSUME", status, headers, 204, body is None, empty_response=body is None)
+    status, headers, body = gateway("RESET-LINK-ENDED", "POST", "/api/v1/password-resets", data=data)
+    ended = problem_code(body, "LINK_NO_LONGER_VALID")
+    outcome("RESET-LINK-ENDED", status, headers, 410, ended, consumed_link_rejected=ended)
+    verify_session("RESET-SESSION-ENDED", claimant, False)
+    login("RESET-NEW-LOGIN", claimant[2], reset_password, "member", claimant[1])
+
+
+def verify_session(check_id, actor, active):
+    status, headers, body = gateway(check_id, "GET", "/api/v1/auth/sessions/current", token=actor[0])
+    expected = 200 if active else 401
+    matches = (isinstance(body, dict) and body.get("accountId") == actor[1]
+               and body.get("role") == "member" and "accessToken" not in body
+               if active else problem_code(body, "SESSION_INVALID"))
+    outcome(check_id, status, headers, expected, matches, session_state_matches=matches)
+
+
 def history():
-    records = zap("/JSON/core/view/messages/", baseurl=ORIGIN)["messages"]
+    records = zap("/JSON/core/view/messages/", baseurl=ORIGIN, count=200)["messages"]
     witnessed = {}
     count = Counter()
     unexpected = 0
@@ -237,8 +457,18 @@ def history():
         matches = ((method, path, response_status) == TRANSACTIONS[check_id]
                    and (not parsed.netloc or parsed.netloc in {"nginx", "nginx:443"}))
         count[check_id] += 1
-        witnessed[check_id] = {"id": check_id, "method": method, "route": parsed.path,
-                               "status": response_status, "message_id": record["id"], "matches": matches}
+        response_headers = dict((name.lower(), value.strip()) for name, value in
+                                (line.split(":", 1) for line in raw_response[1:] if ":" in line))
+        witnessed[check_id] = {
+            "id": check_id, "method": method, "route": sanitize(parsed.path),
+            "status": response_status, "message_id": record["id"], "matches": matches,
+            "response_policy": {
+                "hsts_present": "strict-transport-security" in response_headers,
+                "nosniff": response_headers.get("x-content-type-options", "").lower() == "nosniff",
+                "server_version_disclosed": bool(re.search(r"\d", response_headers.get("server", ""))),
+                "no_store": no_store(response_headers),
+            },
+        }
     complete = (unexpected == 0 and set(witnessed) == set(TRANSACTIONS)
                 and all(count[key] == 1 and match["matches"] for key, match in witnessed.items()))
     write_json("zap-history.json", {"complete": complete, "unexpected": unexpected,
@@ -281,6 +511,14 @@ if __name__ == "__main__":
     try:
         version = wait_ready()
         required(zap("/JSON/core/action/setMode/", mode="safe").get("Result") == "OK", "ZAP safe mode")
+        required(zap("/JSON/context/action/newContext/", contextName=SCOPE_NAME).get("contextId"),
+                 "ZAP context")
+        for path, parameters in [
+            ("/JSON/context/action/includeInContext/", {"contextName": SCOPE_NAME, "regex": SCOPE_REGEX}),
+            ("/JSON/context/action/setContextInScope/", {"contextName": SCOPE_NAME, "booleanInScope": "true"}),
+            ("/JSON/pscan/action/setScanOnlyInScope/", {"onlyInScope": "true"}),
+        ]:
+            required(zap(path, **parameters).get("Result") == "OK", "ZAP passive scope")
         scanners = zap("/JSON/pscan/view/scanners/")["scanners"]
         enabled = [rule for rule in scanners if str(rule.get("enabled")).lower() == "true"]
         required(enabled, "enabled passive rules")
@@ -311,8 +549,14 @@ if __name__ == "__main__":
         history()
         samples, active_samples = drain()
         addons = zap("/JSON/autoupdate/view/installedAddons/")["installedAddons"]
+        actual_mode = zap("/JSON/core/view/mode/")["mode"]
+        only_scope = zap("/JSON/pscan/view/scanOnlyInScope/")["scanOnlyInScope"]
+        context = zap("/JSON/context/view/context/", contextName=SCOPE_NAME)["context"]
         metadata = {
-            "version": version, "safe_mode": True, "assignment_sha": ASSIGNMENT,
+            "version": version, "mode": actual_mode, "only_in_scope": str(only_scope).lower() == "true",
+            "context": {"name": context["name"], "in_scope": str(context["inScope"]).lower() == "true",
+                        "include_regexes": context["includeRegexs"]},
+            "assignment_sha": ASSIGNMENT,
             "submission_sha": SUBMISSION, "passive_queue_samples": samples,
             "passive_active_samples": active_samples, "passive_rules": enabled, "addons": addons,
         }

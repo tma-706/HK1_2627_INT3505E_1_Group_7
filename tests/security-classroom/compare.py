@@ -10,7 +10,7 @@ def read(root, name):
 
 
 def stable_checks(root):
-    checks = read(root, "results.json") + read(root, "components.json")
+    checks = read(root, "results.json") + read(root, "components.json") + read(root, "state-results.json")
     return {item["id"]: item for item in checks}
 
 
@@ -25,6 +25,8 @@ def compare(left, right):
     changed = {key for key in x.keys() | y.keys() if x.get(key) != y.get(key)}
     if changed:
         raise SystemExit("Clean runs differ on " + ", ".join(sorted(changed)))
+    if read(left, "contract-regression.json") != read(right, "contract-regression.json"):
+        raise SystemExit("Clean runs disagree on public contract regression outcomes")
     alert_runs = []
     for run in (a, b):
         counts = {}

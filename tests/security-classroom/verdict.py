@@ -12,9 +12,27 @@ HTTP_IDS = {
     "PUBLIC-FEED", "PUBLIC-DETAIL", "PAGE-LIMIT", "AUTH-GUEST", "REGISTER-A", "REGISTER-B",
     "VERIFY-A", "VERIFY-B", "LOGIN-A", "LOGIN-B", "PROFILE-BEFORE-B", "PROFILE-WRITE-A",
     "PROFILE-READ-A", "PROFILE-AFTER-B", "LOGOUT", "SESSION-ENDED",
+    "PUBLIC-HIDDEN-DETAIL", "PUBLIC-CORS-DIFFERENT-ORIGIN",
+    "LOGIN-AUTHOR", "LOGIN-ADMIN-VIEW", "DIRECTORY-MEMBER", "DIRECTORY-ADMIN-NO-GRANT", "DIRECTORY-ALLOWED",
+    "QUESTION-EDIT", "CLAIM-QUESTIONS", "CLAIM-SUBMIT", "CLAIM-READ-SENDER", "CLAIM-READ-AUTHOR",
+    "CLAIM-RETRY", "QUESTION-LOCK", "DRAFT-CREATE", "DRAFT-EDIT", "PUBLISH-INCOMPLETE", "PUBLISH-LOST",
+    "PUBLISH-RETRY", "LOST-OWNER-LOCATION", "LOST-PUBLIC-VISIBILITY",
+    "LOGIN-SPARE", "PASSWORD-SAME", "PASSWORD-CHANGE", "PASSWORD-OTHER-ENDED",
+    "PASSWORD-CURRENT-KEPT", "PASSWORD-NEW-LOGIN", "PASSWORD-NEW-CURRENT",
+    "RESET-REQUEST", "RESET-CONSUME", "RESET-LINK-ENDED", "RESET-SESSION-ENDED", "RESET-NEW-LOGIN",
 }
 HTTP_CHECKS = HTTP_IDS | {"GATEWAY-TLS", "VERDICT-CONTROL"}
 COMPONENT_IDS = set(row[0] for row in json.loads(Path(__file__).with_name("components.json").read_text()))
+STATE_EXPECTED = {
+    "STATE-DIRECTORY": {"permitted_reads": 1, "all_reads": 1},
+    "STATE-CREDENTIALS": {"password_audits": 1, "password_notifications": 1,
+                          "self_change_revocations": 2, "reset_consumptions": 1, "reset_revocations": 1},
+    "STATE-PUBLICATION": {"drafts": 1, "edited_drafts": 1, "publications": 1, "locations": 1, "outbox_events": 1},
+    "STATE-CLAIM": {"question_revision": 1, "questions": 1, "accepted_question": 1, "claims": 1,
+                    "claimant_pending": 1, "answers": 1, "events": 1, "locked_post": 1},
+}
+STATE_BASELINE = {key: dict.fromkeys(values, 0) for key, values in STATE_EXPECTED.items()}
+STATE_BASELINE["STATE-CLAIM"]["questions"] = 1
 
 
 def read(name):
@@ -34,6 +52,9 @@ http = read("results.json")
 component = read("components.json")
 history = read("zap-history.json")
 meta = read("zap-metadata.json")
+before = read("state-before.json")
+after = read("state-after.json")
+regression = read("contract-regression.json")
 report = read("zap-report.json")
 failures = []
 missing = []
@@ -47,10 +68,28 @@ if not (history and history.get("complete") and set(history.get("expected", []))
         and {item["id"] for item in history["observed"] if item.get("matches")} == HTTP_IDS):
     missing.append("ZAP history for every intended transaction")
 if not (meta and meta.get("assignment_sha") == assignment and meta.get("submission_sha") == submission
-        and meta.get("safe_mode") and meta.get("addons") and meta.get("passive_rules")
+        and str(meta.get("mode")).lower() == "safe" and meta.get("only_in_scope") and meta.get("addons")
+        and meta.get("context") == {"name": "classroom-gateway", "in_scope": True,
+                                    "include_regexes": [r"^https://nginx(?::443)?/api/v1/.*$"]}
+        and meta.get("passive_rules")
         and meta.get("passive_queue_samples", [])[-3:] == [0, 0, 0]
         and meta.get("passive_active_samples", [])[-3:] == [0, 0, 0]):
-    missing.append("ZAP version, rules, add-ons and drained passive queue")
+    missing.append("ZAP mode, context, passive rules, add-ons and drained passive queue")
+
+state = []
+for check_id, expected in STATE_EXPECTED.items():
+    initial = before.get(check_id) if isinstance(before, dict) else None
+    observed = after.get(check_id) if isinstance(after, dict) else None
+    if initial != STATE_BASELINE[check_id] or not isinstance(observed, dict) or observed.keys() != expected.keys():
+        status = "invalid"
+        missing.append(check_id + " requires a verified initial and final database witness")
+    else:
+        status = "pass" if observed == expected else "check failed"
+    state.append({"id": check_id, "result": status, "before": initial, "after": observed, "expected": expected})
+(root / "state-results.json").write_text(json.dumps(state, indent=2) + "\n")
+if regression != {"valid_fixture": True, "missing_required_rejected": True,
+                  "undeclared_property_rejected": True, "nested_property_rejected": True}:
+    missing.append("Public contract regression evidence")
 try:
     if not meta or report["@version"] != meta["version"] or not isinstance(report["site"], list):
         raise ValueError("Report schema or version")
@@ -67,7 +106,7 @@ try:
 except (OSError, KeyError, TypeError, ValueError):
     missing.append("ZAP report missing, malformed or inconsistent with its captured digest")
 
-for item in (http or []) + (component or []):
+for item in (http or []) + (component or []) + state:
     if item.get("result") == "check failed":
         failures.append(item["id"])
 for alert in alerts:

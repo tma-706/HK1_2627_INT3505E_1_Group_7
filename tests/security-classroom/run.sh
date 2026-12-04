@@ -42,9 +42,10 @@ trap 'exit 143' TERM
 
 # Compose must not load developer credentials or connection overrides.
 for variable in ${!LF_@}; do unset "$variable"; done
-export LF_IDENTITY_OUTBOX_KEY ZAP_API_KEY
+export LF_IDENTITY_OUTBOX_KEY ZAP_API_KEY CLASSROOM_ADMIN_PASSWORD
 LF_IDENTITY_OUTBOX_KEY=$(openssl rand -hex 32)
 ZAP_API_KEY=$(openssl rand -hex 24)
+CLASSROOM_ADMIN_PASSWORD=$(openssl rand -hex 24)
 checkout=$(mktemp -d)
 # Keep tracked build inputs readable by the non-root runtime users.
 git -C "$root" archive "$assignment" | (umask 022; tar -xf - -C "$checkout")
@@ -107,13 +108,33 @@ stack exec -T --user root core ln -s /app/apps/core/node_modules /app/node_modul
 stack exec -T core node /app/tests/classroom-components.mjs >"$out/components.json"
 stack exec -T --user root core unlink /app/node_modules
 
+phase=fixture-setup
+fixture_hash=$(stack exec -T -e CLASSROOM_ADMIN_PASSWORD core node --input-type=module -e '
+import { hashPassword } from "./dist/modules/identity/credentials.js";
+console.log(await hashPassword(process.env.CLASSROOM_ADMIN_PASSWORD));
+')
+database() {
+  stack exec -T db psql -XAtq -v ON_ERROR_STOP=1 -U campus_admin -d campus "$@"
+}
+database -v "fixture_hash=$fixture_hash" <"$suite/fixtures.sql" >"$out/fixture-setup.txt" 2>&1
+unset fixture_hash
+database <"$suite/state.sql" >"$out/state-before.json"
+stack cp "$checkout/docs/api/core/v1/components/schemas" zap:/tmp/classroom-contract
+stack cp "$suite/public_contract.py" zap:/tmp/public_contract.py
+stack cp "$suite/contract_test.py" zap:/tmp/contract_test.py
+stack exec -T zap python3 /tmp/contract_test.py /tmp/classroom-contract >"$out/contract-regression.json"
+stack cp "$suite/driver.py" zap:/tmp/classroom-driver.py
+
 phase=passive
 set +e
-stack exec -T zap python3 - "$mode" "$assignment" "$submission" <"$suite/driver.py" >"$out/driver.txt" 2>&1
+stack exec -T -e CLASSROOM_ADMIN_PASSWORD zap python3 /tmp/classroom-driver.py \
+  "$mode" "$assignment" "$submission" >"$out/driver.txt" 2>&1
 driver_status=$?
 set -e
 for name in results.json zap-history.json zap-metadata.json zap-report.json; do
   stack cp "zap:/tmp/classroom/$name" "$out/$name" 2>/dev/null || true
 done
+phase=state-verification
+database <"$suite/state.sql" >"$out/state-after.json" || true
 phase=verdict
 python3 "$suite/verdict.py" "$out" "$mode" "$assignment" "$submission" "$driver_status"
