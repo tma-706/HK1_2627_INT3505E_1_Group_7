@@ -23,5 +23,15 @@ services:
         exec zap.sh -daemon -host 127.0.0.1 -port 8090
         -config api.key="$$ZAP_API_KEY" -config autoupdate.checkOnStart=false
         -config autoupdate.downloadNewRelease=false -config autoupdate.downloadAddonUpdates=false
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - >-
+          curl --fail --silent --max-time 4 --output /dev/null
+          --header "X-ZAP-API-Key: $$ZAP_API_KEY"
+          http://127.0.0.1:8090/JSON/core/view/version/
+      interval: 2s
+      timeout: 5s
+      retries: 25
     volumes:
       - ./.local/tls/gateway-ca.crt:/classroom/gateway-ca.crt:ro

@@ -76,7 +76,7 @@ stack build core worker object-store object-store-init >"$out/build.txt" 2>&1
 phase=startup
 if ! stack_timed 175 up -d --no-build --wait --wait-timeout 150 nginx worker mailbox zap >"$out/startup.txt" 2>&1; then
   # Only pre-traffic logs are eligible. They cannot contain journey credentials.
-  stack_timed 15 logs --no-color --tail 40 core worker migrate object-store-init >"$checkout/startup-details" 2>&1 || true
+  stack_timed 15 logs --no-color --tail 40 core worker migrate object-store-init nginx zap >"$checkout/startup-details" 2>&1 || true
   ZAP_API_KEY="$ZAP_API_KEY" LF_IDENTITY_OUTBOX_KEY="$LF_IDENTITY_OUTBOX_KEY" python3 -c '
 import os, sys
 content = sys.stdin.read()
