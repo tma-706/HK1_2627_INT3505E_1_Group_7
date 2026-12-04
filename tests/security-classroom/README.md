@@ -16,7 +16,7 @@ tests/security-classroom/run.sh synthetic-fail .local/zap-failure
 tests/security-classroom/run.sh synthetic-invalid .local/zap-invalid
 ```
 
-Use a new evidence directory for each invocation. Exit `0` means `pass`, `1` means `check failed`, and `2` means `invalid`. Both synthetic gate jobs intentionally fail. CI uploads their evidence and compares the independent product jobs. The driver requires ZAP to witness each marked request and response once and waits for three consecutive zero-queue samples after the final transaction.
+Use a new evidence directory for each invocation. Exit `0` means `pass`, `1` means `check failed`, and `2` means `invalid`. Both synthetic gate jobs intentionally fail. CI uploads their evidence and compares the independent product jobs. The driver requires ZAP to witness each marked request and response once and waits for three consecutive samples with zero queued records and zero active tasks after the final transaction.
 
 ## Scope and priorities
 

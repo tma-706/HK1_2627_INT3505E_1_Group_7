@@ -112,7 +112,7 @@ def verification_token(email):
 
 
 def create_member(label):
-    email = f"classroom-{label}@example.test"
+    email = f"classroom-{label.lower()}@example.test"
     KNOWN_SECRETS.add(email)
     credentials = {"email": email, "password": PASSWORD}
     status, headers, receipt = gateway(f"REGISTER-{label}", "POST", "/api/v1/accounts", data=credentials)
@@ -242,12 +242,15 @@ def drain():
     deadline = time.monotonic() + 45
     zero_count = 0
     samples = []
+    active_samples = []
     while time.monotonic() < deadline:
         remaining = int(zap("/JSON/pscan/view/recordsToScan/")["recordsToScan"])
+        active = len(zap("/JSON/pscan/view/currentTasks/")["currentTasks"])
         samples.append(remaining)
-        zero_count = zero_count + 1 if remaining == 0 else 0
+        active_samples.append(active)
+        zero_count = zero_count + 1 if remaining == 0 and active == 0 else 0
         if zero_count == 3:
-            return samples
+            return samples, active_samples
         time.sleep(1)
     raise RuntimeError("Passive queue did not drain before deadline")
 
@@ -299,10 +302,11 @@ if __name__ == "__main__":
         if not TRANSACTIONS:
             raise RuntimeError("No transactions reached the Gateway")
         history()
-        samples = drain()
+        samples, active_samples = drain()
         addons = zap("/JSON/autoupdate/view/installedAddons/")["installedAddons"]
         write_json("zap-metadata.json", {"version": version, "safe_mode": True, "assignment_sha": ASSIGNMENT,
                                          "submission_sha": SUBMISSION, "passive_queue_samples": samples,
+                                         "passive_active_samples": active_samples,
                                          "passive_rules": enabled, "addons": addons})
         if MODE != "synthetic-invalid":
             report = zap("/OTHER/core/other/jsonreport/")

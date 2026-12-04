@@ -13,12 +13,13 @@ for (const [id, filename, name] of specifications) {
     line.replace(/^(?:not )?ok \d+ - /, '') === name,
   );
   const witness = matches.length === 1 ? matches[0] : '';
+  const moduleError = child.stdout?.match(/# Error \[(ERR_[A-Z_]+)\]/)?.[1];
   const passed = witness.startsWith('ok ') && child.status === 0;
   const failed = witness.startsWith('not ok ') && child.status === 1;
   results.push({
     id, filename, name, result: passed ? 'pass' : failed ? 'check failed' : 'invalid',
     runner_exit: child.status, named_assertion_observed: Boolean(witness),
-    ...(child.error && { runner_error: child.error.code }),
+    ...((child.error || moduleError) && { runner_error: child.error?.code ?? moduleError }),
     ...(failed && { diagnostic: 'Named assertion failed in the isolated application component' }),
   });
 }

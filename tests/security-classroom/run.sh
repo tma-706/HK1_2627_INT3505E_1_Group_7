@@ -102,7 +102,10 @@ stack cp "$checkout/tests" core:/app/tests
 stack cp "$suite/role.test.mjs" core:/app/tests/classroom-role.test.mjs
 stack cp "$suite/components.json" core:/tmp/components.json
 stack cp "$suite/components.mjs" core:/app/tests/classroom-components.mjs
+# Root-level test imports resolve the same dependency tree as Core.
+stack exec -T --user root core ln -s /app/apps/core/node_modules /app/node_modules
 stack exec -T core node /app/tests/classroom-components.mjs >"$out/components.json"
+stack exec -T --user root core unlink /app/node_modules
 
 phase=passive
 set +e

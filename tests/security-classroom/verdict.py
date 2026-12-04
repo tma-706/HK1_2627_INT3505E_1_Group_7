@@ -47,7 +47,8 @@ if not (history and history.get("complete") and set(history.get("expected", []))
     missing.append("ZAP history for every intended transaction")
 if not (meta and meta.get("assignment_sha") == assignment and meta.get("submission_sha") == submission
         and meta.get("safe_mode") and meta.get("addons") and meta.get("passive_rules")
-        and meta.get("passive_queue_samples", [])[-3:] == [0, 0, 0]):
+        and meta.get("passive_queue_samples", [])[-3:] == [0, 0, 0]
+        and meta.get("passive_active_samples", [])[-3:] == [0, 0, 0]):
     missing.append("ZAP version, rules, add-ons and drained passive queue")
 try:
     if not meta or report["@version"] != meta["version"] or not isinstance(report["site"], list):
