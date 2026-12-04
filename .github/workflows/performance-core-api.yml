@@ -16,12 +16,20 @@ on:
   push:
     branches: [acceptance/sprint-1]
     paths: *core_paths
+  workflow_dispatch:
+    inputs:
+      suite:
+        description: Performance suite
+        type: choice
+        required: true
+        default: regression
+        options: [regression, uc, cluster, sprint, latency, spike, contract, photos, soak, stress, breakpoint]
 
 permissions:
   contents: read
 
 concurrency:
-  group: core-api-performance-${{ github.ref }}
+  group: core-api-performance-${{ github.ref }}-${{ github.event_name }}-${{ inputs.suite || 'regression' }}
   cancel-in-progress: true
 
 jobs:
@@ -42,6 +50,9 @@ jobs:
           node tests/performance/core-api-sprint-1/run.mjs --check-config
 
   performance:
+    permissions:
+      contents: read
+      actions: read
     name: Core API performance / ${{ matrix.suite }}
     needs: runner-check
     runs-on: ubuntu-24.04
@@ -49,7 +60,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        suite: [uc, cluster, sprint]
+        suite: ${{ fromJSON((!inputs.suite || inputs.suite == 'regression') && '["uc","cluster","sprint","latency","spike"]' || format('["{0}"]', inputs.suite)) }}
     env:
       COMPOSE_FILE: compose.yaml:compose.core.yaml
       COMPOSE_PROJECT_NAME: lf-perf-${{ github.run_id }}-${{ github.run_attempt }}-${{ matrix.suite }}
@@ -90,7 +101,35 @@ jobs:
           LF_TEST_MAILBOX_URL: http://127.0.0.1:8025
           LF_TEST_MEDIA_URL: https://127.0.0.1:8444
           NODE_EXTRA_CA_CERTS: ${{ github.workspace }}/.local/tls/gateway-ca.crt
-        run: node tests/performance/core-api-sprint-1/run.mjs "$PERF_SUITE" "$PERF_RESULTS"
+        run: |
+          harness=tests/performance/core-api-sprint-1
+          export PERF_MEASUREMENT_HASH="${{ hashFiles('tests/performance/core-api-sprint-1/run.mjs', 'tests/performance/core-api-sprint-1/workloads.mjs', 'tests/performance/core-api-sprint-1/journeys.mjs', '.github/workflows/performance-core-api.yml', 'compose*.yaml', 'infra/**') }}"
+          printf 'node %s/run.mjs %s %s\n' "$harness" "$PERF_SUITE" "$PERF_RESULTS" > "$PERF_RESULTS/command.txt"
+          node "$harness/run.mjs" "$PERF_SUITE" "$PERF_RESULTS"
+      - name: Check p95 against successful base-branch pushes
+        if: matrix.suite == 'latency'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BASE_BRANCH: ${{ github.base_ref || github.ref_name }}
+        run: |
+          history=$(mktemp -d)
+          api="repos/$GITHUB_REPOSITORY/actions"
+          workflow=$(gh api "$api/runs/$GITHUB_RUN_ID" --jq '.workflow_id')
+          gh api -X GET "$api/workflows/$workflow/runs" -f branch="$BASE_BRANCH" \
+            -f event=push -f status=success -F per_page=9 \
+            --jq '.workflow_runs[] | [.id, .head_sha, .run_attempt] | @tsv' > "$history/runs.tsv"
+          count=0
+          while read -r id sha attempt; do
+            [[ "$id" -lt "$GITHUB_RUN_ID" && "$count" -lt 8 ]] || continue
+            count=$((count + 1))
+            name="core-perf-latency-$sha-$attempt"
+            available=$(gh api -X GET "$api/runs/$id/artifacts" -f name="$name" \
+              --jq '[.artifacts[] | select(.expired == false)] | length')
+            if [[ "$available" -gt 0 ]]; then
+              gh run download "$id" --name "$name" --dir "$history/$id"
+            fi
+          done < "$history/runs.tsv"
+          node tests/performance/core-api-sprint-1/compare.mjs "$PERF_RESULTS/discovery-volume/summary.json" "$history"
       - name: Capture container status and remove the test stack
         if: ${{ !cancelled() && (steps.stack.outcome == 'success' || steps.stack.outcome == 'failure') }}
         run: |

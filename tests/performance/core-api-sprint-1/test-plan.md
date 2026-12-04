@@ -48,7 +48,9 @@ Các ca UC chạy load ở mức 1 lượt/s đối với luồng ghi và 4 lư�
 
 `discovery-volume` tạo 1.000 bài Lost cho một tác giả và 400 bài Found qua API. 80 bài Found khớp bộ lọc tìm kiếm. Setup duyệt hết 50 trang Lost để kiểm cursor và ID duy nhất. Mỗi lượt đo đọc hai trang 20 mục của một trong ba ca bài chính chủ, bảng tin hoặc tìm kiếm. Ba cửa sổ liên tiếp chạy 9 hành trình/s, mỗi cửa sổ yêu cầu ít nhất 40 lượt thành công cho từng ca. Đây là phép đo Core API. Nghiệm thu UC08 trên Mobile ở 200 phiên và UC04 từ lúc bấm Lưu vẫn cần môi trường được duyệt.
 
-Bộ đo có suite `latency` để chạy kịch bản `discovery-volume`. Workflow trước đây dùng trung vị của ba p95 cho từng ca và operation để so sánh với các lượt chạy có cùng cấu hình đo và đủ mẫu. Trên `acceptance/sprint-1`, có thể chạy riêng suite này bằng cách truyền `latency` vào lệnh dành cho checkout local ở cuối trang.
+Job `latency` so sánh từng hành trình và operation với tối đa tám lượt push thành công trước đó trên nhánh đích. Mỗi lượt đối chứng phải có cùng mã bộ đo, cấu hình hạ tầng đo, phiên bản Node và loại runner. Mỗi chỉ số cần ít nhất ba lượt đối chứng và đủ mẫu ở cả ba cửa sổ. Khi đang tích lũy lịch sử, Actions Summary hiển thị `collecting` cùng số lượt đã có. Lỗi đọc lịch sử qua GitHub API hoặc thiếu mẫu bắt buộc của lượt hiện tại làm job thất bại.
+
+Mỗi lượt đối chứng đóng góp trung vị của ba p95. Ngưỡng so sánh bằng giá trị cao nhất trong các trung vị đó cộng phần đệm lớn hơn giữa 5 ms và 25% trung vị lịch sử. Khi trung vị p95 hiện tại vượt ngưỡng, CI ghi cảnh báo. Nếu cả ba cửa sổ đều vượt ngưỡng ở cùng một hành trình hoặc operation bắt buộc, job kết thúc với `regression`. Đây là ngưỡng hồi quy tương đối cho môi trường CI. Xem số đo từng cửa sổ trong `discovery-volume/latency-comparison.json` và kết luận từng chỉ số trong Actions Summary.
 
 ## Đọc kết quả
 
@@ -60,7 +62,9 @@ Bộ đo có suite `latency` để chạy kịch bản `discovery-volume`. Workf
 
 ## Chạy lại và lấy artifact
 
-Workflow [Core API performance](../../../.github/workflows/performance-core-api.yml) chạy khi PR nhắm vào hoặc có push lên `acceptance/sprint-1` với thay đổi thuộc phạm vi workflow. Sau bước kiểm tra bộ đo, ba job độc lập chạy `uc`, `cluster` (gồm ca 5 ảnh) và `sprint` trên các stack Compose riêng. Mỗi job gửi artifact `core-perf-<suite>-<sha>-<attempt>` lên trang Actions. Mở `candidate.txt` để đối chiếu SHA được chạy và xem `samples.csv`, `summary.json` và `report.html` theo từng profile. Khi khởi tạo stack hoặc chạy suite thất bại, CI vẫn tải bằng chứng đã tạo. Runner hỗ trợ Node 22 và HTTPS cục bộ.
+Workflow [Core API performance](../../../.github/workflows/performance-core-api.yml) chạy khi PR nhắm vào hoặc có push lên `acceptance/sprint-1` với thay đổi thuộc phạm vi workflow. Sau bước kiểm tra bộ đo, năm job chạy `uc`, `cluster` (gồm ca 5 ảnh), `sprint`, `latency` và `spike` trên các stack Compose riêng. Khi workflow hỗ trợ dispatch trên nhánh mặc định, có thể chọn một suite trong Run workflow, kể cả `contract`, `photos`, `soak`, `stress` hoặc `breakpoint`.
+
+Mỗi job gửi artifact `core-perf-<suite>-<sha>-<attempt>` lên trang Actions. Mở `candidate.txt` để đối chiếu SHA và `command.txt` để xem lệnh đã chạy. Mỗi profile có `samples.csv`, `summary.json` và `report.html`. Khi khởi tạo stack, chạy suite hoặc so sánh p95 thất bại, CI vẫn tải bằng chứng đã tạo. Runner hỗ trợ Node 22 và HTTPS cục bộ.
 
 Chạy trên checkout riêng với các cổng Compose local còn trống.
 

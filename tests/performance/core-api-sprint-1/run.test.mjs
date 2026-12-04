@@ -77,11 +77,16 @@ test('requires three comparable baselines and flags repeated drift in median p95
   const history = [report([11, 10, 9]), report([11, 12, 15]), report([13, 15, 200]), report([7, 7, 7], 'different')];
   const [notEnough] = compareLatency(report([21, 22, 100]), history.slice(1));
   assert.equal(notEnough.baselineRuns, 2);
+  assert.equal(notEnough.verdict, 'collecting');
   assert.equal(notEnough.warning, undefined);
   const [regression] = compareLatency(report([21, 22, 100]), history);
   assert.equal(regression.currentMs, 22);
   assert.equal(regression.baselineMs, 12);
   assert.equal(regression.upperMs, 20);
   assert.equal(regression.warning, true);
+  assert.equal(regression.verdict, 'regression');
+  assert.equal(compareLatency(report([20, 22, 100]), history)[0].verdict, 'warning');
+  assert.equal(compareLatency(report([13, 14, 100]), history)[0].verdict, 'pass');
+  assert.equal(compareLatency(report([50, 50, 50], null), [report([5, 5, 5], null)])[0].baselineRuns, 0);
   assert.equal(compareLatency(report([13, 14, 100]), history)[0].warning, false);
 });
