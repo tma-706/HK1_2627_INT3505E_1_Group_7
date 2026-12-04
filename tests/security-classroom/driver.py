@@ -275,7 +275,8 @@ if __name__ == "__main__":
         enabled = [rule for rule in scanners if str(rule.get("enabled")).lower() == "true"]
         required(enabled, "enabled passive rules")
         cert = zap("/OTHER/network/other/rootCaCert/", raw=True)
-        proxy_tls = ssl.create_default_context(cadata=cert.decode("ascii"))
+        proxy_ca = cert.decode("ascii") if b"-----BEGIN CERTIFICATE-----" in cert else cert
+        proxy_tls = ssl.create_default_context(cadata=proxy_ca)
         phase = "gateway-tls"
         gateway_tls = ssl.create_default_context(cafile="/classroom/gateway-ca.crt")
         with socket.create_connection(("nginx", 443), timeout=5) as tcp:
@@ -291,7 +292,8 @@ if __name__ == "__main__":
         check("VERDICT-CONTROL", fixture_state == "ready", observed_fixture_state=fixture_state)
     except Exception as error:
         incident = phase
-        print(f"{phase}: {type(error).__name__}", flush=True)
+        detail = str(error) if type(error) is RuntimeError else type(error).__name__
+        print(f"{phase}: {detail}", flush=True)
 
     try:
         if not TRANSACTIONS:
@@ -307,7 +309,8 @@ if __name__ == "__main__":
             write_json("zap-report.json", sanitize(report))
     except Exception as error:
         incident = incident or "passive-evidence"
-        print(f"passive-evidence: {type(error).__name__}", flush=True)
+        detail = str(error) if type(error) is RuntimeError else type(error).__name__
+        print(f"passive-evidence: {detail}", flush=True)
 
     if incident:
         sys.exit(2)

@@ -23,14 +23,14 @@ finish() {
   local status=$?
   trap - EXIT
   set +e
-  if [[ -n "$project" ]]; then
-    stack ps --all --format 'table {{.Service}}\t{{.State}}\t{{.Health}}' >"$out/services.txt" 2>&1
-    stack down --volumes --remove-orphans --timeout 5 >"$out/cleanup.txt" 2>&1
-  fi
   if [[ ! -f "$out/verdict.json" ]]; then
     printf '{"verdict":"invalid","reason":"Required evidence unavailable during %s","assignment_sha":"%s","submission_sha":"%s","mode":"%s"}\n' \
       "$phase" "$assignment" "$submission" "$mode" >"$out/verdict.json"
     status=2
+  fi
+  if [[ -n "$project" ]]; then
+    stack_timed 15 ps --all --format 'table {{.Service}}\t{{.State}}\t{{.Status}}' >"$out/services.txt" 2>&1
+    stack_timed 35 down --volumes --remove-orphans --timeout 5 >"$out/cleanup.txt" 2>&1
   fi
   [[ -z "$checkout" ]] || rm -rf -- "$checkout"
   cat "$out/verdict.json"
@@ -51,7 +51,19 @@ sh "$checkout/infra/nginx/generate-local-tls.sh" >"$out/tls-setup.txt" 2>&1
 
 project="lf-zap-$(openssl rand -hex 6)"
 stack() {
-  docker compose --env-file /dev/null --project-name "$project" --project-directory "$checkout" \
+  stack_timed 300 "$@"
+}
+stack_timed() {
+  local seconds=$1
+  shift
+  python3 -c '
+import subprocess, sys
+try:
+    sys.exit(subprocess.run(sys.argv[2:], timeout=int(sys.argv[1])).returncode)
+except subprocess.TimeoutExpired:
+    print("Docker Compose command timed out", file=sys.stderr)
+    sys.exit(124)
+' "$seconds" docker compose --env-file /dev/null --project-name "$project" --project-directory "$checkout" \
     -f "$checkout/compose.yaml" -f "$checkout/compose.core.yaml" -f "$suite/compose.yaml" "$@"
 }
 
@@ -60,7 +72,18 @@ stack config --services >"$out/compose-services.txt"
 phase=build
 stack build core worker object-store object-store-init >"$out/build.txt" 2>&1
 phase=startup
-stack up -d --no-build --wait --wait-timeout 150 nginx worker mailbox zap >"$out/startup.txt" 2>&1
+if ! stack_timed 175 up -d --no-build --wait --wait-timeout 150 nginx worker mailbox zap >"$out/startup.txt" 2>&1; then
+  # Only pre-traffic logs are eligible. They cannot contain journey credentials.
+  stack_timed 15 logs --no-color --tail 40 core worker migrate object-store-init >"$checkout/startup-details" 2>&1 || true
+  ZAP_API_KEY="$ZAP_API_KEY" LF_IDENTITY_OUTBOX_KEY="$LF_IDENTITY_OUTBOX_KEY" python3 -c '
+import os, sys
+content = sys.stdin.read()
+for name in ("ZAP_API_KEY", "LF_IDENTITY_OUTBOX_KEY"):
+    content = content.replace(os.environ[name], "[redacted]")
+sys.stdout.write(content)
+' <"$checkout/startup-details" >"$out/startup-details.txt"
+  exit 2
+fi
 
 phase=versions
 for service in nginx core worker db mailbox object-store zap; do
