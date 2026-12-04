@@ -43,7 +43,7 @@ Classification concerns the implemented, integrated Sprint 1 build. Source paths
 - **GATEWAY-TLS** · API8. The Gateway certificate validates against the local CA on a negotiated TLS 1.2 or 1.3 connection. The result records the protocol and validation.
 - **OBJ-DRAFT**, **PROP-DRAFT**, **PROP-PHOTO**, **AUTH-EXPIRY**, **AUTH-RESET**, **LIMIT-LOGIN**, **ROLE-LOOKUP**, **FLOW-CLAIM**, **DEP-MEDIA**, **DEP-AI** run the named assertions in [components.json](components.json) against the compiled application. The driver requires a matching named TAP record and test exit status. Test doubles constrain database and provider behavior. ROLE-LOOKUP checks both permission branches and database interactions.
 - **VERDICT-CONTROL** checks a synthetic fixture state. The invalid control withholds the report after the journey and queue drain.
-- **ZAP evidence gate** requires complete history, scanner and add-on metadata, a drained queue and the machine-readable report. High risk alerts block the run. Other levels remain available for review.
+- **ZAP evidence gate** requires complete history, scanner and add-on metadata, a drained queue and a machine-readable report matching its recorded SHA-256. High risk alerts block the run. Other levels remain available for review.
 
 ## Review the outputs
 

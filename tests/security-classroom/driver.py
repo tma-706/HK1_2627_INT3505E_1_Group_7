@@ -1,5 +1,6 @@
 """Exercise fixed, normal Campus Lost & Found journeys through passive ZAP."""
 
+import hashlib
 import http.client
 import json
 import os
@@ -310,13 +311,17 @@ if __name__ == "__main__":
         history()
         samples, active_samples = drain()
         addons = zap("/JSON/autoupdate/view/installedAddons/")["installedAddons"]
-        write_json("zap-metadata.json", {"version": version, "safe_mode": True, "assignment_sha": ASSIGNMENT,
-                                         "submission_sha": SUBMISSION, "passive_queue_samples": samples,
-                                         "passive_active_samples": active_samples,
-                                         "passive_rules": enabled, "addons": addons})
+        metadata = {
+            "version": version, "safe_mode": True, "assignment_sha": ASSIGNMENT,
+            "submission_sha": SUBMISSION, "passive_queue_samples": samples,
+            "passive_active_samples": active_samples, "passive_rules": enabled, "addons": addons,
+        }
+        write_json("zap-metadata.json", metadata)
         if MODE != "synthetic-invalid":
             report = zap("/OTHER/core/other/jsonreport/")
             write_json("zap-report.json", sanitize(report))
+            metadata["report_sha256"] = hashlib.sha256((OUT / "zap-report.json").read_bytes()).hexdigest()
+            write_json("zap-metadata.json", metadata)
     except Exception as error:
         incident = incident or "passive-evidence"
         detail = str(error) if type(error) is RuntimeError else type(error).__name__

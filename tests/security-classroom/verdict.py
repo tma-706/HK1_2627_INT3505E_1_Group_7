@@ -1,5 +1,6 @@
 """Validate evidence before applying the classroom release gate."""
 
+import hashlib
 import json
 import sys
 from pathlib import Path
@@ -53,6 +54,8 @@ if not (meta and meta.get("assignment_sha") == assignment and meta.get("submissi
 try:
     if not meta or report["@version"] != meta["version"] or not isinstance(report["site"], list):
         raise ValueError("Report schema or version")
+    if hashlib.sha256((root / "zap-report.json").read_bytes()).hexdigest() != meta["report_sha256"]:
+        raise ValueError("Report digest")
     for site in report["site"]:
         if site["@host"] != "nginx" or str(site["@ssl"]).lower() != "true":
             raise ValueError("Unexpected report target")
@@ -61,8 +64,8 @@ try:
             if risk not in range(4) or int(alert["count"]) != len(alert["instances"]):
                 raise ValueError("Malformed alert")
             alerts.append({"id": alert["pluginid"], "risk": risk, "instances": int(alert["count"])})
-except (KeyError, TypeError, ValueError):
-    missing.append("ZAP report missing or malformed")
+except (OSError, KeyError, TypeError, ValueError):
+    missing.append("ZAP report missing, malformed or inconsistent with its captured digest")
 
 for item in (http or []) + (component or []):
     if item.get("result") == "check failed":
