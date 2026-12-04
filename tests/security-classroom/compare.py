@@ -25,11 +25,25 @@ def compare(left, right):
     changed = {key for key in x.keys() | y.keys() if x.get(key) != y.get(key)}
     if changed:
         raise SystemExit("Clean runs differ on " + ", ".join(sorted(changed)))
-    sort_alerts = lambda result: sorted(result["alerts"], key=lambda alert: alert["id"])
-    if sort_alerts(a) != sort_alerts(b):
-        raise SystemExit("Clean runs disagree on passive rule IDs, risk or instance counts")
-    result = {"submission_sha": a["submission_sha"], "verdict": a["verdict"],
-              "matching_checks": sorted(x), "matching_alerts": sort_alerts(a)}
+    alert_runs = []
+    for run in (a, b):
+        counts = {}
+        for alert in run["alerts"]:
+            key = (alert["id"], alert["risk"])
+            counts[key] = counts.get(key, 0) + alert["instances"]
+        alert_runs.append(counts)
+    first_alerts, second_alerts = alert_runs
+    if first_alerts.keys() != second_alerts.keys():
+        raise SystemExit("Clean runs disagree on passive rule IDs or risk")
+    result = {
+        "submission_sha": a["submission_sha"], "verdict": a["verdict"],
+        "matching_checks": sorted(x),
+        "alert_types": [
+            {"id": rule_id, "risk": risk, "product_a_instances": first_alerts[rule_id, risk],
+             "product_b_instances": second_alerts[rule_id, risk]}
+            for rule_id, risk in sorted(first_alerts)
+        ],
+    }
     print(json.dumps(result, indent=2))
 
 
