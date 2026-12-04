@@ -21,7 +21,6 @@ OUT = Path("/tmp/classroom")
 OUT.mkdir(mode=0o700)
 PROXY = ("127.0.0.1", 8090)
 ORIGIN = "https://nginx"
-MEDIA_ORIGIN = "https://media-edge"
 FOUND_NOTE = "classroom-found-owner-only-note"
 API_KEY = os.environ["ZAP_API_KEY"]
 PASSWORD = secrets.token_urlsafe(24)
@@ -230,6 +229,7 @@ def member_journey():
 
     author, independent = directory_journey(first)
     claim_journey(author, second, independent)
+    claim_quota(first, independent)
     publication_journey(first, independent)
     found_media_journey(first, independent)
     credential_journey(first, second)
@@ -358,6 +358,27 @@ def claim_journey(author, claimant, independent):
                                         token=author[0], data={"questions": ["What is the shape of the key ring?"]})
         locked = problem_code(body, "VERIFICATION_QUESTIONS_LOCKED")
         outcome("QUESTION-LOCK", status, headers, 409, locked, claim_locks_questions=locked)
+
+
+def claim_quota(member, historical_claimant):
+    if historical_claimant is None:
+        return
+    path = "/api/v1/posts/fixture-found-bottle"
+    status, headers, body = gateway("CLAIM-QUOTA-CONTROL", "GET", path + "/claim-questions", token=member[0])
+    question = question_snapshot(body)
+    valid = question is not None and question["text"] == "Which letters are on the cap?"
+    outcome("CLAIM-QUOTA-CONTROL", status, headers, 200, valid, other_member_eligible=valid)
+    if not valid:
+        return
+    answer = "Synthetic cap lettering"
+    KNOWN_SECRETS.update([question["questionId"], answer])
+    status, headers, body = gateway("CLAIM-QUOTA-EXHAUSTED", "POST", path + "/claims",
+                                     token=historical_claimant[0],
+                                     data={"answers": [{"questionId": question["questionId"], "answer": answer}]})
+    retry = headers.get("retry-after", "")
+    limited = (problem_code(body, "CLAIM_ATTEMPT_LIMIT") and retry.isascii() and retry.isdecimal()
+               and 26 * 86400 < int(retry) <= 28 * 86400)
+    outcome("CLAIM-QUOTA-EXHAUSTED", status, headers, 429, limited, quota_and_retry_interval=limited)
 
 
 def question_snapshot(data):

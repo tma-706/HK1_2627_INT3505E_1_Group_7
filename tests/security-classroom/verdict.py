@@ -27,7 +27,7 @@ HTTP_IDS = {
     "FOUND-DRAFT-CREATE", "MEDIA-GRANT", "MEDIA-NONOWNER-CONFIRM", "MEDIA-NONOWNER-STATUS",
     "MEDIA-OWNER-PENDING", "MEDIA-CONFIRM", "MEDIA-READY", "FOUND-ATTACH", "FOUND-QUESTION",
     "FOUND-TEXT-REVIEW", "FOUND-PUBLISH-NONOWNER", "FOUND-PUBLISH", "FOUND-PUBLIC-DETAIL",
-    "FOUND-PUBLIC-RENDITION",
+    "FOUND-PUBLIC-RENDITION", "CLAIM-QUOTA-CONTROL", "CLAIM-QUOTA-EXHAUSTED",
 }
 HTTP_CHECKS = HTTP_IDS | {"GATEWAY-TLS", "VERDICT-CONTROL", "MEDIA-EDGE-UPLOAD", "MEDIA-EDGE-PREVIEW"}
 COMPONENT_IDS = set(row[0] for row in json.loads(Path(__file__).with_name("components.json").read_text()))
@@ -44,10 +44,12 @@ STATE_EXPECTED = {
                           "version_matches_edge": True, "source_matches_edge": True,
                           "protected_source_and_public_rendition": 1, "verification_questions": 1,
                           "outbox_events": 1},
+    "STATE-CLAIM-QUOTA": {"fixture_attempts": 3, "all_claims": 3, "all_answers": 3, "all_submission_events": 3},
     "STATE-CLAIM": {"question_revision": 1, "private_note_seeded": 1, "questions": 1, "accepted_question": 1, "claims": 1,
                     "claimant_pending": 1, "answers": 1, "events": 1, "locked_post": 1},
 }
 STATE_BASELINE = {key: dict.fromkeys(values, 0) for key, values in STATE_EXPECTED.items()}
+STATE_BASELINE["STATE-CLAIM-QUOTA"] = STATE_EXPECTED["STATE-CLAIM-QUOTA"].copy()
 STATE_BASELINE["STATE-CLAIM"].update(questions=1, private_note_seeded=1)
 STATE_BASELINE["STATE-DIRECTORY"]["member_grant_fixture"] = 1
 STATE_BASELINE["STATE-FOUND-MEDIA"].update(version_matches_edge=False, source_matches_edge=False)

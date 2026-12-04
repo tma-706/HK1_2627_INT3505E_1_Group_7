@@ -130,6 +130,7 @@ const image = await sharp({ create: { width: 32, height: 24, channels: 3, backgr
   .jpeg().withExif({ IFD0: { Artist: "Classroom original fixture" } }).toBuffer();
 process.stdout.write(image);
 ' >"$checkout/.local/classroom-original.jpg"
+chmod a+r "$checkout/.local/classroom-original.jpg"
 stack cp "$checkout/.local/classroom-original.jpg" zap:/tmp/classroom-original.jpg
 
 phase=passive

@@ -66,6 +66,16 @@ SELECT json_build_object(
             SELECT count(*) FROM owner_found_posts p JOIN public.published_verification_questions q USING (post_id)
             WHERE q.text = 'What unusual engraving is under the key ring?'),
         'outbox_events', (SELECT count(*) FROM owner_found_posts p JOIN public.post_match_outbox e USING (post_id))),
+    'STATE-CLAIM-QUOTA', json_build_object(
+        'fixture_attempts', (
+            SELECT count(*) FROM public.post_interactions i JOIN public.identity_accounts a ON a.account_id = i.sender_account_id
+            WHERE i.post_id = 'fixture-found-bottle' AND i.interaction_kind = 'claim' AND i.status = 'rejected'
+              AND a.email_normalized = 'classroom-granted-member@example.test'),
+        'all_claims', (SELECT count(*) FROM public.post_interactions WHERE post_id = 'fixture-found-bottle'
+                       AND interaction_kind = 'claim'),
+        'all_answers', (SELECT count(*) FROM public.claim_verification_answers WHERE post_id = 'fixture-found-bottle'),
+        'all_submission_events', (SELECT count(*) FROM public.post_interaction_events
+                                   WHERE post_id = 'fixture-found-bottle' AND event_type = 'claimSubmitted')),
     'STATE-CLAIM', json_build_object(
         'question_revision', (SELECT verification_revision FROM found),
         'private_note_seeded', (SELECT count(*) FROM found WHERE private_note = 'classroom-private-note-sentinel'),
