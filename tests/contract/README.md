@@ -34,4 +34,4 @@ Mặc định, test gọi Gateway tại `https://127.0.0.1:8443`, media tại `h
 
 Chạy `npm run test:contract -- --require-all` trước bước dọn stack nếu cần điều kiện nghiệm thu tất cả operation đều có route thật và qua kịch bản. Chế độ này fail khi còn bất kỳ mục `UNIMPLEMENTED` nào.
 
-[Workflow Core API contract](../../.github/workflows/core-contract.yml) chạy khi có pull request và có thể chạy thủ công.
+Job **Contract / Core API** trong [workflow Staging](../../.github/workflows/staging.yml) chạy khi có PR vào `staging/sprint-1`, khi push lên nhánh này hoặc khi chạy workflow thủ công.

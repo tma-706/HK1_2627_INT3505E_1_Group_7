@@ -1,6 +1,8 @@
 name: Staging
 
 on:
+  pull_request:
+    branches: [staging/sprint-1]
   push:
     branches: [staging/sprint-1]
   workflow_dispatch:
@@ -9,12 +11,112 @@ permissions:
   contents: read
 
 concurrency:
-  group: staging
+  group: staging${{ github.event_name == 'pull_request' && format('-pr-{0}', github.event.pull_request.number) || '' }}
   cancel-in-progress: false
 
 jobs:
+  unit:
+    name: Unit tests / QA fast
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 22.x
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            apps/core/package-lock.json
+      - run: npm ci --no-audit --no-fund
+      - run: npm ci --prefix apps/core --no-audit --no-fund
+      - run: npm run test:qa:fast
+
+  spectral:
+    name: Spectral / OpenAPI
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 22.x
+          cache: npm
+          cache-dependency-path: infra/mock/package-lock.json
+      - run: npm ci --prefix infra/mock --no-audit --no-fund
+      - run: sh tests/spectral/run.sh
+
+  contract:
+    name: Contract / Core API
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      COMPOSE_FILE: compose.yaml:compose.core.yaml
+      COMPOSE_PROJECT_NAME: lf-contract-${{ github.run_id }}-${{ github.run_attempt }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 22.x
+          cache: npm
+          cache-dependency-path: infra/mock/package-lock.json
+      - run: npm ci --prefix infra/mock --omit=dev --no-audit --no-fund
+      - run: npm run test:contract -- --spec-only
+      - name: Prepare local TLS and a disposable key
+        run: |
+          key=$(openssl rand -hex 32)
+          echo "::add-mask::$key"
+          echo "LF_IDENTITY_OUTBOX_KEY=$key" >> "$GITHUB_ENV"
+          sh infra/nginx/generate-local-tls.sh
+      - name: Start Core and its dependencies
+        run: |
+          docker compose up -d --build --wait --wait-timeout 150 core worker media-edge
+          docker compose up -d --no-deps --wait --wait-timeout 90 nginx
+      - name: Check every OpenAPI operation
+        run: npm run test:contract
+        env:
+          NODE_EXTRA_CA_CERTS: ${{ github.workspace }}/.local/tls/gateway-ca.crt
+      - name: Remove the disposable stack
+        if: ${{ always() && env.LF_IDENTITY_OUTBOX_KEY != '' }}
+        run: |
+          docker compose ps --all
+          docker compose down --volumes --remove-orphans
+
+  semgrep:
+    name: Security / Semgrep report
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install Semgrep
+        run: |
+          python3 -m venv "$RUNNER_TEMP/semgrep"
+          "$RUNNER_TEMP/semgrep/bin/pip" install 'semgrep==1.176.0'
+      - name: Scan application code
+        run: |
+          "$RUNNER_TEMP/semgrep/bin/semgrep" scan --config p/default --metrics=off \
+            --json-output "$RUNNER_TEMP/semgrep.json" apps packages
+      - name: Upload the Semgrep report
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: staging-semgrep-${{ github.sha }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/semgrep.json
+          if-no-files-found: error
+          retention-days: 14
+
   core:
-    name: Core and Worker / HTTPS smoke
+    name: Deploy / Core and Worker / HTTPS smoke
+    needs: [unit, spectral, contract]
+    if: github.ref == 'refs/heads/staging/sprint-1'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     env:
@@ -48,7 +150,9 @@ jobs:
           docker compose down --volumes --remove-orphans
 
   android:
-    name: Mobile / Android emulator offline
+    name: Deploy / Mobile / Android emulator offline
+    needs: [unit, spectral, contract]
+    if: github.ref == 'refs/heads/staging/sprint-1'
     runs-on: ubuntu-24.04
     timeout-minutes: 40
     env:
