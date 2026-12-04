@@ -2,12 +2,13 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { setImmediate as settle } from 'node:timers/promises';
 import { test } from 'node:test';
+import { fileURLToPath } from 'node:url';
 import { Script } from 'node:vm';
 
 const scriptUrl = new URL('../apps/core/dist/modules/posts/public-share-browser.js', import.meta.url);
 // Execute the built browser entry point with isolated browser globals. Its empty export marks it as ESM.
 const browserScript = new Script(readFileSync(scriptUrl, 'utf8').replace(/\bexport \{\};\s*$/, ''), {
-  filename: scriptUrl.pathname,
+  filename: fileURLToPath(scriptUrl),
 });
 
 const origin = 'https://gateway.example.test';
@@ -241,4 +242,27 @@ test('UC-14 browser clears cached content on pagehide and rechecks availability 
   await reply(2, new Response(null, { status: 404 }));
   assert.equal(elements.status.textContent, 'Bài không còn khả dụng.');
   assert.equal(elements.post.hidden, true);
+});
+
+test('UC-14 browser starts as an ES module and hides an image on a rendering error', async t => {
+  const ids = ['status', 'retry', 'post', 'title', 'photo', 'place', 'occurred'];
+  const elements = Object.fromEntries(ids.map(id => [id, new Element()]));
+  const globals = {
+    document: { querySelector: selector => elements[selector.slice(1)] },
+    location: { origin, pathname: '/invalid' },
+    window: new EventTarget(),
+  };
+  for (const [key, value] of Object.entries(globals)) {
+    const before = Object.getOwnPropertyDescriptor(globalThis, key);
+    Object.defineProperty(globalThis, key, { configurable: true, value });
+    t.after(() => {
+      if (before) Object.defineProperty(globalThis, key, before);
+      else delete globalThis[key];
+    });
+  }
+  await import(scriptUrl.href);
+  assert.equal(elements.status.textContent, 'Liên kết không hợp lệ.');
+  elements.photo.hidden = false;
+  elements.photo.dispatchEvent(new Event('error'));
+  assert.equal(elements.photo.hidden, true);
 });
