@@ -10,6 +10,7 @@ Bắt đầu với [phạm vi triển khai](scope.md) và [hợp đồng REST v1
 - [Quy tắc nghiệp vụ và phân quyền](domain-rules.md)
 - [Mô hình dữ liệu và dữ liệu mẫu](data-model.md)
 - [Giao diện tích hợp và hành vi lỗi](integration-contracts.md)
+- [Triển khai Core và kho dữ liệu trên VPS](cloud-deployment.md)
 - [Kịch bản nghiệm thu](acceptance-tests.md) và [chiến lược kiểm thử](../testing-and-delivery.md)
 
 ## Chạy mock cục bộ

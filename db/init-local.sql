@@ -204,5 +204,11 @@ SELECT NOT EXISTS (SELECT FROM public.schema_migrations WHERE version = '016') A
     INSERT INTO public.schema_migrations VALUES ('016');
 \endif
 
-\ir fixtures/public-posts.sql
+\if :{?seed_public_posts}
+\else
+    \set seed_public_posts true
+\endif
+\if :seed_public_posts
+    \ir fixtures/public-posts.sql
+\endif
 COMMIT;
