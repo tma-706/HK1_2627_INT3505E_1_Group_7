@@ -2,6 +2,7 @@ name: Core API performance
 
 on:
   pull_request:
+    branches-ignore: [staging/sprint-1]
     paths:
       - '.github/workflows/performance-core-api.yml'
       - 'tests/performance/core-api-sprint-1/**'
