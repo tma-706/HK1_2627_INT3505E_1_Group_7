@@ -11,3 +11,26 @@ Workflow tại `56b5b63012ca411464b11695ebff2031059bf866` đã build APK Expo d�
 GitHub Summary hiển thị số mẫu và phân vị cho mỗi ca. Artifact gồm `samples.csv`, `summary.json`, thông tin hệ điều hành emulator, log instrumentation, nhật ký lỗi process Android và trạng thái màn hình cuối. Job yêu cầu hành trình hoàn thành và đủ mẫu. Các mục tiêu nghiệm thu trên thiết bị, mạng đại diện và tải 200 phiên cần được đánh giá với cấu hình tương ứng. [Tiêu chí nghiệm thu](../../../docs/core-api/acceptance-tests.md)
 
 Baseline này thuộc biến thể Android kết nối Core. Để tái lập, chạy workflow và script từ cùng revision lịch sử với báo cáo.
+
+## Đo APK offline sau khi cài trên staging
+
+Job Android cài đúng APK release staging trên Pixel 6 API 35 x86_64, bật chế
+độ máy bay và xác nhận bảng tin mẫu đã xuất hiện. Sau bước smoke, APK
+instrumentation gắn vào ứng dụng đã cài để đo hành trình SQLite offline:
+
+- **UC11** từ lúc chạm quay lại ở chi tiết đến khi bảng tin hiện bài mẫu.
+- **UC12** từ lúc chạm Tìm đến khi hiện bài khớp từ khóa mới. Bộ đo luân phiên
+  hai từ khóa để phân biệt kết quả mới với kết quả cũ.
+- **UC13** từ lúc chạm bài mẫu đến khi chi tiết tải xong và hiển thị nút Chia sẻ.
+
+Mỗi case có một lượt khởi động và 20 lượt đo. Mốc thời gian dùng đồng hồ
+monotonic trên emulator và phản ánh thời điểm UI Automator quan sát được
+trạng thái qua cây accessibility. Phép đo UC13 chưa gồm mốc giải mã/vẽ ảnh.
+
+Giải nén artifact `staging-mobile-performance-<sha>-<attempt>` và mở
+`index.html` để đọc HTML/CSV cho từng case. Log instrumentation, JSON, cấu
+hình Android và SHA-256 của APK đi kèm. Actions Summary hiện số mẫu, p50/p95
+và trạng thái kết quả. Kết quả performance dùng để phân tích, còn bước smoke
+vẫn quyết định kết quả xác minh APK. CI chạy phép đo cả trên PR vào staging
+và khi cập nhật nhánh staging. Thời gian đo phản ánh emulator và fixture
+offline. Các phép đo Mobile qua mạng thuộc biến thể kết nối Core ở trên.

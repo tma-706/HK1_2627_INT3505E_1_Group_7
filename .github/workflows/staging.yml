@@ -261,11 +261,13 @@ jobs:
   android:
     name: Deploy / Mobile / Android emulator offline
     needs: [unit, spectral, contract]
-    if: github.ref == 'refs/heads/staging/sprint-1'
+    if: github.event_name == 'pull_request' || github.ref == 'refs/heads/staging/sprint-1'
     runs-on: ubuntu-24.04
     timeout-minutes: 40
     env:
       EXPO_NO_DOTENV: '1'
+      MOBILE_PERF_RESULTS: ${{ github.workspace }}/.local/staging-mobile-performance
+      MOBILE_PERF_SAMPLES: '20'
       STAGING_ARTIFACTS: ${{ github.workspace }}/.local/staging-android
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -303,10 +305,22 @@ jobs:
           ./gradlew :app:assembleRelease --build-cache --max-workers=2 \
             -PreactNativeArchitectures=x86_64 -Pandroid.enableMinifyInReleaseBuilds=false \
             -Dorg.gradle.jvmargs='-Xmx3g -XX:MaxMetaspaceSize=768m'
-          ./gradlew --stop
           mkdir -p "$STAGING_ARTIFACTS"
           cp app/build/outputs/apk/release/app-release.apk "$STAGING_ARTIFACTS/campus-lost-found-staging-x86_64.apk"
-      - name: Launch the APK and verify the seeded feed offline
+      - name: Build Mobile performance instrumentation
+        continue-on-error: true
+        working-directory: apps/mobile/android
+        run: |
+          mkdir -p app/src/androidTest/java/vn/campus/lostfound
+          cp ../../../tests/performance/mobile-android/OfflineMobilePerformanceTest.java \
+            app/src/androidTest/java/vn/campus/lostfound/
+          cat ../../../tests/performance/mobile-android/android-test.gradle >> app/build.gradle
+          ./gradlew :app:assembleReleaseAndroidTest --build-cache --max-workers=2 \
+            -PreactNativeArchitectures=x86_64 -Pandroid.enableMinifyInReleaseBuilds=false \
+            -Dorg.gradle.jvmargs='-Xmx3g -XX:MaxMetaspaceSize=768m'
+          ./gradlew --stop
+          cp app/build/outputs/apk/androidTest/release/app-release-androidTest.apk "$RUNNER_TEMP/campus-lost-found-android-test.apk"
+      - name: Deploy the offline APK, verify the feed and measure Mobile journeys
         uses: ReactiveCircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
         with:
           api-level: 35
@@ -316,7 +330,21 @@ jobs:
           cores: 2
           ram-size: 4096M
           emulator-options: -no-window -gpu swiftshader -no-snapshot -no-audio -no-boot-anim -camera-back none
-          script: bash tests/staging/android-smoke.sh
+          script: bash tests/staging/android-smoke.sh && (bash tests/performance/mobile-android/run-offline.sh || echo '::warning::Mobile performance measurement incomplete. See the report and instrumentation log.')
+      - name: Upload Mobile performance reports
+        id: mobile-performance
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: staging-mobile-performance-${{ github.sha }}-${{ github.run_attempt }}
+          path: ${{ env.MOBILE_PERF_RESULTS }}
+          if-no-files-found: ignore
+          retention-days: 14
+      - name: Link the Mobile performance report
+        if: ${{ !cancelled() && steps.mobile-performance.outputs.artifact-url != '' }}
+        env:
+          PERF_ARTIFACT_URL: ${{ steps.mobile-performance.outputs.artifact-url }}
+        run: printf '\n[Download Mobile performance reports](%s) and open index.html.\n' "$PERF_ARTIFACT_URL" >> "$GITHUB_STEP_SUMMARY"
       - name: Upload the staging APK and emulator evidence
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
