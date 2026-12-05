@@ -1,6 +1,7 @@
 """Summarize runtime Gateway directory access logs without retaining raw fields."""
 
 import json
+import re
 import sys
 from collections import Counter
 
@@ -14,7 +15,7 @@ def directory_log_evidence(lines):
         if not any(field.lstrip('"').startswith(route) for field in fields):
             continue
         if (len(fields) == 4 and fields[0:2] == ["GET", route]
-                and fields[2] in {"200", "403"}):
+                and fields[2] in {"200", "403"} and re.fullmatch(r"[0-9]+\.[0-9]{3}", fields[3])):
             counts[fields[2]] += 1
         else:
             # A query string or any additional field violates the path-only record.

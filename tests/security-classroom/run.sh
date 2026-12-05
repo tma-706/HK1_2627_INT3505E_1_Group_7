@@ -145,6 +145,10 @@ for name in results.json zap-history.json zap-metadata.json zap-report.json medi
 done
 phase=state-verification
 database <"$suite/state.sql" >"$out/state-after.json" || true
+phase=database-access-verification
+if ! database <"$suite/database-access.sql" >"$out/database-access.json" 2>/dev/null; then
+  rm -f "$out/database-access.json"
+fi
 phase=gateway-log-verification
 # Raw Gateway logs may contain fixture values if the defensive property fails.
 if ! stack_timed 15 logs --no-color --no-log-prefix nginx 2>/dev/null \

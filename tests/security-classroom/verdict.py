@@ -31,6 +31,7 @@ HTTP_IDS = {
 }
 HTTP_CHECKS = HTTP_IDS | {
     "GATEWAY-TLS", "VERDICT-CONTROL", "MEDIA-EDGE-UPLOAD", "MEDIA-EDGE-PREVIEW", "FOUND-PUBLIC-RENDITION",
+    "SHARE-HTML-POLICY", "SHARE-SCRIPT-POLICY", "PRIVATE-READINESS",
 }
 COMPONENT_IDS = set(row[0] for row in json.loads(Path(__file__).with_name("components.json").read_text()))
 STATE_EXPECTED = {
@@ -136,10 +137,30 @@ else:
     status = "pass" if gateway_log == expected_log else "check failed"
 state.append({"id": "DIRECTORY-LOG-PATH-ONLY", "result": status,
               "observed": gateway_log, "expected": expected_log})
+# Concrete authorization expectations are declared in database-access.sql.
+database_access_ids = {
+    "READER-PUBLIC-POST-ID", "READER-NO-PRIVATE-NOTE", "READER-NO-POST-WRITES", "READER-NO-IDENTITY-ACCOUNTS",
+    "IDENTITY-PROFILE-NAME-WRITE", "IDENTITY-NO-PROFILE-OWNER-WRITE",
+    "IDENTITY-SESSION-REVOCATION", "IDENTITY-NO-SESSION-OWNER-WRITE",
+    "WORKER-EMAIL-READ", "WORKER-NO-PASSWORD-HASH", "WORKER-RENDITION-WRITE", "WORKER-NO-UPLOAD-OWNER-WRITE",
+    "AUDITOR-AUDIT-READ", "AUDITOR-NO-AUDIT-WRITE", "APPLICATION-ROLES-UNPRIVILEGED",
+}
+database_access = read("database-access.json")
+if (not isinstance(database_access, list) or len(database_access) != len(database_access_ids)
+        or not all(isinstance(item, dict) and set(item) == {"id", "observed", "expected"}
+                   and isinstance(item["id"], str) and type(item["observed"]) is bool
+                   and type(item["expected"]) is bool for item in database_access)
+        or {item["id"] for item in database_access} != database_access_ids):
+    missing.append("Complete effective PostgreSQL privilege evidence")
+else:
+    for item in database_access:
+        status = "pass" if item["observed"] == item["expected"] else "check failed"
+        state.append({**item, "result": status})
 (root / "state-results.json").write_text(json.dumps(state, indent=2) + "\n")
 if regression != {"directory_log_accepts_path_only_and_detects_query": True,
+                  "directory_log_requires_millisecond_duration": True,
                   "valid_claim_accepted": True, "empty_claim_answers_rejected": True,
-                  "extra_claim_answer_field_rejected": True,"valid_fixture": True, "missing_required_rejected": True,
+                  "extra_claim_answer_field_rejected": True, "valid_fixture": True, "missing_required_rejected": True,
                   "undeclared_property_rejected": True, "nested_property_rejected": True}:
     missing.append("Response contract and Gateway log regression evidence")
 try:

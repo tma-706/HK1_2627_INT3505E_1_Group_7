@@ -1,5 +1,6 @@
 """Exercise fixed, normal Campus Lost & Found journeys through passive ZAP."""
 
+from base64 import b64encode
 import hashlib
 import http.client
 import json
@@ -170,9 +171,12 @@ def public_journey():
     contract_issues = CONTRACT.problems(body, "PublicPost")
     shape_ok = isinstance(body, dict) and body.get("postId") == fixture and not contract_issues
     note_absent = PRIVATE_NOTE not in json.dumps(body)
-    check("PUBLIC-DETAIL", status == 200 and no_store(headers) and shape_ok and note_absent,
-          status=status, no_store=no_store(headers), public_contract=shape_ok,
+    share_path = f"/share/posts/{fixture}"
+    share_link = shape_ok and urlsplit(body["shareUrl"]).path == share_path
+    check("PUBLIC-DETAIL", status == 200 and no_store(headers) and shape_ok and note_absent and share_link,
+          status=status, no_store=no_store(headers), public_contract=shape_ok, share_link=share_link,
           contract_issues=contract_issues, private_note_absent=note_absent)
+    public_share(share_path)
 
     status, headers, body = gateway("PUBLIC-HIDDEN-DETAIL", "GET", "/api/v1/posts/fixture-hidden-keys")
     hidden = missing_public_post(body)
@@ -467,6 +471,40 @@ def direct_tls(host, method, path, headers=None, body=None):
         tcp.close()
         raise
     return wire(connection, method, path, headers, body)
+
+
+def public_share(path):
+    # Share HTML and readiness are outside the pinned ZAP API context.
+    status, headers, html = direct_tls("nginx", "GET", path, {"Accept": "text/html"})
+    attrs = b'<script type="module" src="/share/assets/post.js"></script>'
+    style = re.search(br"<style>(.*?)</style>", html, re.DOTALL)
+    style_hash = b64encode(hashlib.sha256(style[1]).digest()).decode("ascii") if style else None
+    csp = headers.get("content-security-policy", "")
+    directives = [directive.strip() for directive in csp.split(";") if directive.strip()]
+    expected = {
+        "default-src 'none'", "script-src 'self'", f"style-src 'sha256-{style_hash}'",
+        "connect-src 'self'", "img-src blob:", "base-uri 'none'", "frame-ancestors 'none'",
+    }
+    policy = bool(style and len(directives) == len(expected) and set(directives) == expected
+                  and headers.get("referrer-policy") == "no-referrer"
+                  and headers.get("x-content-type-options") == "nosniff")
+    shell = (attrs in html and PRIVATE_NOTE.encode() not in html
+             and headers.get("content-type", "").split(";", 1)[0] == "text/html")
+    outcome("SHARE-HTML-POLICY", status, headers, 200, policy and shell,
+            csp_matches_inline_style=policy, public_shell=shell)
+
+    status, headers, script = direct_tls("nginx", "GET", "/share/assets/post.js")
+    typed = headers.get("content-type", "").split(";", 1)[0] == "text/javascript"
+    nosniff = headers.get("x-content-type-options") == "nosniff"
+    outcome("SHARE-SCRIPT-POLICY", status, headers, 200, bool(script) and typed and nosniff,
+            javascript_content_type=typed, nosniff=nosniff, nonempty=bool(script))
+
+    status, _, raw = wire(http.client.HTTPConnection("core", 4010, timeout=5), "GET", "/ready")
+    ready = status == 200 and raw == b'{"status":"ready"}'
+    edge_status, _, edge_body = direct_tls("nginx", "GET", "/ready")
+    edge_hidden = edge_status == 404 and b'"status":"ready"' not in edge_body
+    check("PRIVATE-READINESS", ready and edge_hidden, core_ready=ready, gateway_status=edge_status,
+          gateway_readiness_not_exposed=edge_hidden)
 
 
 def signed_media_url(value, *, upload=False):

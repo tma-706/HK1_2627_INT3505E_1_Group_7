@@ -38,7 +38,16 @@ log_checks = directory_log_evidence([
     f'127.0.0.1 - - [synthetic] "GET {directory_route}?q=fixture%40example.test HTTP/1.1" 200 0',
     "GET /api/v1/posts 200 0.001",
 ])
+malformed_duration = directory_log_evidence([
+    f"GET {directory_route} 200 fixture@example.test",
+    f"GET {directory_route} 200 0",
+    f"GET {directory_route} 200 -0.001",
+    f"GET {directory_route} 200 12.345",
+])
 result = {
+    "directory_log_requires_millisecond_duration": malformed_duration == {
+        "allowed_path_only": 1, "denied_path_only": 0, "unexpected_format": 3,
+    },
     "directory_log_accepts_path_only_and_detects_query": log_checks == {
         "allowed_path_only": 1, "denied_path_only": 1, "unexpected_format": 2,
     },

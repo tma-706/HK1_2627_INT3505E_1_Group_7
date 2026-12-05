@@ -92,3 +92,10 @@ The round adds a Found path with one source upload and a protected then public r
 - **Staging security gate** verifies that the two product artifacts belong to the submitted commit, match, and report a passing product verdict. Missing or invalid product evidence keeps this check from passing. The two synthetic jobs continue to fail as controls, with their own evidence and exit semantics, so their outcomes make the workflow summary red.
 
 This round checks logging for the sampled directory lookups in the isolated Gateway. Broader application and infrastructure logs, full deployed method inventory, cross-request races and production configuration remain outside this evidence.
+
+
+## Round 5 deployment boundary evidence
+
+- **DIRECTORY-LOG-PATH-ONLY** now requires the Nginx request duration to contain ASCII seconds and exactly three decimal places. Offline regression cases verify rejection of a fixture identity in the duration field and invalid numeric forms.
+- **Effective PostgreSQL grants** use a read-only catalog query against the running database after migrations. Fifteen positive and negative assertions cover the public reader, identity service, background worker, audit reader and runtime role flags. PostgreSQL resolves effective table and column privileges, including inherited or public grants. The exported evidence contains check IDs and booleans. The legacy media role is checked for elevated flags. Object-store grants remain outside this check.
+- **SHARE-HTML-POLICY** verifies the published fixture's share path, the delivered HTML shell, its self-hosted script reference, no-store, no-referrer, nosniff and the CSP with a hash matching the delivered inline CSS. **SHARE-SCRIPT-POLICY** verifies the script media type, cache policy and nosniff. **PRIVATE-READINESS** requires the internal Core readiness endpoint to succeed and the same path at the HTTPS Gateway to return 404 without a readiness payload. These requests are direct fixtures outside the API-only passive scope. They do not execute the browser module or enumerate other routes.
