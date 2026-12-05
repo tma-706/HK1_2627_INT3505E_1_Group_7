@@ -258,16 +258,17 @@ jobs:
           docker compose ps --all
           docker compose down --volumes --remove-orphans
 
-  android:
-    name: Deploy / Mobile / Android emulator offline
+  android_build:
+    name: Build / Android staging APKs
     needs: [unit, spectral, contract]
     if: github.event_name == 'pull_request' || github.ref == 'refs/heads/staging/sprint-1'
     runs-on: ubuntu-24.04
     timeout-minutes: 40
+    outputs:
+      apk_id: ${{ steps.apk.outputs.artifact-id }}
+      instrumentation_id: ${{ steps.instrumentation.outputs.artifact-id }}
     env:
       EXPO_NO_DOTENV: '1'
-      MOBILE_PERF_RESULTS: ${{ github.workspace }}/.local/staging-mobile-performance
-      MOBILE_PERF_SAMPLES: '20'
       STAGING_ARTIFACTS: ${{ github.workspace }}/.local/staging-android
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -282,17 +283,11 @@ jobs:
           distribution: temurin
           java-version: '21'
       - uses: gradle/actions/setup-gradle@0723195856401067f7a2779048b490ace7a47d7c # v5
-      - name: Install Android SDK packages and enable KVM
+      - name: Install Android SDK build packages
         run: |
           sdk_manager=$(find "${ANDROID_HOME:?}/cmdline-tools" -path '*/bin/sdkmanager' -type f -print -quit)
           test -x "$sdk_manager"
           "$sdk_manager" "platforms;android-37.0" "build-tools;37.0.0" "ndk;27.1.12297006"
-          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' |
-            sudo tee /etc/udev/rules.d/99-kvm4all.rules
-          sudo udevadm control --reload-rules
-          sudo udevadm trigger --name-match=kvm
-          sudo udevadm settle
-          test -r /dev/kvm && test -w /dev/kvm
       - run: npm ci --no-audit --no-fund
       - run: npm run check:clients
       - name: Run Mobile SQLite integration scenarios
@@ -320,7 +315,52 @@ jobs:
             -Dorg.gradle.jvmargs='-Xmx3g -XX:MaxMetaspaceSize=768m'
           ./gradlew --stop
           cp app/build/outputs/apk/androidTest/release/app-release-androidTest.apk "$RUNNER_TEMP/campus-lost-found-android-test.apk"
-      - name: Deploy the offline APK, verify the feed and measure Mobile journeys
+      - name: Upload the release APK
+        id: apk
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: staging-android-build-${{ github.sha }}-${{ github.run_attempt }}
+          path: ${{ env.STAGING_ARTIFACTS }}/campus-lost-found-staging-x86_64.apk
+          if-no-files-found: error
+          retention-days: 14
+      - name: Upload the performance instrumentation APK
+        id: instrumentation
+        continue-on-error: true
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: staging-android-instrumentation-${{ github.sha }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/campus-lost-found-android-test.apk
+          if-no-files-found: warn
+          retention-days: 14
+
+  android:
+    name: Deploy / Mobile APK to Android emulator
+    needs: android_build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    outputs:
+      deployed_apk_id: ${{ steps.deployed.outputs.artifact-id }}
+      instrumentation_id: ${{ needs.android_build.outputs.instrumentation_id }}
+    env:
+      STAGING_ARTIFACTS: ${{ github.workspace }}/.local/staging-android
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Download the release APK
+        uses: actions/download-artifact@70fc10c6e5e1ce46ad2ea6f2b72d43f7d47b13c3 # v8.0.0
+        with:
+          artifact-ids: ${{ needs.android_build.outputs.apk_id }}
+          path: ${{ env.STAGING_ARTIFACTS }}
+      - name: Enable KVM
+        run: &enable_android_kvm |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' |
+            sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          sudo udevadm settle
+          test -r /dev/kvm && test -w /dev/kvm
+      - name: Install and verify the offline APK
         uses: ReactiveCircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
         with:
           api-level: 35
@@ -330,7 +370,63 @@ jobs:
           cores: 2
           ram-size: 4096M
           emulator-options: -no-window -gpu swiftshader -no-snapshot -no-audio -no-boot-anim -camera-back none
-          script: bash tests/staging/android-smoke.sh && (bash tests/performance/mobile-android/run-offline.sh || echo '::warning::Mobile performance measurement incomplete. See the report and instrumentation log.')
+          script: bash tests/staging/android-smoke.sh
+      - name: Record the deployed APK checksum
+        working-directory: ${{ env.STAGING_ARTIFACTS }}
+        run: sha256sum campus-lost-found-staging-x86_64.apk > apk.sha256
+      - name: Upload the staging APK and emulator evidence
+        id: deployed
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: staging-android-${{ github.sha }}-${{ github.run_attempt }}
+          path: ${{ env.STAGING_ARTIFACTS }}
+          retention-days: 14
+
+  mobile_performance:
+    name: Performance / Mobile on Android emulator
+    needs: android
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    continue-on-error: true
+    env:
+      MOBILE_PERF_RESULTS: ${{ github.workspace }}/.local/staging-mobile-performance
+      MOBILE_PERF_SAMPLES: '20'
+      STAGING_ARTIFACTS: ${{ github.workspace }}/.local/staging-android
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 22.x
+      - name: Download the verified deployment
+        uses: actions/download-artifact@70fc10c6e5e1ce46ad2ea6f2b72d43f7d47b13c3 # v8.0.0
+        with:
+          artifact-ids: ${{ needs.android.outputs.deployed_apk_id }}
+          path: ${{ env.STAGING_ARTIFACTS }}
+      - name: Verify the deployed APK checksum
+        working-directory: ${{ env.STAGING_ARTIFACTS }}
+        run: sha256sum --check apk.sha256
+      - name: Download the performance instrumentation APK
+        if: needs.android.outputs.instrumentation_id != ''
+        uses: actions/download-artifact@70fc10c6e5e1ce46ad2ea6f2b72d43f7d47b13c3 # v8.0.0
+        with:
+          artifact-ids: ${{ needs.android.outputs.instrumentation_id }}
+          path: ${{ runner.temp }}
+      - name: Enable KVM
+        run: *enable_android_kvm
+      - name: Measure journeys on the deployed build
+        uses: ReactiveCircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
+        with:
+          api-level: 35
+          target: default
+          arch: x86_64
+          profile: pixel_6
+          cores: 2
+          ram-size: 4096M
+          emulator-options: -no-window -gpu swiftshader -no-snapshot -no-audio -no-boot-anim -camera-back none
+          script: bash tests/staging/android-smoke.sh && bash tests/performance/mobile-android/run-offline.sh
       - name: Upload Mobile performance reports
         id: mobile-performance
         if: ${{ !cancelled() }}
@@ -345,13 +441,6 @@ jobs:
         env:
           PERF_ARTIFACT_URL: ${{ steps.mobile-performance.outputs.artifact-url }}
         run: printf '\n[Download Mobile performance reports](%s) and open index.html.\n' "$PERF_ARTIFACT_URL" >> "$GITHUB_STEP_SUMMARY"
-      - name: Upload the staging APK and emulator evidence
-        if: ${{ !cancelled() }}
-        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
-        with:
-          name: staging-android-${{ github.sha }}-${{ github.run_attempt }}
-          path: ${{ env.STAGING_ARTIFACTS }}
-          retention-days: 14
 
   deployment:
     name: Record the verified staging deployment

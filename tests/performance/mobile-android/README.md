@@ -14,9 +14,11 @@ Baseline này thuộc biến thể Android kết nối Core. Để tái lập, c
 
 ## Đo APK offline sau khi cài trên staging
 
-Job Android cài đúng APK release staging trên Pixel 6 API 35 x86_64, bật chế
-độ máy bay và xác nhận bảng tin mẫu đã xuất hiện. Sau bước smoke, APK
-instrumentation gắn vào ứng dụng đã cài để đo hành trình SQLite offline:
+Workflow chạy ba job theo thứ tự Build → Deploy → Performance. Job Deploy
+cài APK release staging trên Pixel 6 API 35 x86_64, bật chế độ máy bay và xác
+nhận bảng tin mẫu xuất hiện. Job Performance chỉ bắt đầu sau khi Deploy thành
+công. Nó tải artifact theo ID, kiểm SHA-256 của APK đã deploy rồi cài lại đúng
+APK đó trên emulator riêng cùng cấu hình để đo hành trình SQLite offline:
 
 - **UC11** từ lúc chạm quay lại ở chi tiết đến khi bảng tin hiện bài mẫu.
 - **UC12** từ lúc chạm Tìm đến khi hiện bài khớp từ khóa mới. Bộ đo luân phiên
