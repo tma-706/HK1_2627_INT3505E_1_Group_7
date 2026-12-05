@@ -503,11 +503,12 @@ def public_share(path):
     status, _, raw = wire(http.client.HTTPConnection("core", 4010, timeout=5), "GET", "/ready")
     ready = status == 200 and raw == b'{"status":"ready"}'
     edge_status, edge_headers, edge_body = direct_tls("nginx", "GET", "/ready")
+    edge_is_json = True
     try:
-        edge_json = json.loads(edge_body)
+        json.loads(edge_body)
     except (ValueError, UnicodeError):
-        edge_json = None
-    edge_hidden = (edge_status == 404 and edge_json is None
+        edge_is_json = False
+    edge_hidden = (edge_status == 404 and not edge_is_json
                    and edge_headers.get("content-type", "").split(";", 1)[0] == "text/html")
     check("PRIVATE-READINESS", ready and edge_hidden, core_ready=ready, gateway_status=edge_status,
           gateway_readiness_not_exposed=edge_hidden)
@@ -768,6 +769,10 @@ def credential_journey(owner, claimant):
         verify_session("PASSWORD-OTHER-ENDED", other_session, False)
     verify_session("PASSWORD-CURRENT-KEPT", owner, True)
     current = login("PASSWORD-NEW-LOGIN", owner[2], replacement, "member", owner[1])
+    status, headers, body = gateway("PASSWORD-OLD-LOGIN", "POST", "/api/v1/auth/sessions",
+                                    data={"email": owner[2], "password": PASSWORD})
+    denied = exact_problem(body, 401, "INVALID_CREDENTIALS")
+    outcome("PASSWORD-OLD-LOGIN", status, headers, 401, denied, problem_only=denied)
     if current is not None:
         verify_session("PASSWORD-NEW-CURRENT", current, True)
 

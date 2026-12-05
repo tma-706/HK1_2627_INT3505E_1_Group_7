@@ -23,6 +23,10 @@ SELECT json_build_object(
                             AND actor_id = '8fe10000-1000-4000-8000-000000000001'),
         'all_reads', (SELECT count(*) FROM public.profile_audit WHERE action = 'admin_accounts_read')),
     'STATE-CREDENTIALS', json_build_object(
+        'superseded_credential_failures', COALESCE((SELECT cardinality(w.failures)
+            FROM public.identity_login_windows w
+            JOIN public.identity_accounts a USING (email_normalized)
+            JOIN owner_a USING (account_id)), 0),
         'password_audits', (SELECT count(*) FROM public.profile_audit a JOIN owner_a o ON o.account_id = a.actor_id
                             WHERE a.action = 'password_changed' AND a.target_id = o.account_id),
         'password_notifications', (SELECT count(*) FROM public.password_change_mail_jobs JOIN owner_a USING (account_id)),

@@ -30,7 +30,7 @@ HTTP_IDS = {
     "CLAIM-QUOTA-CONTROL", "CLAIM-QUOTA-EXHAUSTED",
     "SESSION-UNKNOWN", "SESSION-BLOCKED", "LOGIN-UNVERIFIED", "LOGIN-BLOCKED",
     "LOGIN-PASSWORD-WRONG", "PASSWORD-WRONG", "PASSWORD-WRONG-SESSION-KEPT",
-    "LOGIN-PASSWORD-SAME", "PASSWORD-SAME-SESSION-KEPT", "PASSWORD-REVOKED-SESSION",
+    "LOGIN-PASSWORD-SAME", "PASSWORD-SAME-SESSION-KEPT", "PASSWORD-REVOKED-SESSION", "PASSWORD-OLD-LOGIN",
 }
 HTTP_CHECKS = HTTP_IDS | {
     "GATEWAY-TLS", "VERDICT-CONTROL", "MEDIA-EDGE-UPLOAD", "MEDIA-EDGE-PREVIEW", "FOUND-PUBLIC-RENDITION",
@@ -39,7 +39,7 @@ HTTP_CHECKS = HTTP_IDS | {
 COMPONENT_IDS = set(row[0] for row in json.loads(Path(__file__).with_name("components.json").read_text()))
 STATE_EXPECTED = {
     "STATE-DIRECTORY": {"member_grant_fixture": 1, "permitted_reads": 1, "all_reads": 1},
-    "STATE-CREDENTIALS": {"password_audits": 1, "password_notifications": 1,
+    "STATE-CREDENTIALS": {"superseded_credential_failures": 1, "password_audits": 1, "password_notifications": 1,
                           "self_change_revocations": 2, "reset_consumptions": 1, "reset_revocations": 1},
     "STATE-PUBLICATION": {"drafts": 1, "edited_drafts": 1,
                           "all_owner_publications": 1, "linked_publications": 1,
