@@ -118,7 +118,7 @@ export default function FoundPostSearch({ visible, onBack, onOpenPost }: {
     <Screen showStatusBar={visible}>
       <Header title="Tìm bài đăng" backLabel="Quay lại bảng tin" onBack={onBack} />
       <View style={styles.controls}>
-        <TextInput style={styles.input} accessibilityLabel="Từ khóa" placeholder="Tên hoặc mô tả món đồ" placeholderTextColor={colors.muted}
+        <TextInput style={styles.input} testID="found-search-query" accessibilityLabel="Từ khóa" placeholder="Tên hoặc mô tả món đồ" placeholderTextColor={colors.muted}
           value={keyword} onChangeText={setKeyword} returnKeyType="search" onSubmitEditing={() => search(filters)} />
         <Pressable style={styles.filter} accessibilityRole="button"
           accessibilityLabel={filterCount ? `Bộ lọc, ${filterCount} tiêu chí đã áp dụng` : 'Bộ lọc'}
@@ -128,7 +128,7 @@ export default function FoundPostSearch({ visible, onBack, onOpenPost }: {
           <View accessible={false} style={styles.filterBottom} />
           {filterCount > 0 && <Text style={styles.badge}>{filterCount}</Text>}
         </Pressable>
-        <Button title="Tìm" tone="primary" onPress={() => search(filters)} />
+        <Button title="Tìm" testID="found-search-submit" tone="primary" onPress={() => search(filters)} />
       </View>
       {filters.circle && <Text style={styles.locationNotice}>
         Trong vùng {filters.circle.radiusM} m · dựa trên khu vực công khai gần đúng

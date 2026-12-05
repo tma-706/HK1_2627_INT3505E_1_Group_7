@@ -85,7 +85,7 @@ export default function PostDetail({ postId, token, backLabel = 'Quay lại bả
   return (
     <Screen>
       <Header title="Chi tiết bài" onBack={onBack} backLabel={backLabel}
-        action={post && <Button title="Chia sẻ" tone="plain" onPress={sharePost} />} />
+        action={post && <Button title="Chia sẻ" testID="post-detail-share" tone="plain" onPress={sharePost} />} />
       <ScrollView contentContainerStyle={styles.content}>
         {result.kind === 'loading' && <ActivityIndicator color={colors.accent} accessibilityLabel="Đang tải chi tiết bài" />}
         {result.kind === 'missing' && <Text accessibilityRole="alert" style={styles.body}>Bài không còn khả dụng.</Text>}

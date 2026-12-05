@@ -113,6 +113,90 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
+  performance:
+    name: Performance report / ${{ matrix.suite }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    continue-on-error: true
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: [uc, cluster, sprint, latency, spike]
+    env:
+      COMPOSE_FILE: compose.yaml:compose.core.yaml
+      COMPOSE_PROJECT_NAME: lf-staging-perf-${{ github.run_id }}-${{ github.run_attempt }}-${{ matrix.suite }}
+      PERF_SUITE: ${{ matrix.suite }}
+      PERF_RESULTS: ${{ github.workspace }}/.local/staging-performance
+      LF_TEST_GATEWAY_URL: https://127.0.0.1:8443
+      LF_TEST_MAILBOX_URL: http://127.0.0.1:8025
+      LF_TEST_MEDIA_URL: https://127.0.0.1:8444
+      NODE_EXTRA_CA_CERTS: ${{ github.workspace }}/.local/tls/gateway-ca.crt
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 22.x
+      - name: Validate performance workloads and report format
+        id: validate
+        run: |
+          node --test tests/performance/core-api-sprint-1/run.test.mjs
+          node tests/performance/core-api-sprint-1/run.mjs --check-config
+          python3 tests/performance/core-api-sprint-1/staging-report.test.py
+      - name: Prepare credentials and local TLS
+        id: prepare
+        run: |
+          mkdir -p "$PERF_RESULTS/raw"
+          key=$(openssl rand -hex 32)
+          echo "::add-mask::$key"
+          printf 'LF_IDENTITY_OUTBOX_KEY=%s\n' "$key" >> "$GITHUB_ENV"
+          sh infra/nginx/generate-local-tls.sh
+      - name: Start the performance stack
+        id: stack
+        timeout-minutes: 12
+        run: |
+          docker compose up -d --build --wait --wait-timeout 180 core worker media-edge
+          docker compose up -d --no-deps --wait --wait-timeout 90 nginx
+          docker compose images --format json > "$PERF_RESULTS/images.json"
+      - name: Measure Core API and Worker journeys
+        id: measure
+        timeout-minutes: 8
+        run: |
+          git ls-tree HEAD tests/performance/core-api-sprint-1/run.mjs \
+            tests/performance/core-api-sprint-1/journeys.mjs tests/performance/core-api-sprint-1/workloads.mjs \
+            .github/workflows/staging.yml compose.yaml compose.core.yaml infra > "$PERF_RESULTS/measurement-tree.txt"
+          export PERF_MEASUREMENT_HASH
+          PERF_MEASUREMENT_HASH=$(sha256sum "$PERF_RESULTS/measurement-tree.txt" | cut -d ' ' -f 1)
+          node tests/performance/core-api-sprint-1/run.mjs "$PERF_SUITE" "$PERF_RESULTS/raw"
+      - name: Render performance reports by case
+        if: ${{ !cancelled() }}
+        env:
+          PERF_VALIDATE_OUTCOME: ${{ steps.validate.outcome }}
+          PERF_PREPARE_OUTCOME: ${{ steps.prepare.outcome }}
+          PERF_STACK_OUTCOME: ${{ steps.stack.outcome }}
+          PERF_MEASURE_OUTCOME: ${{ steps.measure.outcome }}
+        run: python3 tests/performance/core-api-sprint-1/staging-report.py "$PERF_RESULTS"
+      - name: Capture container status and remove the performance stack
+        if: ${{ !cancelled() && (steps.stack.outcome == 'success' || steps.stack.outcome == 'failure') }}
+        run: |
+          docker compose ps --all --format json > "$PERF_RESULTS/containers.json" || true
+          docker compose down --volumes --remove-orphans
+      - name: Upload performance reports and samples
+        id: report
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: staging-performance-${{ matrix.suite }}-${{ github.sha }}-${{ github.run_attempt }}
+          path: ${{ env.PERF_RESULTS }}/
+          if-no-files-found: error
+          retention-days: 14
+      - name: Link the performance artifact
+        if: ${{ !cancelled() && steps.report.outcome == 'success' }}
+        env:
+          PERF_ARTIFACT_URL: ${{ steps.report.outputs.artifact-url }}
+        run: printf '\n[Download %s artifact](%s) and open index.html.\n' "$PERF_SUITE" "$PERF_ARTIFACT_URL" >> "$GITHUB_STEP_SUMMARY"
+
   core:
     name: Deploy / Core and Worker / HTTPS smoke and UC integration
     needs: [unit, spectral, contract]
@@ -174,12 +258,15 @@ jobs:
           docker compose ps --all
           docker compose down --volumes --remove-orphans
 
-  android:
-    name: Deploy / Mobile / Android emulator offline
+  android_build:
+    name: Build / Android staging APKs
     needs: [unit, spectral, contract]
-    if: github.ref == 'refs/heads/staging/sprint-1'
+    if: github.event_name == 'pull_request' || github.ref == 'refs/heads/staging/sprint-1'
     runs-on: ubuntu-24.04
     timeout-minutes: 40
+    outputs:
+      apk_id: ${{ steps.apk.outputs.artifact-id }}
+      instrumentation_id: ${{ steps.instrumentation.outputs.artifact-id }}
     env:
       EXPO_NO_DOTENV: '1'
       STAGING_ARTIFACTS: ${{ github.workspace }}/.local/staging-android
@@ -196,17 +283,11 @@ jobs:
           distribution: temurin
           java-version: '21'
       - uses: gradle/actions/setup-gradle@0723195856401067f7a2779048b490ace7a47d7c # v5
-      - name: Install Android SDK packages and enable KVM
+      - name: Install Android SDK build packages
         run: |
           sdk_manager=$(find "${ANDROID_HOME:?}/cmdline-tools" -path '*/bin/sdkmanager' -type f -print -quit)
           test -x "$sdk_manager"
           "$sdk_manager" "platforms;android-37.0" "build-tools;37.0.0" "ndk;27.1.12297006"
-          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' |
-            sudo tee /etc/udev/rules.d/99-kvm4all.rules
-          sudo udevadm control --reload-rules
-          sudo udevadm trigger --name-match=kvm
-          sudo udevadm settle
-          test -r /dev/kvm && test -w /dev/kvm
       - run: npm ci --no-audit --no-fund
       - run: npm run check:clients
       - name: Run Mobile SQLite integration scenarios
@@ -219,10 +300,67 @@ jobs:
           ./gradlew :app:assembleRelease --build-cache --max-workers=2 \
             -PreactNativeArchitectures=x86_64 -Pandroid.enableMinifyInReleaseBuilds=false \
             -Dorg.gradle.jvmargs='-Xmx3g -XX:MaxMetaspaceSize=768m'
-          ./gradlew --stop
           mkdir -p "$STAGING_ARTIFACTS"
           cp app/build/outputs/apk/release/app-release.apk "$STAGING_ARTIFACTS/campus-lost-found-staging-x86_64.apk"
-      - name: Launch the APK and verify the seeded feed offline
+      - name: Build Mobile performance instrumentation
+        continue-on-error: true
+        working-directory: apps/mobile/android
+        run: |
+          mkdir -p app/src/androidTest/java/vn/campus/lostfound
+          cp ../../../tests/performance/mobile-android/OfflineMobilePerformanceTest.java \
+            app/src/androidTest/java/vn/campus/lostfound/
+          cat ../../../tests/performance/mobile-android/android-test.gradle >> app/build.gradle
+          ./gradlew :app:assembleReleaseAndroidTest --build-cache --max-workers=2 \
+            -PreactNativeArchitectures=x86_64 -Pandroid.enableMinifyInReleaseBuilds=false \
+            -Dorg.gradle.jvmargs='-Xmx3g -XX:MaxMetaspaceSize=768m'
+          ./gradlew --stop
+          cp app/build/outputs/apk/androidTest/release/app-release-androidTest.apk "$RUNNER_TEMP/campus-lost-found-android-test.apk"
+      - name: Upload the release APK
+        id: apk
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: staging-android-build-${{ github.sha }}-${{ github.run_attempt }}
+          path: ${{ env.STAGING_ARTIFACTS }}/campus-lost-found-staging-x86_64.apk
+          if-no-files-found: error
+          retention-days: 14
+      - name: Upload the performance instrumentation APK
+        id: instrumentation
+        continue-on-error: true
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: staging-android-instrumentation-${{ github.sha }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/campus-lost-found-android-test.apk
+          if-no-files-found: warn
+          retention-days: 14
+
+  android:
+    name: Deploy / Mobile APK to Android emulator
+    needs: android_build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    outputs:
+      deployed_apk_id: ${{ steps.deployed.outputs.artifact-id }}
+      instrumentation_id: ${{ needs.android_build.outputs.instrumentation_id }}
+    env:
+      STAGING_ARTIFACTS: ${{ github.workspace }}/.local/staging-android
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Download the release APK
+        uses: actions/download-artifact@70fc10c6e5e1ce46ad2ea6f2b72d43f7d47b13c3 # v8.0.0
+        with:
+          artifact-ids: ${{ needs.android_build.outputs.apk_id }}
+          path: ${{ env.STAGING_ARTIFACTS }}
+      - name: Enable KVM
+        run: &enable_android_kvm |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' |
+            sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          sudo udevadm settle
+          test -r /dev/kvm && test -w /dev/kvm
+      - name: Install and verify the offline APK
         uses: ReactiveCircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
         with:
           api-level: 35
@@ -233,13 +371,76 @@ jobs:
           ram-size: 4096M
           emulator-options: -no-window -gpu swiftshader -no-snapshot -no-audio -no-boot-anim -camera-back none
           script: bash tests/staging/android-smoke.sh
+      - name: Record the deployed APK checksum
+        working-directory: ${{ env.STAGING_ARTIFACTS }}
+        run: sha256sum campus-lost-found-staging-x86_64.apk > apk.sha256
       - name: Upload the staging APK and emulator evidence
+        id: deployed
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
           name: staging-android-${{ github.sha }}-${{ github.run_attempt }}
           path: ${{ env.STAGING_ARTIFACTS }}
           retention-days: 14
+
+  mobile_performance:
+    name: Performance / Mobile on Android emulator
+    needs: android
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    continue-on-error: true
+    env:
+      MOBILE_PERF_RESULTS: ${{ github.workspace }}/.local/staging-mobile-performance
+      MOBILE_PERF_SAMPLES: '20'
+      STAGING_ARTIFACTS: ${{ github.workspace }}/.local/staging-android
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 22.x
+      - name: Download the verified deployment
+        uses: actions/download-artifact@70fc10c6e5e1ce46ad2ea6f2b72d43f7d47b13c3 # v8.0.0
+        with:
+          artifact-ids: ${{ needs.android.outputs.deployed_apk_id }}
+          path: ${{ env.STAGING_ARTIFACTS }}
+      - name: Verify the deployed APK checksum
+        working-directory: ${{ env.STAGING_ARTIFACTS }}
+        run: sha256sum --check apk.sha256
+      - name: Download the performance instrumentation APK
+        if: needs.android.outputs.instrumentation_id != ''
+        uses: actions/download-artifact@70fc10c6e5e1ce46ad2ea6f2b72d43f7d47b13c3 # v8.0.0
+        with:
+          artifact-ids: ${{ needs.android.outputs.instrumentation_id }}
+          path: ${{ runner.temp }}
+      - name: Enable KVM
+        run: *enable_android_kvm
+      - name: Measure journeys on the deployed build
+        uses: ReactiveCircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
+        with:
+          api-level: 35
+          target: default
+          arch: x86_64
+          profile: pixel_6
+          cores: 2
+          ram-size: 4096M
+          emulator-options: -no-window -gpu swiftshader -no-snapshot -no-audio -no-boot-anim -camera-back none
+          script: bash tests/staging/android-smoke.sh && bash tests/performance/mobile-android/run-offline.sh
+      - name: Upload Mobile performance reports
+        id: mobile-performance
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: staging-mobile-performance-${{ github.sha }}-${{ github.run_attempt }}
+          path: ${{ env.MOBILE_PERF_RESULTS }}
+          if-no-files-found: ignore
+          retention-days: 14
+      - name: Link the Mobile performance report
+        if: ${{ !cancelled() && steps.mobile-performance.outputs.artifact-url != '' }}
+        env:
+          PERF_ARTIFACT_URL: ${{ steps.mobile-performance.outputs.artifact-url }}
+        run: printf '\n[Download Mobile performance reports](%s) and open index.html.\n' "$PERF_ARTIFACT_URL" >> "$GITHUB_STEP_SUMMARY"
 
   deployment:
     name: Record the verified staging deployment

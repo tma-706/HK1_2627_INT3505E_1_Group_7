@@ -32,7 +32,7 @@ export function PostPhoto({ photo, feed = false }: { photo?: PublicPost['photos'
 
 export default function FoundPostCard({ post, onPress }: { post: PublicPost; onPress: () => void }) {
   return (
-    <Pressable accessibilityRole="button" onPress={onPress}
+    <Pressable accessibilityRole="button" testID={`post-card-${post.postId}`} onPress={onPress}
       style={({ pressed }) => [styles.card, pressed && styles.pressed]}>
       <View style={styles.feedPhotos}>
         <View style={styles.feedRow}>
