@@ -35,7 +35,7 @@ function Loading({ label }: { label: string }) {
 }
 
 function Tab({ label, icon, selected, onPress, disabled }: {
-  label: string; icon: 'feed' | 'post' | 'notifications' | 'profile';
+  label: string; icon: 'feed' | 'post' | 'notifications' | 'profile' | 'chat';
   selected?: boolean; onPress: () => void; disabled?: boolean;
 }) {
   return <Pressable accessibilityRole="tab" accessibilityState={{ selected: Boolean(selected), disabled: Boolean(disabled) }}
@@ -173,9 +173,9 @@ export default function Feed({
       />
       <View style={styles.tabs} accessibilityRole="tablist">
         <Tab label="Bảng tin" icon="feed" selected onPress={refresh} />
-        {gatewayMode === 'offline' && <Tab label="Đăng bài" icon="post" onPress={openPostMenu ?? openLogin} disabled={pending} />}
+        {<Tab label="Đăng bài" icon="post" onPress={openPostMenu ?? openLogin} disabled={pending} />}
         {gatewayMode === 'https'
-          ? <Tab label="Tin nhắn" icon="notifications" onPress={openInbox ?? openLogin} disabled={pending} />
+          ? <Tab label="Tin nhắn" icon="chat" onPress={openInbox ?? openLogin} disabled={pending} />
           : <Tab label="Thông báo" icon="notifications" onPress={signedIn ? () => setNotificationsUnavailable(true) : openLogin} disabled={pending} />}
         <Tab label="Hồ sơ" icon="profile" onPress={openProfile ?? openLogin} disabled={pending} />
       </View>

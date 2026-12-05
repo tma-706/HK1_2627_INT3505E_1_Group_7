@@ -8,7 +8,7 @@ type Conversation = {
   conversationId: string;
   postId: string;
   interactionId: string;
-  interactionType: 'claim';
+  interactionType: 'claim' | 'finderResponse';
   mode: 'readOnly' | 'readWrite';
   updatedAt: Date;
 };
@@ -16,14 +16,16 @@ type Message = { messageId: string; conversationId: string; senderId: string; te
 
 const updatedAt = 'GREATEST(c.updated_at, p.chat_read_only_since)';
 const conversationColumns = `c.conversation_id AS "conversationId", c.post_id AS "postId",
-  c.claim_id AS "interactionId", 'claim' AS "interactionType",
+  COALESCE(c.claim_id, c.response_id) AS "interactionId",
+  CASE WHEN c.claim_id IS NOT NULL THEN 'claim' ELSE 'finderResponse' END AS "interactionType",
   CASE WHEN p.status IN ('closed', 'returned') THEN 'readOnly' ELSE 'readWrite' END AS mode,
   ${updatedAt} AS "updatedAt"`;
 const conversations = `public.claim_conversations c
   JOIN public.posts p ON p.post_id = c.post_id
   JOIN public.post_interactions i
-    ON (i.interaction_kind, i.interaction_id, i.post_id) = ('claim', c.claim_id, c.post_id)
-  WHERE i.status = 'approved' AND ($1 = p.author_account_id OR $1 = i.sender_account_id)`;
+    ON (i.interaction_kind, i.interaction_id, i.post_id) = (CASE WHEN c.claim_id IS NOT NULL THEN 'claim' ELSE 'response' END,
+      COALESCE(c.claim_id, c.response_id), c.post_id)
+  WHERE i.status IN ('approved', 'accepted') AND ($1 = p.author_account_id OR $1 = i.sender_account_id)`;
 const messageColumns = `message_id AS "messageId", conversation_id AS "conversationId",
   sender_account_id AS "senderId", text, sent_at AS "sentAt"`;
 
@@ -34,10 +36,10 @@ function requirePathId(id: string) {
 async function participantConversation({ client, accountId }: DraftContext, id: string, lock: boolean) {
   requirePathId(id);
   const { rows: [chat] } = await client.query<Conversation & {
-    counterpart: string; historyBefore: Date | null; historyExpired: boolean;
+    counterpart: string; author: string; historyBefore: Date | null; historyExpired: boolean;
   }>(`SELECT ${conversationColumns},
       CASE WHEN $1 = p.author_account_id THEN i.sender_account_id ELSE p.author_account_id END AS counterpart,
-      p.chat_history_before AS "historyBefore",
+      p.author_account_id AS author, p.chat_history_before AS "historyBefore",
       COALESCE(p.chat_read_only_since + interval '12 months' <= clock_timestamp(), false) AS "historyExpired"
     FROM ${conversations} AND c.conversation_id = $2
     ${lock ? 'FOR SHARE OF p, i' : ''}`, [accountId, id]);
@@ -61,6 +63,31 @@ export async function getConversation(context: DraftContext, id: string) {
   const { conversationId, postId, interactionId, interactionType, mode, updatedAt } =
     await participantConversation(context, id, false);
   return { conversationId, postId, interactionId, interactionType, mode, updatedAt };
+}
+
+export async function getConversationVerification(context: DraftContext, id: string) {
+  const chat = await participantConversation(context, id, true);
+  if (chat.interactionType === 'finderResponse') return { viewerRole: null, state: 'notApplicable', pairs: [] };
+  const viewerRole = chat.author === context.accountId ? 'postAuthor' : 'claimant';
+  if (chat.historyExpired) return { viewerRole, state: 'expired', pairs: [] };
+  const { rows: [submission] } = await context.client.query<{ expired: boolean; locked: boolean }>(`
+    SELECT ($3::timestamptz IS NOT NULL AND c.created_at <= $3) AS expired,
+      (p.first_claim_at IS NOT NULL AND NOT p.verification_history_unresolved) AS locked
+    FROM public.claim_submissions c JOIN public.posts p ON p.post_id = c.post_id
+    WHERE c.post_id = $1 AND c.claim_id = $2`, [chat.postId, chat.interactionId, chat.historyBefore]);
+  if (submission?.expired) return { viewerRole, state: 'expired', pairs: [] };
+  if (!submission?.locked) return { viewerRole, state: 'unavailable', pairs: [] };
+  const { rows } = await context.client.query<{
+    questionId: string; questionText: string; answerText: string | null;
+  }>(`SELECT q.question_id AS "questionId", q.text AS "questionText", a.answer AS "answerText"
+    FROM public.claim_submissions c
+    JOIN public.published_verification_questions q ON q.post_id = c.post_id
+    LEFT JOIN public.claim_verification_answers a
+      ON (a.post_id, a.claim_id, a.question_id) = (c.post_id, c.claim_id, q.question_id)
+    WHERE c.post_id = $1 AND c.claim_id = $2
+    ORDER BY q.position`, [chat.postId, chat.interactionId]);
+  if (!rows.length || rows.some(row => row.answerText === null)) return { viewerRole, state: 'unavailable', pairs: [] };
+  return { viewerRole, state: 'available', pairs: rows };
 }
 
 export async function listMessages(context: DraftContext, id: string, query: ChatQuery, secret: string) {

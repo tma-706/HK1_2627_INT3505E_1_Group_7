@@ -4,6 +4,7 @@ import { loadOutboxKey } from './modules/identity/credentials.js';
 import { createEmailWorker, mailpitSender } from './modules/identity/email-jobs.js';
 import { createMediaStorage } from './modules/media/storage.js';
 import { createAvatarCleanup, createAvatarWorker, createPasswordChangeMailer } from './modules/profile/worker.js';
+import { deliverMessageNotifications } from './modules/conversations/message-notifications.js';
 import { createDraftImageWorker } from './modules/posts/draft-image-worker.js';
 
 const key = loadOutboxKey(process.env.LF_IDENTITY_OUTBOX_KEY);
@@ -33,7 +34,7 @@ try {
   while (!stopping) {
     try {
       const outcomes = await Promise.allSettled([verificationWorker.processNext(), resetWorker.processNext(),
-        processChangeMail(), ...(processAvatar ? [processAvatar()] : []), ...(cleanupAvatar ? [cleanupAvatar()] : []),
+        processChangeMail(), deliverMessageNotifications(db), ...(processAvatar ? [processAvatar()] : []), ...(cleanupAvatar ? [cleanupAvatar()] : []),
         ...(processDraftImage ? [processDraftImage()] : [])]);
       for (const result of outcomes) {
         if (result.status === 'rejected') console.error('Worker could not process a job');

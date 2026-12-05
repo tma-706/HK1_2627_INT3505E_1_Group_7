@@ -70,8 +70,21 @@ export function getConversation(token: string, conversationId: string, signal: A
   return request<Conversation>(token, conversationPath(conversationId), signal, 200);
 }
 
+export function getConversationVerification(token: string, conversationId: string, signal: AbortSignal) {
+  return request<Schemas['ConversationVerification']>(token, `${conversationPath(conversationId)}/verification`, signal, 200);
+}
+
 export function listMessages(token: string, conversationId: string, cursor: string | null, signal: AbortSignal) {
   return request<Schemas['MessagePage']>(token, pagePath(`${conversationPath(conversationId)}/messages`, cursor), signal, 200);
+}
+
+export type ReportReason = Schemas['ReportWrite']['reason'];
+export type ReportReceipt = Schemas['ReportReceipt'];
+
+export function reportMessage(token: string, conversationId: string, messageId: string,
+  body: Schemas['ReportWrite'], signal: AbortSignal) {
+  return request<ReportReceipt>(token, `${conversationPath(conversationId)}/messages/${encodeURIComponent(messageId)}/reports`,
+    signal, 201, body);
 }
 
 export function sendMessage(token: string, conversationId: string, body: Schemas['MessageWrite'], signal: AbortSignal) {

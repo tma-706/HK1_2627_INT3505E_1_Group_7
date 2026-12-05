@@ -1,0 +1,29 @@
+import { randomUUID } from 'node:crypto';
+import type { DraftContext } from '../posts/draft-http.js';
+import { bodyRecord, DraftError, requiredText } from '../posts/draft-policy.js';
+import { getMessage } from './claim-conversations.js';
+
+export async function reportMessage(context: DraftContext, conversationId: string, messageId: string, body: unknown) {
+  await getMessage(context, conversationId, messageId);
+  const { reason, note } = bodyRecord(body, ['reason', 'note']);
+  if (reason !== 'spam' && reason !== 'fraud' && reason !== 'harmfulContent' && reason !== 'other') {
+    throw new DraftError(400);
+  }
+  const comment = note === undefined ? null : requiredText(note, 'note', 1, Number.MAX_SAFE_INTEGER);
+  const { rows: [receipt] } = await context.client.query<{ reportId: string; createdAt: Date }>(`
+    INSERT INTO public.message_reports (report_id, message_id, reporter_account_id, reason, note, created_at)
+    VALUES ($1, $2, $3, $4, $5, clock_timestamp())
+    RETURNING report_id AS "reportId", created_at AS "createdAt"`,
+  [randomUUID(), messageId, context.accountId, reason, comment]);
+  return receipt;
+}
+
+export async function getMyReportReceipt(context: DraftContext, reportId: string) {
+  if (!reportId || reportId.includes('\0')) throw new DraftError(400);
+  const { rows: [receipt] } = await context.client.query(`
+    SELECT report_id AS "reportId", created_at AS "createdAt" FROM public.message_reports
+    WHERE report_id = $1 AND reporter_account_id = $2 AND created_at + interval '12 months' > clock_timestamp()`,
+  [reportId, context.accountId]);
+  if (!receipt) throw new DraftError(404);
+  return receipt;
+}

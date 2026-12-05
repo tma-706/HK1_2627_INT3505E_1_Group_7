@@ -1,5 +1,8 @@
 import type { FastifyInstance, FastifyRequest } from 'fastify';
-import { getConversation, getMessage, listConversations, listMessages, sendMessage } from '../conversations/claim-conversations.js';
+import { getConversation, getConversationVerification, getMessage, listConversations, listMessages, sendMessage } from '../conversations/claim-conversations.js';
+import { decideFinderResponse, readFinderResponse } from './finder-response-decisions.js';
+import { reportMessage, getMyReportReceipt } from '../conversations/message-reports.js';
+import { listMyNotifications } from '../conversations/message-notifications.js';
 import type { IdentityService } from '../identity/service.js';
 import { draftHandler, registerDraftErrors } from '../posts/draft-http.js';
 import { api } from '../profile/http.js';
@@ -23,10 +26,19 @@ export async function registerClaimConversationRoutes(app: FastifyInstance, iden
     return { body: await decideClaim(context, postId, claimId, request.body) };
   }));
 
+  const responsePath = api + '/posts/:postId/finder-responses/:id';
+  app.get(responsePath, draftHandler(identity, false, async (request, context) =>
+    ({ body: await readFinderResponse(context, params(request).postId, params(request).id) })));
+  app.post(responsePath + '/decisions', { bodyLimit: 1024 }, draftHandler(identity, true, async (request, context) =>
+    ({ body: await decideFinderResponse(context, params(request).postId, params(request).id, request.body) })));
+  app.get(api + '/me/notifications', draftHandler(identity, false, async (request, context) =>
+    ({ body: await listMyNotifications(context, query(request), secret) })));
   app.get(conversations, draftHandler(identity, false, async (request, context) =>
     ({ body: await listConversations(context, query(request), secret) })));
   app.get(conversation, draftHandler(identity, false, async (request, context) =>
     ({ body: await getConversation(context, params(request).id) })));
+  app.get(conversation + '/verification', draftHandler(identity, false, async (request, context) =>
+    ({ body: await getConversationVerification(context, params(request).id) })));
   app.get(messages, draftHandler(identity, false, async (request, context) =>
     ({ body: await listMessages(context, params(request).id, query(request), secret) })));
   app.post(messages, { bodyLimit: 24576 }, draftHandler(identity, true, async (request, context) => {
@@ -34,6 +46,13 @@ export async function registerClaimConversationRoutes(app: FastifyInstance, iden
     const location = `${conversations}/${encodeURIComponent(message.conversationId)}/messages/${encodeURIComponent(message.messageId)}`;
     return { status: 201, location, body: message };
   }));
+  app.post(messages + '/:messageId/reports', draftHandler(identity, true, async (request, context) => {
+    const { id, messageId } = params(request);
+    const body = await reportMessage(context, id, messageId, request.body);
+    return { status: 201, location: `${api}/me/reports/${encodeURIComponent(body.reportId)}`, body };
+  }));
+  app.get(api + '/me/reports/:id', draftHandler(identity, false, async (request, context) =>
+    ({ body: await getMyReportReceipt(context, params(request).id) })));
   app.get(messages + '/:messageId', draftHandler(identity, false, async (request, context) => {
     const { id, messageId } = params(request);
     return { body: await getMessage(context, id, messageId) };

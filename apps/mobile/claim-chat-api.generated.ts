@@ -80,6 +80,17 @@ export interface components {
             items: components["schemas"]["Conversation"][];
             nextCursor: string | null;
         };
+        ConversationVerification: {
+            /** @enum {unknown} */
+            viewerRole: "postAuthor" | "claimant" | null;
+            /** @enum {string} */
+            state: "available" | "expired" | "notApplicable" | "unavailable";
+            pairs: {
+                questionId: string;
+                questionText: string;
+                answerText: string;
+            }[];
+        };
         Message: {
             /** @example item-123 */
             messageId: string;
@@ -102,6 +113,21 @@ export interface components {
         MessageWrite: {
             /** @example Chào bạn, mình có thể hẹn tại thư viện. */
             text: string;
+        };
+        ReportWrite: {
+            /** @enum {string} */
+            reason: "spam" | "fraud" | "harmfulContent" | "other";
+            /** @example Ghi chú báo cáo tổng hợp. */
+            note?: string;
+        };
+        ReportReceipt: {
+            /** @example item-123 */
+            reportId: string;
+            /**
+             * Format: date-time
+             * @example 2026-11-24T05:00:00Z
+             */
+            createdAt: string;
         };
         ClaimAnswer: {
             /** @example item-123 */

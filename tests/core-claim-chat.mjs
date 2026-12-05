@@ -74,7 +74,7 @@ async function submit(post, session) {
 }
 
 async function run() {
-  assert.equal(await sql("SELECT version FROM public.schema_migrations WHERE version = '017'"), '017');
+  assert.equal(await sql("SELECT version FROM public.schema_migrations WHERE version = '018'"), '018');
   const ownerAccount = makeAccount();
   const firstAccount = makeAccount();
   const secondAccount = makeAccount();
@@ -170,6 +170,15 @@ async function run() {
 
   const chat = 'conversations/' + approved.conversationId;
   const messages = chat + '/messages';
+  const verification = chat + '/verification';
+  for (const [session, viewerRole] of [[owner, 'postAuthor'], [winner, 'claimant']]) {
+    const { value } = await api(verification, 200, session);
+    assert.deepEqual(value, { viewerRole, state: 'available', pairs: [{
+      questionId: post.question, questionText: 'Bên trong ví có dấu hiệu gì?',
+      answerText: 'Có đường chỉ xanh ở mặt trong.',
+    }] });
+  }
+  await api(verification, 404, outsider);
   assert.deepEqual((await api('conversations', 200, outsider)).value, { items: [], nextCursor: null });
   await api(chat, 401);
   await api(chat, 404, outsider);
@@ -177,7 +186,7 @@ async function run() {
   await api(messages, 404, loser, 'POST', { text: 'Không phải người tham gia.' });
   assert.equal((await api(chat, 200, owner)).value.mode, 'readWrite');
   assert.equal((await api('conversations', 200, winner)).value.items[0].interactionId, approved.claimId);
-  for (const body of [{ text: '' }, { text: ' '.repeat(3) }, { text: '😀'.repeat(2001) }, { text: 'Chào', attachment: 'x' }]) {
+  for (const body of [{ text: '' }, { text: ' '.repeat(3) }, { text: '😀'.repeat(2001) }, { text: 'Có\u0000NUL' }, { text: 'Chào', attachment: 'x' }]) {
     await api(messages, 400, owner, 'POST', body);
   }
   const [sendOwner, sendWinner] = await Promise.all([
@@ -190,6 +199,13 @@ async function run() {
     assert.deepEqual((await api(location.slice('/api/v1/'.length), 200, counterpart)).value, value);
     await api(location.slice('/api/v1/'.length), 404, outsider);
   }
+  const reportPath = messages + '/' + sendOwner.value.messageId + '/reports';
+  await api(reportPath, 404, outsider, 'POST', { reason: 'spam' });
+  await api(reportPath, 400, winner, 'POST', { reason: 'unsupported' });
+  const receipt = await api(reportPath, 201, winner, 'POST', { reason: 'spam' });
+  const receiptPath = receipt.location.slice('/api/v1/'.length);
+  assert.deepEqual((await api(receiptPath, 200, winner)).value, receipt.value);
+  await api(receiptPath, 404, owner);
   const freshWinner = await login(winnerAccount);
   const { value: current } = await api(messages + '?limit=1', 200, freshWinner);
   assert.ok(current.nextCursor);
@@ -213,12 +229,53 @@ async function run() {
     await api(messages, 409, owner, 'POST', { text: 'Hội thoại chỉ đọc.' });
   }
   const outboxIds = [firstClaim.claimId, secondClaim.claimId, rejectedClaim.claimId, ...expected.map(item => item.messageId)];
-  const count = await sql('SELECT count(*) FROM public.activity_notification_outbox WHERE resource_id IN (' +
-    outboxIds.map(escapeLiteral).join(',') + ')');
+  const values = outboxIds.map(escapeLiteral).join(',');
+  const count = await sql('SELECT (SELECT count(*) FROM public.activity_notification_outbox WHERE resource_id IN (' +
+    values + ')) + (SELECT count(*) FROM public.message_notifications WHERE message_id IN (' + values + '))');
   assert.equal(String(count), '8');
   await sql("UPDATE public.posts SET chat_read_only_since = clock_timestamp() - interval '13 months' WHERE post_id = '" + post.id + "'");
   assert.deepEqual((await api(messages, 200, owner)).value, { items: [], nextCursor: null });
   await api(messages + '/' + sendOwner.value.messageId, 404, owner);
+  assert.deepEqual((await api(verification, 200, owner)).value,
+    { viewerRole: 'postAuthor', state: 'expired', pairs: [] });
+  await api(reportPath, 404, winner, 'POST', { reason: 'spam' });
+  const lost = randomUUID();
+  const response = randomUUID();
+  await sql(`BEGIN;
+    INSERT INTO public.posts (post_id, type, title, description, category_id, area_id,
+      occurred_at, published_at, status, visibility, author_display_name, author_account_id, share_url)
+    VALUES ('${lost}', 'lost', 'Bài mất tổng hợp', 'Ví bị mất ở thư viện.', 'accessories', 'vnu-xuan-thuy',
+      now(), now(), 'open', 'visible', 'Người đăng thử nghiệm', '${owner.accountId}', '/posts/${lost}');
+    INSERT INTO public.post_interactions (interaction_kind, interaction_id, post_id, post_type,
+      sender_account_id, status, author_readable)
+    VALUES ('response', '${response}', '${lost}', 'lost', '${winner.accountId}', 'pending', true);
+    INSERT INTO public.finder_response_details (response_id, post_id, description, created_at, updated_at)
+    VALUES ('${response}', '${lost}', 'Đã tìm được ví.', now(), now());
+    COMMIT;`);
+  const decisionPath = 'posts/' + lost + '/finder-responses/' + response + '/decisions';
+  await api(decisionPath, 404, winner, 'POST', { decision: 'accept' });
+  const accepted = await api(decisionPath, 200, owner, 'POST', { decision: 'accept' });
+  assert.equal(accepted.value.status, 'accepted');
+  await api(decisionPath, 409, owner, 'POST', { decision: 'accept' });
+  const lostChat = 'conversations/' + accepted.value.conversationId;
+  assert.equal((await api(lostChat, 200, winner)).value.interactionType, 'finderResponse');
+  assert.deepEqual((await api(lostChat + '/verification', 200, winner)).value,
+    { viewerRole: null, state: 'notApplicable', pairs: [] });
+  await api(lostChat, 404, outsider);
+  const { value: lostMessage } = await api(lostChat + '/messages', 201, owner, 'POST', { text: 'Hẹn trả ví.' });
+  let delivered = false;
+  for (let attempt = 0; attempt < 20 && !delivered; attempt++) {
+    const { value: inbox } = await api('me/notifications', 200, winner);
+    delivered = inbox.items.some(item => item.event === 'newMessage' && item.resourceId === lostMessage.messageId);
+    if (!delivered) await new Promise(resolve => setTimeout(resolve, 500));
+  }
+  assert.ok(delivered);
+  assert.ok(!(await api('me/notifications', 200, outsider)).value.items.some(item => item.resourceId === lostMessage.messageId));
+  for (const text of ['😀', '😀'.repeat(2000)]) {
+    const { value } = await api(lostChat + '/messages', 201, owner, 'POST', { text });
+    assert.equal(value.text, text);
+  }
+  console.log('UC19 verification, report receipts, accepted Lost response, Unicode limits and Worker delivery checks passed.');
   console.log('UC15, UC16, UC19 Found claim decision, membership, persistence, cursor and closure checks passed.');
 }
 

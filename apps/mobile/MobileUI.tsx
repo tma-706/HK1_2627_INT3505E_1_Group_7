@@ -30,10 +30,16 @@ const images = {
 };
 
 export function Icon({ name, color = colors.ink, size = 22 }: {
-  name: keyof typeof images | 'back' | 'next' | 'search' | 'item' | 'settings';
+  name: keyof typeof images | 'back' | 'next' | 'search' | 'item' | 'settings' | 'chat';
   color?: string;
   size?: number;
 }) {
+  if (name === 'chat') return <View accessible={false} style={{ width: size, height: size }}>
+    <View style={{ position: 'absolute', right: 0, bottom: 3, width: '70%', height: '56%',
+      borderWidth: 2, borderColor: color, borderRadius: 5 }} />
+    <View style={{ position: 'absolute', left: 0, top: 2, width: '75%', height: '60%',
+      backgroundColor: colors.surface, borderWidth: 2, borderColor: color, borderRadius: 5 }} />
+  </View>;
   if (name === 'back' || name === 'next') return <View accessible={false} style={[styles.icon, { width: size, height: size }]}>
     <View style={[styles.arrow, { borderColor: color, transform: [{ rotate: name === 'back' ? '-135deg' : '45deg' }] }]} />
   </View>;
