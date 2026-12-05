@@ -1,6 +1,6 @@
 # UC-07 · Giao diện câu hỏi xác minh
 
-**Giao diện 0.1 · Chờ duyệt** · [Đặc tả UC-07 0.1](uc-07-spec.md) · 01/12/2026
+**Giao diện 0.2 · Chờ duyệt** · [Đặc tả UC-07 0.2](uc-07-spec.md) · 03/12/2026
 
 Áp dụng [hướng dẫn Lost & Found UI 0.2 · Chờ duyệt](../../../design/ui-guidelines.md), blob `579a82cf46bafbfc40461766d27bae5c88c1ee13`. Màn nháp kế thừa bố cục [bước xác minh UC06](../uc-06/uc-06-ui.md#cau-hoi). Bộ hình là SVG chỉnh sửa được, dựng cục bộ theo khung 390 × 760 và dữ liệu mẫu về chiếc ví. SCR ID của bước UC06, màn sửa UC09 và bảng chọn UC25 chưa được xác nhận. Các neo dưới đây định danh trạng thái.
 
@@ -145,3 +145,7 @@
 **Màn cha** UC07 · **E5.** **Thử lại** hoặc **Tiếp tục nhập tay**. [SCN-UC07-05](uc-07-spec.md#scn-uc07-05)
 
 **Kiểm chứng bản 0.1.** Đã kiểm 107 liên kết tương đối và tham chiếu ảnh của hai tài liệu. 17 SVG mới đúng khung 390 × 760, chữ nằm trong khung và đã xem bản dựng tổng hợp. Màn kiểm bản xem trước dùng lại hình UC06. Cần kiểm lại bàn phím, cuộn, phóng chữ và trình đọc màn hình trên thiết bị khi triển khai.
+
+## Cảnh báo nguồn địa điểm
+
+Khi nguồn cảnh báo là `publicLocationLabel`, Mobile hiện **địa điểm hiển thị** cạnh câu liên quan trong bản xem trước của tác giả. Giữ một hành động chính để tiếp tục, cho quay lại sửa câu hoặc nhãn. Minh họa hiện có dùng UI 0.2. [Cảnh báo trước công bố](../uc-06/uc-06-ui.md) · [Hướng dẫn UI 0.3](../../../design/ui-guidelines.md)

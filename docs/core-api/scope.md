@@ -1,12 +1,24 @@
 # Phạm vi triển khai Core API
 
-Hợp đồng REST hiện hành để đối chiếu là [OpenAPI v1.0.0](../api/core/v1/openapi.yaml), với đường dẫn gốc `/api/v1`. Các use case dưới đây là phạm vi thiết kế. Với mỗi đợt, ghi các UC đã được xác nhận, phiên bản đặc tả, quyết định nghiệp vụ và kịch bản nghiệm thu tương ứng trước khi triển khai.
+Hợp đồng REST hiện hành để đối chiếu là [OpenAPI v1.0.0](../api/core/v1/openapi.yaml), với đường dẫn gốc `/api/v1`. Xem [sơ đồ và hành trình sản phẩm](../project-overview.md#use-case) để đọc các UC theo nhóm nghiệp vụ. Với mỗi đợt, ghi các UC đã được xác nhận, phiên bản đặc tả, quyết định nghiệp vụ và kịch bản nghiệm thu tương ứng trước khi triển khai.
 
 <a name="pham-vi-danh-muc"></a>
 
 ## Quyết định phạm vi · Danh mục đồ vật
 
-Ngày 01/12/2026, nhóm xác nhận bỏ tính năng danh mục đồ vật khỏi dự án. Áp dụng quyết định này khi viết mới hoặc rà soát mọi UC, đặc tả API, giao diện và kịch bản kiểm thử. Bỏ bước chọn, hiển thị, lọc và quản lý danh mục đồ vật khỏi các luồng nghiệp vụ. Nếu hợp đồng cũ vẫn cần `categoryId`, ghi nhận đó là điểm tương thích cần xử lý ở API. Mã khu vực `areaId` thuộc phạm vi GEO.
+Ngày 01/12/2026, nhóm xác nhận bỏ tính năng danh mục đồ vật khỏi dự án. Phạm vi này áp dụng cho UC, giao diện và tiêu chí nghiệm thu. Các operation danh mục cùng trường `categoryId` trong OpenAPI v1 là bề mặt hợp đồng kế thừa. Khi trường vắng lúc lưu nháp mới, Core có giá trị mặc định `uncategorized`. Mã khu vực `areaId` thuộc GEO và tiếp tục được dùng để mô tả và lọc vị trí.
+
+## Trạng thái triển khai tại checkout 03/12/2026
+
+Core có xác thực, hồ sơ, nháp và xuất bản Found/Lost, câu hỏi xác minh, một phần claim, bài chính chủ, feed, tìm kiếm, chi tiết và trang web chia sẻ. Các nhóm sửa bài đã đăng, trao trả, phản hồi Lost, chat, inbox, Matching và phần lớn quản trị còn thuộc thiết kế v1. Công bố ghi sự kiện UC21 cùng giao dịch. Consumer Matching và việc trả đề xuất chờ tích hợp. [Ghi chú v1](../api/core/v1-notes.md#trạng-thái-đăng-ký-operation)
+
+APK Android chạy trên SQLite. Chia sẻ UC-14 của APK gửi ảnh hoặc văn bản qua Android. Luồng chia sẻ liên kết qua Core có hợp đồng và test riêng. [Đặc tả UC-14](../use-cases/detail/uc-14/uc-14-spec.md#apk-android-offline)
+
+### Phần triển khai cho demo staging
+
+Core xử lý danh sách và quyết định claim Found (UC15–UC16) cùng các operation đọc hội thoại, đọc lịch sử và gửi tin văn bản REST (UC19). Duyệt claim, vô hiệu các claim chờ khác và mở hội thoại diễn ra trong một giao dịch. Core ghi sự kiện thông báo vào outbox cho UC20. Gửi thông báo, phản hồi Lost, báo cáo tin nhắn và dọn lịch sử hết hạn cần các luồng riêng.
+
+APK staging dùng HTTPS với Core. Bản APK offline tiếp tục dùng SQLite. [Runbook staging](render-staging.md)
 
 ## Thứ tự bàn giao dự kiến
 
@@ -32,11 +44,15 @@ Xem [quy tắc nghiệp vụ](domain-rules.md) và [tiêu chí nghiệm thu](acc
 Dùng [GEO v1](geo.md) làm nguồn chung. Mỗi UC tiếp nhận phần liên quan ở thời điểm bàn giao.
 
 - **Sprint 1, giữa sprint.** UC08 đọc vị trí riêng của revision hiện hành qua `getMyPostLocation`. UC11–14 dùng mã khu vực công khai; UC12 lọc chính xác cả mã cũ và ràng buộc cursor theo bộ lọc. Ghi rõ điều kiện Open + Visible cho feed, chi tiết và chia sẻ.
-- **Sprint 1, cuối sprint.** UC05–06 tích hợp lưu nháp, chọn điểm/vùng và kiểm vị trí khi xuất bản. UC09 hỗ trợ thay vị trí theo revision, giữ dữ liệu lịch sử khi bỏ trường và áp dụng khóa nhận dạng. UC07 và UC23–24 giữ liên kết với cùng revision khi kiểm điều kiện xuất bản. Hoàn thành danh mục và migration trước khi bật ghi vị trí.
+- **Sprint 1, cuối sprint.** UC05–06 tích hợp lưu nháp, chọn điểm/vùng và kiểm vị trí khi xuất bản. UC09 hỗ trợ thay vị trí theo revision, giữ dữ liệu lịch sử khi bỏ trường và áp dụng khóa nhận dạng. UC07 và UC23–24 giữ liên kết với cùng revision khi kiểm điều kiện xuất bản. Nạp dữ liệu khu vực và chạy migration trước khi bật ghi vị trí.
 - **Sprint 2.** UC15–18 duy trì khóa trường nhận dạng theo vòng đời claim/phản hồi. Các luồng thông báo, kiểm duyệt và khiếu nại giữ giới hạn truy cập GEO theo vai trò.
 - **Sprint 3.** UC21 dùng tín hiệu GEO nội bộ theo [quy tắc Matching](geo.md#quyền-riêng-tư-lưu-giữ-và-matching). Nghiệm thu ngưỡng và cách chấm điểm trước khi dùng tín hiệu mới để xếp hạng hoặc giải thích “gần”.
 
-Checkout hiện có đặc tả UC08. Với các UC còn thiếu đặc tả, ghi hành vi GEO liên quan vào đặc tả và UI khi đến lượt UC đó, đối chiếu [OpenAPI](../api/core/v1/openapi.yaml) và [nghiệm thu GEO](acceptance-tests.md#geo-v1).
+Đối chiếu hành vi GEO của từng UC qua [OpenAPI](../api/core/v1/openapi.yaml) và [nghiệm thu GEO](acceptance-tests.md#geo-v1).
+
+## Độ phủ tài liệu UC
+
+UC01–08 và UC11–14 có đặc tả và tài liệu UI. [Đặc tả UC14 0.2](../use-cases/detail/uc-14/uc-14-spec.md) và [giao diện 0.2](../use-cases/detail/uc-14/uc-14-ui.md) đã duyệt ngày 03/12/2026. UC09 có story và sequence, với tiêu chí bàn giao còn chờ chốt. Các UC khác có sơ đồ nguồn trong thư mục detail theo phạm vi thiết kế. UC28 giữ tư liệu lịch sử. [Thư mục use case](../use-cases/detail/)
 
 ## Ánh xạ UC sang operationId
 
@@ -49,15 +65,15 @@ Tra ngược mỗi operation qua `x-use-cases` trong đặc tả. Một operatio
 | [UC03 · Reset Password](../use-cases/detail/uc-03/uc-03-spec.md) | `requestPasswordReset`, `getEmailRequestStatus` (tra cứu biên nhận chung), `resetPassword` |
 | [UC04 · Manage Personal Profile](../use-cases/detail/uc-04/uc-04-spec.md) | `getMyProfile`, `updateMyProfile`, `changeMyPassword`, `createAuxiliaryUpload`, `confirmUpload`, `getUploadStatus`, `getPublicAvatar`, `listPublicPosts` và `getPublicPost` (tác giả công khai), `listAdminAccounts` (tra cứu có audit theo UC27) |
 | [UC05 · Đăng bài báo mất riêng tư](../use-cases/detail/uc-05/uc-05-spec.md) | `createPostDraft`, `getMyPostDraft`, `updatePostDraft`, `createDraftPhotoUpload`, `confirmUpload`, `getUploadStatus`, `publishPostDraft`. UC21 tiếp nhận sự kiện sau commit. |
-| [UC06 · Đăng bài báo nhặt](../use-cases/detail/uc-06/uc-06-spec.md) | `createPostDraft`, `getMyPostDraft`, `updatePostDraft`, `publishPostDraft`, `setDraftVerificationQuestions`, `createDraftTextRedactionReview`, `getDraftTextRedactionReview`, `setDraftManualRedaction`, `getDraftOriginalText`, `createDraftPhotoUpload`, `confirmUpload`, `getUploadStatus`, `setPhotoRedactionRegions` |
+| [UC06 · Đăng bài báo nhặt](../use-cases/detail/uc-06/uc-06-spec.md) | `createPostDraft`, `getMyPostDraft`, `updatePostDraft`, `publishPostDraft`, `setDraftVerificationQuestions`, `createDraftTextRedactionReview`, `getDraftTextRedactionReview`, `setDraftManualRedaction`, `getDraftOriginalText`, `createDraftPhotoUpload`, `confirmUpload`, `getUploadStatus` |
 | [UC07 · Thiết lập câu hỏi xác minh](../use-cases/detail/uc-07/uc-07-spec.md) | `getMyPostDraft`, `publishPostDraft`, `setDraftVerificationQuestions`, `replacePostVerificationQuestions`, `getPostVerificationQuestions`, `getClaimQuestions`, `submitClaim`, `suggestVerificationQuestions`, `suggestPostVerificationQuestions` |
 | [UC08 · View My Posts](../use-cases/detail/uc-08/uc-08-spec.md) | `listMyPosts`, `getMyPost`, `getMyPostLocation`, `listMyPostInteractionHistory` |
 | UC09 · Edit Post | `getMyPostLocation`, `replacePostVerificationQuestions`, `getPostVerificationQuestions`, `updatePost`, `createPostTextRedactionReview`, `getPostTextRedactionReview`, `setPostManualRedaction`, `getPostOriginalText`, `createPostPhotoUpload`, `confirmUpload`, `getUploadStatus` |
 | UC10 · Close Post | `closePost`, `reopenPost`, `getReturnRequest`, `confirmPostReturn`, `setMyReturnCancellation`, `listMyNotifications`, `listPendingReturnReviews` |
 | [UC11 · Xem bảng tin](../use-cases/detail/uc-11/uc-11-spec.md) | `listPublicPosts` với `type=found` ở mọi trang và bốn nội dung hiển thị trên thẻ theo [hợp đồng UC11](../api/core/v1-notes.md#uc11--xem-bảng-tin) |
 | [UC12 · Tìm bài báo nhặt](../use-cases/detail/uc-12/uc-12-spec.md) | `listPublicPosts` với `type=found` trên mọi trang, `q` tùy chọn và `from`/`to` lọc theo `occurredAt`. Bộ ba `searchLat`, `searchLng`, `searchRadiusM` lọc theo điểm đại diện của tiểu khu công khai. [Bàn giao UC12](../api/core/v1-notes.md#uc12--tìm-bài-báo-nhặt-công-khai) |
-| UC13 · View Post Detail | `getPublicPost`, `createPasswordSession` (chuyển sang UC02 khi thao tác cần định danh) |
-| UC14 · Share Post | `getPublicPost` |
+| [UC13 · View Post Detail](../use-cases/detail/uc-13/uc-13-spec.md) | `getPublicPost`, `getPublicPostPhoto` khi có ảnh, `createPasswordSession` khi chuyển sang UC02. Quyền nhận đồ được kiểm tại các operation UC15. |
+| [UC14 · Chia sẻ bài đăng](../use-cases/detail/uc-14/uc-14-story.md) | `getPublicPost` để lấy `shareUrl` và kiểm lại điều kiện công khai khi mở, `getPublicPostPhoto` nếu đích hiển thị ảnh. [Bàn giao UC14](../api/core/v1-notes.md#uc14--chia-sẻ-bài-đăng) |
 | UC15 · Submit Claim | `getClaimQuestions`, `submitClaim`, `listMyClaims`, `getClaim`, `withdrawClaim`, `resubmitClaimAnswers` |
 | UC16 · Review Claim | `listPostClaims`, `listMyClaims`, `getClaim`, `decideClaim` |
 | UC17 · Respond to Lost Post | `submitFinderResponse`, `listMyFinderResponses`, `getFinderResponse`, `updateFinderResponse`, `withdrawFinderResponse`, `createAuxiliaryUpload`, `confirmUpload`, `getUploadStatus`. Luồng cấp quyền để gửi phản hồi mới cho bài Lost riêng tư chờ quyết định. |
@@ -67,7 +83,7 @@ Tra ngược mỗi operation qua `x-use-cases` trong đặc tả. Một operatio
 | UC21 · Generate and View AI Match Suggestions | `publishPostDraft`, `updatePost`, `listMyNotifications`, `listMatchSuggestions`, `setMatchFeedback` |
 | UC22 · Report Post | `listMyNotifications`, `reportPost`, `getMyReportReceipt`, `decideReportedPost` |
 | UC23 · Mask Sensitive Text | `publishPostDraft`, `updatePost`, `createDraftTextRedactionReview`, `getDraftTextRedactionReview`, `setDraftManualRedaction`, `getDraftOriginalText`, `createPostTextRedactionReview`, `getPostTextRedactionReview`, `setPostManualRedaction`, `getPostOriginalText` |
-| UC24 · Mask Sensitive Image Regions | `publishPostDraft`, `updatePost`, `createDraftPhotoUpload`, `createPostPhotoUpload`, `confirmUpload`, `getUploadStatus`, `setPhotoRedactionRegions` |
+| [UC24 · Tự động che vùng ảnh nhạy cảm](../use-cases/detail/uc-24/uc-24-sequence.md) | Chờ triển khai. Kích hoạt từ **Xem trước**. Media hiện phục vụ các lượt tải và đọc trạng thái trong UC05–06. |
 | UC25 · Suggest Verification Questions | `suggestVerificationQuestions`, `suggestPostVerificationQuestions` |
 | UC26 · Review Reported Post | `listMyNotifications`, `reportPost`, `listReportedPosts`, `getReportedPostCase`, `decideReportedPost`, `getReportedPostDecision`, `moderateAccount` |
 | UC27 · Manage User Accounts | `listAdminAccounts`, `listAccountViolations`, `moderateAccount`, `getAccountModerationAction` |

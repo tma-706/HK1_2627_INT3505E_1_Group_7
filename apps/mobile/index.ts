@@ -1,8 +1,9 @@
 import { registerRootComponent } from 'expo';
 import App from './App';
-import { registerLocalGateway } from './identity-api';
+import { configureGateway, gatewayMode, registerLocalGateway } from './identity-api';
 import { offlineFetch } from './offline/api';
 
-registerLocalGateway(offlineFetch);
+configureGateway(process.env.EXPO_PUBLIC_TRANSPORT, process.env.EXPO_PUBLIC_GATEWAY_URL);
+if (gatewayMode === 'offline') registerLocalGateway(offlineFetch);
 
 registerRootComponent(App);

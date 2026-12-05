@@ -1,0 +1,15 @@
+{
+	log {
+		# Media URLs can carry short-lived credentials in the query string.
+		exclude http.log.error
+	}
+}
+
+{$LF_CLOUD_API_HOST} {
+	reverse_proxy nginx:8080
+}
+
+{$LF_CLOUD_MEDIA_HOST} {
+	# The original Host participates in verification of the presigned request.
+	reverse_proxy media-edge:8080
+}

@@ -1,6 +1,6 @@
 # UC-05 · Đăng bài báo mất riêng tư
 
-**Đặc tả 0.2 · Chờ duyệt** · 01/12/2026 · [Giao diện Mobile 0.2](uc-05-ui.md)
+**Đặc tả 0.3 · Chờ duyệt** · 03/12/2026 · [Giao diện Mobile 0.3](uc-05-ui.md)
 
 ## Mục tiêu, phạm vi và nguồn
 
@@ -14,7 +14,7 @@
 
 **Kích hoạt.** Thành viên đủ quyền chọn **Đăng bài** trên [Bảng tin thành viên](../uc-11/uc-11-ui.md#bang-tin-thanh-vien), rồi chọn [Báo mất](uc-05-ui.md#chon-bao-mat).
 
-1. **M1 · Tác giả và Mobile.** Tác giả nhập [thông tin đồ mất](uc-05-ui.md#thong-tin) gồm tiêu đề 1–100 ký tự, mô tả 1–2.000 ký tự và [ngày giờ mất](uc-05-ui.md#chon-thoi-gian). Mobile hiển thị theo giờ địa phương và gửi `occurredAt` theo định dạng ngày giờ của hợp đồng. [SCN-UC05-01](#scn-uc05-01)
+1. **M1 · Tác giả và Mobile.** Tác giả nhập [thông tin đồ mất](uc-05-ui.md#thong-tin) gồm tiêu đề tối đa 100 ký tự, mô tả tối đa 2.000 ký tự và [khoảng ngày giờ mất](uc-05-ui.md#chon-thoi-gian). Mobile hiện yêu cầu đầu và cuối theo giờ thiết bị, gửi `occurredAt` và `occurredUntil` theo định dạng ngày giờ của hợp đồng. Hai mốc có thể bằng nhau. API vẫn nhận nháp chỉ có `occurredAt` để hỗ trợ client và bài cũ. [SCN-UC05-01](#scn-uc05-01)
 2. **M2 · Tác giả, Mobile và Core.** Tác giả mở [Chọn khu vực mất](uc-05-ui.md#chon-vung), đặt tâm ở VNU Xuân Thủy, chỉnh bán kính theo mét và xác nhận. Mobile đưa vòng tròn vào [biểu mẫu vị trí và ảnh](uc-05-ui.md#vi-tri-va-anh). Mobile tạo nháp `type: lost` hoặc cập nhật nháp đã biết ID. Core kiểm vị trí và tự gán `areaId`. Hiện [đang lưu nháp](uc-05-ui.md#luu-nhap) đến khi xác nhận thành công. [SCN-UC05-02](#scn-uc05-02)
 3. **M3 · Tác giả, Mobile, Core và Worker.** Tác giả có thể chọn tối đa 5 ảnh JPG, PNG hoặc WebP, mỗi ảnh tối đa 10.000.000 byte, qua [trình chọn ảnh hệ thống](uc-05-ui.md#chon-anh). Khi có `draftId`, Mobile xin grant cho từng ảnh, tải trực tiếp qua HTTPS, xác nhận upload và gắn ID của ảnh đã xác nhận vào nháp. Mobile hiển thị [tiến độ từng ảnh](uc-05-ui.md#anh-dang-xu-ly) và đọc trạng thái đến `ready`, hoặc cho xử lý lỗi theo E2. Worker kiểm tệp thực, bỏ EXIF/GPS và lưu bản dẫn xuất riêng. Trường hợp đăng với 0 ảnh đi theo A2. [SCN-UC05-03](#scn-uc05-03)
 4. **M4 · Tác giả, Mobile và Core.** Tác giả chọn **Xem trước**. Mobile [đọc lại nháp chính chủ](uc-05-ui.md#tai-xem-truoc) và kiểm ảnh đang chọn đã `ready`. Trang [Xem trước riêng tư](uc-05-ui.md#xem-truoc) hiển thị tiêu đề, mô tả, thời gian, vùng mất đã xác nhận và ảnh được phép đọc qua URL có hạn. **Sửa thông tin** quay lại biểu mẫu. [SCN-UC05-04](#scn-uc05-04)
@@ -69,7 +69,7 @@ Schema `PostDraftCreate` nhận nháp Lost thiếu `categoryId`. Core dùng mã 
 
 | ID | Thiết lập và thao tác | Điều kiện đạt | Nguồn, lớp và tiêu chí |
 | --- | --- | --- | --- |
-| <a name="scn-uc05-01"></a>SCN-UC05-01 | A tạo và sửa nháp với các biên 4/5/100/101 ký tự tiêu đề, 19/20/2.000/2.001 ký tự mô tả và thời điểm sai. | Core chấp nhận đúng biên. Lỗi gắn đúng trường. UI giữ trường hợp lệ. Đi hết luồng lưu nháp từ biểu mẫu chỉ có các trường UC05. Nháp có thể thiếu vùng mất. | M1, A1, E1, B1, TC1, phần kiểm trường Core UC05-01. Mobile, Posts. SEC kiểm đầu vào và quyền. Kiểm tích hợp lưu nháp theo Q6. |
+| <a name="scn-uc05-01"></a>SCN-UC05-01 | A tạo và sửa nháp với các biên 0/1/100/101 ký tự tiêu đề, 0/1/2.000/2.001 ký tự mô tả và thời điểm sai. | Core chấp nhận đúng biên. Lỗi gắn đúng trường. UI giữ trường hợp lệ. Đi hết luồng lưu nháp từ biểu mẫu chỉ có các trường UC05. Nháp có thể thiếu vùng mất. | M1, A1, E1, B1, TC1, phần kiểm trường Core UC05-01. Mobile, Posts. SEC kiểm đầu vào và quyền. Kiểm tích hợp lưu nháp theo Q6. |
 | <a name="scn-uc05-02"></a>SCN-UC05-02 | A thử tâm trong, trên biên và ngoài campus. Thử bán kính bằng 0, ở mức cấu hình và vượt mức. Làm GPS từ chối và bản đồ lỗi. | Core chấp nhận tâm trong hoặc trên biên với bán kính hợp lệ. Vòng tròn có thể giao biên. GPS chỉ đổi camera. Nháp thiếu vùng lưu được, xác nhận nháp thiếu vùng trả `422` cho `location`. | M2, A1, A3, E1, E3, B1, GEO, Core UC05-01. Mobile, Core. SEC vị trí riêng. Nền thật theo Q2. |
 | <a name="scn-uc05-03"></a>SCN-UC05-03 | A thử 0/5/6 ảnh, ảnh đúng 10 MB và vượt 1 byte, MIME giả, tệp hỏng, ID trùng hoặc sai nháp. Thử xác nhận upload lặp, hết hạn và gỡ ảnh đang xử lý. | Chỉ dùng ảnh hợp lệ của nháp, Worker ghi một tác vụ cho lượt xác nhận hợp lệ và báo lỗi theo ảnh. Bản `ready` đã loại EXIF/GPS. Ảnh đã gỡ không xuất hiện trong xem trước. | M3, A2, E2, B2, TC1, Core UC05-02. Mobile, Media, Worker, kho. SEC phạm vi grant và kiểm tệp thực. PERF giới hạn ảnh. |
 | <a name="scn-uc05-04"></a>SCN-UC05-04 | A xem trước nháp có vùng và ảnh hợp lệ. Sửa vị trí hoặc gỡ ảnh rồi xem lại. Thử gọi xác nhận khi thiếu vùng hoặc ảnh chưa sẵn sàng. | Bản xem trước là bản hiện hành, URL ảnh riêng có hạn. Lỗi nghiệp vụ làm nút xác nhận bị chặn và yêu cầu trực tiếp sai điều kiện nhận `422`. Nháp Lost trả mảng câu hỏi rỗng. | M4, A4, E3, B3, Core UC05-02–03. Mobile, Posts, Media. SEC truy cập riêng và tính nhất quán. |
@@ -83,6 +83,11 @@ Schema `PostDraftCreate` nhận nháp Lost thiếu `categoryId`. Core dùng mã 
 | <a name="scn-uc05-12"></a>SCN-UC05-12 | Nhóm kiểm thử chạy hành trình với 0 và 5 ảnh, ghi thời gian xử lý ảnh, tới `201` và bàn giao UC21. | Có số đo theo từng chặng, mô tả cấu hình tải, tỷ lệ lỗi và tuổi sự kiện chờ. Ngưỡng đạt và môi trường đại diện chờ Q4. | B2–B4, PERF của đặc tả. Mobile, Core, Worker. Sẵn sàng thiết kế đo. |
 
 <a name="diem-cho-duyet"></a>
+<a name="scn-uc05-13"></a>
+### SCN-UC05-13 · Khoảng giờ và dữ liệu cũ
+
+Chọn ngày giờ đầu và cuối, thử mốc cuối sớm hơn, bằng và muộn hơn mốc đầu. Mobile cần lỗi tại mốc cuối và giữ phần đã nhập. Core trả `400 INVALID_DATE_RANGE` khi cặp mốc đảo, nhận hai mốc bằng nhau và giữ tương thích với request chỉ có `occurredAt`. Với nháp cũ, Mobile hiện điền mốc cuối bằng mốc đầu khi mở lại. Đọc bản xem trước và chi tiết chính chủ để kiểm mốc đầu/cuối. [Luồng Mobile](../../../../apps/mobile/LostPostFlow.tsx) · [Schema tạo nháp](../../../api/core/v1/components/schemas/PostDraftCreate.yaml)
+
 ## Điểm chờ duyệt và tình trạng bằng chứng
 
 | ID | Điểm cần chốt | Ảnh hưởng |

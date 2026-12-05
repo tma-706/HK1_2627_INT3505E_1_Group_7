@@ -15,10 +15,10 @@ Dùng fixture tổng hợp cho adapter và giữ thông tin truy cập môi trư
 
 ## UC05 · Bàn giao bài Lost cho Matching
 
-Core lưu bài Lost và sự kiện UC21 theo revision trong cùng giao dịch. Worker đọc sự kiện sau commit, xử lý lặp theo ID sự kiện và chỉ gửi dữ liệu đã qua xử lý được phép dùng. Thông báo hoặc gợi ý có tham chiếu cặp đối sánh chỉ gửi cho tác giả Lost, với ứng viên Found còn đủ điều kiện công khai. Core kiểm lại quyền, trạng thái và revision trước khi áp dụng kết quả. [Hợp đồng UC21](../api/core/v1/paths/ai.yaml)
+Core hiện lưu bài Lost và sự kiện UC21 theo revision trong cùng giao dịch. Worker hiện xử lý email và ảnh. Khi tích hợp UC21, Worker sẽ đọc sự kiện sau commit, xử lý lặp theo ID sự kiện và chỉ gửi dữ liệu đã qua xử lý được phép dùng. Thông báo hoặc gợi ý có tham chiếu cặp đối sánh chỉ gửi cho tác giả Lost, với ứng viên Found còn đủ điều kiện công khai. Core kiểm lại quyền, trạng thái và revision trước khi áp dụng kết quả. [Hợp đồng UC21](../api/core/v1/paths/ai.yaml)
 
 ## GEO v1
 
-Mobile gọi Google Maps SDK Android để hiển thị nền. GPS thiết bị chỉ chỉnh camera. Core kiểm vùng bằng cấu hình campus có phiên bản và xử lý lưu nháp, xuất bản, sửa và đọc vị trí độc lập với SDK. Test double mô phỏng GPS bị từ chối, ngoài vùng, hết thời gian và Maps lỗi; kiểm cả khi Core còn hoặc mất kết nối. [Khóa, timeout và fallback](geo.md#bản-đồ-và-vận-hành)
+APK Android dùng MapLibre để đọc gói PMTiles OpenFreeMap quanh VNU Xuân Thủy được đóng gói sẵn. GPS ở bộ lọc UC12 chỉ chỉnh camera. Core kiểm vùng bằng cấu hình campus có phiên bản và xử lý lưu nháp, xuất bản, sửa và đọc vị trí độc lập với SDK. Màn thử GEO dùng mẫu GPS để mô phỏng từ chối, ngoài vùng, hết thời gian và lỗi. [Nguồn nền bản đồ và timeout](geo.md#bản-đồ-và-vận-hành)
 
 Trong thực nghiệm UC21, Core/Worker tin cậy tính khoảng cách từ revision cho phép dùng. Giao diện nội bộ với Matching dùng tín hiệu đã xử lý, kèm ID và revision, có trạng thái chưa xác định khi thiếu tọa độ. Core kiểm lại revision và quyền trước khi áp dụng. [Quyền riêng tư và Matching](geo.md#quyền-riêng-tư-lưu-giữ-và-matching)

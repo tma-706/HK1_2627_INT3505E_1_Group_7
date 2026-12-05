@@ -1,6 +1,6 @@
 # UC-07 · Thiết lập câu hỏi xác minh
 
-**Đặc tả 0.1 · Chờ duyệt** · [Giao diện 0.1](uc-07-ui.md) · 01/12/2026
+**Đặc tả 0.2 · Chờ duyệt** · [Giao diện 0.2](uc-07-ui.md) · 03/12/2026
 
 ## Mục tiêu, phạm vi và nguồn
 
@@ -14,7 +14,7 @@
 ## Luồng chính
 
 1. **M1 · Mobile.** UC06 mở bước xác minh sau khi có `draftId`. UC09 mở từ bài Found chính chủ đang sửa. Hiện [Đang tải](uc-07-ui.md#dang-tai) nếu cần đọc `getMyPostDraft` hoặc `getPostVerificationQuestions`, rồi mở [Câu hỏi trong nháp](uc-07-ui.md#cau-hoi-nhap) hoặc [Câu hỏi trong bài đã đăng](uc-07-ui.md#cau-hoi-da-dang). [SCN-UC07-02](#scn-uc07-02)
-2. **M2 · Tác giả.** Nhập, thêm hoặc bỏ câu tại [biểu mẫu](uc-07-ui.md#cau-hoi-nhap). Giữ 1–3 câu tự luận, mỗi câu 1–200 ký tự Unicode. Ưu tiên dấu hiệu riêng có thể kiểm tra trực tiếp. Có thể mở UC25 qua **Gợi ý câu hỏi**. [SCN-UC07-01](#scn-uc07-01)
+2. **M2 · Tác giả.** Nhập, thêm hoặc bỏ câu tại [biểu mẫu](uc-07-ui.md#cau-hoi-nhap). Giữ 1–3 câu tự luận, mỗi câu tối đa 200 ký tự Unicode. Ưu tiên dấu hiệu riêng có thể kiểm tra trực tiếp. Có thể mở UC25 qua **Gợi ý câu hỏi**. [SCN-UC07-01](#scn-uc07-01)
 3. **M3 · Mobile và Core.** Chọn **Xem trước** trong UC06 hoặc **Lưu câu hỏi** trong UC09. Mobile hiện [Đang lưu](uc-07-ui.md#dang-luu), gửi toàn bộ danh sách bằng đúng PUT và chặn gửi lặp tại màn. Core kiểm quyền tác giả, loại bài, dữ liệu và khóa trước khi ghi. [SCN-UC07-01](#scn-uc07-01) · [SCN-UC07-04](#scn-uc07-04)
 4. **M4 · Mobile.** Sau `200`, giữ danh sách và ID vừa trả theo đúng tài nguyên. Nháp chuyển sang [kiểm bản xem trước UC06](uc-07-ui.md#tiep-tuc-xem-truoc). Bài đã đăng hiện [Đã lưu câu hỏi](uc-07-ui.md#da-luu) rồi cho quay lại ngữ cảnh sửa UC09. [SCN-UC07-01](#scn-uc07-01)
 
@@ -45,7 +45,7 @@
 | --- | --- |
 | Nháp, bài và câu hỏi | Mobile dùng `getMyPostDraft`, `getPostVerificationQuestions` và hai PUT tương ứng. Hai PUT nhận `VerificationQuestionWrite` và trả `VerificationQuestions`. Core kiểm toàn bộ trước khi ghi, giữ thứ tự và cấp `questionId` mới cho câu thêm hoặc đổi nội dung trên bài đã đăng. `publishPostDraft` kiểm danh sách cùng các điều kiện UC06. |
 | Claim và khóa | Core tuần tự hóa `replacePostVerificationQuestions` với `submitClaim` trên cùng bài. Claim đầu tiên ghi thành công khóa bộ câu hỏi trong giao dịch. Claim dùng bộ ID cũ trả `422` nếu PUT đã đổi câu trước. Claim lỗi chưa khóa. Tác giả vẫn đọc được sau khi claim kết thúc. |
-| Gợi ý UC25 | Mobile gọi `suggestVerificationQuestions` hoặc `suggestPostVerificationQuestions`. Core dùng mô tả đã xử lý và ảnh đã che nếu có, kiểm lại quyền, revision và khóa trước khi trả. Mobile hiển thị nguồn câu mẫu với nhãn **Câu mẫu chung**. Phản hồi `200` chỉ cung cấp đề xuất. |
+| Gợi ý UC25 | Mobile gọi `suggestVerificationQuestions` hoặc `suggestPostVerificationQuestions`. Core dùng mô tả đã xử lý và ảnh đã xử lý nếu có, kiểm lại quyền, revision và khóa trước khi trả. Mobile hiển thị nguồn câu mẫu với nhãn **Câu mẫu chung**. Phản hồi `200` chỉ cung cấp đề xuất. |
 | SEC và PERF | Kiểm `CoreSession` và quyền theo tài nguyên. Phản hồi riêng dùng `no-store`. Loại nội dung câu hỏi và trả lời khỏi log, telemetry. Đo riêng thời gian đọc, lưu, lấy gợi ý và thời gian từ khi chạm đến khi Mobile hiển thị kết quả. Dùng giới hạn 1–3 câu lưu và 3–5 gợi ý theo hợp đồng. |
 
 [Posts](../../../api/core/v1/paths/posts.yaml) · [Interactions](../../../api/core/v1/paths/interactions.yaml) · [AI](../../../api/core/v1/paths/ai.yaml) · [Schema ghi](../../../api/core/v1/components/schemas/VerificationQuestionWrite.yaml) · [Schema đọc](../../../api/core/v1/components/schemas/VerificationQuestions.yaml)
@@ -54,7 +54,7 @@
 
 | ID | Tác nhân, điều kiện và thao tác | Điều kiện đạt và truy vết |
 | --- | --- | --- |
-| <a name="scn-uc07-01"></a>SCN-UC07-01 | Tác giả trên nháp và bài chưa có claim lưu 1 hoặc 3 câu với biên 10 và 200 ký tự, rồi thử 0, 4, độ dài 9 và 201, toàn khoảng trắng, NUL và body thêm đáp án. | Dữ liệu hợp lệ trả `200`, có ID và đúng thứ tự. Lỗi trả `400` nếu gửi trực tiếp, dữ liệu đã lưu giữ nguyên, UI chỉ chỗ sửa. Core không lưu đáp án mẫu hay chấm điểm. M2–M4, E1, tiêu chí đáp án, Core UC07-01. SEC validation, PERF giới hạn đầu vào. |
+| <a name="scn-uc07-01"></a>SCN-UC07-01 | Tác giả trên nháp và bài chưa có claim lưu 1 hoặc 3 câu với biên 1 và 200 ký tự, rồi thử 0 hoặc 4 câu, câu rỗng hoặc dài 201 ký tự, toàn khoảng trắng, NUL và body thêm đáp án. | Dữ liệu hợp lệ trả `200`, có ID và đúng thứ tự. Lỗi trả `400` nếu gửi trực tiếp, dữ liệu đã lưu giữ nguyên, UI chỉ chỗ sửa. Core không lưu đáp án mẫu hay chấm điểm. M2–M4, E1, tiêu chí đáp án, Core UC07-01. SEC validation, PERF giới hạn đầu vào. |
 | <a name="scn-uc07-02"></a>SCN-UC07-02 | Tác giả, khách, người ngoài quyền và người đủ điều kiện claim đọc cùng bài Found. Thử bài Lost và ba API công khai. | API chính chủ bảo vệ quyền đọc/ghi, API claim chỉ trả người đủ điều kiện, dữ liệu công khai bỏ câu hỏi, phản hồi riêng có `no-store`. M1, E2, tiêu chí riêng tư, Core UC07-02. SEC phiên và tài nguyên. |
 | <a name="scn-uc07-03"></a>SCN-UC07-03 | Gửi claim lỗi rồi thử sửa. Sau đó ghi claim đầu tiên và thử sửa trước và sau khi rút, hết hạn hoặc bác claim. | Lần lỗi chưa khóa. Khi Core trả mã khóa, Mobile hiện bản đã lưu ở chế độ chỉ đọc. E3, tiêu chí khóa, Core UC07-03. SEC kiểm trạng thái phía Core. |
 | <a name="scn-uc07-04"></a>SCN-UC07-04 | Tác giả sửa câu hỏi cùng lúc người khác gửi claim với ID cũ. Kiểm cả hai thứ tự ghi. | Claim thắng thì PUT trả `409`. PUT thắng và đổi ID thì claim trả `422`. Bộ câu hỏi và claim nhất quán. M3, E3, tiêu chí khóa, Core UC07-04. SEC tính nhất quán giao dịch. |
@@ -71,3 +71,7 @@
 - **Nhóm Core và QA.** Các SCN đã đủ điều kiện thiết kế kiểm thử. Nghiệm thu thao tác sửa bài đã đăng, UC25, quyền và tranh chấp claim phụ thuộc bản triển khai. Chưa có SLO được chốt cho đọc, lưu hoặc gợi ý. Phiên bản này kiểm tài liệu, liên kết và minh họa tĩnh.
 
 [Kịch bản Core UC07](../../../core-api/acceptance-tests.md#uc07)
+
+## Nhãn địa điểm và cảnh báo trước công bố
+
+UC06 dùng nhãn địa điểm đã che làm một nguồn của cảnh báo `VERIFICATION_QUESTION_TOO_EASY`. Chỉ tác giả thấy mã cảnh báo và trường liên quan. Kiểm cùng revision ở [SCN-UC06-13](../uc-06/uc-06-spec.md#scn-uc06-13) và ca Found có nhãn làm lộ đặc điểm. Route đọc và thay câu hỏi sau khi đăng đã có. Luồng chỉnh nội dung bài UC09 vẫn thuộc thiết kế. UC25 hiện trả gợi ý dự phòng trong cấu hình Core mặc định.

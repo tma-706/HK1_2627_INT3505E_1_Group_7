@@ -1,0 +1,140 @@
+# Demo Android trên Render Free và Supabase Free
+
+M1 dùng hai phiên Core độc lập để đọc cùng bài Found. M2 dùng tài khoản người nhận gửi claim, tài khoản người nhặt duyệt, rồi hai bên nhắn tin qua REST v1. Supabase lưu dữ liệu PostgreSQL. APK chỉ cần URL HTTPS của Core.
+
+## 1. Chuẩn bị Supabase
+
+Tạo project Free riêng cho staging ở Singapore. Trong Dashboard, tắt **Enable Data API** và tắt **Automatically expose new tables** nếu có. Trong **Database Settings**, bật SSL enforcement và tải chứng chỉ CA. Trong **Connect → Session pooler**, lấy đúng hostname, project ref và cổng 5432. Username kết nối có dạng `<role>.<project-ref>`, còn `current_user` trong PostgreSQL trả tên role gốc. [Cấu hình Data API](https://supabase.com/docs/guides/api/securing-your-api) · [Session pooler](https://supabase.com/docs/guides/database/connecting-to-postgres) · [Kiểm chứng TLS qua psql](https://supabase.com/docs/guides/database/psql)
+
+Chạy từ gốc repo bằng Bash với Node.js 22, `psql` và `jq`. Lưu CA vào `.local/supabase-ca.pem`. Dùng mật khẩu riêng từ trình quản lý mật khẩu cho từng role. Tài khoản quản trị chỉ dùng để migrate và tạo dữ liệu thử nghiệm.
+
+```bash
+export SUPABASE_PROJECT_REF='<project-ref>'
+export PGHOST='<session-pooler-host-from-connect>'
+export PGPORT=5432 PGDATABASE=postgres PGSSLMODE=verify-full PGCONNECT_TIMEOUT=15
+export PGSSLROOTCERT="$PWD/.local/supabase-ca.pem"
+export PGUSER="postgres.$SUPABASE_PROJECT_REF"
+for secret in PGPASSWORD CORE_DB_PASSWORD IDENTITY_DB_PASSWORD MEDIA_DB_PASSWORD IDENTITY_WORKER_DB_PASSWORD; do
+  read -rsp "$secret " staging_secret
+  printf '\n'
+  export "$secret=$staging_secret"
+done
+unset staging_secret
+
+psql -X -v ON_ERROR_STOP=1 -c '\conninfo'
+psql -X -v seed_public_posts=false --file db/init-local.sql
+psql -X -v seed_public_posts=false --file db/init-local.sql
+psql -X --file infra/render/restrict-data-api.sql
+psql -X -c 'SELECT version FROM public.schema_migrations ORDER BY version;'
+```
+
+Lần đầu áp dụng migration 001–017. Lần hai giữ nguyên danh sách, dữ liệu và chỉ áp lại grant cùng các mật khẩu đã nhập. Kiểm tra quyền bằng hai phiên riêng. `\conninfo` cho thấy hostname, cổng và TLS. Lệnh `test` xác nhận role PostgreSQL của từng kết nối. Reader đọc được cột bảng tin và không có cột đọc tài khoản. Identity đọc được bảng tài khoản và phiên.
+
+```bash
+(
+  set -e
+  export PGUSER="core_reader.$SUPABASE_PROJECT_REF" PGPASSWORD="$CORE_DB_PASSWORD"
+  psql -X -v ON_ERROR_STOP=1 -c '\conninfo' -c 'SELECT current_user, current_database();' \
+    -c 'SELECT post_id, title FROM public.posts LIMIT 1;'
+  test "$(psql -XAt -c "SELECT current_user = 'core_reader' AND current_database() = 'postgres'
+    AND NOT has_any_column_privilege('public.identity_accounts', 'SELECT')
+    AND NOT has_any_column_privilege('public.claim_conversations', 'SELECT');")" = t
+)
+(
+  set -e
+  export PGUSER="core_identity.$SUPABASE_PROJECT_REF" PGPASSWORD="$IDENTITY_DB_PASSWORD"
+  psql -X -v ON_ERROR_STOP=1 -c '\conninfo' -c 'SELECT current_user, current_database();' \
+    -c 'SELECT account_id FROM public.identity_accounts LIMIT 0;' \
+    -c 'SELECT account_id FROM public.identity_sessions LIMIT 0;' \
+    -c 'SELECT conversation_id FROM public.claim_conversations LIMIT 0;'
+  test "$(psql -XAt -c "SELECT current_user = 'core_identity' AND current_database() = 'postgres';")" = t
+)
+psql -X -v ON_ERROR_STOP=1 -c "
+  SELECT r AS data_api_role, t AS private_table
+  FROM unnest(ARRAY['anon', 'authenticated', 'service_role']) r
+  CROSS JOIN unnest(ARRAY['public.identity_accounts', 'public.identity_sessions',
+    'public.claim_verification_answers', 'public.claim_conversations', 'public.conversation_messages',
+    'public.activity_notification_outbox']) t
+  WHERE has_any_column_privilege(r, t, 'SELECT,INSERT,UPDATE,REFERENCES')
+     OR has_table_privilege(r, t, 'DELETE,TRUNCATE,TRIGGER');"
+```
+
+Truy vấn cuối phải trả 0 dòng. Giữ Data API ở trạng thái tắt trong Dashboard.
+
+## 2. Khởi chạy Core trên Render
+
+Tạo Blueprint từ revision staging có [render.yaml](../../render.yaml). Với Render CLI đã đăng nhập, chạy `render blueprints validate render.yaml` để kiểm tra cấu hình theo workspace trước khi triển khai. Blueprint chọn Docker, gói Free, vùng Singapore, build context tại gốc repo, Dockerfile `apps/core/Dockerfile` và health check `/ready`. Chọn đúng commit trong **Deploys** và ghi lại SHA. Core dùng `PORT` và `RENDER_EXTERNAL_URL` mặc định của Render. Nếu có domain riêng, đặt `LF_PUBLIC_GATEWAY_ORIGIN` bằng HTTPS origin của domain. [Blueprint](https://render.com/docs/blueprint-spec) · [Biến môi trường mặc định](https://render.com/docs/environment-variables)
+
+Điền cấu hình trên Render.
+
+- `PGHOST`, `PGPORT=5432`, `PGDATABASE=postgres` theo kết nối Session pooler.
+- `PGUSER=core_reader.<project-ref>`, `PGPASSWORD` lấy từ `CORE_DB_PASSWORD`.
+- `LF_IDENTITY_DB_USER=core_identity.<project-ref>`, `LF_IDENTITY_DB_PASSWORD` lấy từ `IDENTITY_DB_PASSWORD`.
+- `LF_PG_TLS_CA_PEM` nhận nội dung PEM đã tải. Core xác thực chứng chỉ và hostname cho cả hai pool.
+- Blueprint tạo `LF_CURSOR_SECRET`. Tạo `LF_IDENTITY_OUTBOX_KEY` bằng `node -p "require('node:crypto').randomBytes(32).toString('hex')"` và giữ nguyên giữa các lần restart.
+
+Blueprint chạy Core API. Worker gửi email và xử lý ảnh versioned cần môi trường và cấu hình riêng. Bài demo được chuẩn bị sẵn, không yêu cầu đăng ký, xác thực qua mail, đặt lại mật khẩu, upload, xác nhận phiên bản ảnh hoặc xuất bản ảnh trong buổi demo. Chế độ tự host vẫn theo [runbook hiện hành](cloud-deployment.md).
+
+## 3. Chuẩn bị và đọc thử mẫu
+
+Giữ biến `PG*` quản trị ở bước 1. Thêm ba mật khẩu thử nghiệm khác nhau từ 15 ký tự. Dùng mã chạy mới mỗi khi cần bài chưa có claim. Chạy lại cùng mã và mật khẩu trước khi có claim sẽ giữ nguyên tài khoản, bài và ID câu hỏi. Dữ liệu thử nghiệm không xóa lịch sử của lần chạy trước.
+
+```bash
+export LF_PUBLIC_GATEWAY_ORIGIN='https://<service>.onrender.com'
+export LF_STAGING_FIXTURES=1 LF_DEMO_RUN='android-demo-01'
+for secret in LF_DEMO_FINDER_PASSWORD LF_DEMO_CLAIMANT_PASSWORD LF_DEMO_OUTSIDER_PASSWORD; do
+  read -rsp "$secret " staging_secret
+  printf '\n'
+  export "$secret=$staging_secret"
+done
+unset staging_secret
+npm ci --prefix apps/core
+npm run build --prefix apps/core
+node infra/render/prepare-demo.mjs
+post_id="demo-$LF_DEMO_RUN-found"
+curl --max-time 120 -fsS "$LF_PUBLIC_GATEWAY_ORIGIN/ready" | jq -e '.status == "ready"'
+curl --max-time 120 -fsS "$LF_PUBLIC_GATEWAY_ORIGIN/api/v1/posts" \
+  | jq -e --arg id "$post_id" '.items[] | select(.postId == $id and .type == "found")'
+curl --max-time 30 -fsS "$LF_PUBLIC_GATEWAY_ORIGIN/api/v1/posts/$post_id" \
+  | jq -e --arg id "$post_id" 'select(.postId == $id and .status == "open" and .visibility == "visible")'
+```
+
+Script dùng cùng bộ băm mật khẩu với Core và chỉ tạo thành viên đã xác thực thuộc miền `campus-demo.invalid`. Sau khi đăng nhập tài khoản người nhận qua Android, mở biểu mẫu gửi yêu cầu và kiểm tra câu hỏi “Móc khóa có hình gì và có chi tiết nào dễ nhận ra?”. Biểu mẫu đọc `GET /api/v1/posts/{postId}/claim-questions` bằng phiên người nhận. Điều kiện sẵn sàng gồm tài khoản có phiên hợp lệ, người nhận khác tác giả, bài Found mở và hiển thị, câu hỏi đã công bố, chưa có claim sử dụng và còn quota.
+
+## 4. Diễn tập 15 phút
+
+Từ gốc repo, build APK với cùng cấu hình HTTPS ở cả prebuild và Gradle. Chọn ABI theo thiết bị. Lệnh dưới đây dùng được cho các thiết bị ARM và emulator x86_64.
+
+```bash
+npm ci
+(
+  set -e
+  cd apps/mobile
+  export EXPO_NO_DOTENV=1 EXPO_PUBLIC_TRANSPORT=https
+  export EXPO_PUBLIC_GATEWAY_URL="$LF_PUBLIC_GATEWAY_ORIGIN"
+  npx expo prebuild --clean --platform android --no-install
+  cd android
+  ./gradlew :app:assembleRelease -PreactNativeArchitectures=arm64-v8a,armeabi-v7a,x86_64 \
+    -Pandroid.enableMinifyInReleaseBuilds=false
+)
+mkdir -p .local
+cp apps/mobile/android/app/build/outputs/apk/release/app-release.apk .local/campus-staging.apk
+adb devices -l
+adb -s '<serial-A>' install -r .local/campus-staging.apk
+adb -s '<serial-B>' install -r .local/campus-staging.apk
+```
+
+Hai bản dùng cùng thư mục native sinh tự động và cùng đường dẫn APK build trong `apps/mobile/android`. Giữ bản sao staging ở `.local/campus-staging.apk` trước lần prebuild tiếp theo. Staging cài với application ID `vn.campus.lostfound.staging`. Để kiểm APK offline, build theo hướng dẫn với `EXPO_PUBLIC_TRANSPORT=offline`, cài rồi tắt mạng. [Quy trình APK offline](../../README.md#apk-android-chạy-offline)
+
+Nếu cần đo cold start, để dịch vụ không có truy cập ít nhất 15 phút, rồi đo từ yêu cầu đầu tiên tới khi `/ready` trả JSON ready. Có thể ghi thời lượng lần gọi đầu bằng `curl --max-time 120 -fsS -w '\ntime_total=%{time_total}\n' "$LF_PUBLIC_GATEWAY_ORIGIN/ready"`. Ghi thời gian này riêng trước đồng hồ diễn tập. [Render Free](https://render.com/docs/free)
+
+1. Phút 0–4. Đăng nhập người nhặt trên A và người nhận trên B. Cả hai mở bài có cùng tiêu đề duy nhất “Móc khóa vải tại thư viện (<mã chạy>)”. Đối chiếu tiêu đề trên hai thiết bị với phản hồi chi tiết của `curl` có `postId` tương ứng. Với lỗi mạng, kiểm tra thông báo lỗi và nút thử lại khi mở bảng tin hoặc chi tiết.
+2. Phút 4–8. Trên B, trả lời câu hỏi và gửi claim. Mở **Yêu cầu của tôi**, kiểm tra trạng thái chờ và chưa có nút **Trò chuyện**. Trên A, vào chi tiết bài → **Yêu cầu nhận đồ**, mở claim, đọc câu trả lời và duyệt.
+3. Phút 8–12. Trên A mở **Trò chuyện**. Trên B vào **Yêu cầu của tôi → Làm mới**, mở claim đã duyệt rồi chọn **Trò chuyện**, hoặc mở hội thoại mới từ **Tin nhắn**. B gửi một tin, A trả lời và cả hai thấy tin mới qua làm mới REST. Dùng phiên Core thứ ba để xác nhận người ngoài cuộc nhận 404 khi truy cập cùng ID hội thoại.
+4. Phút 12–15. Đóng hẳn rồi mở lại cả hai app. Mở **Tin nhắn** và kiểm tra hai tin còn trong lịch sử.
+
+Sau diễn tập, chọn **Manual Deploy → Restart service** trong Render. Chờ commit cũ lên lại, chạy các lệnh HTTPS ở bước 3 và mở lại hội thoại. Đối chiếu cùng post ID, cùng hội thoại và hai tin đã gửi. [Restart trên Render](https://render.com/docs/deploys#restarting-a-service)
+
+UC19 còn luồng chat bắt đầu khi chấp nhận phản hồi Lost, báo cáo tin nhắn, xem biên nhận báo cáo và tác vụ xóa vật lý dữ liệu đã hết hạn. Core ghi sự kiện vào outbox. Worker giao thông báo và màn hình thông báo UC20 nằm ngoài diễn tập này.
+
+Ghi SHA, URL, mã lần chạy, thiết bị, trạng thái từng mốc, thời gian cold start và thời gian diễn tập. Gỡ các biến mật khẩu khỏi shell sau khi hoàn tất.

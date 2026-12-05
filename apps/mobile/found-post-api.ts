@@ -1,5 +1,5 @@
 import { File } from 'expo-file-system';
-import { gateway, gatewayFetch } from './identity-api';
+import { gateway, gatewayFetch, gatewayMode } from './identity-api';
 import type { MyPost } from './my-posts-api';
 import type { components } from './found-post-api.generated';
 
@@ -62,6 +62,7 @@ export function postDraftApi(token: string, signal: AbortSignal) {
       request<MyPost>(draftPath(id) + '/publications', 'POST', textReviewId === undefined ? {} : { textReviewId }),
     photo: (id: string) => request<UploadStatus>(uploadPath(id)),
     async uploadPhoto(draftId: string, uri: string) {
+      if (gatewayMode === 'https') throw new FoundPostError(503, 'photos', 'Tải ảnh lên chưa khả dụng trên bản thử nghiệm.');
       const file = new File(uri);
       const contentType = file.type;
       if (!['image/jpeg', 'image/png', 'image/webp'].includes(contentType) || file.size < 1 || file.size > 10_000_000) {

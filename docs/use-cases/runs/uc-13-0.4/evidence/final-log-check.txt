@@ -1,0 +1,3 @@
+Core: synthetic credential, private-note and question markers absent from captured logs.
+Gateway: synthetic credential, private-note and question markers absent from captured logs.
+Android app: synthetic credential, private-note and question markers absent from captured logs.

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { setImmediate as settle } from 'node:timers/promises';
 import { displayLocation, foundTimeLabel } from '../apps/mobile/feed-post.ts';
-import { loadPost, localGateway, registerLocalGateway } from '../apps/mobile/identity-api.ts';
+import { configureGateway, gateway, gatewayFetch, loadPost, localGateway, login, registerLocalGateway } from '../apps/mobile/identity-api.ts';
 import { readWithTimeout } from '../apps/mobile/post-detail-requests.ts';
 
 const postId = 'found/wallet #1';
@@ -52,6 +52,31 @@ test('UC-13 Mobile distinguishes missing detail from temporary HTTP and network 
   assert.equal(await read(), null);
   await assert.rejects(read, { message: 'Chưa tải được bài.' });
   await assert.rejects(read, error => error === offline);
+});
+
+test('Staging Mobile routes sign-in and detail to HTTPS and never retries through SQLite', async t => {
+  const offline = mockTransport(t, async () => Response.json(publicPost));
+  const origin = 'https://staging.example';
+  const serverSession = {
+    accountId: 'demo-member', role: 'member', accessToken: token, tokenType: 'Bearer',
+    expiresAt: new Date(Date.now() + 60_000).toISOString(),
+  };
+  const outage = new TypeError('Network request failed');
+  const fetch = t.mock.method(globalThis, 'fetch', async url => {
+    if (url === `${origin}/api/v1/auth/sessions`) return Response.json(serverSession);
+    if (url === `${origin}/api/v1/posts/found%2Fwallet%20%231`) return Response.json(publicPost);
+    throw outage;
+  });
+  configureGateway('https', `${origin}/`);
+  t.after(() => configureGateway('offline'));
+  const signal = new AbortController().signal;
+  const issued = await login({ email: 'demo@example.test', password: 'demo-password' }, signal);
+  assert.deepEqual(issued.session, serverSession);
+  assert.deepEqual(await loadPost(postId, issued.session.accessToken, signal), publicPost);
+  await assert.rejects(gatewayFetch(gateway('posts'), { signal }), error => error === outage);
+  await assert.rejects(gatewayFetch(detailUrl, { signal }), /Địa chỉ API không hợp lệ/u);
+  assert.equal(fetch.mock.callCount(), 3);
+  assert.equal(offline.mock.callCount(), 0);
 });
 
 test('UC-13 Mobile rejects detail for a different post or outside the public Found state', async t => {

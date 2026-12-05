@@ -1,0 +1,1640 @@
+/post-drafts:
+  post:
+    tags:
+      - Bài đăng
+    summary: Tạo bản nháp Lost hoặc Found
+    description: >-
+      Tài khoản đã xác thực email, có phiên hiệu lực. Core kiểm lại chính sách khóa và quyền theo tài nguyên.
+      Chủ thể của phiên sở hữu bản nháp. Bản nháp Found có cách bảo quản và ghi chú tùy chọn chỉ Finder tạo bài
+      được đọc. Ghi chú riêng chỉ dùng cho dữ liệu chính chủ và bị loại khỏi mọi đầu vào gửi AI bên thứ ba.
+      Giữ cùng một loại bài trong suốt vòng đời. Có thể bỏ location để lưu nháp chưa chọn vị trí.
+      Luồng đăng Found gửi thông tin đồ nhặt mà không cần categoryId. Nếu trường vắng, Core gán
+      mã hệ thống uncategorized cho nháp và bản xuất bản để đáp ứng các schema đọc hiện có.
+      Lost yêu cầu occurredAt. Mobile bỏ categoryId và Core gán uncategorized khi trường vắng.
+      Vùng mất có thể bổ sung khi sửa nháp trước khi xác nhận.
+      Lỗi kiểm tra dữ liệu của Lost xác định trường tương ứng trong Problem.errors.
+      Nếu gửi location, Core kiểm điểm Found hoặc tâm Lost trong vùng phục vụ VNU Xuân Thủy, kiểm bán kính Lost
+      theo cấu hình và tự gán areaId. Điểm trên biên hợp lệ. Vị trí không đạt quy tắc vùng phục vụ trả 422.
+    operationId: createPostDraft
+    x-use-cases:
+      - UC05
+      - UC06
+    x-access: member
+    security:
+      - CoreSession: []
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../components/schemas/PostDraftCreate.yaml
+          examples:
+            lostWithoutLocation:
+              value:
+                type: lost
+                title: Ví vải màu xanh
+                description: Tôi để quên ví vải màu xanh gần thư viện.
+                occurredAt: '2026-11-24T05:00:00Z'
+                photoUploadIds: []
+            foundWithPoint:
+              value:
+                type: found
+                title: Chùm chìa khóa
+                description: Tôi nhặt được một chùm chìa khóa gần thư viện.
+                occurredAt: '2026-11-24T05:00:00Z'
+                custody: heldByFinder
+                privateNote: Đã cất chùm chìa khóa trong ngăn kéo.
+                location:
+                  kind: point
+                  point:
+                    latitude: 21.037
+                    longitude: 105.782
+    responses:
+      '201':
+        description: Tài nguyên đã được tạo.
+        headers:
+          Location:
+            description: 'URI tham chiếu của tài nguyên. Mẫu: /api/v1/post-drafts/{draftId}'
+            schema:
+              type: string
+              format: uri-reference
+            required: true
+          Cache-Control:
+            description: Phản hồi riêng tư hoặc chứa dữ liệu xác thực.
+            schema:
+              type: string
+              const: no-store
+            required: true
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas/PostDraft.yaml
+            example:
+              draftId: item-123
+              type: lost
+              title: Ví vải màu xanh
+              description: Ví vải màu xanh được tìm thấy gần thư viện.
+              categoryId: item-123
+              occurredAt: '2026-11-24T05:00:00Z'
+              location: null
+              photoUploadIds: []
+              verificationQuestions: []
+              updatedAt: '2026-11-24T05:00:00Z'
+      '400':
+        $ref: ../components/responses.yaml#/invalidRequest
+      '401':
+        $ref: ../components/responses.yaml#/unauthorized
+      '403':
+        $ref: ../components/responses.yaml#/forbidden
+      '422':
+        $ref: ../components/responses.yaml#/unprocessable
+      '503':
+        $ref: ../components/responses.yaml#/unavailable
+/post-drafts/{draftId}:
+  parameters:
+    - name: draftId
+      in: path
+      required: true
+      description: ID tài nguyên draftId.
+      schema:
+        type: string
+        minLength: 1
+        examples:
+          - item-123
+  get:
+    tags:
+      - Bài đăng
+    summary: Xem bản nháp của tôi
+    description: >-
+      Tài khoản đã xác thực email, có phiên hiệu lực. Core kiểm lại chính sách khóa và quyền theo tài nguyên.
+      Chỉ tác giả có quyền xem dữ liệu bản nháp, gồm vị trí, ghi chú Found và câu hỏi của chính bài.
+      location là null và areaId vắng mặt khi chưa chọn vị trí.
+      Mobile dùng bản nháp Lost để xem trước riêng tư. verificationQuestions là mảng rỗng với Lost.
+    operationId: getMyPostDraft
+    x-use-cases:
+      - UC05
+      - UC06
+      - UC07
+    x-access: member
+    security:
+      - CoreSession: []
+    responses:
+      '200':
+        description: Thao tác hoàn tất.
+        headers:
+          Cache-Control:
+            description: Phản hồi riêng tư hoặc chứa dữ liệu xác thực.
+            schema:
+              type: string
+              const: no-store
+            required: true
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas/PostDraft.yaml
+            example:
+              draftId: item-123
+              type: lost
+              title: Ví vải màu xanh
+              description: Ví vải màu xanh được tìm thấy gần thư viện.
+              categoryId: item-123
+              occurredAt: '2026-11-24T05:00:00Z'
+              areaId: vnu-xuan-thuy
+              location:
+                kind: circle
+                center:
+                  latitude: 21.037
+                  longitude: 105.782
+                radiusM: 30
+              photoUploadIds: []
+              verificationQuestions: []
+              updatedAt: '2026-11-24T05:00:00Z'
+      '400':
+        $ref: ../components/responses.yaml#/invalidRequest
+      '401':
+        $ref: ../components/responses.yaml#/unauthorized
+      '403':
+        $ref: ../components/responses.yaml#/forbidden
+      '404':
+        $ref: ../components/responses.yaml#/concealed
+      '503':
+        $ref: ../components/responses.yaml#/unavailable
+  patch:
+    tags:
+      - Bài đăng
+    summary: Cập nhật bản nháp
+    description: >-
+      Tài khoản đã xác thực email, có phiên hiệu lực. Core kiểm lại chính sách khóa và quyền theo tài nguyên.
+      Chỉ tác giả sửa bản nháp còn sử dụng. Điều chỉnh nội dung làm mất hiệu lực lần xem trước che văn bản cho
+      bản nội dung cũ. Với Found, thay đổi nội dung dự kiến công khai làm mất hiệu lực cảnh báo câu hỏi đã đọc.
+      Bỏ location để giữ nguyên. Gửi null để xóa location và areaId của bản nháp.
+      Nếu đặt vị trí mới, Core kiểm kiểu vị trí theo loại bài, vùng phục vụ và bán kính, rồi tự gán areaId.
+      Vị trí sai cấu trúc trả 400. Vị trí không đạt điều kiện nghiệp vụ trả 422.
+      Sau khi tải ảnh Lost lên, Mobile gắn tối đa 5 uploadId khác nhau thuộc chính bản nháp.
+      Lỗi kiểm tra dữ liệu của Lost xác định trường tương ứng trong Problem.errors.
+    operationId: updatePostDraft
+    x-use-cases:
+      - UC05
+      - UC06
+    x-access: member
+    security:
+      - CoreSession: []
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../components/schemas/PostDraftUpdate.yaml
+          examples:
+            setLostCircle:
+              value:
+                location:
+                  kind: circle
+                  center:
+                    latitude: 21.037
+                    longitude: 105.782
+                  radiusM: 30
+            clearDraftLocation:
+              value:
+                location: null
+    responses:
+      '200':
+        description: Thao tác hoàn tất.
+        headers:
+          Cache-Control:
+            description: Phản hồi riêng tư hoặc chứa dữ liệu xác thực.
+            schema:
+              type: string
+              const: no-store
+            required: true
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas/PostDraft.yaml
+            example:
+              draftId: item-123
+              type: lost
+              title: Ví vải màu xanh
+              description: Ví vải màu xanh được tìm thấy gần thư viện.
+              categoryId: item-123
+              occurredAt: '2026-11-24T05:00:00Z'
+              areaId: vnu-xuan-thuy
+              location:
+                kind: circle
+                center:
+                  latitude: 21.037
+                  longitude: 105.782
+                radiusM: 30
+              photoUploadIds: []
+              verificationQuestions: []
+              updatedAt: '2026-11-24T05:00:00Z'
+      '400':
+        $ref: ../components/responses.yaml#/invalidRequest
+      '401':
+        $ref: ../components/responses.yaml#/unauthorized
+      '403':
+        $ref: ../components/responses.yaml#/forbidden
+      '404':
+        $ref: ../components/responses.yaml#/concealed
+      '409':
+        $ref: ../components/responses.yaml#/conflict
+      '422':
+        $ref: ../components/responses.yaml#/unprocessable
+      '503':
+        $ref: ../components/responses.yaml#/unavailable
+/post-drafts/{draftId}/publications:
+  parameters:
+    - name: draftId
+      in: path
+      required: true
+      description: ID tài nguyên draftId.
+      schema:
+        type: string
+        minLength: 1
+        examples:
+          - item-123
+  post:
+    tags:
+      - Bài đăng
+    summary: Xác nhận đăng bài Lost hoặc Found
+    description: >-
+      Tài khoản đã xác thực email, có phiên hiệu lực. Core kiểm lại chính sách khóa và quyền theo tài nguyên.
+      Chỉ tác giả xác nhận đăng. Core kiểm lại vị trí theo loại bài, vùng phục vụ và bán kính, cùng quyền sở hữu
+      và phiên bản xử lý hiện hành của từng ảnh đã chọn. Vị trí thiếu hoặc không hợp lệ và ảnh chưa ready trả 422
+      kèm trường lỗi trong Problem.errors.
+      Với Lost, tác giả xem trước riêng tư và có thể gửi body rỗng {} để xác nhận. Không có câu hỏi xác minh.
+      Core lưu riêng nội dung, vùng mất và 0–5 ảnh hợp lệ; không yêu cầu duyệt che để công khai.
+      Nếu client gửi textReviewId, Core kiểm review thuộc nháp và khớp revision, còn bài Lost vẫn lưu riêng.
+      Với Found, Core yêu cầu textReviewId thuộc nháp và còn khớp nội dung, bản che văn bản đạt yêu cầu,
+      vị trí và thời điểm nhặt hợp lệ, ít nhất một ảnh đủ điều kiện công khai và 1–3 câu hỏi hợp lệ.
+      Thiếu hoặc sai điều kiện trả 422. Nếu thiếu ảnh, dùng PHOTO_REQUIRED tại photoUploadIds.
+      Cảnh báo câu hỏi dễ có tính tư vấn. Bản công khai Found chỉ dùng dữ liệu và ảnh được phép hiển thị.
+      Ghi chú Found chỉ trả cho tác giả.
+      Mỗi nháp tạo tối đa một bài. Core ghi bài open, visibility visible và sự kiện UC21 cho revision vừa ghi
+      trong cùng giao dịch. Với Lost, visible biểu thị bài không bị kiểm duyệt ẩn hoặc gỡ và bài vẫn riêng tư.
+      201 xác nhận bài và sự kiện đã được lưu bền vững. Tiếp nhận sự kiện và đối sánh thuộc tích hợp UC21.
+    operationId: publishPostDraft
+    x-use-cases:
+      - UC05
+      - UC06
+      - UC07
+      - UC23
+      - UC24
+      - UC21
+    x-access: member
+    security:
+      - CoreSession: []
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../components/schemas/PublishPost.yaml
+          examples:
+            recordLost:
+              value: {}
+            publishFound:
+              value:
+                textReviewId: item-123
+    responses:
+      '201':
+        description: Tài nguyên đã được tạo.
+        headers:
+          Location:
+            description: 'URI tham chiếu của tài nguyên. Mẫu: /api/v1/me/posts/{postId}'
+            schema:
+              type: string
+              format: uri-reference
+            required: true
+          Cache-Control:
+            description: Phản hồi riêng tư hoặc chứa dữ liệu xác thực.
+            schema:
+              type: string
+              const: no-store
+            required: true
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas/MyPost.yaml
+            examples:
+              publishedLost:
+                summary: Phản hồi riêng cho tác giả của bài Lost đã lưu để đối sánh
+                value:
+                  postId: item-123
+                  type: lost
+                  title: Ví vải màu xanh
+                  description: Tôi để quên ví vải màu xanh gần thư viện.
+                  categoryId: item-123
+                  occurredAt: '2026-11-24T05:00:00Z'
+                  areaId: vnu-xuan-thuy
+                  status: open
+                  visibility: visible
+                  publishedAt: '2026-11-24T05:00:00Z'
+                  photos: []
+                  newClaimCount: 0
+                  newResponseCount: 0
+                  acceptedInteractionId: null
+              publishedFound:
+                summary: Phản hồi riêng cho tác giả của bài Found vừa xuất bản
+                value:
+                  postId: item-124
+                  type: found
+                  title: Chùm chìa khóa
+                  description: Tôi nhặt được một chùm chìa khóa gần thư viện.
+                  categoryId: uncategorized
+                  occurredAt: '2026-11-24T05:00:00Z'
+                  areaId: vnu-xuan-thuy
+                  status: open
+                  visibility: visible
+                  publishedAt: '2026-11-24T05:05:00Z'
+                  photos: []
+                  newClaimCount: 0
+                  newResponseCount: 0
+                  acceptedInteractionId: null
+                  custody: heldByFinder
+                  privateNote: Đã cất chùm chìa khóa trong ngăn kéo.
+      '400':
+        $ref: ../components/responses.yaml#/invalidRequest
+      '401':
+        $ref: ../components/responses.yaml#/unauthorized
+      '403':
+        $ref: ../components/responses.yaml#/forbidden
+      '404':
+        $ref: ../components/responses.yaml#/concealed
+      '409':
+        $ref: ../components/responses.yaml#/conflict
+      '422':
+        description: Dữ liệu không đạt điều kiện đăng về vị trí, ảnh, bản review hoặc câu hỏi xác minh theo loại bài.
+        headers:
+          Cache-Control:
+            description: Phản hồi riêng tư.
+            required: true
+            schema:
+              type: string
+              const: no-store
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../components/schemas/Problem.yaml
+            examples:
+              missingLocation:
+                value:
+                  type: urn:campus-lost-found:problem:business-rule-violation
+                  title: Bản nháp chưa có vị trí hợp lệ để xuất bản.
+                  status: 422
+                  code: BUSINESS_RULE_VIOLATION
+                  errors:
+                    - field: location
+                      code: LOCATION_REQUIRED
+              invalidVerificationQuestions:
+                value:
+                  type: urn:campus-lost-found:problem:business-rule-violation
+                  title: Bài Found cần từ 1 đến 3 câu hỏi xác minh hợp lệ.
+                  status: 422
+                  code: BUSINESS_RULE_VIOLATION
+                  errors:
+                    - field: verificationQuestions
+                      code: INVALID_VERIFICATION_QUESTIONS
+              textNotPublishable:
+                value:
+                  type: urn:campus-lost-found:problem:business-rule-violation
+                  title: Bản văn bản chưa đạt điều kiện công khai.
+                  status: 422
+                  code: BUSINESS_RULE_VIOLATION
+                  errors:
+                    - field: textReviewId
+                      code: TEXT_NOT_PUBLISHABLE
+              photosNotReady:
+                value:
+                  type: urn:campus-lost-found:problem:business-rule-violation
+                  title: Ảnh đã chọn chưa đạt điều kiện lưu bài.
+                  status: 422
+                  code: BUSINESS_RULE_VIOLATION
+                  errors:
+                    - field: photoUploadIds
+                      code: PHOTOS_NOT_READY
+      '503':
+        $ref: ../components/responses.yaml#/unavailable
+/post-drafts/{draftId}/verification-questions:
+  parameters:
+    - name: draftId
+      in: path
+      required: true
+      description: ID tài nguyên draftId.
+      schema:
+        type: string
+        minLength: 1
+        examples:
+          - item-123
+  put:
+    tags:
+      - Bài đăng
+    summary: Đặt câu hỏi cho bản nháp Found
+    description: >-
+      Tài khoản đã xác thực email, có phiên hiệu lực. Core kiểm lại chính sách khóa và quyền theo tài nguyên.
+      Chỉ tác giả nháp Found được thay toàn bộ 1–3 câu hỏi tự luận, mỗi câu 10–200 ký tự. Nháp Lost
+      và nháp ngoài quyền cùng trả 404. Core kiểm toàn bộ danh sách trước khi ghi và trả 400 cho
+      dữ liệu sai số lượng, độ dài hoặc có trường ngoài schema. Core chỉ lưu câu hỏi, không nhận đáp
+      án mẫu hay tự chấm câu trả lời của người gửi claim. Tác giả tự đối chiếu khi duyệt.
+      Mobile đọc lại cảnh báo trong bản xem trước hiện hành trước khi xác nhận xuất bản.
+    operationId: setDraftVerificationQuestions
+    x-use-cases:
+      - UC06
+      - UC07
+    x-access: member
+    security:
+      - CoreSession: []
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../components/schemas/VerificationQuestionWrite.yaml
+          example:
+            questions:
+              - Khóa kéo của chiếc ví có đặc điểm gì?
+    responses:
+      '200':
+        description: Thao tác hoàn tất.
+        headers:
+          Cache-Control:
+            description: Phản hồi riêng tư hoặc chứa dữ liệu xác thực.
+            schema:
+              type: string
+              const: no-store
+            required: true
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas/VerificationQuestions.yaml
+            example:
+              questions:
+                - questionId: item-123
+                  text: Khóa kéo của chiếc ví có đặc điểm gì?
+      '400':
+        $ref: ../components/responses.yaml#/invalidRequest
+      '401':
+        $ref: ../components/responses.yaml#/unauthorized
+      '403':
+        $ref: ../components/responses.yaml#/forbidden
+      '404':
+        $ref: ../components/responses.yaml#/concealed
+      '409':
+        $ref: ../components/responses.yaml#/conflict
+      '422':
+        $ref: ../components/responses.yaml#/unprocessable
+      '503':
+        $ref: ../components/responses.yaml#/unavailable
+/posts/{postId}/verification-questions:
+  parameters:
+    - name: postId
+      in: path
+      required: true
+      description: ID tài nguyên postId.
+      schema:
+        type: string
+        minLength: 1
+        examples:
+          - item-123
+  put:
+    tags:
+      - Bài đăng
+    summary: Thay câu hỏi xác minh
+    description: >-
+      Tài khoản đã xác thực email, có phiên hiệu lực. Core kiểm lại chính sách khóa và quyền theo tài nguyên.
+      Chỉ tác giả bài Found được thay toàn bộ 1–3 câu hỏi, theo cùng quy tắc validation với bản nháp.
+      Câu hỏi được thêm hoặc đổi nội dung nhận questionId mới. ID đã bỏ không được dùng lại.
+      Bài Lost và bài ngoài quyền cùng trả 404. Khi claim đầu tiên được lưu thành công, Core khóa
+      mọi thay đổi câu hỏi kể cả khi claim đã rút, hết hạn hoặc bị bác. Claim gửi lỗi không khóa.
+      Core tuần tự hóa thao tác này với submitClaim theo từng bài và kiểm khóa trong cùng giao
+      dịch ghi. Nếu claim đầu tiên được lưu trước, trả 409 VERIFICATION_QUESTIONS_LOCKED.
+    operationId: replacePostVerificationQuestions
+    x-use-cases:
+      - UC07
+      - UC09
+    x-access: member
+    security:
+      - CoreSession: []
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../components/schemas/VerificationQuestionWrite.yaml
+          example:
+            questions:
+              - Khóa kéo của chiếc ví có đặc điểm gì?
+    responses:
+      '200':
+        description: Thao tác hoàn tất.
+        headers:
+          Cache-Control:
+            description: Phản hồi riêng tư hoặc chứa dữ liệu xác thực.
+            schema:
+              type: string
+              const: no-store
+            required: true
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas/VerificationQuestions.yaml
+            example:
+              questions:
+                - questionId: item-123
+                  text: Khóa kéo của chiếc ví có đặc điểm gì?
+      '400':
+        $ref: ../components/responses.yaml#/invalidRequest
+      '401':
+        $ref: ../components/responses.yaml#/unauthorized
+      '403':
+        $ref: ../components/responses.yaml#/forbidden
+      '404':
+        $ref: ../components/responses.yaml#/concealed
+      '409':
+        description: Trạng thái hoặc dữ liệu hiện hành xung đột với thao tác.
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../components/schemas/Problem.yaml
+            example:
+              type: urn:campus-lost-found:problem:verification-questions-locked
+              title: Trạng thái hoặc dữ liệu hiện hành xung đột với thao tác.
+              status: 409
+              code: VERIFICATION_QUESTIONS_LOCKED
+        headers:
+          Cache-Control:
+            description: Phản hồi có thể thay đổi theo phiên, quyền hoặc trạng thái tài nguyên.
+            schema:
+              type: string
+              const: no-store
+            required: true
+      '422':
+        $ref: ../components/responses.yaml#/unprocessable
+      '503':
+        $ref: ../components/responses.yaml#/unavailable
+  get:
+    tags:
+      - Bài đăng
+    summary: Xem câu hỏi xác minh của bài Found
+    description: >-
+      Tài khoản đã xác thực email, có phiên hiệu lực. Core kiểm lại chính sách khóa và quyền theo tài nguyên.
+      Chỉ tác giả bài Found đọc được câu hỏi hiện hành, kể cả sau khi bộ câu hỏi đã khóa.
+      Bài Lost và bài ngoài quyền cùng trả 404. Người gửi claim đủ điều kiện đọc câu hỏi qua getClaimQuestions.
+    operationId: getPostVerificationQuestions
+    x-use-cases:
+      - UC07
+      - UC09
+    x-access: member
+    security:
+      - CoreSession: []
+    responses:
+      '200':
+        description: Thao tác hoàn tất.
+        headers:
+          Cache-Control:
+            description: Phản hồi riêng tư hoặc chứa dữ liệu xác thực.
+            schema:
+              type: string
+              const: no-store
+            required: true
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas/VerificationQuestions.yaml
+            example:
+              questions:
+                - questionId: item-123
+                  text: Khóa kéo của chiếc ví có đặc điểm gì?
+      '400':
+        $ref: ../components/responses.yaml#/invalidRequest
+      '401':
+        $ref: ../components/responses.yaml#/unauthorized
+      '403':
+        $ref: ../components/responses.yaml#/forbidden
+      '404':
+        $ref: ../components/responses.yaml#/concealed
+      '503':
+        $ref: ../components/responses.yaml#/unavailable
+/me/posts:
+  get:
+    tags:
+      - Bài đăng
+    summary: Xem danh sách bài của tôi
+    description: >-
+      Tài khoản đã xác thực email, có phiên hiệu lực. Core kiểm lại chính sách khóa và quyền theo tài nguyên.
+      Chỉ trả bài đã xuất bản do chủ thể của phiên tạo, gồm cả bài Hidden hoặc Removed. Bỏ type để lấy cả
+      Lost và Found. Mỗi mục trả riêng status, visibility và số tương tác đang chờ xét duyệt theo loại bài.
+      Đọc danh sách, chi tiết, lịch sử hoặc thay đổi trạng thái đọc thông báo UC20 giữ nguyên bộ đếm.
+      Core kiểm quyền ở mỗi trang. Cursor gắn với chủ thể, bộ lọc type và thứ tự publishedAt giảm dần
+      rồi postId giảm dần.
+      Khi không có bài phù hợp, trả 200 với items rỗng và nextCursor null.
+    operationId: listMyPosts
+    x-use-cases:
+      - UC08
+    x-access: member
+    security:
+      - CoreSession: []
+    parameters:
+      - $ref: ../components/parameters/Cursor.yaml
+      - $ref: ../components/parameters/Limit.yaml
+      - in: query
+        name: type
+        schema:
+          $ref: ../components/schemas/PostType.yaml
+        description: Lọc theo Lost hoặc Found.
+    responses:
+      '200':
+        description: Thao tác hoàn tất.
+        headers:
+          Cache-Control:
+            description: Phản hồi riêng tư hoặc chứa dữ liệu xác thực.
+            schema:
+              type: string
+              const: no-store
+            required: true
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas/MyPostPage.yaml
+            examples:
+              myPosts:
+                summary: Bài Lost và Found có tương tác chờ xét duyệt
+                value:
+                  items:
+                    - postId: lost-123
+                      type: lost
+                      title: Bình nước màu xanh
+                      description: Tôi để quên bình nước màu xanh gần sân thể thao.
+                      categoryId: bottle
+                      occurredAt: '2026-11-24T05:00:00Z'
+                      areaId: sports-center
+                      status: open
+                      visibility: visible
+                      publishedAt: '2026-11-24T06:00:00Z'
+                      photos: []
+                      newClaimCount: 0
+                      newResponseCount: 2
+                      acceptedInteractionId: null
+                    - postId: found-456
+                      type: found
+                      title: Ví vải màu xanh
+                      description: Ví vải màu xanh được tìm thấy gần thư viện.
+                      categoryId: wallet
+                      occurredAt: '2026-11-24T04:00:00Z'
+                      areaId: library
+                      status: open
+                      visibility: hidden
+                      publishedAt: '2026-11-24T05:00:00Z'
+                      photos: []
+                      newClaimCount: 1
+                      newResponseCount: 0
+                      acceptedInteractionId: null
+                      custody: heldByFinder
+                  nextCursor: null
+              empty:
+                summary: Không có bài phù hợp
+                value:
+                  items: []
+                  nextCursor: null
+      '400':
+        $ref: ../components/responses.yaml#/invalidRequest
+      '401':
+        $ref: ../components/responses.yaml#/unauthorized
+      '403':
+        $ref: ../components/responses.yaml#/forbidden
+      '503':
+        $ref: ../components/responses.yaml#/unavailable
+/me/posts/{postId}:
+  parameters:
+    - name: postId
+      in: path
+      required: true
+      description: ID tài nguyên postId.
+      schema:
+        type: string
+        minLength: 1
+        examples:
+          - item-123
+  get:
+    tags:
+      - Bài đăng
+    summary: Xem chi tiết bài của tôi
+    description: >-
+      Tài khoản đã xác thực email, có phiên hiệu lực. Core kiểm lại chính sách khóa và quyền theo tài nguyên.
+      Chỉ tác giả xem được bài đã xuất bản của mình ở mọi giá trị status và visibility. Trả status và visibility
+      ở hai trường riêng, cùng bộ đếm chờ xét duyệt theo quy tắc của danh sách. Bản chi tiết dùng ảnh đã xử
+      lý theo quyền truy cập của bài. Đọc tọa độ và bán kính qua getMyPostLocation.
+      Với phiên đủ quyền chức năng, bài thuộc tác giả khác và bài không tồn tại trả cùng
+      lỗi 404 RESOURCE_NOT_FOUND.
+    operationId: getMyPost
+    x-use-cases:
+      - UC08
+    x-access: member
+    security:
+      - CoreSession: []
+    responses:
+      '200':
+        description: Thao tác hoàn tất.
+        headers:
+          Cache-Control:
+            description: Phản hồi riêng tư hoặc chứa dữ liệu xác thực.
+            schema:
+              type: string
+              const: no-store
+            required: true
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas/MyPost.yaml
+            example:
+              postId: found-456
+              type: found
+              title: Ví vải màu xanh
+              description: Ví vải màu xanh được tìm thấy gần thư viện.
+              categoryId: wallet
+              occurredAt: '2026-11-24T04:00:00Z'
+              areaId: library
+              status: open
+              visibility: hidden
+              publishedAt: '2026-11-24T05:00:00Z'
+              photos: []
+              newClaimCount: 1
+              newResponseCount: 0
+              acceptedInteractionId: null
+              custody: heldByFinder
+      '400':
+        $ref: ../components/responses.yaml#/invalidRequest
+      '401':
+        $ref: ../components/responses.yaml#/unauthorized
+      '403':
+        $ref: ../components/responses.yaml#/forbidden
+      '404':
+        $ref: ../components/responses.yaml#/concealed
+      '503':
+        $ref: ../components/responses.yaml#/unavailable
+/me/posts/{postId}/location:
+  parameters:
+    - name: postId
+      in: path
+      required: true
+      description: ID bài đã xuất bản.
+      schema:
+        type: string
+        minLength: 1
+  get:
+    tags:
+      - Bài đăng
+    summary: Xem vị trí riêng của bài của tôi
+    description: >-
+      Tài khoản đã xác thực email, có phiên hiệu lực. Chỉ tác giả xem được vị trí của revision đã xuất bản,
+      kể cả khi bài không còn hiển thị công khai. Bài cũ chưa có tọa độ trả location null.
+      Phản hồi thành công chứa vị trí riêng và dùng Cache-Control no-store.
+      Với phiên đủ quyền chức năng, bài ngoài quyền và bài không tồn tại cùng trả 404 RESOURCE_NOT_FOUND.
+    operationId: getMyPostLocation
+    x-use-cases:
+      - UC08
+      - UC09
+    x-access: member
+    security:
+      - CoreSession: []
+    responses:
+      '200':
+        description: Vị trí riêng của bài đã xuất bản.
+        headers:
+          Cache-Control:
+            description: Phản hồi riêng tư.
+            required: true
+            schema:
+              type: string
+              const: no-store
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas/MyPostLocation.yaml
+            examples:
+              foundPoint:
+                value:
+                  location:
+                    kind: point
+                    point:
+                      latitude: 21.037
+                      longitude: 105.782
+              lostCircle:
+                value:
+                  location:
+                    kind: circle
+                    center:
+                      latitude: 21.037
+                      longitude: 105.782
+                    radiusM: 60
+              legacyWithoutLocation:
+                value:
+                  location: null
+      '400':
+        $ref: ../components/responses.yaml#/invalidRequest
+      '401':
+        $ref: ../components/responses.yaml#/unauthorized
+      '403':
+        $ref: ../components/responses.yaml#/forbidden
+      '404':
+        $ref: ../components/responses.yaml#/concealed
+      '503':
+        $ref: ../components/responses.yaml#/unavailable
+/me/posts/{postId}/interaction-history:
+  parameters:
+    - name: postId
+      in: path
+      required: true
+      description: ID tài nguyên postId.
+      schema:
+        type: string
+        minLength: 1
+        examples:
+          - item-123
+  get:
+    tags:
+      - Bài đăng
+    summary: Xem lịch sử tương tác của bài
+    description: >-
+      Tài khoản đã xác thực email, có phiên hiệu lực. Core kiểm lại chính sách khóa và quyền theo tài nguyên.
+      Chỉ tác giả của bài đã xuất bản. Kiểm lại quyền ở mỗi trang và chỉ trả sự kiện của tương tác gắn với
+      bài đó mà tác giả có quyền xem. Mỗi sự kiện chỉ gồm eventId, interactionId, type và occurredAt.
+      Cursor gắn với chủ thể, postId và thứ tự occurredAt giảm dần rồi eventId giảm dần. Khi không có sự
+      kiện phù hợp, trả 200 với items rỗng và nextCursor null. Với phiên đủ quyền chức năng, bài thuộc tác
+      giả khác và bài không tồn tại trả cùng lỗi 404 RESOURCE_NOT_FOUND, kể cả khi yêu cầu có cursor.
+    operationId: listMyPostInteractionHistory
+    x-use-cases:
+      - UC08
+    x-access: member
+    security:
+      - CoreSession: []
+    parameters:
+      - $ref: ../components/parameters/Cursor.yaml
+      - $ref: ../components/parameters/Limit.yaml
+    responses:
+      '200':
+        description: Thao tác hoàn tất.
+        headers:
+          Cache-Control:
+            description: Phản hồi riêng tư hoặc chứa dữ liệu xác thực.
+            schema:
+              type: string
+              const: no-store
+            required: true
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas/MyPostInteractionHistory.yaml
+            example:
+              items:
+                - eventId: event-789
+                  interactionId: claim-789
+                  type: claimSubmitted
+                  occurredAt: '2026-11-24T06:30:00Z'
+              nextCursor: null
+      '400':
+        $ref: ../components/responses.yaml#/invalidRequest
+      '401':
+        $ref: ../components/responses.yaml#/unauthorized
+      '403':
+        $ref: ../components/responses.yaml#/forbidden
+      '404':
+        $ref: ../components/responses.yaml#/concealed
+      '503':
+        $ref: ../components/responses.yaml#/unavailable
+/posts/{postId}:
+  parameters:
+    - name: postId
+      in: path
+      required: true
+      description: ID tài nguyên postId.
+      schema:
+        type: string
+        minLength: 1
+        examples:
+          - item-123
+  patch:
+    tags:
+      - Bài đăng
+    summary: Cập nhật bài của tôi
+    description: >-
+      Tài khoản đã xác thực email, có phiên hiệu lực. Core kiểm lại chính sách khóa và quyền theo tài nguyên.
+      Chỉ tác giả. Có tương tác đang chờ hoặc đã chấp nhận thì khóa danh mục, nội dung nhận dạng, thời gian, khu
+      vực và ảnh liên quan. Khóa vị trí bao gồm ghim, tâm, bán kính và areaId dẫn xuất. Core kiểm lại khóa trong
+      giao dịch, trả 409 IDENTIFICATION_FIELDS_LOCKED nếu xung đột. Bỏ location để giữ nguyên, kể cả khi bài
+      cũ chưa có tọa độ. Gửi location để thay toàn bộ vị trí theo loại bài, vùng phục vụ và bán kính.
+      Core tự gán areaId. Vị trí sai cấu trúc trả 400, không đạt điều kiện nghiệp vụ trả 422.
+      Nội dung văn bản thay đổi phải kèm textReviewId cho đúng bản sửa, ảnh thêm hoặc thay phải sẵn sàng và
+      thuộc bài. Bản sửa Found phải giữ tiêu đề, mô tả, vị trí, thời điểm nhặt và ít nhất một ảnh đủ điều kiện
+      công khai. Bỏ ảnh cuối cùng trả 422. Giữ revision công khai hiện hành đến khi bản sửa đạt kiểm tra. Giữ nguyên publishedAt và
+      quyết định ẩn/gỡ. Revision Lost luôn riêng tư. Đưa bài đủ điều kiện vào matching sau thay đổi.
+      Quản lý câu hỏi qua replacePostVerificationQuestions để áp dụng khóa sau claim đầu tiên.
+    operationId: updatePost
+    x-use-cases:
+      - UC09
+      - UC23
+      - UC24
+      - UC21
+    x-access: member
+    security:
+      - CoreSession: []
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../components/schemas/PostUpdate.yaml
+          example:
+            location:
+              kind: circle
+              center:
+                latitude: 21.037
+                longitude: 105.782
+              radiusM: 30
+    responses:
+      '200':
+        description: Thao tác hoàn tất.
+        headers:
+          Cache-Control:
+            description: Phản hồi riêng tư hoặc chứa dữ liệu xác thực.
+            schema:
+              type: string
+              const: no-store
+            required: true
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas/MyPost.yaml
+            example:
+              postId: item-123
+              type: lost
+              title: Ví vải màu xanh
+              description: Ví vải màu xanh được tìm thấy gần thư viện.
+              categoryId: item-123
+              occurredAt: '2026-11-24T05:00:00Z'
+              areaId: item-123
+              status: open
+              visibility: visible
+              publishedAt: '2026-11-24T05:00:00Z'
+              photos:
+                - imageId: item-123
+                  url: https://example.test/resource
+              newClaimCount: 0
+              newResponseCount: 0
+              acceptedInteractionId: null
+      '400':
+        $ref: ../components/responses.yaml#/invalidRequest
+      '401':
+        $ref: ../components/responses.yaml#/unauthorized
+      '403':
+        $ref: ../components/responses.yaml#/forbidden
+      '404':
+        $ref: ../components/responses.yaml#/concealed
+      '409':
+        description: Trạng thái hoặc dữ liệu hiện hành xung đột với thao tác.
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../components/schemas/Problem.yaml
+            example:
+              type: urn:campus-lost-found:problem:identification-fields-locked
+              title: Trạng thái hoặc dữ liệu hiện hành xung đột với thao tác.
+              status: 409
+              code: IDENTIFICATION_FIELDS_LOCKED
+        headers:
+          Cache-Control:
+            description: Phản hồi có thể thay đổi theo phiên, quyền hoặc trạng thái tài nguyên.
+            schema:
+              type: string
+              const: no-store
+            required: true
+      '422':
+        $ref: ../components/responses.yaml#/unprocessable
+      '503':
+        $ref: ../components/responses.yaml#/unavailable
+  get:
+    tags:
+      - Bài đăng
+    summary: Xem và chia sẻ chi tiết công khai
+    description: >-
+      Khách và người dùng đã đăng nhập, kể cả tác giả, nhận cùng bản PublicPost công khai theo postId.
+      Đây là thao tác đọc. Core kiểm lại điều kiện Found, open và visible ở mỗi lượt, kể cả khi mở thẻ cũ.
+      Bài Lost, bài Found ngoài phạm vi công khai và ID không tồn tại đều trả cùng 404.
+      Bản công khai gồm tiêu đề và mô tả đã xử lý, ảnh đã che khi có, occurredAt là thời điểm nhặt,
+      trạng thái và phạm vi hiển thị, cùng tên hiển thị và avatar đã xử lý khi có.
+      areaId là mã khu vực công khai của revision hiện hành. publicLocationLabel chỉ có khi có nhãn công khai.
+      Found mới xuất bản có ít nhất một ảnh. Dữ liệu cũ có thể trả photos rỗng. Mỗi URL ảnh dẫn đến bản công khai
+      qua getPublicPostPhoto.
+      Phản hồi loại ghim và bán kính riêng, ghi chú riêng, câu hỏi xác minh, câu trả lời nhận đồ,
+      phản hồi riêng, thông tin liên hệ và bản gốc chưa che.
+      shareUrl trỏ trang công khai và áp cùng quy tắc với API, kể cả sau khi bài bị ẩn hoặc đóng.
+      Mobile giữ postId, điểm vào và thao tác đã chọn khi chuyển khách sang UC02. Sau đăng nhập, Mobile
+      tải lại chi tiết công khai. Khi tiếp tục luồng nhận đồ UC15, getClaimQuestions và submitClaim kiểm
+      CoreSession, loại bài, trạng thái và quyền của chủ thể theo quy tắc của từng thao tác.
+    operationId: getPublicPost
+    x-use-cases:
+      - UC02
+      - UC04
+      - UC13
+      - UC14
+    x-access: guest
+    security: []
+    responses:
+      '200':
+        description: Thao tác hoàn tất.
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas/PublicPost.yaml
+            example:
+              postId: item-123
+              type: found
+              title: Ví vải màu xanh
+              description: Tôi nhặt được ví vải màu xanh gần thư viện.
+              categoryId: item-123
+              occurredAt: '2026-11-24T05:00:00Z'
+              areaId: item-123
+              status: open
+              visibility: visible
+              publishedAt: '2026-11-24T05:00:00Z'
+              photos:
+                - imageId: item-123
+                  url: https://example.test/api/v1/posts/item-123/photos/item-123
+              author:
+                displayName: Lan
+                avatarUrl: https://example.test/api/v1/avatars/715b1a2f-25db-43b7-a129-29afe33f2e88
+              shareUrl: https://example.test/posts/item-123
+              custody: heldByFinder
+        headers:
+          Cache-Control:
+            description: Phản hồi có thể thay đổi theo phiên, quyền hoặc trạng thái tài nguyên.
+            schema:
+              type: string
+              const: no-store
+            required: true
+      '400':
+        $ref: ../components/responses.yaml#/invalidRequest
+      '404':
+        $ref: ../components/responses.yaml#/concealed
+      '503':
+        $ref: ../components/responses.yaml#/unavailable
+/posts/{postId}/closures:
+  parameters:
+    - name: postId
+      in: path
+      required: true
+      description: ID tài nguyên postId.
+      schema:
+        type: string
+        minLength: 1
+        examples:
+          - item-123
+  post:
+    tags:
+      - Bài đăng
+    summary: Đóng bài hoặc khởi tạo xác nhận trao trả
+    description: >-
+      Tài khoản đã xác thực email, có phiên hiệu lực. Core kiểm lại chính sách khóa và quyền theo tài nguyên.
+      Tác giả đóng bài vì đã tìm thấy bằng cách khác, đăng nhầm hoặc không còn nhu cầu. Trao trả qua ứng dụng
+      yêu cầu tương tác đã chấp nhận và một trong hai bên khởi tạo; chuyển sang chờ xác nhận. Nhắc sau 24 và 48
+      giờ. Quá 7 ngày chưa xác nhận vẫn ở trạng thái chờ và chuyển hàng đợi Admin.
+    operationId: closePost
+    x-use-cases:
+      - UC10
+    x-access: member
+    security:
+      - CoreSession: []
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../components/schemas/ClosePost.yaml
+          examples:
+            returnedViaApp:
+              summary: Khởi tạo xác nhận trao trả
+              value:
+                reason: returnedViaApp
+            noLongerNeeded:
+              summary: Đóng bài vì không còn nhu cầu
+              value:
+                reason: noLongerNeeded
+    responses:
+      '200':
+        description: Thao tác hoàn tất.
+        headers:
+          Cache-Control:
+            description: Phản hồi riêng tư hoặc chứa dữ liệu xác thực.
+            schema:
+              type: string
+              const: no-store
+            required: true
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas/ClosureResult.yaml
+            examples:
+              returnedViaApp:
+                summary: Chờ bên còn lại xác nhận trao trả
+                value:
+                  postId: item-123
+                  status: pendingReturnConfirmation
+                  visibility: visible
+                  updatedAt: '2026-11-24T05:00:00Z'
+                  returnRequest:
+                    requestId: item-123
+                    postId: item-123
+                    interactionId: item-123
+                    status: pending
+                    startedAt: '2026-11-24T05:00:00Z'
+                    confirmationDueAt: '2026-11-27T05:00:00Z'
+                    needsReviewAt: '2026-12-01T05:00:00Z'
+                    counterpartConfirmed: false
+              noLongerNeeded:
+                summary: Bài đã đóng vì không còn nhu cầu
+                value:
+                  postId: item-123
+                  status: closed
+                  visibility: visible
+                  updatedAt: '2026-11-24T05:00:00Z'
+      '400':
+        $ref: ../components/responses.yaml#/invalidRequest
+      '401':
+        $ref: ../components/responses.yaml#/unauthorized
+      '403':
+        $ref: ../components/responses.yaml#/forbidden
+      '404':
+        $ref: ../components/responses.yaml#/concealed
+      '409':
+        $ref: ../components/responses.yaml#/conflict
+      '503':
+        $ref: ../components/responses.yaml#/unavailable
+/posts/{postId}/reopenings:
+  parameters:
+    - name: postId
+      in: path
+      required: true
+      description: ID tài nguyên postId.
+      schema:
+        type: string
+        minLength: 1
+        examples:
+          - item-123
+  post:
+    tags:
+      - Bài đăng
+    summary: Mở lại bài đã đóng
+    description: >-
+      Tài khoản đã xác thực email, có phiên hiệu lực. Core kiểm lại chính sách khóa và quyền theo tài nguyên.
+      Chỉ tác giả, trong 7 ngày kể từ khi Closed, chưa có tương tác được chấp nhận và bài không bị Hidden hoặc
+      Removed.
+    operationId: reopenPost
+    x-use-cases:
+      - UC10
+    x-access: member
+    security:
+      - CoreSession: []
+    responses:
+      '200':
+        description: Thao tác hoàn tất.
+        headers:
+          Cache-Control:
+            description: Phản hồi riêng tư hoặc chứa dữ liệu xác thực.
+            schema:
+              type: string
+              const: no-store
+            required: true
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas/PostLifecycle.yaml
+            example:
+              postId: item-123
+              status: open
+              visibility: visible
+              updatedAt: '2026-11-24T05:00:00Z'
+              activeReturnRequestId: null
+      '400':
+        $ref: ../components/responses.yaml#/invalidRequest
+      '401':
+        $ref: ../components/responses.yaml#/unauthorized
+      '403':
+        $ref: ../components/responses.yaml#/forbidden
+      '404':
+        $ref: ../components/responses.yaml#/concealed
+      '409':
+        $ref: ../components/responses.yaml#/conflict
+      '503':
+        $ref: ../components/responses.yaml#/unavailable
+/posts/{postId}/return-requests/{requestId}:
+  parameters:
+    - name: postId
+      in: path
+      required: true
+      description: ID tài nguyên postId.
+      schema:
+        type: string
+        minLength: 1
+        examples:
+          - item-123
+    - name: requestId
+      in: path
+      required: true
+      description: ID tài nguyên requestId.
+      schema:
+        type: string
+        minLength: 1
+        examples:
+          - item-123
+  get:
+    tags:
+      - Bài đăng
+    summary: Xem yêu cầu xác nhận trao trả
+    description: >-
+      Tài khoản đã xác thực email, có phiên hiệu lực. Core kiểm lại chính sách khóa và quyền theo tài nguyên.
+      Chỉ hai bên của tương tác được chấp nhận. Trả thời hạn xác nhận và thời điểm cần chuyển xem xét.
+    operationId: getReturnRequest
+    x-use-cases:
+      - UC10
+    x-access: member
+    security:
+      - CoreSession: []
+    responses:
+      '200':
+        description: Thao tác hoàn tất.
+        headers:
+          Cache-Control:
+            description: Phản hồi riêng tư hoặc chứa dữ liệu xác thực.
+            schema:
+              type: string
+              const: no-store
+            required: true
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas/ReturnRequest.yaml
+            example:
+              requestId: item-123
+              postId: item-123
+              interactionId: item-123
+              status: pending
+              startedAt: '2026-11-24T05:00:00Z'
+              confirmationDueAt: '2026-11-24T05:00:00Z'
+              needsReviewAt: '2026-11-24T05:00:00Z'
+              counterpartConfirmed: true
+      '400':
+        $ref: ../components/responses.yaml#/invalidRequest
+      '401':
+        $ref: ../components/responses.yaml#/unauthorized
+      '403':
+        $ref: ../components/responses.yaml#/forbidden
+      '404':
+        $ref: ../components/responses.yaml#/concealed
+      '503':
+        $ref: ../components/responses.yaml#/unavailable
+/posts/{postId}/return-confirmations:
+  parameters:
+    - name: postId
+      in: path
+      required: true
+      description: ID tài nguyên postId.
+      schema:
+        type: string
+        minLength: 1
+        examples:
+          - item-123
+  post:
+    tags:
+      - Bài đăng
+    summary: Xác nhận trao trả
+    description: >-
+      Tài khoản đã xác thực email, có phiên hiệu lực. Core kiểm lại chính sách khóa và quyền theo tài nguyên.
+      Bên còn lại của bên khởi tạo xác nhận trong 72 giờ. Hai bên xác nhận đủ mới chuyển Returned. Sau mốc 72
+      giờ client hiển thị trạng thái đang chờ và hướng xử lý, quy trình quyết định muộn còn mở.
+    operationId: confirmPostReturn
+    x-use-cases:
+      - UC10
+    x-access: member
+    security:
+      - CoreSession: []
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../components/schemas/ReturnConfirmation.yaml
+          example:
+            requestId: item-123
+    responses:
+      '200':
+        description: Thao tác hoàn tất.
+        headers:
+          Cache-Control:
+            description: Phản hồi riêng tư hoặc chứa dữ liệu xác thực.
+            schema:
+              type: string
+              const: no-store
+            required: true
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas/PostLifecycle.yaml
+            example:
+              postId: item-123
+              status: open
+              visibility: visible
+              updatedAt: '2026-11-24T05:00:00Z'
+              activeReturnRequestId: null
+      '400':
+        $ref: ../components/responses.yaml#/invalidRequest
+      '401':
+        $ref: ../components/responses.yaml#/unauthorized
+      '403':
+        $ref: ../components/responses.yaml#/forbidden
+      '404':
+        $ref: ../components/responses.yaml#/concealed
+      '409':
+        description: Trạng thái hoặc dữ liệu hiện hành xung đột với thao tác.
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../components/schemas/Problem.yaml
+            example:
+              type: urn:campus-lost-found:problem:return-confirmation-conflict
+              title: Trạng thái hoặc dữ liệu hiện hành xung đột với thao tác.
+              status: 409
+              code: RETURN_CONFIRMATION_CONFLICT
+        headers:
+          Cache-Control:
+            description: Phản hồi có thể thay đổi theo phiên, quyền hoặc trạng thái tài nguyên.
+            schema:
+              type: string
+              const: no-store
+            required: true
+      '503':
+        $ref: ../components/responses.yaml#/unavailable
+/posts/{postId}/return-requests/{requestId}/my-cancellation:
+  parameters:
+    - name: postId
+      in: path
+      required: true
+      description: ID tài nguyên postId.
+      schema:
+        type: string
+        minLength: 1
+        examples:
+          - item-123
+    - name: requestId
+      in: path
+      required: true
+      description: ID tài nguyên requestId.
+      schema:
+        type: string
+        minLength: 1
+        examples:
+          - item-123
+  put:
+    tags:
+      - Bài đăng
+    summary: Ghi nhận ý kiến hủy xác nhận trao trả
+    description: >-
+      Tài khoản đã xác thực email, có phiên hiệu lực. Core kiểm lại chính sách khóa và quyền theo tài nguyên.
+      Mỗi bên ghi đồng ý hoặc không đồng ý của mình trên yêu cầu còn chờ. Chỉ khi cả hai bên đồng ý mới hủy yêu
+      cầu và quay lại Open. Quyết định được ghi nhất quán với thao tác xác nhận trao trả.
+    operationId: setMyReturnCancellation
+    x-use-cases:
+      - UC10
+    x-access: member
+    security:
+      - CoreSession: []
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../components/schemas/ReturnCancellation.yaml
+          example:
+            agreed: true
+    responses:
+      '200':
+        description: Thao tác hoàn tất.
+        headers:
+          Cache-Control:
+            description: Phản hồi riêng tư hoặc chứa dữ liệu xác thực.
+            schema:
+              type: string
+              const: no-store
+            required: true
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas/PostLifecycle.yaml
+            example:
+              postId: item-123
+              status: open
+              visibility: visible
+              updatedAt: '2026-11-24T05:00:00Z'
+              activeReturnRequestId: null
+      '400':
+        $ref: ../components/responses.yaml#/invalidRequest
+      '401':
+        $ref: ../components/responses.yaml#/unauthorized
+      '403':
+        $ref: ../components/responses.yaml#/forbidden
+      '404':
+        $ref: ../components/responses.yaml#/concealed
+      '409':
+        $ref: ../components/responses.yaml#/conflict
+      '503':
+        $ref: ../components/responses.yaml#/unavailable
+/posts:
+  get:
+    tags:
+      - Bài đăng
+    summary: Xem bảng tin và tìm bài công khai
+    description: >-
+      Khách và người dùng đã đăng nhập cùng đọc bản công khai. Core chỉ trả Found đang open và visible ở mỗi trang.
+      Bảng tin UC11 và tìm kiếm UC12 gửi type=found ở trang đầu và mọi trang tiếp theo.
+      type=lost vẫn hợp lệ và trả trang rỗng. Core kết hợp các bộ lọc được gửi bằng AND. Tìm kiếm chỉ đọc bản công khai đã xử lý và độc lập với
+      matching AI (UC21). Với UC12, Mobile bỏ q, from và to tương ứng với tiêu chí để trống. Mobile chỉ gửi
+      khoảng ngày khi đã chọn đủ hai mốc. from là đầu ngày bắt đầu, to là đầu ngày liền sau ngày kết thúc,
+      theo múi giờ Asia/Ho_Chi_Minh. Hai ngày trùng nhau tạo khoảng tìm trong một ngày.
+      Lọc vùng tròn UC12 yêu cầu type=found và đủ searchLat, searchLng, searchRadiusM. Tâm phải nằm trong
+      hoặc trên biên polygon phục vụ của VNU Xuân Thủy. Vòng tròn có thể vượt biên. Core chỉ xét điểm đại diện
+      của tiểu khu công khai do tác giả xác nhận trên bản công bố hiện hành. Bài thiếu tiểu khu công khai
+      hoặc tiểu khu thiếu điểm đại diện bị loại khi có lọc vòng tròn. Bài khớp nếu khoảng cách Haversine
+      (bán kính Trái Đất 6.371.008,8 m) từ tâm tìm kiếm đến điểm đại diện nhỏ hơn hoặc bằng searchRadiusM.
+      Phản hồi PublicPostPage giữ areaId và bỏ tọa độ, khoảng cách và mã tiểu khu tìm kiếm. Bộ lọc areaId vẫn so khớp mã chính xác và có thể kết hợp với vòng tròn.
+
+      Cursor gắn với q, type, categoryId, areaId, from, to, sort và limit hiệu lực. Cursor vòng tròn còn gắn với
+      ba giá trị số đã chuẩn hóa và phiên bản hình học tìm kiếm. Cursor sai phạm vi, bộ lọc không hợp lệ,
+      thiếu một phần bộ ba, lặp tham số vòng tròn hoặc dùng vòng tròn thiếu type=found trả 400.
+      Khi đổi tham số hoặc tải lại trang đầu, bỏ cursor.
+
+      Mỗi thẻ Bảng tin UC11 theo phương án A dùng title, ảnh công khai đầu tiên nếu có, địa điểm từ
+      publicLocationLabel và areaId, cùng thời gian nhặt từ occurredAt. Quy tắc hiển thị ảnh thuộc đặc tả UC11.
+      Core sắp theo publishedAt rồi postId, cùng theo thứ tự giảm dần. Mobile dùng postId để mở chi tiết và
+      nextCursor để tải thêm.
+      Phản hồi dùng đầy đủ schema PublicPostPage chia sẻ với các use case khác.
+    operationId: listPublicPosts
+    x-use-cases:
+      - UC04
+      - UC11
+      - UC12
+    x-access: guest
+    security: []
+    parameters:
+      - $ref: ../components/parameters/Cursor.yaml
+      - $ref: ../components/parameters/Limit.yaml
+      - in: query
+        name: q
+        schema:
+          type: string
+          minLength: 1
+          examples:
+            - ví xanh
+        description: >-
+          So khớp chuỗi con nguyên văn, không phân biệt hoa thường, trên title và description công khai
+          đã xử lý, nối bằng một khoảng trắng. Mobile UC12 cắt khoảng trắng đầu cuối trước khi gửi
+          và bỏ q nếu kết quả cắt là rỗng.
+      - in: query
+        name: type
+        schema:
+          $ref: ../components/schemas/PostType.yaml
+        description: Gửi found hoặc bỏ tham số để truy vấn Found. Gửi lost nhận kết quả rỗng.
+      - in: query
+        name: categoryId
+        schema:
+          type: string
+          minLength: 1
+          examples:
+            - item-123
+        description: Danh mục hiện tại hoặc danh mục lịch sử dùng để lọc.
+      - in: query
+        name: areaId
+        schema:
+          type: string
+          minLength: 1
+          examples:
+            - item-123
+        description: >-
+          So khớp chính xác mã khu vực công khai của revision đã xuất bản, gồm vnu-xuan-thuy và các mã
+          lịch sử như library hoặc gym. Bỏ tham số để không lọc theo mã khu vực.
+      - in: query
+        name: searchLat
+        description: Vĩ độ WGS84 của tâm do người tìm chọn. Gửi cùng searchLng, searchRadiusM và type=found.
+        schema:
+          type: number
+          minimum: -90
+          maximum: 90
+          examples:
+            - 21.037
+      - in: query
+        name: searchLng
+        description: Kinh độ WGS84 của tâm do người tìm chọn. Gửi cùng searchLat, searchRadiusM và type=found.
+        schema:
+          type: number
+          minimum: -180
+          maximum: 180
+          examples:
+            - 105.782
+      - in: query
+        name: searchRadiusM
+        description: Bán kính tìm kiếm tính bằng mét. Gửi cùng searchLat, searchLng và type=found.
+        schema:
+          type: integer
+          minimum: 50
+          maximum: 400
+          examples:
+            - 150
+      - in: query
+        name: from
+        schema:
+          type: string
+          format: date-time
+          examples:
+            - '2026-11-24T00:00:00+07:00'
+        description: Cận dưới bao gồm của occurredAt, thời điểm nhặt đồ ghi trong bài Found.
+      - in: query
+        name: to
+        schema:
+          type: string
+          format: date-time
+          examples:
+            - '2026-11-25T00:00:00+07:00'
+        description: Cận trên loại trừ của occurredAt. Phải sau from nếu có cả hai mốc, nếu sai trả 400.
+      - in: query
+        name: sort
+        schema:
+          type: string
+          enum:
+            - newest
+          default: newest
+        description: Thời điểm công khai giảm dần rồi postId giảm dần.
+    responses:
+      '200':
+        description: Trang kết quả công khai. Khi không còn bài, nextCursor là null. Truy vấn không có bài phù hợp trả items rỗng.
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas/PublicPostPage.yaml
+            examples:
+              foundFeed:
+                summary: Bảng tin với bài có ảnh công khai và bài không có ảnh
+                value:
+                  items:
+                    - postId: item-123
+                      type: found
+                      title: Ví vải màu xanh
+                      description: Ví vải màu xanh được tìm thấy gần thư viện.
+                      categoryId: item-123
+                      occurredAt: '2026-11-24T04:00:00Z'
+                      areaId: vnu-xuan-thuy
+                      status: open
+                      visibility: visible
+                      publishedAt: '2026-11-24T05:00:00Z'
+                      photos:
+                        - imageId: image-123
+                          url: https://example.test/media/image-123.webp
+                          altText: Ví vải màu xanh trên bàn gỗ
+                      author:
+                        displayName: Lan
+                      shareUrl: https://example.test/posts/item-123
+                      custody: heldByFinder
+                    - postId: item-122
+                      type: found
+                      title: Bình nước trắng
+                      description: Bình nước trắng được nhặt ở khu tự học.
+                      categoryId: item-124
+                      occurredAt: '2026-11-24T04:15:00Z'
+                      areaId: library
+                      status: open
+                      visibility: visible
+                      publishedAt: '2026-11-24T04:45:00Z'
+                      photos: []
+                      author:
+                        displayName: Minh
+                      shareUrl: https://example.test/posts/item-122
+                      custody: heldByFinder
+                  nextCursor: null
+              emptyFeed:
+                summary: Trang công khai không có bài đủ điều kiện hoặc không khớp tiêu chí
+                value:
+                  items: []
+                  nextCursor: null
+              privateLostSearch:
+                summary: Kết quả với type=lost
+                value:
+                  items: []
+                  nextCursor: null
+        headers:
+          Cache-Control:
+            description: Phản hồi có thể thay đổi theo phiên, quyền hoặc trạng thái tài nguyên.
+            schema:
+              type: string
+              const: no-store
+            required: true
+      '400':
+        $ref: ../components/responses.yaml#/invalidRequest
+      '503':
+        $ref: ../components/responses.yaml#/unavailable

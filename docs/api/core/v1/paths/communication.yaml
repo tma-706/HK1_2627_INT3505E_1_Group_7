@@ -5,7 +5,8 @@
     summary: Liệt kê hội thoại của tôi
     description: >-
       Tài khoản đã xác thực email, có phiên hiệu lực. Core kiểm lại chính sách khóa và quyền theo tài nguyên.
-      Chỉ hội thoại có một trong hai bên của tương tác đã chấp nhận. Sắp xếp theo cập nhật và ID giảm dần.
+      Chỉ trả hội thoại mà người gọi là tác giả bài hoặc người gửi tương tác đã được chấp nhận.
+      Sắp xếp theo updatedAt và conversationId giảm dần. Cursor gắn với tài khoản đang gọi.
     operationId: listConversations
     x-use-cases:
       - UC19
@@ -63,7 +64,8 @@
     summary: Xem thông tin hội thoại
     description: >-
       Tài khoản đã xác thực email, có phiên hiệu lực. Core kiểm lại chính sách khóa và quyền theo tài nguyên.
-      Chỉ hai bên của tương tác được chấp nhận. Chat chuyển sang chỉ đọc khi bài Closed hoặc Returned.
+      Chỉ tác giả bài và người gửi tương tác đã được chấp nhận. Lượt đọc dùng conversationId của hội thoại
+      đã tạo khi duyệt claim hoặc chấp nhận phản hồi. mode là readOnly khi bài có trạng thái closed hoặc returned.
     operationId: getConversation
     x-use-cases:
       - UC19
@@ -101,6 +103,42 @@
         $ref: ../components/responses.yaml#/concealed
       '503':
         $ref: ../components/responses.yaml#/unavailable
+/conversations/{conversationId}/verification:
+  parameters:
+    - name: conversationId
+      in: path
+      required: true
+      schema: {type: string, minLength: 1}
+  get:
+    tags: [Chat và thông báo]
+    summary: Đọc cặp xác minh của claim đã duyệt
+    description: Chỉ hai bên của hội thoại còn quyền đọc. Cặp xác minh có cùng hạn hiển thị với lịch sử.
+    operationId: getConversationVerification
+    x-use-cases: [UC19]
+    x-access: member
+    security:
+      - CoreSession: []
+    responses:
+      '200':
+        description: Trạng thái và các cặp xác minh đã được phép đọc.
+        headers:
+          Cache-Control:
+            required: true
+            schema: {type: string, const: no-store}
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas/ConversationVerification.yaml
+      '400':
+        $ref: ../components/responses.yaml#/invalidRequest
+      '401':
+        $ref: ../components/responses.yaml#/unauthorized
+      '403':
+        $ref: ../components/responses.yaml#/forbidden
+      '404':
+        $ref: ../components/responses.yaml#/concealed
+      '503':
+        $ref: ../components/responses.yaml#/unavailable
 /conversations/{conversationId}/messages:
   parameters:
     - name: conversationId
@@ -118,8 +156,9 @@
     summary: Xem tin nhắn hội thoại
     description: >-
       Tài khoản đã xác thực email, có phiên hiệu lực. Core kiểm lại chính sách khóa và quyền theo tài nguyên.
-      Chỉ hai bên. Lấy trang mới nhất trước, theo thời điểm gửi và ID giảm dần. Lịch sử được lưu tối đa 12 tháng
-      sau khi bài đóng.
+      Chỉ hai bên của tương tác đã được chấp nhận. Lấy trang mới nhất trước theo sentAt và messageId giảm dần.
+      Cursor gắn với tài khoản và hội thoại hiện tại. Hai bên còn quyền đọc được lịch sử khi hội thoại chỉ đọc.
+      Từ mốc 12 tháng kể từ khi bài chuyển sang closed hoặc returned, trả 200 với items rỗng và nextCursor null.
     operationId: listMessages
     x-use-cases:
       - UC19
@@ -167,8 +206,10 @@
     summary: Gửi tin nhắn văn bản
     description: >-
       Tài khoản đã xác thực email, có phiên hiệu lực. Core kiểm lại chính sách khóa và quyền theo tài nguyên.
-      Chỉ hai bên của tương tác đã chấp nhận khi chat còn cho ghi. Tài khoản bị khóa không gửi được. MVP chỉ có
-      văn bản, tin đã gửi giữ nguyên và có thể báo cáo.
+      Chỉ hai bên của tương tác đã được chấp nhận khi hội thoại còn cho ghi. Hội thoại chỉ đọc trả
+      409 STATE_CONFLICT. Chỉ nhận trường text dài từ 1 đến 2.000 điểm mã Unicode, có ký tự khác khoảng trắng
+      và không chứa NUL. Tin đã gửi giữ nguyên nội dung. Core lưu tin nhắn và ghi sự kiện newMessage cho đối tác
+      trong cùng giao dịch. Kết quả 201 xác nhận giao dịch đã hoàn tất. UC20 xử lý thông báo bất đồng bộ.
     operationId: sendMessage
     x-use-cases:
       - UC19
@@ -248,7 +289,8 @@
     summary: Đọc một tin nhắn
     description: >-
       Tài khoản đã xác thực email, có phiên hiệu lực. Core kiểm lại chính sách khóa và quyền theo tài nguyên.
-      Chỉ hai bên tham gia hội thoại. Kiểm quyền với cả hội thoại và tin nhắn.
+      Chỉ hai bên của tương tác đã được chấp nhận. Tin nhắn phải thuộc đúng hội thoại và còn trong lịch sử
+      được phép đọc. Trả cùng 404 cho tin đã hết hạn, tài nguyên không tồn tại hoặc ngoài phạm vi của người gọi.
     operationId: getMessage
     x-use-cases:
       - UC19
@@ -311,8 +353,9 @@
     summary: Báo cáo tin nhắn
     description: >-
       Tài khoản đã xác thực email, có phiên hiệu lực. Core kiểm lại chính sách khóa và quyền theo tài nguyên.
-      Chỉ bên tham gia hội thoại có quyền đọc tin. Hệ thống ghi nhận báo cáo. Hàng đợi và quy trình giải quyết
-      report tin nhắn chờ xác nhận.
+      Chỉ bên tham gia có quyền đọc tin trong đúng hội thoại, kể cả khi hội thoại ở chế độ readOnly.
+      Tin không còn trong lịch sử được phép đọc trả 404. Core ghi báo cáo và trả biên nhận chỉ người báo cáo
+      có thể đọc. Quy trình xử lý báo cáo chờ xác nhận.
     operationId: reportMessage
     x-use-cases:
       - UC19

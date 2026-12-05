@@ -122,6 +122,45 @@ export async function runScenarios(call, { mailbox, media, project }) {
   await call('getClaim', 200, { token: memberToken, params: { ...params, claimId: claim.claimId } });
   await call('listMyPostInteractionHistory', 200, { token, params });
 
+  const claimParams = { ...params, claimId: claim.claimId };
+  await call('listPostClaims', 200, { token, params });
+  await call('listMyClaims', 200, { token: memberToken, query: { role: 'sent' } });
+  const approved = await call('decideClaim', 200, { token, params: claimParams, body: { decision: 'approve' } });
+  const chatParams = { conversationId: approved.conversationId };
+  await call('listConversations', 200, { token: memberToken });
+  await call('getConversation', 200, { token: memberToken, params: chatParams });
+  await call('getConversationVerification', 200, { token, params: chatParams });
+  const message = await call('sendMessage', 201, { token, params: chatParams, body: { text: 'Hẹn nhận ví.' } });
+  const messageParams = { ...chatParams, messageId: message.messageId };
+  await call('listMessages', 200, { token: memberToken, params: chatParams });
+  await call('getMessage', 200, { token: memberToken, params: messageParams });
+  const report = await call('reportMessage', 201, { token: memberToken, params: messageParams, body: { reason: 'spam' } });
+  await call('getMyReportReceipt', 200, { token: memberToken, params: { reportId: report.reportId } });
+  await call('listMyNotifications', 200, { token: memberToken });
+
+  // A pending Lost response is pre-seeded because submitFinderResponse is not implemented.
+  const lostId = randomUUID();
+  const responseId = randomUUID();
+  for (const { accountId } of [owner, member]) assert.match(accountId, /^[a-f0-9-]{36}$/i);
+  execFileSync('docker', ['exec', '-i', project + '-db-1', 'psql', '-Xq', '-v', 'ON_ERROR_STOP=1',
+    '-U', 'campus_admin', '-d', 'campus'], {
+    input: `BEGIN;
+      INSERT INTO public.posts (post_id, type, title, description, category_id, area_id,
+        occurred_at, published_at, status, visibility, author_display_name, author_account_id, share_url)
+      VALUES ('${lostId}', 'lost', 'Bài mất tổng hợp', 'Ví bị mất ở thư viện.', 'accessories', 'vnu-xuan-thuy',
+        now(), now(), 'open', 'visible', 'Người đăng thử nghiệm', '${owner.accountId}', '/posts/${lostId}');
+      INSERT INTO public.post_interactions (interaction_kind, interaction_id, post_id, post_type,
+        sender_account_id, status, author_readable)
+      VALUES ('response', '${responseId}', '${lostId}', 'lost', '${member.accountId}', 'pending', true);
+      INSERT INTO public.finder_response_details (response_id, post_id, description, created_at, updated_at)
+      VALUES ('${responseId}', '${lostId}', 'Đã tìm được ví.', now(), now());
+      COMMIT;`,
+    stdio: ['pipe', 'ignore', 'inherit'],
+  });
+  const responseParams = { postId: lostId, responseId };
+  await call('getFinderResponse', 200, { token: memberToken, params: responseParams });
+  await call('decideFinderResponse', 200, { token, params: responseParams, body: { decision: 'accept' } });
+
   await call('listAdminAccounts', 403, { token: memberToken });
   assert.match(member.accountId, /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i);
   execFileSync('docker', ['exec', '-i', project + '-db-1', 'psql', '-Xq', '-v', 'ON_ERROR_STOP=1',

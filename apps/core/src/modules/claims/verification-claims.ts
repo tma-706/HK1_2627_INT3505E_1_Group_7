@@ -8,6 +8,12 @@ const windowMs = 30 * 24 * 60 * 60 * 1000;
 type Answer = { questionId: string; answer: string };
 type Claim = { claimId: string; postId: string; status: string; createdAt: Date; updatedAt: Date };
 
+export const claimColumns = `c.claim_id AS "claimId", c.post_id AS "postId", i.status, c.created_at AS "createdAt",
+  GREATEST(c.created_at, (SELECT max(e.occurred_at) FROM public.post_interaction_events e
+    WHERE (e.interaction_kind, e.interaction_id, e.post_id) = (i.interaction_kind, i.interaction_id, i.post_id))) AS "updatedAt"`;
+export const submittedClaims = `public.claim_submissions c JOIN public.post_interactions i
+  ON (i.interaction_kind, i.interaction_id, i.post_id) = ('claim', c.claim_id, c.post_id)`;
+
 async function requireClaimEligibility(context: DraftContext, postId: string, write: boolean) {
   await foundPost(context, postId, 'claimant', write ? 'write' : 'share');
   const { rows } = await context.client.query(`
@@ -82,29 +88,30 @@ export async function submitVerificationClaim(context: DraftContext, postId: str
   await client.query(`
     INSERT INTO public.post_interaction_events (event_id, interaction_kind, interaction_id, post_id, event_type, occurred_at)
     VALUES ($1, 'claim', $2, $3, 'claimSubmitted', $4)`, [randomUUID(), claimId, postId, at]);
+  await client.query(`
+    INSERT INTO public.activity_notification_outbox (event, resource_id, recipient_account_id, created_at)
+    SELECT 'newClaim', $1, author_account_id, $3 FROM public.posts WHERE post_id = $2`, [claimId, postId, at]);
   await client.query(`UPDATE public.posts SET first_claim_at = $2
     WHERE post_id = $1 AND first_claim_at IS NULL`, [postId, at]);
   return claimView(client, { claimId, postId, status: 'pending', createdAt: at, updatedAt: at });
 }
 
-async function claimView(client: PoolClient, claim: Claim) {
+async function claimView(client: PoolClient, claim: Claim & { conversationId?: string | null }) {
   const { rows: answers } = await client.query<Answer>(`
     SELECT a.question_id AS "questionId", a.answer
     FROM public.claim_verification_answers a
     JOIN public.published_verification_questions q USING (post_id, question_id)
     WHERE a.claim_id = $1 AND a.post_id = $2 ORDER BY q.position`, [claim.claimId, claim.postId]);
-  return { ...claim, answers, conversationId: null };
+  return { ...claim, answers, conversationId: claim.conversationId ?? null };
 }
 
 export async function readVerificationClaim(context: DraftContext, postId: string, claimId: string) {
   if (postId.includes('\0') || claimId.includes('\0')) throw new DraftError(400);
-  const { rows: [claim] } = await context.client.query<Claim>(`
-    SELECT c.claim_id AS "claimId", c.post_id AS "postId", i.status, c.created_at AS "createdAt",
-      GREATEST(c.created_at, (SELECT max(e.occurred_at) FROM public.post_interaction_events e
-        WHERE e.interaction_kind = 'claim' AND e.interaction_id = i.interaction_id)) AS "updatedAt"
-    FROM public.claim_submissions c
-    JOIN public.post_interactions i ON i.interaction_kind = 'claim' AND i.interaction_id = c.claim_id AND i.post_id = c.post_id
+  const { rows: [claim] } = await context.client.query<Claim & { conversationId: string | null }>(`
+    SELECT ${claimColumns}, chat.conversation_id AS "conversationId"
+    FROM ${submittedClaims}
     JOIN public.posts p ON p.post_id = c.post_id
+    LEFT JOIN public.claim_conversations chat ON chat.claim_id = c.claim_id AND i.status = 'approved'
     WHERE c.claim_id = $1 AND c.post_id = $2
       AND (i.sender_account_id = $3 OR (p.author_account_id = $3 AND i.author_readable))`, [claimId, postId, context.accountId]);
   if (!claim) throw new DraftError(404);

@@ -1,9 +1,10 @@
-export function readWithTimeout<T>(read: (signal: AbortSignal) => Promise<T>, receive: (value: T) => void, fail: () => void) {
+export function readWithTimeout<T>(read: (signal: AbortSignal) => Promise<T>, receive: (value: T) => void, fail: () => void,
+  timeoutMs = 12_000) {
   const controller = new AbortController();
   const timer = setTimeout(() => {
     controller.abort();
     fail();
-  }, 12_000);
+  }, timeoutMs);
   void read(controller.signal).then(value => {
     if (!controller.signal.aborted) receive(value);
   }).catch(() => {

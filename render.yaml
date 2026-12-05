@@ -1,0 +1,31 @@
+services:
+  - type: web
+    name: campus-lost-found-staging
+    runtime: docker
+    plan: free
+    region: singapore
+    autoDeployTrigger: "off"
+    dockerfilePath: ./apps/core/Dockerfile
+    dockerContext: .
+    healthCheckPath: /ready
+    envVars:
+      - key: PGHOST
+        sync: false
+      - key: PGPORT
+        value: "5432"
+      - key: PGDATABASE
+        value: postgres
+      - key: PGUSER
+        sync: false
+      - key: PGPASSWORD
+        sync: false
+      - key: LF_IDENTITY_DB_USER
+        sync: false
+      - key: LF_IDENTITY_DB_PASSWORD
+        sync: false
+      - key: LF_PG_TLS_CA_PEM
+        sync: false
+      - key: LF_CURSOR_SECRET
+        generateValue: true
+      - key: LF_IDENTITY_OUTBOX_KEY
+        sync: false

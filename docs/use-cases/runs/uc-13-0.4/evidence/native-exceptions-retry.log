@@ -1,0 +1,2 @@
+Native search preserves the query and results after detail; failed photo leaves content and back navigation available.
+Native detail revalidates the retained search card and conceals the now-hidden item.

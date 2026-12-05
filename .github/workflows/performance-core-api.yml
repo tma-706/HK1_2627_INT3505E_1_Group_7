@@ -2,40 +2,34 @@ name: Core API performance
 
 on:
   pull_request:
-    paths:
+    branches: [acceptance/sprint-1]
+    paths: &core_paths
       - '.github/workflows/performance-core-api.yml'
       - 'tests/performance/core-api-sprint-1/**'
       - 'apps/core/**'
+      - 'packages/post-rules/**'
       - 'db/**'
       - 'docs/api/core/v1/**'
       - 'infra/**'
       - 'compose.yaml'
       - 'compose.core.yaml'
   push:
-    branches: [implementation/core-api]
-    paths:
-      - '.github/workflows/performance-core-api.yml'
-      - 'tests/performance/core-api-sprint-1/**'
-      - 'apps/core/**'
-      - 'db/**'
-      - 'docs/api/core/v1/**'
-      - 'infra/**'
-      - 'compose.yaml'
-      - 'compose.core.yaml'
+    branches: [acceptance/sprint-1]
+    paths: *core_paths
   workflow_dispatch:
     inputs:
       suite:
-        description: Core API performance suite
-        required: true
+        description: Performance suite
         type: choice
+        required: true
         default: regression
-        options: [regression, latency, contract, photos, spike, soak, stress, breakpoint]
+        options: [regression, uc, cluster, sprint, latency, spike, contract, photos, soak, stress, breakpoint]
 
 permissions:
   contents: read
 
 concurrency:
-  group: core-perf-${{ github.workflow }}-${{ github.ref }}-${{ inputs.suite || 'regression' }}
+  group: core-api-performance-${{ github.ref }}-${{ github.event_name }}-${{ inputs.suite || 'regression' }}
   cancel-in-progress: true
 
 jobs:
@@ -50,8 +44,10 @@ jobs:
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
           node-version: 22.x
-      - run: node --test tests/performance/core-api-sprint-1/run.test.mjs
-      - run: node tests/performance/core-api-sprint-1/run.mjs --check-config
+      - name: Verify runner logic and workload configuration
+        run: |
+          node --test tests/performance/core-api-sprint-1/run.test.mjs
+          node tests/performance/core-api-sprint-1/run.mjs --check-config
 
   performance:
     permissions:
@@ -68,71 +64,79 @@ jobs:
     env:
       COMPOSE_FILE: compose.yaml:compose.core.yaml
       COMPOSE_PROJECT_NAME: lf-perf-${{ github.run_id }}-${{ github.run_attempt }}-${{ matrix.suite }}
-      LF_TEST_GATEWAY_URL: https://127.0.0.1:8443
-      LF_TEST_MAILBOX_URL: http://127.0.0.1:8025
-      LF_TEST_MEDIA_URL: https://127.0.0.1:8444
-      NODE_EXTRA_CA_CERTS: ${{ github.workspace }}/.local/tls/gateway-ca.crt
       PERF_SUITE: ${{ matrix.suite }}
-      PERF_RESULTS: .local/performance/${{ github.sha }}/${{ github.run_id }}-${{ github.run_attempt }}/${{ matrix.suite }}
+      PERF_RESULTS: performance-results/${{ github.sha }}/${{ github.run_id }}-${{ github.run_attempt }}/${{ matrix.suite }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
-        with:
-          node-version: 22.x
-      - name: Prepare an isolated candidate environment
-        run: |
-          mkdir -p "$PERF_RESULTS"
-          printf 'revision=%s\npr_head=%s\npr_base=%s\n' "$GITHUB_SHA" "$PR_HEAD" "$PR_BASE" > "$PERF_RESULTS/candidate.txt"
-          key=$(openssl rand -hex 32)
-          echo "::add-mask::$key"
-          printf 'LF_IDENTITY_OUTBOX_KEY=%s\n' "$key" >> "$GITHUB_ENV"
-          harness=tests/performance/core-api-sprint-1
-          perf_hash=$(
-            git rev-parse "HEAD:$harness/run.mjs" "HEAD:$harness/workloads.mjs" "HEAD:$harness/journeys.mjs" \
-              HEAD:.github/workflows/performance-core-api.yml HEAD:compose.yaml HEAD:compose.core.yaml HEAD:infra |
-              sha256sum | cut -d ' ' -f 1
-          )
-          printf 'PERF_MEASUREMENT_HASH=%s\n' "$perf_hash" >> "$GITHUB_ENV"
-          sh infra/nginx/generate-local-tls.sh
+      - name: Record the candidate and suite
+        id: candidate
         env:
           PR_HEAD: ${{ github.event.pull_request.head.sha }}
           PR_BASE: ${{ github.event.pull_request.base.sha }}
-      - name: Start Core, Worker and their actual dependencies
+        run: |
+          mkdir -p "$PERF_RESULTS"
+          printf 'revision=%s\npr_head=%s\npr_base=%s\nsuite=%s\n' \
+            "$GITHUB_SHA" "$PR_HEAD" "$PR_BASE" "$PERF_SUITE" > "$PERF_RESULTS/candidate.txt"
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 22.x
+      - name: Generate local test credentials and TLS
+        run: |
+          outbox_key=$(openssl rand -hex 32)
+          echo "::add-mask::$outbox_key"
+          printf 'LF_IDENTITY_OUTBOX_KEY=%s\n' "$outbox_key" >> "$GITHUB_ENV"
+          sh infra/nginx/generate-local-tls.sh
+      - name: Start Core API and Worker dependencies
+        id: stack
         run: |
           docker compose up -d --build --wait --wait-timeout 150 core worker media-edge
+          # The base Compose file also declares a mock dependency for nginx.
           docker compose up -d --no-deps --wait --wait-timeout 90 nginx
           docker compose images --format json > "$PERF_RESULTS/images.json"
-      - name: Run scenario smoke and measure profiles
+      - name: Run the performance suite
+        env:
+          LF_TEST_GATEWAY_URL: https://127.0.0.1:8443
+          LF_TEST_MAILBOX_URL: http://127.0.0.1:8025
+          LF_TEST_MEDIA_URL: https://127.0.0.1:8444
+          NODE_EXTRA_CA_CERTS: ${{ github.workspace }}/.local/tls/gateway-ca.crt
         run: |
-          printf 'node tests/performance/core-api-sprint-1/run.mjs %s %s\n' "$PERF_SUITE" "$PERF_RESULTS" > "$PERF_RESULTS/command.txt"
-          node tests/performance/core-api-sprint-1/run.mjs "$PERF_SUITE" "$PERF_RESULTS"
-      - name: Compare latency with recent successful runs
+          harness=tests/performance/core-api-sprint-1
+          export PERF_MEASUREMENT_HASH="${{ hashFiles('tests/performance/core-api-sprint-1/run.mjs', 'tests/performance/core-api-sprint-1/workloads.mjs', 'tests/performance/core-api-sprint-1/journeys.mjs', '.github/workflows/performance-core-api.yml', 'compose*.yaml', 'infra/**') }}"
+          printf 'node %s/run.mjs %s %s\n' "$harness" "$PERF_SUITE" "$PERF_RESULTS" > "$PERF_RESULTS/command.txt"
+          node "$harness/run.mjs" "$PERF_SUITE" "$PERF_RESULTS"
+      - name: Check p95 against successful base-branch pushes
         if: matrix.suite == 'latency'
         env:
           GH_TOKEN: ${{ github.token }}
-          PERF_BASE_BRANCH: ${{ github.base_ref || github.ref_name }}
+          BASE_BRANCH: ${{ github.base_ref || github.ref_name }}
         run: |
           history=$(mktemp -d)
-          if runs=$(gh run list --workflow performance-core-api.yml --branch "$PERF_BASE_BRANCH" \
-              --status success --limit 8 --json databaseId --jq '.[].databaseId'); then
-            while IFS= read -r run_id; do
-              [ -n "$run_id" ] && [ "$run_id" != "$GITHUB_RUN_ID" ] || continue
-              gh run download "$run_id" --pattern 'core-perf-latency-*' --dir "$history/$run_id" || true
-            done <<< "$runs"
-          else
-            echo "::warning title=Core API baseline unavailable::Cannot list previous workflow runs"
-          fi
+          api="repos/$GITHUB_REPOSITORY/actions"
+          workflow=$(gh api "$api/runs/$GITHUB_RUN_ID" --jq '.workflow_id')
+          gh api -X GET "$api/workflows/$workflow/runs" -f branch="$BASE_BRANCH" \
+            -f event=push -f status=success -F per_page=9 \
+            --jq '.workflow_runs[] | [.id, .head_sha, .run_attempt] | @tsv' > "$history/runs.tsv"
+          count=0
+          while read -r id sha attempt; do
+            [[ "$id" -lt "$GITHUB_RUN_ID" && "$count" -lt 8 ]] || continue
+            count=$((count + 1))
+            name="core-perf-latency-$sha-$attempt"
+            available=$(gh api -X GET "$api/runs/$id/artifacts" -f name="$name" \
+              --jq '[.artifacts[] | select(.expired == false)] | length')
+            if [[ "$available" -gt 0 ]]; then
+              gh run download "$id" --name "$name" --dir "$history/$id"
+            fi
+          done < "$history/runs.tsv"
           node tests/performance/core-api-sprint-1/compare.mjs "$PERF_RESULTS/discovery-volume/summary.json" "$history"
-      - name: Capture container status and clean up
-        if: always()
+      - name: Capture container status and remove the test stack
+        if: ${{ !cancelled() && (steps.stack.outcome == 'success' || steps.stack.outcome == 'failure') }}
         run: |
-          mkdir -p "$PERF_RESULTS"
           docker compose ps --all --format json > "$PERF_RESULTS/containers.json" || true
           docker compose down --volumes --remove-orphans
       - name: Upload performance evidence
-        if: always()
+        if: ${{ !cancelled() && steps.candidate.outcome == 'success' }}
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
           name: core-perf-${{ matrix.suite }}-${{ github.sha }}-${{ github.run_attempt }}

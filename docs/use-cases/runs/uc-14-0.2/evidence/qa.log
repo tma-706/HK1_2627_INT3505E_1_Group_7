@@ -1,0 +1,54 @@
+
+> test:qa:fast
+> npm run build --prefix apps/core && node --test tests/*.test.mjs
+
+
+> build
+> tsc -p tsconfig.json
+
+✔ Found draft accepts omitted category and optional location (20.70425ms)
+✔ warning review uses public text and processed image clues (15.987667ms)
+✔ draft HTTP rules refuse missing and unauthorized sessions with private headers (252.180709ms)
+✔ worker requires a full mask when the detector is unavailable and stores clues only for the final rendition (101.605916ms)
+✔ Lost drafts default category and keep legacy category values when patched (0.552ms)
+✔ Lost image processing produces a private WebP without the Found detector (9.061167ms)
+(node:72109) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///Users/hahoangloc/Working/Lost%20and%20Found/apps/mobile/geo/location-effects.ts is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to /Users/hahoangloc/Working/Lost and Found/apps/mobile/package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ GEO accepts a Found point inside, on an oblique edge and on a vertex (21.08625ms)
+✔ GEO rejects invalid coordinates, wrong post types and payload fields (3.869416ms)
+✔ GEO checks Lost radius and allows overlap beyond the campus edge (0.356083ms)
+✔ simulated map taps resolve to the rendered coordinates across viewport sizes and zoom levels (0.578167ms)
+✔ GPS doubles move the camera only with an in-campus fix (11.8885ms)
+✔ leaving the picker during the permission request suppresses a late fix (0.661541ms)
+✔ UC-13 Core returns the same uncached public detail to guest, member and author (642.802167ms)
+✔ UC-13 Core checks visibility again on each read and uses a common 404 (40.993167ms)
+✔ UC-13 Core returns 503 when rendition lookup fails after reading the post (21.627375ms)
+✔ UC-13 Core photo reads use the current public rendition and the post/photo pair (23.16225ms)
+✔ UC-13 Core authorizes claim questions by session and resource using a read-only operation (25.549ms)
+(node:72111) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///Users/hahoangloc/Working/Lost%20and%20Found/apps/mobile/feed-post.ts is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to /Users/hahoangloc/Working/Lost and Found/apps/mobile/package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ UC-13 Mobile reads the same public detail for guest and member with no cache (140.546708ms)
+✔ UC-13 Mobile formats the public location and occurrence time, including historical areas (0.368083ms)
+✔ UC-13 Mobile distinguishes missing detail from temporary HTTP and network errors (28.646084ms)
+✔ UC-13 Mobile rejects detail for a different post or outside the public Found state (29.678667ms)
+✔ UC-13 Mobile reads claim questions with the current post, session and cancellation signal (11.667792ms)
+✔ UC-13 Mobile maps claim failures to login, denial, visibility recheck or retry (5.868209ms)
+✔ UC-13 Mobile rejects missing, malformed and duplicate claim questions before handoff (3.785833ms)
+✔ fallback returns suggestions without caching or writing (323.900791ms)
+✔ provider receives only the processed description and masked image bytes (12.648375ms)
+✔ uses fallback even if the provider ignores cancellation (2509.718792ms)
+✔ does not return stale suggestions after advance (6.832041ms)
+✔ does not return stale suggestions after lock (11.863458ms)
+✔ does not return stale suggestions after revoke (8.750833ms)
+ℹ tests 30
+ℹ suites 0
+ℹ pass 30
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 3627.173333

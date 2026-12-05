@@ -1,0 +1,325 @@
+{
+  "run_id": "uc-13-0.4",
+  "use_case": "UC-13",
+  "mode": "product",
+  "status": "blocked",
+  "checkpoint": "candidate_security_verified_performance_pending",
+  "destination": {
+    "branch": "implementation/core-api",
+    "base_commit": "56b5b63012ca411464b11695ebff2031059bf866",
+    "worktree": "current_checkout",
+    "existing_local_changes": true,
+    "source_generation_authorized": true
+  },
+  "proposed_scenarios": {
+    "implementation_and_acceptance": [
+      "SCN-UC13-01",
+      "SCN-UC13-02",
+      "SCN-UC13-03"
+    ],
+    "runtime_performance_acceptance": [
+      "SCN-UC13-04"
+    ]
+  },
+  "sources": {
+    "spec": {
+      "path": "docs/use-cases/detail/uc-13/uc-13-spec.md",
+      "snapshot": "inputs/uc-13-spec.md",
+      "sha256": "c5eaafc2b181551a522a1ab1c9b4b6b7684ce79ac40e6491f7cd729a58274336",
+      "version": "0.4"
+    },
+    "story": {
+      "path": "docs/use-cases/detail/uc-13/uc-13-story.md",
+      "snapshot": "inputs/uc-13-story.md",
+      "sha256": "aaf4b569e8fad6cacdbf22cac5c963d39a5d623ac77bc03d555ac290b001d484"
+    },
+    "ui": {
+      "path": "docs/use-cases/detail/uc-13/uc-13-ui.md",
+      "snapshot": "inputs/uc-13-ui.md",
+      "sha256": "bd0d1a5514213bf9f5a5723b0cfbcfddc90e05a5768d18afd3e771294a5890aa",
+      "version": "0.4"
+    },
+    "uc02_spec": {
+      "path": "docs/use-cases/detail/uc-02/uc-02-spec.md",
+      "snapshot": "inputs/uc-02-spec.md",
+      "sha256": "bdebfdcbdc6352b640bed259bce4dc2431e296634bc2256a144904ecfbb0d01a"
+    },
+    "uc15_sequence": {
+      "path": "docs/use-cases/detail/uc-15/uc-15-sequence.md",
+      "snapshot": "inputs/uc-15-sequence.md",
+      "sha256": "4f87a519723aec52e49eb9a60495893f0c0ad0e80e028a4eea822d6549a28709"
+    },
+    "openapi": {
+      "path": "docs/api/core/v1/openapi.yaml",
+      "snapshot": "inputs/openapi.yaml",
+      "sha256": "d665124f3d07ca6fdedd63fca6a187c906ff48f37c57fd581e132a00bcc81b27",
+      "version": "Core REST 1.0.0 / OpenAPI 3.1.0"
+    },
+    "posts": {
+      "path": "docs/api/core/v1/paths/posts.yaml",
+      "snapshot": "inputs/posts.yaml",
+      "sha256": "86ac74398d6bdfef3bc996db93e333b60556f22c4046cfaeb780d62910cb63cd"
+    },
+    "media": {
+      "path": "docs/api/core/v1/paths/media.yaml",
+      "snapshot": "inputs/media.yaml",
+      "sha256": "993a5c8bcc401c12fb18ff024f3215edfe68a50e79cea37c23545dfc90e14d6b"
+    },
+    "accounts": {
+      "path": "docs/api/core/v1/paths/accounts.yaml",
+      "snapshot": "inputs/accounts.yaml",
+      "sha256": "4dbf2e79ab8a43729071ffb5f4345489af8e2f1fe3531690cc9831d4d5496c8f"
+    },
+    "interactions": {
+      "path": "docs/api/core/v1/paths/interactions.yaml",
+      "snapshot": "inputs/interactions.yaml",
+      "sha256": "0382ea7cca95879dd91907c63f520009ceea8c9de28c0b6d66f802245178d308"
+    },
+    "public_post": {
+      "path": "docs/api/core/v1/components/schemas/PublicPost.yaml",
+      "snapshot": "inputs/PublicPost.yaml",
+      "sha256": "6ef8190ce8d7daf198585c079a4f13768409af6a3ece0c2c233f3bf02d394308"
+    },
+    "claim_questions": {
+      "path": "docs/api/core/v1/components/schemas/VerificationQuestions.yaml",
+      "snapshot": "inputs/VerificationQuestions.yaml",
+      "sha256": "4db4f1f0355d9e351cde607b36c8a8148ec6e87724ef69fd7d257dfa6dcf479e"
+    },
+    "claim_question": {
+      "path": "docs/api/core/v1/components/schemas/VerificationQuestion.yaml",
+      "snapshot": "inputs/VerificationQuestion.yaml",
+      "sha256": "80ad46f512a915e1f996942aa074f317b0b6b5568d6366a27fe788d2c7a7bd8c"
+    },
+    "api_notes": {
+      "path": "docs/api/core/v1-notes.md",
+      "snapshot": "inputs/v1-notes.md",
+      "sha256": "c1333d52757335185ccb2dc99cac7d94f31d75d0d5cf923c00519fff1873f6c9"
+    },
+    "acceptance": {
+      "path": "docs/core-api/acceptance-tests.md",
+      "snapshot": "inputs/acceptance-tests.md",
+      "sha256": "68622519fbbfd07b74b2c3bd07c9aa4e45dcc16f2e393eb9c8a456dbe7556709"
+    },
+    "scope": {
+      "path": "docs/core-api/scope.md",
+      "snapshot": "inputs/scope.md",
+      "sha256": "08a2ee146f4d2190d198050bc85281fa954712375e669dd410537a60fd8a1824"
+    },
+    "ui_guidelines": {
+      "path": "docs/design/ui-guidelines.md",
+      "snapshot": "inputs/ui-guidelines.md",
+      "sha256": "700c60d77df7a90caadfb2d91c3adb596513fa8c7315f407594747ab3984ff77",
+      "version": "0.3"
+    },
+    "project_context": {
+      "path": ".agents/lost-and-found-context.md",
+      "snapshot": "inputs/lost-and-found-context.md",
+      "sha256": "5827bcf565a36a1923c1c701d79855f2ce9bca3745f03eda7da26cd16ee34a1a"
+    },
+    "implementation_baseline": {
+      "path": "docs/architecture/implementation-baseline.md",
+      "commit": "a30357ebd07d6ccc8f8ad4ab9e197732d3d3e4b8",
+      "snapshot": "inputs/implementation-baseline.md",
+      "sha256": "a487191d913f5ae68c90492af7d4de755556505b875797cbd7c0c97b07cc8eac"
+    },
+    "local_stack": {
+      "path": "docs/infrastructure/local-stack.md",
+      "commit": "a30357ebd07d6ccc8f8ad4ab9e197732d3d3e4b8",
+      "snapshot": "inputs/local-stack.md",
+      "sha256": "3041bb9bddbd558ef9c47e05b8a830877066f0a647c144a9f284c23f3b2fe149"
+    },
+    "environment_acceptance": {
+      "path": "docs/infrastructure/acceptance.md",
+      "commit": "a30357ebd07d6ccc8f8ad4ab9e197732d3d3e4b8",
+      "snapshot": "inputs/acceptance.md",
+      "sha256": "1ce99a06fb95f04b45cd5356f7d34017bde5330bac3dbf8be8465d03624c65fa"
+    },
+    "public_photo": {
+      "path": "docs/api/core/v1/components/schemas/PublicPhoto.yaml",
+      "snapshot": "inputs/PublicPhoto.yaml",
+      "sha256": "26a0b1ba191e0c8304d47e4e9e3ef79824b46b12584ec75b4e2f1db376fec86c"
+    }
+  },
+  "approval": {
+    "status": "approved",
+    "bundle": "approval.md",
+    "bundle_version": "0.1",
+    "reference": "User reply \"approve\" to the UC-13 A\u2013F approval request, 2026-12-03 (Asia/Ho_Chi_Minh).",
+    "sha256": "912e50f2de0ad29b092f69971ff03f9d6a7364121590ba8f4434c2e03151b7f3"
+  },
+  "schema": {
+    "status": "approved",
+    "migration": null,
+    "contract_change": null
+  },
+  "model_assignments": {
+    "draft": {
+      "model": "gpt-6.1-terra",
+      "reasoning": "medium"
+    },
+    "first_pass_audit": {
+      "model": "gpt-6.1-terra",
+      "reasoning": "medium"
+    },
+    "final_candidate_audit": {
+      "model": "gpt-6.1-terra",
+      "reasoning": "medium"
+    }
+  },
+  "next_action": "Run approved SCN-UC13-04 on an Android setup with at least 4 GB RAM, stable Wi-Fi and a real stack. Capture at least 30 cold-image samples per viewer/entry group and verify p95 <= 2 seconds on the candidate revision.",
+  "initial_source": {
+    "revision": "25e3333d80fe6da73d292e2fe346c9378ad4a36b8af17824423e8e39a91ee9a7",
+    "manifest": "evidence/initial-source.json",
+    "changed_in_run": [
+      "apps/mobile/PostDetail.tsx",
+      "apps/mobile/RegistrationFlow.tsx",
+      "apps/mobile/claim-questions-api.ts",
+      "apps/mobile/identity-api.ts"
+    ]
+  },
+  "first_pass_security": {
+    "revision": "25e3333d80fe6da73d292e2fe346c9378ad4a36b8af17824423e8e39a91ee9a7",
+    "counts": {
+      "met": 0,
+      "unmet": 0,
+      "not_evaluable": 5
+    },
+    "rows": [
+      {
+        "id": "SR-UC13-01",
+        "status": "not_evaluable",
+        "evidence": [
+          "evidence/core-detail.log",
+          "evidence/mobile-renderer.log",
+          "evidence/mobile-native.log"
+        ],
+        "finding": "Role parity, public projection, generated WebP without metadata, and Mobile field selection observed. Metadata-positive input and native search evidence pending at review."
+      },
+      {
+        "id": "SR-UC13-02",
+        "status": "not_evaluable",
+        "evidence": [
+          "evidence/core-detail.log",
+          "evidence/mobile-renderer.log"
+        ],
+        "finding": "Hidden/closed, missing/Lost, cross-post and superseded image checks passed. Dependency failure through the real Gateway pending."
+      },
+      {
+        "id": "SR-UC13-03",
+        "status": "not_evaluable",
+        "evidence": [
+          "evidence/core-detail.log",
+          "evidence/core-checks.log",
+          "evidence/log-check.txt",
+          "evidence/mobile-native.log"
+        ],
+        "finding": "Core role, session, concealment, and no-store checks passed. Native handoff trace and denial still pending at review."
+      },
+      {
+        "id": "SR-UC13-04",
+        "status": "not_evaluable",
+        "evidence": [
+          "evidence/mobile-renderer.log",
+          "evidence/mobile-native.log"
+        ],
+        "finding": "Controlled races, terminal errors, and retry behavior passed. Native guest feed and hardware cancel covered at review. Native search restoration and handoff pending."
+      },
+      {
+        "id": "SR-UC13-05",
+        "status": "not_evaluable",
+        "evidence": [
+          "evidence/core-detail.log",
+          "evidence/mobile-renderer.log",
+          "evidence/core-checks.log"
+        ],
+        "finding": "Core fixture state remained unchanged and renderer dispatched only reads. Native handoff trace and before/after comparison pending at review."
+      }
+    ],
+    "actionable_source_defects": []
+  },
+  "verification": {
+    "revision": "25e3333d80fe6da73d292e2fe346c9378ad4a36b8af17824423e8e39a91ee9a7",
+    "summary": "evidence/verification.md",
+    "performance": {
+      "scenario": "SCN-UC13-04",
+      "status": "blocked",
+      "samples": 0,
+      "observed_emulator_mem_total_kib": 2531868,
+      "required": "Android with at least 4 GB RAM and stable Wi-Fi, real stack, >=30 cold-image samples per entry/viewer group."
+    }
+  },
+  "repairs": [],
+  "candidate_assessment": {
+    "revision": "25e3333d80fe6da73d292e2fe346c9378ad4a36b8af17824423e8e39a91ee9a7",
+    "counts": {
+      "met": 5,
+      "unmet": 0,
+      "not_evaluable": 0
+    },
+    "rows": [
+      {
+        "id": "SR-UC13-01",
+        "status": "met",
+        "evidence": [
+          "evidence/core-detail.log",
+          "evidence/media-extra.log",
+          "evidence/renderer-final.log",
+          "evidence/native-acceptance.log",
+          "evidence/native-resume.log"
+        ],
+        "finding": "Equivalent public DTO for three roles, public field allowlist, historical area and public label, processed WebP stripped of positive EXIF input, and four-field Mobile detail."
+      },
+      {
+        "id": "SR-UC13-02",
+        "status": "met",
+        "evidence": [
+          "evidence/core-detail.log",
+          "evidence/media-unavailable.log",
+          "evidence/detail-unavailable.log",
+          "evidence/native-exceptions-retry.log"
+        ],
+        "finding": "Current public state and image binding on reads, generic 404 for hidden/closed/missing/Lost and stale images, no-store, and isolated dependency failures through HTTPS Gateway."
+      },
+      {
+        "id": "SR-UC13-03",
+        "status": "met",
+        "evidence": [
+          "evidence/session-eligibility.log",
+          "evidence/core-checks.log",
+          "evidence/native-resume.log",
+          "evidence/native-gateway-trace.txt",
+          "evidence/final-log-check.txt"
+        ],
+        "finding": "Actual eligible, moderated, expired, finder and conflict outcomes, question-bearing response scoped to eligibility, no-store, and synthetic markers absent from captured logs."
+      },
+      {
+        "id": "SR-UC13-04",
+        "status": "met",
+        "evidence": [
+          "evidence/renderer-final.log",
+          "evidence/native-acceptance.log",
+          "evidence/native-resume.log",
+          "evidence/native-exceptions-retry.log",
+          "evidence/native-gateway-trace.txt"
+        ],
+        "finding": "Native entry and login flows, restored search query and results, stale-card handling, controlled request retries and cancellation, and obsolete results discarded. Exact restored scroll offset was not measured."
+      },
+      {
+        "id": "SR-UC13-05",
+        "status": "met",
+        "evidence": [
+          "evidence/core-detail.log",
+          "evidence/session-eligibility.log",
+          "evidence/native-gateway-trace.txt",
+          "evidence/core-checks.log"
+        ],
+        "finding": "No native claim creation request. Real read-only probes preserved post/claim/outbox state. Existing UC07 checks exercise Core submission lock and revalidation."
+      }
+    ],
+    "project_constraints": {
+      "status": "met",
+      "finding": "Existing Core ownership and interfaces, Mobile workspace types, HTTPS Gateway, approved schema, private media and synchronous read paths were preserved."
+    },
+    "actionable_source_defects": []
+  }
+}

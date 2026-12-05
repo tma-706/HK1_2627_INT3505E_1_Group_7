@@ -111,6 +111,8 @@ paths:
     $ref: ./paths/communication.yaml#/~1conversations
   /conversations/{conversationId}:
     $ref: ./paths/communication.yaml#/~1conversations~1{conversationId}
+  /conversations/{conversationId}/verification:
+    $ref: ./paths/communication.yaml#/~1conversations~1{conversationId}~1verification
   /conversations/{conversationId}/messages:
     $ref: ./paths/communication.yaml#/~1conversations~1{conversationId}~1messages
   /conversations/{conversationId}/messages/{messageId}:
@@ -350,6 +352,8 @@ components:
       $ref: ./components/schemas/Message.yaml
     MessageWrite:
       $ref: ./components/schemas/MessageWrite.yaml
+    ConversationVerification:
+      $ref: ./components/schemas/ConversationVerification.yaml
     ConversationPage:
       $ref: ./components/schemas/ConversationPage.yaml
     MessagePage:

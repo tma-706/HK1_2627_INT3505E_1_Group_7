@@ -1,0 +1,6 @@
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+Member duplicate tap sends exactly one fresh anonymous detail read and one URL handoff. Dismissal preserves detail.
+Mobile 503, network and native-open failures allow same-ID retry. Unsafe URI is rejected. Fresh 404 clears the old detail and stops handoff.
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+Late result after back and a new item is ignored. Next guest share sends only the selected item URL.

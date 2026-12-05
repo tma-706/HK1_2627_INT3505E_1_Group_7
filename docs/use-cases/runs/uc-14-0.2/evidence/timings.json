@@ -1,0 +1,82 @@
+{
+  "environment": "Headless Chrome 158, 390x820 emulated mobile viewport; local HTTPS gateway and local Docker stack; sequential smoke samples; no network throttling.",
+  "browser_navigation_to_observed_state_ms": {
+    "cong_khai": [
+      54.6,
+      51.2,
+      52.5,
+      51.4,
+      49.8,
+      48.6,
+      52,
+      52.3
+    ],
+    "khong_kha_dung": [
+      53.2,
+      51.5,
+      50.7,
+      49.5,
+      54,
+      50,
+      53.4,
+      51.5
+    ]
+  },
+  "polling_resolution_ms": 35,
+  "http_getPublicPost_pair_ms": {
+    "guest": [
+      [
+        4.29,
+        3.5
+      ],
+      [
+        4.38,
+        6.27
+      ],
+      [
+        2.95,
+        2.35
+      ],
+      [
+        2.36,
+        2.18
+      ],
+      [
+        2.83,
+        5.59
+      ],
+      [
+        3.83,
+        2.73
+      ]
+    ],
+    "member": [
+      [
+        3.17,
+        4.18
+      ],
+      [
+        3.76,
+        2.7
+      ],
+      [
+        2.5,
+        2.54
+      ],
+      [
+        2.58,
+        2.45
+      ],
+      [
+        2.09,
+        2.16
+      ],
+      [
+        2.31,
+        2.38
+      ]
+    ]
+  },
+  "completed_pairs": 12,
+  "attempted_pairs": 12
+}

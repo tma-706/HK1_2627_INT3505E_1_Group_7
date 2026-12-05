@@ -3,6 +3,7 @@
 /apps/core/node_modules/
 /apps/core/dist/
 /.env
+/.env.cloud
 /node_modules/
 /apps/*/node_modules/
 /apps/*/.env

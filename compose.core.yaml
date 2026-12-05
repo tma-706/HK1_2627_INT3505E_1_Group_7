@@ -79,12 +79,13 @@ services:
       - "${LF_HTTPS_BIND_IP:-127.0.0.1}:${LF_MEDIA_HTTPS_PORT:-8444}:443"
     volumes:
       - ./infra/media/nginx.conf:/etc/nginx/conf.d/default.conf:ro
-      - ./.local/tls:/run/tls:ro
+      - ./infra/nginx/listen-local.conf:/etc/nginx/listen.conf:ro
+      - ./.local/tls:/etc/nginx/tls:ro
     healthcheck:
       test:
         - CMD-SHELL
         - >-
-          test "$$(curl --silent --cacert /run/tls/gateway-ca.crt -o /dev/null
+          test "$$(curl --silent --cacert /etc/nginx/tls/gateway-ca.crt -o /dev/null
           -w '%{http_code}' https://127.0.0.1/)" = 404
       interval: 2s
       timeout: 3s

@@ -1,15 +1,15 @@
 # UC-11 · Xem bảng tin
 
-**Đặc tả 0.6 · Chờ duyệt** · [Giao diện 0.8](uc-11-ui.md)
+**Đặc tả 0.8 · Chờ duyệt** · [Giao diện 0.10](uc-11-ui.md)
 
-[Story UC-11](uc-11-story.md) còn nhắc bài mất đồ trong luồng chính. Bản 0.6 theo mục tiêu của story và hợp đồng `type=found`, đưa bảng tin bài nhặt vào M1–M3, SCN-UC11-02 và SCN-UC11-04. Việc đưa bài mất lên cùng Bảng tin cần quyết định nghiệp vụ riêng.
+[Story UC-11](uc-11-story.md) và hợp đồng `type=found` xác định bảng tin là danh sách bài nhặt công khai. M1–M3, SCN-UC11-02 và SCN-UC11-04 áp dụng cùng quy tắc.
 
 ## Mục tiêu, phạm vi và nguồn
 
 Khách và người dùng đã đăng nhập có thể xem Bảng tin công khai. Bảng tin chỉ hiển thị bài nhặt được đồ có đồng thời trạng thái xử lý “Đang mở” và trạng thái hiển thị “Đang hiển thị”. UC-11 gồm mở danh sách, tự tải thêm và làm mới. UC-12 phụ trách tìm kiếm. UC-13 phụ trách chi tiết và kiểm tra lại điều kiện công khai khi mở bài. Đăng bài, Thông báo và Hồ sơ dẫn tới các luồng tương ứng theo quyền của người dùng.
 
 - Mô tả UC-11 trong yêu cầu trước cung cấp điều kiện công khai, thứ tự, phân trang, danh sách trống và nhóm người xem. Yêu cầu ngày 01/12/2026 chọn bố cục `uc-11-v2` và hai thao tác làm mới.
-- Quyết định giao diện ngày 01/12/2026 chọn [phương án A](uc-11-ui.md#phuong-an-a) và đúng bốn nội dung trên mỗi thẻ. Toàn bộ thẻ là vùng mở chi tiết.
+- Quyết định giao diện ngày 01/12/2026 chọn [phương án A](uc-11-ui.md#phuong-an-a) và đúng bốn nội dung trên mỗi thẻ. Toàn bộ thẻ là vùng mở chi tiết. Yêu cầu ngày 03/12/2026 hiển thị đủ ảnh từ danh sách `photos` trên thẻ.
 - Yêu cầu giữ đủ bốn mục khi cuộn sử dụng thứ tự của [mẫu Bảng tin trong UC-04](../uc-04/ui/vao-ho-so.svg).
 - Đối chiếu Core REST v1 `1.0.0`, OpenAPI `3.1.0`, HEAD `ec79e0d1` và bản sửa `posts.yaml` trong working tree có blob `b54a24de9c48a436443664ad4b24dd3013b0f971`. [OpenAPI](../../../api/core/v1/openapi.yaml) · [Hợp đồng bài đăng](../../../api/core/v1/paths/posts.yaml#L1421) · [Ghi chú bàn giao](../../../api/core/v1-notes.md)
 - Dùng lại bố cục `uc-11-v2` giao diện 0.3 từ bản khôi phục và giữ các mã SCN của đặc tả UC11 0.2 cũ. Áp dụng hướng dẫn UI Lost & Found 0.2, chờ duyệt. [Nguồn giao diện](uc-11-ui.md)
@@ -21,7 +21,7 @@ Khách và người dùng đã đăng nhập có thể xem Bảng tin công khai
 
 1. **M1 · Mobile.** Mở Bảng tin và [hiện trạng thái đang tải](uc-11-ui.md#dang-tai). Gọi `listPublicPosts` với `type=found`, bỏ cursor để lấy trang đầu.
 2. **M2 · Core.** Lọc theo `found`, `open` và `visible`. Xếp theo `publishedAt DESC, postId DESC` rồi trả `200` với `items` và `nextCursor`.
-3. **M3 · Mobile và người dùng.** Hiển thị bài theo thứ tự Core trả về trong [Bảng tin khách](uc-11-ui.md#bang-tin-khach) hoặc [Bảng tin thành viên](uc-11-ui.md#bang-tin-thanh-vien). Thẻ [phương án A](uc-11-ui.md#phuong-an-a) chỉ hiển thị tiêu đề, ảnh công khai đầu tiên nếu có, vùng tìm thấy và thời gian tìm thấy. [Bài thiếu ảnh](uc-11-ui.md#bai-khong-co-anh) bỏ phần ảnh. Khi cuộn gần cuối và còn cursor, chuyển A1. Khi cursor là `null`, danh sách [dừng ở trang cuối](uc-11-ui.md#het-trang).
+3. **M3 · Mobile và người dùng.** Hiển thị bài theo thứ tự Core trả về trong [Bảng tin khách](uc-11-ui.md#bang-tin-khach) hoặc [Bảng tin thành viên](uc-11-ui.md#bang-tin-thanh-vien). Thẻ [phương án A](uc-11-ui.md#phuong-an-a) chỉ hiển thị tiêu đề, tất cả ảnh công khai theo thứ tự nếu có, vùng tìm thấy và thời gian tìm thấy. Phương án A bỏ vùng ảnh cho [bài thiếu ảnh](uc-11-ui.md#bai-khong-co-anh). Mobile hiện dùng hình thay thế khi thiếu hoặc lỗi ảnh. Quyết định hiển thị cuối cùng chờ duyệt. Khi cuộn gần cuối và còn cursor, chuyển A1. Khi cursor là `null`, danh sách [dừng ở trang cuối](uc-11-ui.md#het-trang).
 
 **Kết quả** Người dùng xem được danh sách bài đủ điều kiện hoặc trạng thái trống theo A3.
 
@@ -31,7 +31,7 @@ Khách và người dùng đã đăng nhập có thể xem Bảng tin công khai
 - **A1 · Tải thêm từ M3.** Khi cuộn gần cuối, Mobile gửi cursor hiện hành và giữ `type=found` cùng các tham số hiệu lực. [Chỉ báo cuối danh sách](uc-11-ui.md#dang-tai-them) xuất hiện trong khi các bài đã tải giữ nguyên. Core kiểm lại loại bài và trạng thái. Mobile nối các mục theo thứ tự nhận, tránh lặp `postId` và giữ vị trí cuộn. Nếu `nextCursor: null`, dừng tải tiếp, kể cả khi trang vừa nhận rỗng. [SCN-UC11-02](#scn-uc11-02) · [SCN-UC11-03](#scn-uc11-03)
 - **A2 · Làm mới từ M3 hoặc A3.** Chạm lại biểu tượng **Bảng tin** ở góc dưới trái để về đầu danh sách và làm mới. Trên màn hình cảm ứng, người dùng cũng có thể [vuốt xuống ở đầu danh sách](uc-11-ui.md#keo-cap-nhat) và thả khi qua ngưỡng. Thả sớm hoặc hủy cử chỉ giữ nguyên danh sách. Cả hai thao tác gọi trang đầu với `type=found` và bỏ cursor. [Trong lúc làm mới](uc-11-ui.md#dang-cap-nhat), Mobile giữ kết quả đang hiển thị, gộp thao tác lặp và bỏ phản hồi tải thêm của lượt cũ. Khi thành công, thay danh sách và cursor bằng kết quả mới, rồi về M3 hoặc A3. Chỉ áp dụng phản hồi còn thuộc lượt tải và màn đang hoạt động. [SCN-UC11-05](#scn-uc11-05)
 - **A3 · Trang đầu trống sau M2 hoặc A2.** `200` với `items: []` và `nextCursor: null` đưa tới [Bảng tin trống](uc-11-ui.md#bang-tin-trong). Cả hai cách làm mới ở A2 vẫn dùng được. [SCN-UC11-04](#scn-uc11-04)
-- **A4 · Mở chi tiết từ M3.** Chạm vào bất kỳ vị trí nào trên thẻ để [chuyển `postId` sang UC-13](uc-11-ui.md#mo-chi-tiet). UC-13 đọc lại bản công khai qua `getPublicPost` và hiển thị tiêu đề, ảnh công khai đầu tiên nếu có, nhãn khu vực và thời gian nhặt. Chi tiết ẩn mô tả và thông tin người đăng. Chạm biểu tượng mũi tên ở đầu màn để mở Bảng tin và tải lại trang đầu. [SCN-UC11-08](#scn-uc11-08)
+- **A4 · Mở chi tiết từ M3.** Chạm vào bất kỳ vị trí nào trên thẻ để [chuyển `postId` sang UC-13](uc-11-ui.md#mo-chi-tiet). UC-13 đọc lại bản công khai qua `getPublicPost` và hiển thị tiêu đề, tất cả ảnh công khai theo thứ tự nếu có, nhãn khu vực và thời gian nhặt. Chi tiết ẩn mô tả và thông tin người đăng. Chạm biểu tượng mũi tên ở đầu màn để mở Bảng tin và tải lại trang đầu. [SCN-UC11-08](#scn-uc11-08)
 
 <a name="ngoai-le"></a>
 ## Luồng ngoại lệ
@@ -46,7 +46,7 @@ Khách và người dùng đã đăng nhập có thể xem Bảng tin công khai
 ## Bàn giao triển khai
 
 - **Mobile.** Gửi `type=found` ở mọi trang. Giữ một lần tải thêm hoặc làm mới có hiệu lực tại một thời điểm và loại phản hồi cũ khi thay lượt. Khi làm mới thành công, thay danh sách và cursor cùng lúc. Bảng tin công khai phục vụ khách và thành viên theo cùng phạm vi.
-- **Hiển thị thẻ.** Mobile chỉ đưa `title`, `photos[0].url` của ảnh công khai đã xử lý nếu có, nhãn khu vực công khai của `areaId` và `occurredAt` lên thẻ. Tra nhãn vùng theo GEO v1 cho cả mã hiện hành và mã lịch sử. Nhãn cho mã chưa ánh xạ là “Khu vực cũ”. Dùng `postId` để mở đúng bài, còn `nextCursor` để tải thêm. Core xếp theo `publishedAt DESC, postId DESC`. [GEO v1](../../../core-api/geo.md)
+- **Hiển thị thẻ.** Mobile chỉ đưa `title`, danh sách `photos` của ảnh công khai đã xử lý nếu có, địa điểm gồm nhãn đã duyệt `publicLocationLabel` khi có và tên khu vực từ `areaId`, cùng `occurredAt` lên thẻ. Tra nhãn vùng theo GEO v1 cho cả mã hiện hành và mã lịch sử. Nhãn cho mã chưa ánh xạ là “Khu vực cũ”. Dùng `postId` để mở đúng bài, còn `nextCursor` để tải thêm. Core xếp theo `publishedAt DESC, postId DESC`. [GEO v1](../../../core-api/geo.md)
 - **Core.** `listPublicPosts` phục vụ qua Gateway và cho phép truy cập công khai. Mặc định `limit=20`, giới hạn 1–50. Cursor gắn với bộ lọc, thứ tự và kích thước trang. Core kiểm điều kiện công khai và chỉ trả dữ liệu công khai đã xử lý với `Cache-Control: no-store`. [Operation, phản hồi và ví dụ](../../../api/core/v1/paths/posts.yaml#L1421) · [PublicPostPage](../../../api/core/v1/components/schemas/PublicPostPage.yaml) · [PublicPost](../../../api/core/v1/components/schemas/PublicPost.yaml)
 - **Hiện trạng.** Core đã hỗ trợ truy vấn theo loại và cursor. Gói `public-feed` hiện gọi trang đầu mà chưa gắn `type=found`, còn màn Mobile chưa áp dụng phương án A, chưa tải tiếp hoặc xử lý hai thao tác làm mới. Bản thử HTML dùng dữ liệu mô phỏng. [Core](../../../../apps/core/src/modules/posts/feed.ts) · [Gói Mobile](../../../../packages/public-feed/index.ts) · [Màn Mobile](../../../../apps/mobile/App.tsx)
 
@@ -91,7 +91,7 @@ Cho yêu cầu trang kế nhận `400` với cursor đã bị từ chối. Khác
 <a name="scn-uc11-08"></a>
 ### SCN-UC11-08 · Bốn nội dung trên thẻ, mở chi tiết và quay lại
 
-Chuẩn bị bài có nhiều ảnh công khai đã xử lý, bài có `photos: []`, mã khu vực hiện hành, mã khu vực lịch sử và mã chưa ánh xạ. Dùng dữ liệu có `occurredAt` khác `publishedAt` và payload có thông tin tác giả, mô tả, trạng thái. Với khách và thành viên, thẻ A chỉ hiện tiêu đề, ảnh công khai đầu tiên khi có, nhãn vùng tìm thấy và giờ/ngày tìm thấy từ `occurredAt`. Bài thiếu ảnh bỏ phần ảnh, mã chưa ánh xạ hiện “Khu vực cũ” và danh sách giữ thứ tự Core trả về. Chạm vào hai thẻ khác nhau, kể cả vùng ảnh hoặc vùng thông tin, để kiểm mỗi lần đều chuyển đúng `postId` sang UC-13. Core kiểm lại điều kiện công khai tại `getPublicPost`. Chi tiết ẩn mô tả và thông tin người đăng trước và sau đăng nhập. Chạm biểu tượng mũi tên ở đầu màn để tải lại trang đầu với `type=found`. **Nguồn** M3, A4, quyết định phương án A ngày 01/12/2026, GEO v1 và SEC về quyền đọc bài theo trạng thái hiện hành. **Lớp kiểm** Mobile và Core.
+Chuẩn bị bài có nhiều ảnh công khai đã xử lý, bài có `photos: []`, mã khu vực hiện hành, mã khu vực lịch sử và mã chưa ánh xạ. Dùng dữ liệu có `occurredAt` khác `publishedAt` và payload có thông tin tác giả, mô tả, trạng thái. Với khách và thành viên, thẻ A chỉ hiện tiêu đề, tất cả ảnh công khai theo thứ tự khi có, nhãn vùng tìm thấy và giờ/ngày tìm thấy từ `occurredAt`. Bài thiếu ảnh trên Mobile dùng hình thay thế, mã chưa ánh xạ hiện “Khu vực cũ” và danh sách giữ thứ tự Core trả về. Chạm vào hai thẻ khác nhau, kể cả vùng ảnh hoặc vùng thông tin, để kiểm mỗi lần đều chuyển đúng `postId` sang UC-13. Core kiểm lại điều kiện công khai tại `getPublicPost`. Chi tiết ẩn mô tả và thông tin người đăng trước và sau đăng nhập. Chạm biểu tượng mũi tên ở đầu màn để tải lại trang đầu với `type=found`. **Nguồn** M3, A4, quyết định phương án A ngày 01/12/2026, GEO v1 và SEC về quyền đọc bài theo trạng thái hiện hành. **Lớp kiểm** Mobile và Core.
 
 <a name="scn-uc11-09"></a>
 ### SCN-UC11-09 · Đo thời gian hiển thị Bảng tin
@@ -99,5 +99,7 @@ Chuẩn bị bài có nhiều ảnh công khai đã xử lý, bài có `photos: 
 Với khách và thành viên trên thiết bị thật, đo từ thao tác mở hoặc làm mới đến khi danh sách hoặc trạng thái trống hiển thị. Tách thời gian HTTP và thời gian hiển thị trên thiết bị để chẩn đoán. **Nguồn** M1–M3, A2, PERF trong bàn giao UC11. **Lớp đo** Mobile và Gateway/Core. Nhóm nghiệm thu cần chốt thiết bị, mạng, tải, cửa sổ và ngưỡng trước khi kết luận đạt PERF.
 
 ## Trạng thái bàn giao
+
+SCN-UC11-08 giữ tiêu chí phương án A làm bản đã đối chiếu. Khi nghiệm thu Mobile, ghi riêng hành vi ảnh thay thế và chi tiết rút gọn. UC13 giữ chi tiết rút gọn khi mở từ Bảng tin. [Quyết định UC13](../uc-13/uc-13-story.md#quyết-định-và-trạng-thái-triển-khai).
 
 SCN-UC11-01 đến 08 sẵn sàng làm căn cứ triển khai. Nghiệm thu Mobile còn cần bản tích hợp. SCN-UC11-09 sẵn sàng thiết kế phép đo và chờ điều kiện đánh giá. [Kịch bản Core](../../../core-api/acceptance-tests.md#uc11--bảng-tin) · [Suite phân trang và lọc Core hiện có](../../../../tests/core-feed.sh)
