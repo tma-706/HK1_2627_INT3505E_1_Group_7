@@ -113,6 +113,90 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
+  performance:
+    name: Performance report / ${{ matrix.suite }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    continue-on-error: true
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: [uc, cluster, sprint, latency, spike]
+    env:
+      COMPOSE_FILE: compose.yaml:compose.core.yaml
+      COMPOSE_PROJECT_NAME: lf-staging-perf-${{ github.run_id }}-${{ github.run_attempt }}-${{ matrix.suite }}
+      PERF_SUITE: ${{ matrix.suite }}
+      PERF_RESULTS: ${{ github.workspace }}/.local/staging-performance
+      LF_TEST_GATEWAY_URL: https://127.0.0.1:8443
+      LF_TEST_MAILBOX_URL: http://127.0.0.1:8025
+      LF_TEST_MEDIA_URL: https://127.0.0.1:8444
+      NODE_EXTRA_CA_CERTS: ${{ github.workspace }}/.local/tls/gateway-ca.crt
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 22.x
+      - name: Validate performance workloads and report format
+        id: validate
+        run: |
+          node --test tests/performance/core-api-sprint-1/run.test.mjs
+          node tests/performance/core-api-sprint-1/run.mjs --check-config
+          python3 tests/performance/core-api-sprint-1/staging-report.test.py
+      - name: Prepare credentials and local TLS
+        id: prepare
+        run: |
+          mkdir -p "$PERF_RESULTS/raw"
+          key=$(openssl rand -hex 32)
+          echo "::add-mask::$key"
+          printf 'LF_IDENTITY_OUTBOX_KEY=%s\n' "$key" >> "$GITHUB_ENV"
+          sh infra/nginx/generate-local-tls.sh
+      - name: Start the performance stack
+        id: stack
+        timeout-minutes: 12
+        run: |
+          docker compose up -d --build --wait --wait-timeout 180 core worker media-edge
+          docker compose up -d --no-deps --wait --wait-timeout 90 nginx
+          docker compose images --format json > "$PERF_RESULTS/images.json"
+      - name: Measure Core API and Worker journeys
+        id: measure
+        timeout-minutes: 8
+        run: |
+          git ls-tree HEAD tests/performance/core-api-sprint-1/run.mjs \
+            tests/performance/core-api-sprint-1/journeys.mjs tests/performance/core-api-sprint-1/workloads.mjs \
+            .github/workflows/staging.yml compose.yaml compose.core.yaml infra > "$PERF_RESULTS/measurement-tree.txt"
+          export PERF_MEASUREMENT_HASH
+          PERF_MEASUREMENT_HASH=$(sha256sum "$PERF_RESULTS/measurement-tree.txt" | cut -d ' ' -f 1)
+          node tests/performance/core-api-sprint-1/run.mjs "$PERF_SUITE" "$PERF_RESULTS/raw"
+      - name: Render performance reports by case
+        if: ${{ !cancelled() }}
+        env:
+          PERF_VALIDATE_OUTCOME: ${{ steps.validate.outcome }}
+          PERF_PREPARE_OUTCOME: ${{ steps.prepare.outcome }}
+          PERF_STACK_OUTCOME: ${{ steps.stack.outcome }}
+          PERF_MEASURE_OUTCOME: ${{ steps.measure.outcome }}
+        run: python3 tests/performance/core-api-sprint-1/staging-report.py "$PERF_RESULTS"
+      - name: Capture container status and remove the performance stack
+        if: ${{ !cancelled() && (steps.stack.outcome == 'success' || steps.stack.outcome == 'failure') }}
+        run: |
+          docker compose ps --all --format json > "$PERF_RESULTS/containers.json" || true
+          docker compose down --volumes --remove-orphans
+      - name: Upload performance reports and samples
+        id: report
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: staging-performance-${{ matrix.suite }}-${{ github.sha }}-${{ github.run_attempt }}
+          path: ${{ env.PERF_RESULTS }}/
+          if-no-files-found: error
+          retention-days: 14
+      - name: Link the performance artifact
+        if: ${{ !cancelled() && steps.report.outcome == 'success' }}
+        env:
+          PERF_ARTIFACT_URL: ${{ steps.report.outputs.artifact-url }}
+        run: printf '\n[Download %s artifact](%s) and open index.html.\n' "$PERF_SUITE" "$PERF_ARTIFACT_URL" >> "$GITHUB_STEP_SUMMARY"
+
   core:
     name: Deploy / Core and Worker / HTTPS smoke and UC integration
     needs: [unit, spectral, contract]

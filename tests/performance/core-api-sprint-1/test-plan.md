@@ -76,3 +76,25 @@ docker compose up -d --no-deps --wait --wait-timeout 90 nginx
 node tests/performance/core-api-sprint-1/run.mjs sprint ".local/performance/$LF_TEST_REVISION/$COMPOSE_PROJECT_NAME"
 docker compose down --volumes --remove-orphans
 ```
+
+
+## Báo cáo performance trong staging CI
+
+Workflow `Staging` trên `staging/sprint-1` chạy năm suite `uc`, `cluster`,
+`sprint`, `latency` và `spike` song song trên các stack Compose riêng. Các
+job performance thu số đo Core API và Worker. Kết quả có trong Actions Summary
+và artifact, độc lập với bước ghi nhận staging. Suite `latency` lưu số đo của
+từng cửa sổ để đọc thủ công.
+
+1. Mở run `Staging`, chọn job `Performance report / <suite>` và tải artifact
+   `staging-performance-<suite>-<sha>-<attempt>` từ Actions Summary.
+2. Giải nén artifact rồi mở `index.html`. Chọn profile và case để xem biểu
+   đồ độ trễ từng lượt, phân vị theo operation, smoke, mã lỗi và tải theo pha.
+3. Dùng CSV riêng của case để phân tích sâu hơn. Dữ liệu gốc theo profile vẫn
+   nằm trong `raw/`. Khi stack không khởi động, mục lục ghi bước lỗi và dẫn
+   người đọc về log của job. Khi một case chưa có mẫu tải, trang case ghi
+   trạng thái smoke và phần bằng chứng có sẵn.
+
+Cùng một case có thể xuất hiện ở nhiều profile với hỗn hợp tải khác nhau.
+So sánh các pha có điều kiện tương đương và đọc số mẫu cùng p95. Chỉ số tải
+trong trang case được tính trên cả profile. Artifact được giữ 14 ngày.
