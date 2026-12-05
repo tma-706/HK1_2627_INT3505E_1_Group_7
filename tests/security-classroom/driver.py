@@ -334,6 +334,7 @@ def claim_journey(author, claimant, independent):
     claim_ready = (is_uuid(claim) and body.get("status") == "pending" and body.get("answers") == answers
                    and headers.get("location") == f"{path}/claims/{claim}")
     outcome("CLAIM-SUBMIT", status, headers, 201, claim_ready, pending_claim=claim_ready)
+    participant_views = {}
     if is_uuid(claim):
         KNOWN_SECRETS.add(claim)
         for label, actor in [("SENDER", claimant), ("AUTHOR", author)]:
@@ -341,12 +342,26 @@ def claim_journey(author, claimant, independent):
                 continue
             check_id = "CLAIM-READ-" + label
             status, headers, view = gateway(check_id, "GET", f"{path}/claims/{claim}", token=actor[0])
-            matches = (isinstance(view, dict) and view.get("claimId") == claim
-                       and view.get("status") == "pending" and view.get("answers") == answers)
-            outcome(check_id, status, headers, 200, matches, participant_view=matches)
+            contract_issues = CONTRACT.problems(view, "Claim")
+            matches = (not contract_issues and view["claimId"] == claim
+                       and view["postId"] == "fixture-found-keys" and view["status"] == "pending"
+                       and view["answers"] == answers and view["conversationId"] is None)
+            outcome(check_id, status, headers, 200, matches, participant_view=matches,
+                    contract_issues=contract_issues)
+            participant_views[label] = view if matches else None
 
     if is_uuid(claim) and independent is not None:
-        protected_request("CLAIM-READ-UNRELATED", "GET", f"{path}/claims/{claim}", independent)
+        status, headers, denial = gateway("CLAIM-READ-UNRELATED", "GET", f"{path}/claims/{claim}",
+                                          token=independent[0])
+        # A valid error envelope must also omit protected values embedded in its string fields.
+        error_body = json.dumps(denial, ensure_ascii=False)
+        fields_absent = missing_public_post(denial)
+        values_absent = not any(value in error_body for value in (claim, current["questionId"], answer))
+        parity = (participant_views.get("SENDER") is not None
+                  and participant_views["SENDER"] == participant_views.get("AUTHOR"))
+        outcome("CLAIM-READ-UNRELATED", status, headers, 404, fields_absent and values_absent and parity,
+                protected_fields_absent=fields_absent, protected_values_absent=values_absent,
+                authorized_views_match=parity)
 
     status, headers, body = gateway("CLAIM-RETRY", "POST", path + "/claims", token=claimant[0], data=data)
     denied = problem_code(body, "ACTIVE_CLAIM_OR_POST_UNAVAILABLE")

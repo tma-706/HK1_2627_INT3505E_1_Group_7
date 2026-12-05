@@ -1,4 +1,4 @@
-"""Validate the closed-world OpenAPI schemas used by the public list and detail."""
+"""Validate the closed-world OpenAPI response schemas."""
 
 from datetime import datetime
 from pathlib import Path
@@ -8,7 +8,7 @@ import yaml
 
 KEYWORDS = {
     "$ref", "description", "examples", "type", "additionalProperties", "required", "properties",
-    "anyOf", "const", "enum", "format", "minLength", "maxLength", "items", "maxItems",
+    "anyOf", "const", "enum", "format", "minLength", "maxLength", "items", "minItems", "maxItems",
 }
 
 
@@ -16,7 +16,7 @@ class PublicContract:
     def __init__(self, directory):
         self.schemas = {
             path.name: yaml.safe_load(path.read_text())
-            for path in Path(directory).glob("Public*.yaml")
+            for path in Path(directory).glob("*.yaml")
         }
 
     def problems(self, value, name):
@@ -25,7 +25,7 @@ class PublicContract:
     def _problems(self, value, schema, location):
         unknown = set(schema) - KEYWORDS
         if unknown:
-            raise ValueError("Unsupported public schema keyword")
+            raise ValueError("Unsupported response schema keyword")
         if "$ref" in schema:
             yield from self._problems(value, self.schemas[schema["$ref"].removeprefix("./")], location)
             return
@@ -50,6 +50,8 @@ class PublicContract:
             for name in sorted(value.keys() & declared.keys()):
                 yield from self._problems(value[name], declared[name], f"{location}.{name}")
         if kind == "array":
+            if len(value) < schema.get("minItems", 0):
+                yield location + " has too few items"
             if len(value) > schema.get("maxItems", len(value)):
                 yield location + " has too many items"
             for index, item in enumerate(value):
@@ -74,4 +76,4 @@ class PublicContract:
                 if not valid:
                     yield location + " is not a date-time with a time zone"
             elif style:
-                raise ValueError("Unsupported public schema format")
+                raise ValueError("Unsupported response schema format")

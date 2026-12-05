@@ -121,6 +121,7 @@ unset fixture_hash
 database <"$suite/state.sql" >"$out/state-before.json"
 stack cp "$checkout/docs/api/core/v1/components/schemas" zap:/tmp/classroom-contract
 stack cp "$suite/public_contract.py" zap:/tmp/public_contract.py
+stack cp "$suite/gateway_log.py" zap:/tmp/gateway_log.py
 stack cp "$suite/contract_test.py" zap:/tmp/contract_test.py
 stack exec -T zap python3 /tmp/contract_test.py /tmp/classroom-contract >"$out/contract-regression.json"
 stack cp "$suite/driver.py" zap:/tmp/classroom-driver.py
@@ -144,5 +145,11 @@ for name in results.json zap-history.json zap-metadata.json zap-report.json medi
 done
 phase=state-verification
 database <"$suite/state.sql" >"$out/state-after.json" || true
+phase=gateway-log-verification
+# Raw Gateway logs may contain fixture values if the defensive property fails.
+if ! stack_timed 15 logs --no-color --no-log-prefix nginx 2>/dev/null \
+    | python3 "$suite/gateway_log.py" >"$out/gateway-log.json"; then
+  rm -f "$out/gateway-log.json"
+fi
 phase=verdict
 python3 "$suite/verdict.py" "$out" "$mode" "$assignment" "$submission" "$driver_status"

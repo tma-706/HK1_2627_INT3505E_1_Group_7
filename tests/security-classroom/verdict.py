@@ -125,10 +125,23 @@ for check_id, expected in STATE_EXPECTED.items():
     else:
         status = "pass" if observed == expected else "check failed"
     state.append({"id": check_id, "result": status, "before": initial, "after": observed, "expected": expected})
+gateway_log = read("gateway-log.json")
+expected_log = {"allowed_path_only": 1, "denied_path_only": 3, "unexpected_format": 0}
+if (not isinstance(gateway_log, dict) or gateway_log.keys() != expected_log.keys()
+        or not all(type(count) is int and count >= 0 for count in gateway_log.values())
+        or sum(gateway_log.values()) < 4):
+    status = "invalid"
+    missing.append("Gateway access log for the four directory lookup transactions")
+else:
+    status = "pass" if gateway_log == expected_log else "check failed"
+state.append({"id": "DIRECTORY-LOG-PATH-ONLY", "result": status,
+              "observed": gateway_log, "expected": expected_log})
 (root / "state-results.json").write_text(json.dumps(state, indent=2) + "\n")
-if regression != {"valid_fixture": True, "missing_required_rejected": True,
+if regression != {"directory_log_accepts_path_only_and_detects_query": True,
+                  "valid_claim_accepted": True, "empty_claim_answers_rejected": True,
+                  "extra_claim_answer_field_rejected": True,"valid_fixture": True, "missing_required_rejected": True,
                   "undeclared_property_rejected": True, "nested_property_rejected": True}:
-    missing.append("Public contract regression evidence")
+    missing.append("Response contract and Gateway log regression evidence")
 try:
     if not meta or report["@version"] != meta["version"] or not isinstance(report["site"], list):
         raise ValueError("Report schema or version")

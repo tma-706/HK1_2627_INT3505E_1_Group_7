@@ -41,6 +41,8 @@ jobs:
   compare:
     name: Compare two clean product runs
     needs: gate
+    outputs:
+      product_verdict: ${{ steps.comparison.outputs.product_verdict }}
     if: ${{ always() && !cancelled() }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -53,11 +55,32 @@ jobs:
           pattern: classroom-product-*
           path: evidence
       - name: Compare matched inputs, assertions and alerts
+        id: comparison
         run: |
           python3 tests/security-classroom/compare.py evidence/classroom-product-a evidence/classroom-product-b > comparison.json
           cat comparison.json
+          verdict=$(jq -er --arg sha "$GITHUB_SHA" 'select(.submission_sha == $sha) | .verdict' comparison.json)
+          printf 'product_verdict=%s\n' "$verdict" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
           name: classroom-comparison
           path: comparison.json
           retention-days: 30
+
+
+  staging:
+    name: Staging security gate
+    needs: compare
+    if: ${{ always() && !cancelled() }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    steps:
+      - name: Require a verified passing product verdict
+        env:
+          COMPARISON_RESULT: ${{ needs.compare.result }}
+          PRODUCT_VERDICT: ${{ needs.compare.outputs.product_verdict }}
+        run: |
+          if [[ "$COMPARISON_RESULT" != success || "$PRODUCT_VERDICT" != pass ]]; then
+            printf 'Product comparison: %s. Product verdict: %s.\n' "$COMPARISON_RESULT" "${PRODUCT_VERDICT:-unavailable}"
+            exit 1
+          fi
