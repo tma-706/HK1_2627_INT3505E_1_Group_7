@@ -98,7 +98,7 @@ jobs:
     env:
       COMPOSE_FILE: compose.yaml:compose.core.yaml
       INTEGRATION_EVIDENCE: ${{ github.workspace }}/staging-integration-evidence
-      COMPOSE_PROJECT_NAME: lf-staging-${{ github.run_id }}-${{ github.run_attempt }}
+      COMPOSE_PROJECT_NAME: lf-contract-staging-${{ github.run_id }}-${{ github.run_attempt }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -148,7 +148,12 @@ jobs:
           mkdir -p "$INTEGRATION_EVIDENCE"
           contract_status=0
           newman_status=0
-          npm run test:contract >/dev/null 2>&1 || contract_status=$?
+          npm run test:contract > "$RUNNER_TEMP/staging-contract.txt" 2>&1 || contract_status=$?
+          awk '
+            /^(VERIFIED|UNIMPLEMENTED) [A-Za-z][A-Za-z0-9]*$/ { print }
+            /^HTTP contract: [0-9]+ verified, [0-9]+ unimplemented, [0-9]+ total operations$/ { print }
+            /^FAIL [A-Za-z][A-Za-z0-9]* [1-5][0-9][0-9]:/ { print $1, $2, $3 }
+          ' "$RUNNER_TEMP/staging-contract.txt" > "$INTEGRATION_EVIDENCE/contract-summary.txt"
           npm run test:integration:core >/dev/null 2>&1 || newman_status=$?
           printf 'check\texit\ncontract\t%s\nnewman\t%s\n' "$contract_status" "$newman_status" \
             > "$INTEGRATION_EVIDENCE/checks.tsv"
