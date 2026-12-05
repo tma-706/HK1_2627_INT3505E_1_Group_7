@@ -119,14 +119,21 @@ console.log(await hashPassword(process.env.CLASSROOM_ADMIN_PASSWORD));
 database() {
   stack exec -T db psql -XAtq -v ON_ERROR_STOP=1 -U campus_admin -d campus "$@"
 }
-database -v "fixture_hash=$fixture_hash" <"$suite/fixtures.sql" >"$out/fixture-setup.txt" 2>&1
+if ! database -v "fixture_hash=$fixture_hash" <"$suite/fixtures.sql" >/dev/null 2>&1; then
+  printf '%s\n' 'Base classroom fixtures could not be provisioned' >"$out/fixture-setup.txt"
+  exit 2
+fi
 digest() {
   python3 -c 'import hashlib, sys; print(hashlib.sha256(sys.stdin.buffer.read()).hexdigest())'
 }
-database -v "fixture_hash=$fixture_hash" \
-  -v "blocked_digest=$(printf %s "$CLASSROOM_BLOCKED_SESSION" | digest)" \
-  -v "revoked_digest=$(printf %s "$CLASSROOM_REVOKED_SESSION" | digest)" \
-  <"$suite/credential-fixtures.sql" >>"$out/fixture-setup.txt" 2>&1
+if ! database -v "fixture_hash=$fixture_hash" \
+    -v "blocked_digest=$(printf %s "$CLASSROOM_BLOCKED_SESSION" | digest)" \
+    -v "revoked_digest=$(printf %s "$CLASSROOM_REVOKED_SESSION" | digest)" \
+    <"$suite/credential-fixtures.sql" >/dev/null 2>&1; then
+  printf '%s\n' 'Credential policy fixtures could not be provisioned' >"$out/fixture-setup.txt"
+  exit 2
+fi
+printf '%s\n' 'Base and credential policy fixtures provisioned' >"$out/fixture-setup.txt"
 unset fixture_hash
 database <"$suite/credential-state.sql" >"$out/credential-state-before.json"
 database <"$suite/state.sql" >"$out/state-before.json"
