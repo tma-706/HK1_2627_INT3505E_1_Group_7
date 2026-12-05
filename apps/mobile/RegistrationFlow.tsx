@@ -3,8 +3,12 @@ import {
   ActivityIndicator, BackHandler, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View,
 } from 'react-native';
 import { Button, colors, Header, Icon, Screen as MobileScreen } from './MobileUI';
-import { login, register, revoke, type LocalSession } from './identity-api';
+import { gatewayMode, gatewayReadTimeoutMs, login, register, revoke, type LocalSession } from './identity-api';
 import { restoreSession } from './offline/session';
+import { clearStagingSession, restoreStagingSession, saveStagingSession } from './staging-session';
+import { getMyPost, MyPostsError } from './my-posts-api';
+import { readWithTimeout } from './post-detail-requests';
+import ClaimChatFlow, { type ClaimChatTarget } from './claims/ClaimChatFlow';
 import PostDetail from './PostDetail';
 import ProfileFlow from './ProfileFlow';
 import MyPostsFlow from './MyPostsFlow';
@@ -13,16 +17,18 @@ import FoundPostSearch from './FoundPostSearch';
 import LostPostFlow from './LostPostFlow';
 
 type Screen = 'search' | 'feed' | 'register' | 'verified' | 'login' | 'detail' | 'admin' | 'profile' | 'myPosts'
-  | 'postMenu' | 'foundPost' | 'lostPost';
+  | 'postMenu' | 'foundPost' | 'lostPost' | 'claimChat';
 type Feedback = { kind: 'invalid' | 'expired' | 'retry' | 'forbidden' | 'credentials'; message: string };
 export type FeedActions = {
-  openRegistration: () => void;
+  openRegistration?: () => void;
   openLogin: () => void;
   openSearch: () => void;
   openPost: (postId: string) => void;
   openAdmin?: () => void;
   openProfile?: () => void;
   openPostMenu?: () => void;
+  openMyClaims?: () => void;
+  openInbox?: () => void;
   signedIn: boolean;
   pending: boolean;
   message?: string;
@@ -39,6 +45,7 @@ function Action({ label, onPress, disabled, secondary = false, testID }: {
 }
 
 export default function RegistrationFlow({ feed }: { feed: (actions: FeedActions) => ReactNode }) {
+  const staging = gatewayMode === 'https';
   const [screen, setScreen] = useState<Screen>('feed');
   const [searchOpen, setSearchOpen] = useState(false);
   const [email, setEmail] = useState('');
@@ -50,12 +57,16 @@ export default function RegistrationFlow({ feed }: { feed: (actions: FeedActions
   const [session, setSession] = useState<LocalSession>();
   const [startup, setStartup] = useState<'loading' | 'ready' | 'failed'>('loading');
   const [postId, setPostId] = useState<string>();
+  const [claimTarget, setClaimTarget] = useState<ClaimChatTarget>();
+  const [claimAccess, setClaimAccess] = useState<{ postId: string; token: string; kind: 'owner' | 'claimant' | 'error' }>();
+  const [accessAttempt, setAccessAttempt] = useState(0);
   const [now, setNow] = useState(Date.now);
   const active = useRef<AbortController | null>(null);
   const normalizedEmail = email.trim().toLowerCase();
   const remaining = Math.max(0, Math.ceil(((loginRetryByEmail[normalizedEmail] ?? 0) - now) / 1000));
 
   const resumeMyPosts = useRef<'myPosts' | 'profile' | undefined>(undefined);
+  const resumeDetail = useRef<string | undefined>(undefined);
   const resumePost = useRef<{ accountId: string; screen: 'foundPost' | 'lostPost'; draftId?: string; editQuestions?: boolean } | null>(null);
   const [myPostTarget, setMyPostTarget] = useState<{ accountId: string; type: 'found' | 'lost'; postId?: string; editQuestions?: boolean; returnToProfile?: boolean }>();
 
@@ -81,7 +92,7 @@ export default function RegistrationFlow({ feed }: { feed: (actions: FeedActions
     active.current = controller;
     setFeedback(undefined);
     setPending(true);
-    const timer = setTimeout(() => controller.abort(), 60_000);
+    const timer = setTimeout(() => controller.abort(), staging ? gatewayReadTimeoutMs : 60_000);
     try {
       const response = await operation(controller.signal);
       if (controller.signal.aborted) throw new Error('Request aborted.');
@@ -97,7 +108,7 @@ export default function RegistrationFlow({ feed }: { feed: (actions: FeedActions
         setPending(false);
       }
     }
-  }, []);
+  }, [staging]);
 
   useEffect(() => () => {
     const controller = active.current;
@@ -114,13 +125,58 @@ export default function RegistrationFlow({ feed }: { feed: (actions: FeedActions
 
   useEffect(() => {
     if (startup !== 'loading') return;
-    try {
-      setSession(restoreSession());
-      setStartup('ready');
-    } catch {
-      setStartup('failed');
+    let cancelled = false;
+    void (async () => {
+      try {
+        const saved = staging ? await restoreStagingSession() : restoreSession();
+        if (cancelled) return;
+        setSession(saved);
+        setStartup('ready');
+      } catch {
+        if (!cancelled) setStartup('failed');
+      }
+    })();
+    return () => { cancelled = true; };
+  }, [staging, startup]);
+
+  const invalidateSession = useCallback(() => {
+    if (staging) void clearStagingSession().catch(() => undefined);
+    setSession(undefined);
+    setClaimTarget(undefined);
+    navigate('login');
+  }, [navigate, staging]);
+
+  useEffect(() => {
+    if (!staging || !session?.expiresAt) return;
+    const expiresAt = Date.parse(session.expiresAt);
+    let expiryTimer: ReturnType<typeof setTimeout>;
+    function scheduleExpiry() {
+      const remainingMs = expiresAt - Date.now();
+      if (remainingMs <= 0) invalidateSession();
+      else expiryTimer = setTimeout(scheduleExpiry, Math.min(remainingMs, 2_147_483_647));
     }
-  }, [startup]);
+    scheduleExpiry();
+    return () => clearTimeout(expiryTimer);
+  }, [invalidateSession, session?.expiresAt, staging]);
+
+  const token = session?.accessToken;
+  useEffect(() => {
+    if (!staging || screen !== 'detail' || !postId || !token) return;
+    setClaimAccess(undefined);
+    return readWithTimeout<'owner' | 'claimant' | 'expired'>(async signal => {
+      try {
+        await getMyPost(token, postId, signal);
+        return 'owner';
+      } catch (error) {
+        if (error instanceof MyPostsError && error.status === 404) return 'claimant';
+        if (error instanceof MyPostsError && error.status === 401) return 'expired';
+        throw error;
+      }
+    }, kind => {
+      if (kind === 'expired') invalidateSession();
+      else setClaimAccess({ postId, token, kind });
+    }, () => setClaimAccess({ postId, token, kind: 'error' }), gatewayReadTimeoutMs);
+  }, [accessAttempt, invalidateSession, postId, screen, staging, token]);
 
   function edit(field: 'email' | 'password', value: string) {
     cancel();
@@ -153,7 +209,11 @@ export default function RegistrationFlow({ feed }: { feed: (actions: FeedActions
     }
     setInvalidField(undefined);
     if (screen === 'login') {
-      void run(signal => login({ email: normalizedEmail, password }, signal), result => {
+      void run(async signal => {
+        const result = await login({ email: normalizedEmail, password }, signal);
+        if (staging && result.session) await saveStagingSession(result.session, signal);
+        return result;
+      }, result => {
         const { response, retryAfter, session: issued } = result;
         if (issued) {
           setSession(issued);
@@ -164,8 +224,12 @@ export default function RegistrationFlow({ feed }: { feed: (actions: FeedActions
           });
           if (resumePost.current?.accountId !== issued.accountId) resumePost.current = null;
           if (myPostTarget?.accountId !== issued.accountId) setMyPostTarget(undefined);
-          const next = resumePost.current?.screen ?? resumeMyPosts.current ?? (issued.role === 'admin' ? 'admin' : 'feed');
+          const detail = resumeDetail.current;
+          const next = resumePost.current?.screen ?? resumeMyPosts.current
+            ?? (detail ? 'detail' : issued.role === 'admin' ? 'admin' : 'feed');
           resumeMyPosts.current = undefined;
+          resumeDetail.current = undefined;
+          if (next === 'detail') setPostId(detail);
           navigate(next);
         } else if (response.status === 429 && Number.isSafeInteger(retryAfter) && retryAfter >= 1 && retryAfter <= 900) {
           const receivedAt = Date.now();
@@ -201,10 +265,17 @@ export default function RegistrationFlow({ feed }: { feed: (actions: FeedActions
   function openFeed() {
     setSearchOpen(false);
     resumeMyPosts.current = undefined;
+    resumeDetail.current = undefined;
     resumePost.current = null;
     setMyPostTarget(undefined);
     setPostId(undefined);
+    setClaimTarget(undefined);
     navigate('feed');
+  }
+
+  function openClaimChat(target: ClaimChatTarget) {
+    setClaimTarget(target);
+    navigate('claimChat');
   }
 
   useEffect(() => {
@@ -218,7 +289,11 @@ export default function RegistrationFlow({ feed }: { feed: (actions: FeedActions
 
   function logout() {
     if (!session) return;
-    void run(signal => revoke(session.accessToken, signal), response => {
+    void run(async signal => {
+      const response = await revoke(session.accessToken, signal);
+      if (staging && !signal.aborted && (response.status === 204 || response.status === 401)) await clearStagingSession();
+      return response;
+    }, response => {
       if (response.status === 204 || response.status === 401) {
         setSession(undefined);
         openFeed();
@@ -229,7 +304,7 @@ export default function RegistrationFlow({ feed }: { feed: (actions: FeedActions
   if (startup !== 'ready') return <MobileScreen>
     <View style={styles.content}>
       {startup === 'loading' ? <ActivityIndicator accessibilityLabel="Đang mở ứng dụng" /> : <>
-        <Text accessibilityRole="alert">Chưa mở được dữ liệu trên thiết bị.</Text>
+        <Text accessibilityRole="alert">{staging ? 'Chưa mở được phiên đăng nhập trên thiết bị.' : 'Chưa mở được dữ liệu trên thiết bị.'}</Text>
         <Button title="Thử lại" onPress={() => setStartup('loading')} />
       </>}
     </View>
@@ -250,7 +325,7 @@ export default function RegistrationFlow({ feed }: { feed: (actions: FeedActions
 
   function renderScreen(screen: Exclude<Screen, 'search'>) {
     if (screen === 'feed') return feed({
-      openRegistration: () => navigate('register'),
+      openRegistration: staging ? undefined : () => navigate('register'),
       openLogin: () => navigate('login'),
       openSearch: () => { setSearchOpen(true); navigate('search'); },
       openPost: id => {
@@ -260,10 +335,18 @@ export default function RegistrationFlow({ feed }: { feed: (actions: FeedActions
       openAdmin: session?.role === 'admin' ? () => navigate('admin') : undefined,
       openProfile: session ? () => navigate('profile') : undefined,
       openPostMenu: session ? () => { resumePost.current = null; navigate('postMenu'); } : undefined,
+      openInbox: staging && session ? () => openClaimChat({ screen: 'inbox' }) : undefined,
+      openMyClaims: staging && session ? () => openClaimChat({ screen: 'myClaims' }) : undefined,
       signedIn: Boolean(session),
       pending,
       message: feedback?.message,
     });
+
+    if (screen === 'claimChat') return session && claimTarget
+      ? <ClaimChatFlow session={session} target={claimTarget} onBack={() => {
+        if ('postId' in claimTarget) navigate('detail');
+        else openFeed();
+      }} /> : null;
 
     if (screen === 'postMenu') return session ? <MobileScreen>
       <Header title="Đăng bài" onBack={openFeed} backLabel="Về bảng tin" />
@@ -307,8 +390,7 @@ export default function RegistrationFlow({ feed }: { feed: (actions: FeedActions
 
     function loginForPosts(destination: 'myPosts' | 'profile') {
       resumeMyPosts.current = destination;
-      setSession(undefined);
-      navigate('login');
+      invalidateSession();
     }
 
     function loginForQuestions(id: string, returnToProfile = false) {
@@ -332,13 +414,24 @@ export default function RegistrationFlow({ feed }: { feed: (actions: FeedActions
       renderPosts={(identity, openSettings) => <MyPostsFlow token={session.accessToken}
         profileHeader={identity} onSettings={openSettings} onBack={openFeed}
         onLogin={() => loginForPosts('profile')} onQuestionLogin={id => loginForQuestions(id, true)} />}
-      onLogin={() => { setSession(undefined); navigate('login'); }} /> : null;
-    if (screen === 'detail' && postId) return (
-      <PostDetail key={JSON.stringify([postId, session?.accountId, session?.accessToken])} postId={postId}
-        token={session?.accessToken}
+      onLogin={invalidateSession} /> : null;
+    if (screen === 'detail' && postId) {
+      const access = claimAccess?.postId === postId && claimAccess.token === token ? claimAccess.kind : undefined;
+      const mayRequestClaim = staging && (!session || access === 'claimant');
+      return <PostDetail key={JSON.stringify([postId, session?.accountId, token])} postId={postId}
+        token={token}
         backLabel={searchOpen ? 'Quay lại kết quả' : undefined}
-        onBack={searchOpen ? returnToSearch : openFeed} />
-    );
+        onBack={searchOpen ? returnToSearch : openFeed}
+        onRequestClaim={mayRequestClaim ? () => {
+          if (session) openClaimChat({ screen: 'claim', postId });
+          else {
+            resumeDetail.current = postId;
+            navigate('login');
+          }
+        } : undefined}
+        onReviewClaims={access === 'owner' ? () => openClaimChat({ screen: 'review', postId }) : undefined}
+        claimAccessError={access === 'error' ? () => setAccessAttempt(current => current + 1) : undefined} />;
+    }
     if (screen === 'detail') return null;
     const form = screen === 'register' || screen === 'login';
     const primaryLabel = screen === 'register' ? 'Đăng ký' : 'Đăng nhập';
@@ -354,7 +447,7 @@ export default function RegistrationFlow({ feed }: { feed: (actions: FeedActions
             </View>
             <View style={styles.card}>
               {form && <>
-                <Text style={styles.hint}>Tài khoản và dữ liệu chỉ được lưu trên thiết bị này.</Text>
+                <Text style={styles.hint}>{staging ? 'Dùng tài khoản đã xác thực email.' : 'Tài khoản và dữ liệu chỉ được lưu trên thiết bị này.'}</Text>
                 <Text style={styles.label}>Email</Text>
                 <TextInput accessibilityLabel="Email" value={email} onChangeText={value => edit('email', value)}
                   keyboardType="email-address" autoCapitalize="none" autoCorrect={false} autoComplete="email"

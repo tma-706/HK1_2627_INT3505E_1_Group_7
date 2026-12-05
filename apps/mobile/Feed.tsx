@@ -1,4 +1,4 @@
-import { gatewayFetch, localGateway } from './identity-api';
+import { gatewayFetch, gatewayMode, gatewayOrigin, gatewayReadTimeoutMs } from './identity-api';
 import { useCallback, useLayoutEffect, useRef, useState } from 'react';
 import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Button, colors, Icon, Screen } from './MobileUI';
@@ -48,7 +48,8 @@ function Tab({ label, icon, selected, onPress, disabled }: {
 }
 
 export default function Feed({
-  openRegistration, openLogin, openSearch, openPost, openAdmin, openProfile, openPostMenu, signedIn, pending, message,
+  openRegistration, openLogin, openSearch, openPost, openAdmin, openProfile, openPostMenu, openMyClaims, openInbox,
+  signedIn, pending, message,
 }: FeedActions) {
   const [state, setState] = useState<FeedState>({ busy: 'initial' });
   const [notificationsUnavailable, setNotificationsUnavailable] = useState(false);
@@ -105,8 +106,8 @@ export default function Feed({
     request.deadline = setTimeout(() => {
       fail();
       request.controller.abort();
-    }, 12_000);
-    void loadPublicPosts(localGateway, request.controller.signal, mode === 'more' ? cursor ?? undefined : undefined, {}, gatewayFetch)
+    }, gatewayReadTimeoutMs);
+    void loadPublicPosts(gatewayOrigin, request.controller.signal, mode === 'more' ? cursor ?? undefined : undefined, {}, gatewayFetch)
       .then(page => settle({
         page: { items: mergePosts(mode === 'more' ? previous.page?.items ?? [] : [], page.items), nextCursor: page.nextCursor },
       }), fail);
@@ -133,7 +134,7 @@ export default function Feed({
           </View>
           <View style={styles.headerActions}>
             {signedIn ? openAdmin && <Button title="Quản trị" tone="plain" onPress={openAdmin} disabled={pending} /> : <>
-              <Button title="Đăng ký" tone="plain" onPress={openRegistration} />
+              {openRegistration && <Button title="Đăng ký" tone="plain" onPress={openRegistration} />}
               <Button title="Đăng nhập" onPress={openLogin} />
             </>}
           </View>
@@ -145,6 +146,7 @@ export default function Feed({
           <Icon name="next" color={colors.paper} />
         </Pressable>
         <Text accessibilityRole="header" style={styles.heading}>Bảng tin</Text>
+        {openMyClaims && <Button title="Yêu cầu của tôi" tone="plain" onPress={openMyClaims} />}
         {message && <Text accessibilityRole="alert" style={styles.body}>{message}</Text>}
         {notificationsUnavailable && signedIn && <Text accessibilityRole="alert" style={styles.body}>Thông báo chưa khả dụng.</Text>}
       </View>
@@ -171,8 +173,10 @@ export default function Feed({
       />
       <View style={styles.tabs} accessibilityRole="tablist">
         <Tab label="Bảng tin" icon="feed" selected onPress={refresh} />
-        <Tab label="Đăng bài" icon="post" onPress={openPostMenu ?? openLogin} disabled={pending} />
-        <Tab label="Thông báo" icon="notifications" onPress={signedIn ? () => setNotificationsUnavailable(true) : openLogin} disabled={pending} />
+        {gatewayMode === 'offline' && <Tab label="Đăng bài" icon="post" onPress={openPostMenu ?? openLogin} disabled={pending} />}
+        {gatewayMode === 'https'
+          ? <Tab label="Tin nhắn" icon="notifications" onPress={openInbox ?? openLogin} disabled={pending} />
+          : <Tab label="Thông báo" icon="notifications" onPress={signedIn ? () => setNotificationsUnavailable(true) : openLogin} disabled={pending} />}
         <Tab label="Hồ sơ" icon="profile" onPress={openProfile ?? openLogin} disabled={pending} />
       </View>
     </Screen>

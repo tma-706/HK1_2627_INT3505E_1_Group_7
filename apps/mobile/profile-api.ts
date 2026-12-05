@@ -1,5 +1,5 @@
 import { File } from 'expo-file-system';
-import { gateway, gatewayFetch } from './identity-api';
+import { gateway, gatewayFetch, gatewayMode } from './identity-api';
 import type { components } from './profile-api.generated';
 
 type Schemas = components['schemas'];
@@ -37,6 +37,7 @@ export async function changePassword(token: string, body: Schemas['PasswordChang
 }
 
 export async function prepareAvatar(token: string, uri: string, signal: AbortSignal) {
+  if (gatewayMode === 'https') throw new ProfileError(503, 'Tải ảnh đại diện chưa khả dụng trên bản thử nghiệm.');
   const file = new File(uri);
   const contentType = file.type;
   if (!['image/jpeg', 'image/png', 'image/webp'].includes(contentType)) {

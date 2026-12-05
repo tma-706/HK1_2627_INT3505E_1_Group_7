@@ -1,4 +1,4 @@
-import { gatewayFetch, localGateway } from './identity-api';
+import { gatewayFetch, gatewayOrigin, gatewayReadTimeoutMs } from './identity-api';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator, BackHandler, FlatList, Keyboard, Pressable, StyleSheet, Text,
@@ -56,10 +56,10 @@ export default function FoundPostSearch({ visible, onBack, onOpenPost }: {
     const timer = setTimeout(() => {
       fail();
       controller.abort();
-    }, 12_000);
+    }, gatewayReadTimeoutMs);
     pending.current = { controller, timer };
     setResult(previous ? { kind: 'page', page: previous, more: 'loading' } : { kind: 'loading' });
-    void loadPublicPosts(localGateway, controller.signal,
+    void loadPublicPosts(gatewayOrigin, controller.signal,
       previous?.nextCursor ?? undefined, applied.current, gatewayFetch)
       .then(page => settle({
         kind: 'page',

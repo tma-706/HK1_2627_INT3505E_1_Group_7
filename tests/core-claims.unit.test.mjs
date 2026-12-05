@@ -73,6 +73,8 @@ test('submitVerificationClaim persists a pending claim, answers, event and first
       check: args => assert.deepEqual(args, [claimId, postId, answer.questionId, answer.answer]) },
     { sql: /INSERT INTO public.post_interaction_events.*'claimSubmitted'/,
       check: args => assert.deepEqual(args.slice(1), [claimId, postId, at]) },
+    { sql: /INSERT INTO public.activity_notification_outbox.*'newClaim'/,
+      check: args => assert.deepEqual(args, [claimId, postId, at]) },
     { sql: /UPDATE public.posts .*first_claim_at IS NULL/, check: args => assert.deepEqual(args, [postId, at]) },
     { sql: /FROM public.claim_verification_answers/, rows: [answer] },
   );
@@ -91,10 +93,10 @@ test('readVerificationClaim scopes reads to the sender or authorized finder', as
   await assert.rejects(readVerificationClaim(context(missing), postId, 'claim-1'), { status: 404 });
   missing.assertDone();
 
-  const claim = { claimId: 'claim-1', postId, status: 'pending', createdAt: at, updatedAt: at };
+  const claim = { claimId: 'claim-1', postId, status: 'approved', createdAt: at, updatedAt: at, conversationId: 'chat-1' };
   const db = scriptedDb({ ...query, rows: [claim] }, { sql: /ORDER BY q.position/, rows: [answer] });
   assert.deepEqual(await readVerificationClaim(context(db), postId, claim.claimId),
-    { ...claim, answers: [answer], conversationId: null });
+    { ...claim, answers: [answer] });
   db.assertDone();
 });
 
@@ -103,7 +105,8 @@ test('claim submission route publishes a receipt location after the claim is sav
   const db = scriptedDb(...eligible, readQuestions, { sql: /SELECT clock_timestamp/, rows: [{ at }] }, quota,
     { sql: /INSERT INTO public.post_interactions/, check: ([value]) => { id = value; } },
     { sql: /INSERT INTO public.claim_submissions/ }, { sql: /INSERT INTO public.claim_verification_answers/ },
-    { sql: /INSERT INTO public.post_interaction_events/ }, { sql: /UPDATE public.posts .*first_claim_at IS NULL/ },
+    { sql: /INSERT INTO public.post_interaction_events/ }, { sql: /INSERT INTO public.activity_notification_outbox/ },
+    { sql: /UPDATE public.posts .*first_claim_at IS NULL/ },
     { sql: /FROM public.claim_verification_answers/, rows: [answer] });
   const app = Fastify();
   t.after(() => app.close());

@@ -14,6 +14,12 @@ Core có xác thực, hồ sơ, nháp và xuất bản Found/Lost, câu hỏi x�
 
 APK Android chạy trên SQLite. Chia sẻ UC-14 của APK gửi ảnh hoặc văn bản qua Android. Luồng chia sẻ liên kết qua Core có hợp đồng và test riêng. [Đặc tả UC-14](../use-cases/detail/uc-14/uc-14-spec.md#apk-android-offline)
 
+### Phần triển khai cho demo staging
+
+Core xử lý danh sách và quyết định claim Found (UC15–UC16) cùng các operation đọc hội thoại, đọc lịch sử và gửi tin văn bản REST (UC19). Duyệt claim, vô hiệu các claim chờ khác và mở hội thoại diễn ra trong một giao dịch. Core ghi sự kiện thông báo vào outbox cho UC20. Gửi thông báo, phản hồi Lost, báo cáo tin nhắn và dọn lịch sử hết hạn cần các luồng riêng.
+
+APK staging dùng HTTPS với Core. Bản APK offline tiếp tục dùng SQLite. [Runbook staging](render-staging.md)
+
 ## Thứ tự bàn giao dự kiến
 
 - Sprint 1. Đầu sprint chốt UC01–04 và email xác thực/bảo mật liên quan UC20. Giữa sprint chốt UC08 và UC11–14. Cuối sprint chuẩn bị UC05–07, UC09 và UC23–24 cho đợt đăng bài.

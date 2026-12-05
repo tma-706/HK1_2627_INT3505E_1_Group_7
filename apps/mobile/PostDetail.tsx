@@ -4,7 +4,7 @@ import { ActivityIndicator, Alert, BackHandler, ScrollView, StyleSheet, Text, Vi
 import { Button, colors, Header, Icon, Screen } from './MobileUI';
 import { PostPhoto } from './FoundPostCard';
 import type { PublicPost } from '@lost-found/public-feed';
-import { loadPost } from './identity-api';
+import { gatewayMode, gatewayReadTimeoutMs, loadPost } from './identity-api';
 import { readWithTimeout } from './post-detail-requests';
 import { displayLocation, foundTimeLabel } from './feed-post';
 import { createOfflinePostShare, type NativePostShare, type ShareMode } from './offline/share-post';
@@ -50,11 +50,15 @@ function PostHeading({ title, type }: Pick<PublicPost, 'title' | 'type'>) {
   </>;
 }
 
-export default function PostDetail({ postId, token, backLabel = 'Quay lại bảng tin', onBack }: {
+export default function PostDetail({ postId, token, backLabel = 'Quay lại bảng tin', onBack,
+  onRequestClaim, onReviewClaims, claimAccessError }: {
   postId: string;
   token?: string;
   backLabel?: string;
   onBack: () => void;
+  onRequestClaim?: () => void;
+  onReviewClaims?: () => void;
+  claimAccessError?: () => void;
 }) {
   const [result, setResult] = useState<Result>({ kind: 'loading' });
   const [attempt, setAttempt] = useState(0);
@@ -63,7 +67,7 @@ export default function PostDetail({ postId, token, backLabel = 'Quay lại bả
   const post = result.kind === 'ready' ? result.post : undefined;
 
   function sharePost() {
-    if (!post) return;
+    if (!post || gatewayMode !== 'offline') return;
     setShareFailed(false);
     void shareOffline(post).catch(() => setShareFailed(true));
   }
@@ -72,6 +76,7 @@ export default function PostDetail({ postId, token, backLabel = 'Quay lại bả
     signal => loadPost(postId, token, signal),
     value => setResult(value ? { kind: 'ready', post: value } : { kind: 'missing' }),
     () => setResult({ kind: 'error' }),
+    gatewayReadTimeoutMs,
   ), [attempt, postId, token]);
 
   useEffect(() => {
@@ -85,7 +90,7 @@ export default function PostDetail({ postId, token, backLabel = 'Quay lại bả
   return (
     <Screen>
       <Header title="Chi tiết bài" onBack={onBack} backLabel={backLabel}
-        action={post && <Button title="Chia sẻ" tone="plain" onPress={sharePost} />} />
+        action={post && gatewayMode === 'offline' && <Button title="Chia sẻ" tone="plain" onPress={sharePost} />} />
       <ScrollView contentContainerStyle={styles.content}>
         {result.kind === 'loading' && <ActivityIndicator color={colors.accent} accessibilityLabel="Đang tải chi tiết bài" />}
         {result.kind === 'missing' && <Text accessibilityRole="alert" style={styles.body}>Bài không còn khả dụng.</Text>}
@@ -102,6 +107,12 @@ export default function PostDetail({ postId, token, backLabel = 'Quay lại bả
         </>}
         {post && <FeedPostDetails title={post.title} type={post.type} areaId={post.areaId}
           publicLocationLabel={post.publicLocationLabel} occurredAt={post.occurredAt} photos={post.photos} />}
+        {post && onRequestClaim && <Button title="Gửi yêu cầu nhận đồ" tone="primary" onPress={onRequestClaim} />}
+        {post && onReviewClaims && <Button title="Yêu cầu nhận đồ" tone="primary" onPress={onReviewClaims} />}
+        {post && claimAccessError && <>
+          <Text accessibilityRole="alert" style={styles.body}>Chưa kiểm tra được quyền gửi hoặc duyệt yêu cầu.</Text>
+          <Button title="Kiểm tra lại" onPress={claimAccessError} />
+        </>}
       </ScrollView>
     </Screen>
   );

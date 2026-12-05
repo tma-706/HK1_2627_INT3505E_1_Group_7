@@ -1,12 +1,22 @@
+const transport = process.env.EXPO_PUBLIC_TRANSPORT ?? 'offline';
+const staging = transport === 'https';
+if (transport !== 'offline' && !staging) throw new Error('EXPO_PUBLIC_TRANSPORT must be offline or https.');
+if (staging) {
+  const origin = process.env.EXPO_PUBLIC_GATEWAY_URL ?? '';
+  if (!/^https:\/\/[^/\\?#@\s]+\/?$/i.test(origin) || new URL(origin).origin === 'https://lost-found.invalid') {
+    throw new Error('EXPO_PUBLIC_GATEWAY_URL must be the Core HTTPS origin.');
+  }
+}
+
 module.exports = {
-  name: 'Campus Lost & Found Offline',
+  name: staging ? 'Campus Lost & Found Staging' : 'Campus Lost & Found Offline',
   slug: 'campus-lost-found',
-  scheme: 'campus-lost-found-offline',
+  scheme: staging ? 'campus-lost-found-staging' : 'campus-lost-found-offline',
   version: '0.1.0',
   android: {
-    package: 'vn.campus.lostfound.offline',
+    package: staging ? 'vn.campus.lostfound.staging' : 'vn.campus.lostfound.offline',
     allowBackup: false,
-    blockedPermissions: ['android.permission.INTERNET'],
+    ...(staging ? { permissions: ['android.permission.INTERNET'] } : { blockedPermissions: ['android.permission.INTERNET'] }),
   },
   ios: { bundleIdentifier: 'vn.campus.lostfound' },
   plugins: [

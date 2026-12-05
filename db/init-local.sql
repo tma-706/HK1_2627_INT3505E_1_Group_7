@@ -1,5 +1,6 @@
 \set ON_ERROR_STOP on
 \getenv core_password CORE_DB_PASSWORD
+SELECT current_database() AS database_name \gset
 
 BEGIN;
 SELECT pg_advisory_xact_lock(141501);
@@ -56,7 +57,7 @@ SELECT 'CREATE ROLE core_reader LOGIN' WHERE NOT EXISTS (
     SELECT FROM pg_roles WHERE rolname = 'core_reader'
 ) \gexec
 ALTER ROLE core_reader PASSWORD :'core_password';
-GRANT CONNECT ON DATABASE campus TO core_reader;
+GRANT CONNECT ON DATABASE :"database_name" TO core_reader;
 GRANT USAGE ON SCHEMA public TO core_reader;
 REVOKE SELECT ON public.posts FROM core_reader;
 GRANT SELECT (post_id, type, title, description, category_id, area_id, occurred_at, published_at,
@@ -68,7 +69,7 @@ SELECT 'CREATE ROLE core_media LOGIN' WHERE NOT EXISTS (
     SELECT FROM pg_roles WHERE rolname = 'core_media'
 ) \gexec
 ALTER ROLE core_media PASSWORD :'media_password';
-GRANT CONNECT ON DATABASE campus TO core_media;
+GRANT CONNECT ON DATABASE :"database_name" TO core_media;
 GRANT USAGE ON SCHEMA public TO core_media;
 GRANT SELECT ON public.media_members, public.media_sessions, public.media_uploads TO core_media;
 GRANT INSERT ON public.media_uploads TO core_media;
@@ -83,7 +84,7 @@ SELECT 'CREATE ROLE identity_worker LOGIN' WHERE NOT EXISTS (
 ) \gexec
 ALTER ROLE core_identity PASSWORD :'identity_password';
 ALTER ROLE identity_worker PASSWORD :'worker_password';
-GRANT CONNECT ON DATABASE campus TO core_identity, identity_worker;
+GRANT CONNECT ON DATABASE :"database_name" TO core_identity, identity_worker;
 GRANT USAGE ON SCHEMA public TO core_identity, identity_worker;
 GRANT SELECT, INSERT ON public.identity_accounts, public.identity_verification_tokens,
     public.identity_email_receipts, public.identity_resend_windows TO core_identity;
@@ -202,6 +203,12 @@ SELECT NOT EXISTS (SELECT FROM public.schema_migrations WHERE version = '016') A
 \if :apply_migration
     \ir migrations/016_disable_manual_photo_redaction.sql
     INSERT INTO public.schema_migrations VALUES ('016');
+\endif
+
+SELECT NOT EXISTS (SELECT FROM public.schema_migrations WHERE version = '017') AS apply_migration \gset
+\if :apply_migration
+    \ir migrations/017_claim_conversations.sql
+    INSERT INTO public.schema_migrations VALUES ('017');
 \endif
 
 \if :{?seed_public_posts}
