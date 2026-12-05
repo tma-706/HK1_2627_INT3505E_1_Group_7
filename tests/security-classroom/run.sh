@@ -43,9 +43,12 @@ trap 'exit 143' TERM
 # Compose must not load developer credentials or connection overrides.
 for variable in ${!LF_@}; do unset "$variable"; done
 export LF_IDENTITY_OUTBOX_KEY ZAP_API_KEY CLASSROOM_ADMIN_PASSWORD
+export CLASSROOM_BLOCKED_SESSION CLASSROOM_REVOKED_SESSION
 LF_IDENTITY_OUTBOX_KEY=$(openssl rand -hex 32)
 ZAP_API_KEY=$(openssl rand -hex 24)
 CLASSROOM_ADMIN_PASSWORD=$(openssl rand -hex 24)
+CLASSROOM_BLOCKED_SESSION=$(openssl rand -base64 32 | tr '+/' '-_' | tr -d '=\n')
+CLASSROOM_REVOKED_SESSION=$(openssl rand -base64 32 | tr '+/' '-_' | tr -d '=\n')
 checkout=$(mktemp -d)
 # Keep tracked build inputs readable by the non-root runtime users.
 git -C "$root" archive "$assignment" | (umask 022; tar -xf - -C "$checkout")
@@ -117,7 +120,15 @@ database() {
   stack exec -T db psql -XAtq -v ON_ERROR_STOP=1 -U campus_admin -d campus "$@"
 }
 database -v "fixture_hash=$fixture_hash" <"$suite/fixtures.sql" >"$out/fixture-setup.txt" 2>&1
+digest() {
+  python3 -c 'import hashlib, sys; print(hashlib.sha256(sys.stdin.buffer.read()).hexdigest())'
+}
+database -v "fixture_hash=$fixture_hash" \
+  -v "blocked_digest=$(printf %s "$CLASSROOM_BLOCKED_SESSION" | digest)" \
+  -v "revoked_digest=$(printf %s "$CLASSROOM_REVOKED_SESSION" | digest)" \
+  <"$suite/credential-fixtures.sql" >>"$out/fixture-setup.txt" 2>&1
 unset fixture_hash
+database <"$suite/credential-state.sql" >"$out/credential-state-before.json"
 database <"$suite/state.sql" >"$out/state-before.json"
 stack cp "$checkout/docs/api/core/v1/components/schemas" zap:/tmp/classroom-contract
 stack cp "$suite/public_contract.py" zap:/tmp/public_contract.py
@@ -136,7 +147,8 @@ stack cp "$checkout/.local/classroom-original.jpg" zap:/tmp/classroom-original.j
 
 phase=passive
 set +e
-stack exec -T -e CLASSROOM_ADMIN_PASSWORD zap python3 /tmp/classroom-driver.py \
+stack exec -T -e CLASSROOM_ADMIN_PASSWORD -e CLASSROOM_BLOCKED_SESSION -e CLASSROOM_REVOKED_SESSION \
+  zap python3 /tmp/classroom-driver.py \
   "$mode" "$assignment" "$submission" >"$out/driver.txt" 2>&1
 driver_status=$?
 set -e
@@ -145,6 +157,7 @@ for name in results.json zap-history.json zap-metadata.json zap-report.json medi
 done
 phase=state-verification
 database <"$suite/state.sql" >"$out/state-after.json" || true
+database <"$suite/credential-state.sql" >"$out/credential-state-after.json" || true
 phase=database-access-verification
 if ! database <"$suite/database-access.sql" >"$out/database-access.json" 2>/dev/null; then
   rm -f "$out/database-access.json"

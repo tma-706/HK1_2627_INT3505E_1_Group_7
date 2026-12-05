@@ -28,6 +28,9 @@ HTTP_IDS = {
     "MEDIA-OWNER-PENDING", "MEDIA-CONFIRM", "MEDIA-READY", "FOUND-ATTACH", "FOUND-QUESTION",
     "FOUND-TEXT-REVIEW", "FOUND-PUBLISH-NONOWNER", "FOUND-PUBLISH", "FOUND-PUBLIC-DETAIL",
     "CLAIM-QUOTA-CONTROL", "CLAIM-QUOTA-EXHAUSTED",
+    "SESSION-UNKNOWN", "SESSION-BLOCKED", "LOGIN-UNVERIFIED", "LOGIN-BLOCKED",
+    "LOGIN-PASSWORD-WRONG", "PASSWORD-WRONG", "PASSWORD-WRONG-SESSION-KEPT",
+    "LOGIN-PASSWORD-SAME", "PASSWORD-SAME-SESSION-KEPT", "PASSWORD-REVOKED-SESSION",
 }
 HTTP_CHECKS = HTTP_IDS | {
     "GATEWAY-TLS", "VERDICT-CONTROL", "MEDIA-EDGE-UPLOAD", "MEDIA-EDGE-PREVIEW", "FOUND-PUBLIC-RENDITION",
@@ -123,6 +126,33 @@ for check_id, expected in STATE_EXPECTED.items():
     if initial != STATE_BASELINE[check_id] or not isinstance(observed, dict) or observed.keys() != expected.keys():
         status = "invalid"
         missing.append(check_id + " requires a verified initial and final database witness")
+    else:
+        status = "pass" if observed == expected else "check failed"
+    state.append({"id": check_id, "result": status, "before": initial, "after": observed, "expected": expected})
+credential_defaults = {
+    "fixture_password_preserved": True, "verified": True, "moderation_active": False,
+    "sessions": 0, "revoked_sessions": 0, "login_failures": 0, "change_failures": 0,
+    "change_locked": False, "change_audits": 0, "change_mail_jobs": 0,
+}
+credential_transitions = {
+    "STATE-UNVERIFIED-LOGIN": ({"verified": False}, {}),
+    "STATE-BLOCKED-SESSIONS": ({"moderation_active": True, "sessions": 1}, {}),
+    "STATE-WRONG-PASSWORD": ({}, {"sessions": 1, "change_failures": 1}),
+    "STATE-SAME-PASSWORD": ({}, {"sessions": 1}),
+    "STATE-REVOKED-PASSWORD": ({"sessions": 1, "revoked_sessions": 1}, {}),
+}
+credential_before = read("credential-state-before.json")
+credential_after = read("credential-state-after.json")
+for check_id, (baseline, changes) in credential_transitions.items():
+    initial = credential_before.get(check_id) if isinstance(credential_before, dict) else None
+    observed = credential_after.get(check_id) if isinstance(credential_after, dict) else None
+    expected_initial = {**credential_defaults, **baseline}
+    expected = {**expected_initial, **changes}
+    normalized = (isinstance(observed, dict) and observed.keys() == expected.keys()
+                  and all(type(observed[key]) is type(value) for key, value in expected.items()))
+    if initial != expected_initial or not normalized:
+        status = "invalid"
+        missing.append(check_id + " requires complete credential state and the expected starting fixture")
     else:
         status = "pass" if observed == expected else "check failed"
     state.append({"id": check_id, "result": status, "before": initial, "after": observed, "expected": expected})

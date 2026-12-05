@@ -172,7 +172,7 @@ def public_journey():
     shape_ok = isinstance(body, dict) and body.get("postId") == fixture and not contract_issues
     note_absent = PRIVATE_NOTE not in json.dumps(body)
     share_path = f"/share/posts/{fixture}"
-    share_link = shape_ok and urlsplit(body["shareUrl"]).path == share_path
+    share_link = shape_ok and body["shareUrl"] == f"https://127.0.0.1:8443{share_path}"
     check("PUBLIC-DETAIL", status == 200 and no_store(headers) and shape_ok and note_absent and share_link,
           status=status, no_store=no_store(headers), public_contract=shape_ok, share_link=share_link,
           contract_issues=contract_issues, private_note_absent=note_absent)
@@ -210,6 +210,7 @@ def member_journey():
     check("AUTH-GUEST", status == 401 and challenge and no_store(headers) and problem,
           status=status, challenge=challenge, no_store=no_store(headers), expected_problem=problem)
 
+    credential_denials()
     first = create_member("A")
     second = create_member("B")
     status, headers, second_before, scoped = profile("PROFILE-BEFORE-B", second)
@@ -501,8 +502,13 @@ def public_share(path):
 
     status, _, raw = wire(http.client.HTTPConnection("core", 4010, timeout=5), "GET", "/ready")
     ready = status == 200 and raw == b'{"status":"ready"}'
-    edge_status, _, edge_body = direct_tls("nginx", "GET", "/ready")
-    edge_hidden = edge_status == 404 and b'"status":"ready"' not in edge_body
+    edge_status, edge_headers, edge_body = direct_tls("nginx", "GET", "/ready")
+    try:
+        edge_json = json.loads(edge_body)
+    except (ValueError, UnicodeError):
+        edge_json = None
+    edge_hidden = (edge_status == 404 and edge_json is None
+                   and edge_headers.get("content-type", "").split(";", 1)[0] == "text/html")
     check("PRIVATE-READINESS", ready and edge_hidden, core_ready=ready, gateway_status=edge_status,
           gateway_readiness_not_exposed=edge_hidden)
 
@@ -690,17 +696,71 @@ def found_media_journey(owner, independent):
             webp_type=type_ok)
 
 
+def exact_problem(body, status, code):
+    return (problem_code(body, code) and set(body) == {"type", "status", "code", "title"}
+            and body["status"] == status)
+
+
+def credential_denials():
+    # Each account's only password operation is the designated denial below.
+    unknown = secrets.token_urlsafe(32)
+    blocked = os.environ["CLASSROOM_BLOCKED_SESSION"]
+    revoked = os.environ["CLASSROOM_REVOKED_SESSION"]
+    wrong = secrets.token_urlsafe(24)
+    replacement = secrets.token_urlsafe(24)
+    KNOWN_SECRETS.update([unknown, blocked, revoked, wrong, replacement])
+    session_path = "/api/v1/auth/sessions/current"
+    for label, token, expected, code in [
+        ("SESSION-UNKNOWN", unknown, 401, "SESSION_INVALID"),
+        ("SESSION-BLOCKED", blocked, 403, "FORBIDDEN"),
+    ]:
+        status, headers, body = gateway(label, "GET", session_path, token=token)
+        challenge = headers.get("www-authenticate") == "Bearer"
+        protected = exact_problem(body, expected, code)
+        outcome(label, status, headers, expected, protected and challenge == (expected == 401),
+                problem_only=protected, bearer_challenge=challenge)
+
+    for label in ("UNVERIFIED", "BLOCKED"):
+        email = f"classroom-{label.lower()}@example.test"
+        KNOWN_SECRETS.add(email)
+        check_id = "LOGIN-" + label
+        status, headers, body = gateway(check_id, "POST", "/api/v1/auth/sessions",
+                                        data={"email": email, "password": ADMIN_PASSWORD})
+        denied = exact_problem(body, 403, "FORBIDDEN")
+        outcome(check_id, status, headers, 403, denied, problem_only=denied)
+
+    for label, email_part, current, next_value, field in [
+        ("PASSWORD-WRONG", "wrong-password", wrong, replacement, "currentPassword"),
+        ("PASSWORD-SAME", "same-password", ADMIN_PASSWORD, ADMIN_PASSWORD, "newPassword"),
+    ]:
+        email = f"classroom-{email_part}@example.test"
+        KNOWN_SECRETS.add(email)
+        actor = login("LOGIN-" + label, email, ADMIN_PASSWORD, "member")
+        required(actor is not None, "separate password policy fixture session")
+        status, headers, body = gateway(label, "PUT", "/api/v1/me/password", token=actor[0],
+                                        data={"currentPassword": current, "newPassword": next_value})
+        errors = body.get("errors") if isinstance(body, dict) else None
+        expected_error = "WRONG_PASSWORD" if label == "PASSWORD-WRONG" else "SAME_PASSWORD"
+        denied = (problem_code(body, "BUSINESS_RULE_VIOLATION")
+                  and set(body) == {"type", "status", "code", "title", "errors"}
+                  and body["status"] == 422 and isinstance(errors, list) and len(errors) == 1
+                  and isinstance(errors[0], dict) and errors[0].get("code") == expected_error
+                  and errors[0].get("field") == field)
+        outcome(label, status, headers, 422, denied, expected_field_error=denied)
+        verify_session(label + "-SESSION-KEPT", actor, True)
+
+    status, headers, body = gateway("PASSWORD-REVOKED-SESSION", "PUT", "/api/v1/me/password", token=revoked,
+                                    data={"currentPassword": ADMIN_PASSWORD, "newPassword": replacement})
+    denied = exact_problem(body, 401, "SESSION_INVALID")
+    outcome("PASSWORD-REVOKED-SESSION", status, headers, 401, denied, problem_only=denied)
+
+
 def credential_journey(owner, claimant):
     replacement = secrets.token_urlsafe(24)
     reset_password = secrets.token_urlsafe(24)
     KNOWN_SECRETS.update([replacement, reset_password])
     other_session = login("LOGIN-SPARE", owner[2], PASSWORD, "member", owner[1])
     endpoint = "/api/v1/me/password"
-    status, headers, body = gateway("PASSWORD-SAME", "PUT", endpoint, token=owner[0],
-                                    data={"currentPassword": PASSWORD, "newPassword": PASSWORD})
-    refused = (problem_code(body, "BUSINESS_RULE_VIOLATION")
-               and any(error.get("code") == "SAME_PASSWORD" for error in body.get("errors", [])))
-    outcome("PASSWORD-SAME", status, headers, 422, refused, unchanged_password_rejected=refused)
     status, headers, body = gateway("PASSWORD-CHANGE", "PUT", endpoint, token=owner[0],
                                     data={"currentPassword": PASSWORD, "newPassword": replacement})
     outcome("PASSWORD-CHANGE", status, headers, 204, body is None, empty_response=body is None)
