@@ -6,6 +6,11 @@ on:
   push:
     branches: [staging/sprint-1]
   workflow_dispatch:
+    inputs:
+      classroom_controls:
+        description: Run the synthetic classroom verdict checks
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -15,13 +20,14 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  unit:
-    name: Unit tests / QA fast
+  initial:
+    name: Initial checks
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ github.sha }}
           persist-credentials: false
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
@@ -32,7 +38,10 @@ jobs:
             apps/core/package-lock.json
       - run: npm ci --no-audit --no-fund
       - run: npm ci --prefix apps/core --no-audit --no-fund
+      - run: npm run check:clients
       - run: npm run test:qa:fast
+      - run: node --test tests/performance/core-api-sprint-1/run.test.mjs
+      - run: node tests/performance/core-api-sprint-1/run.mjs --check-config
 
   spectral:
     name: Spectral / OpenAPI
@@ -41,6 +50,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ github.sha }}
           persist-credentials: false
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
@@ -50,44 +60,6 @@ jobs:
       - run: npm ci --prefix infra/mock --no-audit --no-fund
       - run: sh tests/spectral/run.sh
 
-  contract:
-    name: Contract / Core API
-    runs-on: ubuntu-24.04
-    timeout-minutes: 20
-    env:
-      COMPOSE_FILE: compose.yaml:compose.core.yaml
-      COMPOSE_PROJECT_NAME: lf-contract-${{ github.run_id }}-${{ github.run_attempt }}
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
-        with:
-          node-version: 22.x
-          cache: npm
-          cache-dependency-path: infra/mock/package-lock.json
-      - run: npm ci --prefix infra/mock --omit=dev --no-audit --no-fund
-      - run: npm run test:contract -- --spec-only
-      - name: Prepare local TLS and a disposable key
-        run: |
-          key=$(openssl rand -hex 32)
-          echo "::add-mask::$key"
-          echo "LF_IDENTITY_OUTBOX_KEY=$key" >> "$GITHUB_ENV"
-          sh infra/nginx/generate-local-tls.sh
-      - name: Start Core and its dependencies
-        run: |
-          docker compose up -d --build --wait --wait-timeout 150 core worker media-edge
-          docker compose up -d --no-deps --wait --wait-timeout 90 nginx
-      - name: Check every OpenAPI operation
-        run: npm run test:contract
-        env:
-          NODE_EXTRA_CA_CERTS: ${{ github.workspace }}/.local/tls/gateway-ca.crt
-      - name: Remove the disposable stack
-        if: ${{ always() && env.LF_IDENTITY_OUTBOX_KEY != '' }}
-        run: |
-          docker compose ps --all
-          docker compose down --volumes --remove-orphans
-
   semgrep:
     name: Security / Semgrep report
     runs-on: ubuntu-24.04
@@ -95,6 +67,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ github.sha }}
           persist-credentials: false
       - name: Install Semgrep
         run: |
@@ -104,28 +77,47 @@ jobs:
         run: |
           "$RUNNER_TEMP/semgrep/bin/semgrep" scan --config p/default --metrics=off \
             --json-output "$RUNNER_TEMP/semgrep.json" apps packages
+      - name: Prepare the Semgrep report for upload
+        run: |
+          jq '{version, results: [.results[] | {check_id, path, start, end, severity: .extra.severity}],
+            errors: [.errors[] | {code, level, type}]}' "$RUNNER_TEMP/semgrep.json" > "$RUNNER_TEMP/semgrep-report.json"
       - name: Upload the Semgrep report
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
           name: staging-semgrep-${{ github.sha }}-${{ github.run_attempt }}
-          path: ${{ runner.temp }}/semgrep.json
+          path: ${{ runner.temp }}/semgrep-report.json
           if-no-files-found: error
           retention-days: 14
 
   core:
-    name: Deploy / Core and Worker / HTTPS smoke and UC integration
-    needs: [unit, spectral, contract]
-    if: github.ref == 'refs/heads/staging/sprint-1'
+    name: Core and Worker / HTTPS integration
+    needs: [initial, spectral, semgrep]
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 35
     env:
       COMPOSE_FILE: compose.yaml:compose.core.yaml
+      INTEGRATION_EVIDENCE: ${{ github.workspace }}/staging-integration-evidence
       COMPOSE_PROJECT_NAME: lf-staging-${{ github.run_id }}-${{ github.run_attempt }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ github.sha }}
           persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 22.x
+          cache: npm
+          cache-dependency-path: |
+            apps/core/package-lock.json
+            infra/mock/package-lock.json
+      - name: Install integration dependencies
+        run: |
+          npm ci --no-audit --no-fund
+          npm ci --prefix infra/mock --no-audit --no-fund
+      - name: Check the OpenAPI spec
+        id: contract
+        run: npm run test:contract -- --spec-only
       - name: Generate disposable staging credentials and TLS
         run: |
           key=$(openssl rand -hex 32)
@@ -133,59 +125,201 @@ jobs:
           printf 'LF_IDENTITY_OUTBOX_KEY=%s\n' "$key" >> "$GITHUB_ENV"
           sh infra/nginx/generate-local-tls.sh
       - name: Start Core, Worker, and gateway
+        id: stack
+        timeout-minutes: 12
         run: |
           docker compose up -d --build --wait --wait-timeout 180 core worker media-edge
           docker compose up -d --no-deps --wait --wait-timeout 90 nginx
       - name: Check the public feed through the staging gateway
+        id: smoke
         run: |
           curl --disable --noproxy '*' --fail --silent --show-error --max-time 10 \
             --cacert .local/tls/gateway-ca.crt \
             'https://127.0.0.1:8443/api/v1/posts?limit=1' |
             jq -e '.items | length == 1' >/dev/null
           docker compose ps --status running --services | grep -Fx worker
-      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
-        with:
-          node-version: 22.x
-          cache: npm
-      - run: npm ci --no-audit --no-fund
-      - name: Run Newman integration scenarios by UC
-        id: newman
+      - name: Run contract and integration tests against the live stack
+        id: tests
+        timeout-minutes: 10
         env:
           NODE_EXTRA_CA_CERTS: ${{ github.workspace }}/.local/tls/gateway-ca.crt
           LF_UC_REPORT_DIR: ${{ runner.temp }}/staging-newman
         run: |
-          status=0
-          npm run test:integration:core || status=$?
-          if test -f "$LF_UC_REPORT_DIR/newman-summary.md"; then
-            cat "$LF_UC_REPORT_DIR/newman-summary.md" >> "$GITHUB_STEP_SUMMARY"
+          mkdir -p "$INTEGRATION_EVIDENCE"
+          contract_status=0
+          newman_status=0
+          npm run test:contract >/dev/null 2>&1 || contract_status=$?
+          npm run test:integration:core >/dev/null 2>&1 || newman_status=$?
+          printf 'check\texit\ncontract\t%s\nnewman\t%s\n' "$contract_status" "$newman_status" \
+            > "$INTEGRATION_EVIDENCE/checks.tsv"
+          if [[ -s "$LF_UC_REPORT_DIR/newman-summary.json" && -s "$LF_UC_REPORT_DIR/newman-summary.md" ]]; then
+            jq 'if has("failure") then .failure = "Newman execution failed" else . end' \
+              "$LF_UC_REPORT_DIR/newman-summary.json" > "$INTEGRATION_EVIDENCE/newman-summary.json"
+            cp "$LF_UC_REPORT_DIR/newman-summary.md" "$INTEGRATION_EVIDENCE/newman-summary.md"
+            cat "$INTEGRATION_EVIDENCE/newman-summary.md" >> "$GITHUB_STEP_SUMMARY"
           fi
-          exit "$status"
-      - name: Upload Newman scenario reports
-        if: ${{ !cancelled() && steps.newman.outcome != 'skipped' }}
+          [[ "$contract_status" == 0 && "$newman_status" == 0 ]]
+      - name: Remove the disposable stack
+        id: cleanup
+        if: ${{ always() && env.LF_IDENTITY_OUTBOX_KEY != '' }}
+        timeout-minutes: 2
+        run: |
+          mkdir -p "$INTEGRATION_EVIDENCE"
+          timeout 15s docker compose ps --all --format 'table {{.Service}}\t{{.State}}\t{{.Health}}' > "$INTEGRATION_EVIDENCE/services.txt" || true
+          docker compose down --volumes --remove-orphans
+      - name: Record integration status
+        if: always()
+        env:
+          CONTRACT: ${{ steps.contract.outcome }}
+          STACK: ${{ steps.stack.outcome }}
+          SMOKE: ${{ steps.smoke.outcome }}
+          TESTS: ${{ steps.tests.outcome }}
+          CLEANUP: ${{ steps.cleanup.outcome }}
+        run: |
+          mkdir -p "$INTEGRATION_EVIDENCE"
+          if [[ "$CONTRACT" == failure ]]; then
+            result=test_failure
+          elif [[ "$STACK" != success || "$CLEANUP" != success ]]; then
+            result=infrastructure_failure
+          elif [[ "$SMOKE" != success ]]; then
+            result=smoke_failure
+          elif [[ ! -s "$INTEGRATION_EVIDENCE/checks.tsv" || ! -s "$INTEGRATION_EVIDENCE/newman-summary.json" ]]; then
+            result=missing_evidence
+          elif jq -e 'has("failure")' "$INTEGRATION_EVIDENCE/newman-summary.json" >/dev/null; then
+            result=execution_failure
+          elif [[ "$TESTS" != success ]]; then
+            result=test_failure
+          else
+            result=pass
+          fi
+          jq -n --arg sha "$GITHUB_SHA" --arg result "$result" --arg stack "$STACK" \
+            --arg smoke "$SMOKE" --arg tests "$TESTS" --arg cleanup "$CLEANUP" --arg contract "$CONTRACT" \
+            '{sha:$sha, result:$result, contract:$contract, stack:$stack, smoke:$smoke, tests:$tests, cleanup:$cleanup}' \
+            > "$INTEGRATION_EVIDENCE/status.json"
+          echo "Core integration: $result" >> "$GITHUB_STEP_SUMMARY"
+          [[ "$result" == pass ]]
+      - name: Upload integration evidence
+        if: always()
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
-          name: staging-newman-${{ github.sha }}-${{ github.run_attempt }}
-          path: ${{ runner.temp }}/staging-newman/
+          name: staging-integration-${{ github.sha }}-${{ github.run_attempt }}
+          path: ${{ env.INTEGRATION_EVIDENCE }}
           if-no-files-found: error
           retention-days: 14
-      - name: Remove the disposable stack
-        if: ${{ always() && env.LF_IDENTITY_OUTBOX_KEY != '' }}
+
+  security:
+    name: Passive ZAP / product
+    needs: core
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    env:
+      ZAP_EVIDENCE: ${{ github.workspace }}/zap-product-evidence
+      STAGING_POLICY: ${{ vars.STAGING_ZAP_BLOCK_AT }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Observe HTTPS journeys and evaluate the evidence
+        run: bash tests/security-classroom/run.sh "$ZAP_EVIDENCE" "$GITHUB_SHA" "$STAGING_POLICY"
+      - name: Upload minimized security evidence
+        if: always()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: zap-product-${{ github.sha }}-${{ github.run_attempt }}
+          path: ${{ env.ZAP_EVIDENCE }}
+          if-no-files-found: error
+          retention-days: 14
+
+  performance:
+    permissions:
+      contents: read
+      actions: read
+    name: Core API performance / ${{ matrix.suite }}
+    needs: core
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: [uc, cluster, sprint, latency, spike]
+    env:
+      COMPOSE_FILE: compose.yaml:compose.core.yaml
+      COMPOSE_PROJECT_NAME: lf-perf-${{ github.run_id }}-${{ github.run_attempt }}-${{ matrix.suite }}
+      LF_TEST_GATEWAY_URL: https://127.0.0.1:8443
+      LF_TEST_MAILBOX_URL: http://127.0.0.1:8025
+      LF_TEST_MEDIA_URL: https://127.0.0.1:8444
+      NODE_EXTRA_CA_CERTS: ${{ github.workspace }}/.local/tls/gateway-ca.crt
+      PERF_HISTORY_WORKFLOW: staging.yml
+      PERF_SUITE: ${{ matrix.suite }}
+      PERF_RESULTS: performance-evidence/${{ github.sha }}/${{ github.run_id }}-${{ github.run_attempt }}/${{ matrix.suite }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 22.x
+      - uses: ./.github/actions/core-performance
+      - name: Upload performance evidence
+        if: always()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: core-perf-${{ matrix.suite }}-${{ github.sha }}-${{ github.run_attempt }}
+          path: ${{ env.PERF_RESULTS }}
+          if-no-files-found: error
+          retention-days: 14
+
+  controls:
+    name: Classroom / ${{ matrix.case }}
+    needs: core
+    if: github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.classroom_controls)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { case: synthetic-fail, exit-code: 1, result: test_failure }
+          - { case: synthetic-invalid, exit-code: 2, result: missing_evidence }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Verify the expected fictional verdict
+        env:
+          CLASSROOM_MODE: ${{ matrix.case }}
+          EXPECTED_EXIT: ${{ matrix.exit-code }}
+          EXPECTED_RESULT: ${{ matrix.result }}
         run: |
-          docker compose ps --all
-          docker compose down --volumes --remove-orphans
+          status=0
+          python3 tests/security-classroom/verdict.py "$CLASSROOM_MODE" "$GITHUB_SHA" /dev/null high > control.json || status=$?
+          test "$status" = "$EXPECTED_EXIT"
+          jq -e --arg result "$EXPECTED_RESULT" --arg mode "$CLASSROOM_MODE" \
+            '.result == $result and .mode == $mode' control.json
+      - name: Upload the synthetic verdict
+        if: always()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: classroom-${{ matrix.case }}-${{ github.sha }}-${{ github.run_attempt }}
+          path: control.json
+          if-no-files-found: error
+          retention-days: 14
 
   android:
-    name: Deploy / Mobile / Android emulator offline
-    needs: [unit, spectral, contract]
-    if: github.ref == 'refs/heads/staging/sprint-1'
+    name: Mobile / Android emulator offline
+    needs: [initial, spectral, semgrep]
     runs-on: ubuntu-24.04
     timeout-minutes: 40
     env:
       EXPO_NO_DOTENV: '1'
-      STAGING_ARTIFACTS: ${{ github.workspace }}/.local/staging-android
+      STAGING_ARTIFACTS: ${{ github.workspace }}/staging-android-evidence
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ github.sha }}
           persist-credentials: false
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
@@ -233,18 +367,27 @@ jobs:
           ram-size: 4096M
           emulator-options: -no-window -gpu swiftshader -no-snapshot -no-audio -no-boot-anim -camera-back none
           script: bash tests/staging/android-smoke.sh
+      - name: Require the APK and emulator evidence
+        run: |
+          test -s "$STAGING_ARTIFACTS/campus-lost-found-staging-x86_64.apk"
+          test -s "$STAGING_ARTIFACTS/feed.xml"
+          test -s "$STAGING_ARTIFACTS/emulator.png"
       - name: Upload the staging APK and emulator evidence
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
           name: staging-android-${{ github.sha }}-${{ github.run_attempt }}
-          path: ${{ env.STAGING_ARTIFACTS }}
+          path: |
+            ${{ env.STAGING_ARTIFACTS }}/campus-lost-found-staging-x86_64.apk
+            ${{ env.STAGING_ARTIFACTS }}/feed.xml
+            ${{ env.STAGING_ARTIFACTS }}/emulator.png
+          if-no-files-found: error
           retention-days: 14
 
   deployment:
     name: Record the verified staging deployment
-    needs: [core, android]
-    if: github.ref == 'refs/heads/staging/sprint-1'
+    needs: [initial, spectral, semgrep, core, security, performance, android]
+    if: ${{ success() && github.ref == 'refs/heads/staging/sprint-1' }}
     runs-on: ubuntu-24.04
     environment:
       name: staging
@@ -253,6 +396,7 @@ jobs:
       - run: |
           {
             echo '### Staging verified'
-            echo 'Core and Worker ran on the job runner. The Android APK showed its SQLite sample feed on the offline emulator.'
-            echo 'Download the APK and emulator evidence from this run. The runner and its services are temporary.'
+            printf 'Verified commit: %s\n\n' "$GITHUB_SHA"
+            echo 'Initial checks, Core/Worker integration, staging security policy, Core performance regression and Android offline smoke passed.'
+            echo 'The reports and Android APK are attached to this workflow run.'
           } >> "$GITHUB_STEP_SUMMARY"

@@ -50,3 +50,9 @@ node --test tests/uc-13-mobile.test.mjs tests/uc-14-mobile.test.mjs
 - **UC11.** Bảng tin chỉ có Found đang mở và hiển thị. Newman kiểm ở cả trang đầu và trang tiếp theo với dữ liệu Lost và Found ở năm trạng thái không công khai. [Public feed](../../apps/core/src/modules/posts/feed.ts)
 - **UC13.** Android hiển thị tiêu đề, ảnh, địa điểm và thời điểm nhặt. DTO công khai Core còn có mô tả, trạng thái và tác giả công khai. [PostDetail](../../apps/mobile/PostDetail.tsx) · [PublicPost](../../docs/api/core/v1/components/schemas/PublicPost.yaml)
 - **UC14.** Core tạo liên kết web, Android offline chuyển ảnh hoặc ảnh tổng hợp qua giao diện hệ điều hành. [Core share route](../../apps/core/src/modules/posts/public-share.ts) · [Android share](../../apps/mobile/offline/share-post.ts)
+
+## Pipeline Staging
+
+[Staging](../../.github/workflows/staging.yml) kiểm một SHA trong mỗi lượt chạy. Sau QA nhanh, Spectral và Semgrep, job Core dựng stack và chạy contract cùng Newman qua HTTPS. Khi tích hợp đạt, Passive ZAP và bộ performance Core regression chạy song song, mỗi job có runner và volume Compose riêng. Android kiểm tích hợp SQLite trước khi build và chạy APK offline. GitHub ghi nhận môi trường staging trên `staging/sprint-1` khi toàn bộ job bắt buộc thành công.
+
+Các case `synthetic-fail` và `synthetic-invalid` xuất artifact riêng khi push lên staging hoặc bật `classroom_controls` ở lượt chạy thủ công. Báo cáo ZAP sản phẩm lưu kết quả theo SHA, ID luật, mức độ và số lượt cảnh báo. Staging cần chính sách cảnh báo do nhóm duyệt. Đặt `STAGING_ZAP_BLOCK_AT` thành `info`, `low`, `medium`, `high` hoặc `report-only` theo quyết định. Khi thiếu chính sách hợp lệ, job ZAP báo `policy_pending` sau khi thu được bằng chứng hợp lệ.

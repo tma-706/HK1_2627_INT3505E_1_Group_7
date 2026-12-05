@@ -1,0 +1,87 @@
+name: Measure Core API performance
+description: Build an isolated Core stack, collect profile reports and remove the stack
+runs:
+  using: composite
+  steps:
+    - name: Prepare an isolated candidate environment
+      id: prepare
+      shell: bash
+      run: |
+        mkdir -p "$PERF_RESULTS"
+        test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+        printf 'revision=%s\npr_head=%s\npr_base=%s\n' "$GITHUB_SHA" "$PR_HEAD" "$PR_BASE" > "$PERF_RESULTS/candidate.txt"
+        key=$(openssl rand -hex 32)
+        echo "::add-mask::$key"
+        printf 'LF_IDENTITY_OUTBOX_KEY=%s\n' "$key" >> "$GITHUB_ENV"
+        harness=tests/performance/core-api-sprint-1
+        perf_hash=$(
+          git rev-parse "HEAD:$harness/run.mjs" "HEAD:$harness/workloads.mjs" "HEAD:$harness/journeys.mjs" \
+            HEAD:.github/actions/core-performance HEAD:compose.yaml HEAD:compose.core.yaml HEAD:infra |
+            sha256sum | cut -d ' ' -f 1
+        )
+        printf 'PERF_MEASUREMENT_HASH=%s\n' "$perf_hash" >> "$GITHUB_ENV"
+        sh infra/nginx/generate-local-tls.sh
+      env:
+        PR_HEAD: ${{ github.event.pull_request.head.sha }}
+        PR_BASE: ${{ github.event.pull_request.base.sha }}
+    - name: Start Core, Worker and their actual dependencies
+      id: stack
+      shell: bash
+      run: |
+        docker compose up -d --build --wait --wait-timeout 150 core worker media-edge
+        docker compose up -d --no-deps --wait --wait-timeout 90 nginx
+        docker compose images --format json > "$PERF_RESULTS/images.json"
+    - name: Run scenario smoke and measure profiles
+      id: measurement
+      shell: bash
+      run: |
+        printf 'node tests/performance/core-api-sprint-1/run.mjs %s %s\n' "$PERF_SUITE" "$PERF_RESULTS" > "$PERF_RESULTS/command.txt"
+        node tests/performance/core-api-sprint-1/run.mjs "$PERF_SUITE" "$PERF_RESULTS"
+    - name: Require reports for every profile at the candidate revision
+      id: evidence
+      shell: bash
+      run: node tests/performance/core-api-sprint-1/check-evidence.mjs
+    - name: Compare latency with recent successful runs
+      id: comparison
+      if: env.PERF_SUITE == 'latency'
+      env:
+        GH_TOKEN: ${{ github.token }}
+        PERF_BASE_BRANCH: ${{ github.base_ref || github.ref_name }}
+      shell: bash
+      run: |
+        history=$(mktemp -d)
+        if runs=$(gh run list --workflow "$PERF_HISTORY_WORKFLOW" --branch "$PERF_BASE_BRANCH" \
+            --status success --limit 8 --json databaseId --jq '.[].databaseId'); then
+          while IFS= read -r run_id; do
+            [ -n "$run_id" ] && [ "$run_id" != "$GITHUB_RUN_ID" ] || continue
+            gh run download "$run_id" --pattern 'core-perf-latency-*' --dir "$history/$run_id" || true
+          done <<< "$runs"
+        else
+          echo "::warning title=Core API baseline unavailable::Cannot list previous workflow runs"
+        fi
+        node tests/performance/core-api-sprint-1/compare.mjs "$PERF_RESULTS/discovery-volume/summary.json" "$history"
+    - name: Capture container status and clean up
+      id: cleanup
+      if: always()
+      shell: bash
+      run: |
+        mkdir -p "$PERF_RESULTS"
+        docker compose ps --all --format 'table {{.Service}}\t{{.State}}\t{{.Health}}' > "$PERF_RESULTS/containers.txt" || true
+        docker compose down --volumes --remove-orphans
+    - name: Record performance stage outcomes
+      if: always()
+      env:
+        PREPARE: ${{ steps.prepare.outcome }}
+        STACK: ${{ steps.stack.outcome }}
+        MEASUREMENT: ${{ steps.measurement.outcome }}
+        EVIDENCE: ${{ steps.evidence.outcome }}
+        COMPARISON: ${{ steps.comparison.outcome }}
+        CLEANUP: ${{ steps.cleanup.outcome }}
+      shell: bash
+      run: |
+        mkdir -p "$PERF_RESULTS"
+        jq -n --arg sha "$GITHUB_SHA" --arg suite "$PERF_SUITE" --arg prepare "$PREPARE" \
+          --arg stack "$STACK" --arg measurement "$MEASUREMENT" --arg evidence "$EVIDENCE" \
+          --arg comparison "$COMPARISON" --arg cleanup "$CLEANUP" \
+          '{sha:$sha, suite:$suite, prepare:$prepare, stack:$stack, measurement:$measurement,
+            evidence:$evidence, comparison:$comparison, cleanup:$cleanup}' > "$PERF_RESULTS/status.json"
