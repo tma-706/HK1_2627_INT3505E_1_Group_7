@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, FlatList, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Button, colors, Header, Icon, Screen } from '../MobileUI';
 import {
@@ -6,7 +6,7 @@ import {
   listPostClaims, submitClaim, type ClaimSummary, type Conversation,
 } from '../claim-chat-api';
 import { gatewayReadTimeoutMs, type LocalSession } from '../identity-api';
-import { displayTime, Page, ReadStatus, requestError, styles, useHardwareBack, useRead, useWrite, withRequestTimeout } from './ClaimChatUI';
+import { deniedStatus, displayTime, Page, ReadStatus, requestError, styles, useHardwareBack, useRead, useWrite, withRequestTimeout } from './ClaimChatUI';
 import ConversationScreen from './ConversationScreen';
 
 export type ClaimChatTarget =
@@ -20,89 +20,252 @@ const statusLabel: Record<ClaimSummary['status'], string> = {
   withdrawn: 'Đã rút', expired: 'Hết hạn', superseded: 'Hết hiệu lực',
 };
 
-export default function ClaimChatFlow({ target, session, onBack }: {
-  target: ClaimChatTarget; session: LocalSession; onBack: () => void;
+export default function ClaimChatFlow({ target, session, onBack, onLogin, initiallyUncertain, onUncertainChange }: {
+  target: ClaimChatTarget; session: LocalSession; onBack: () => void; onLogin: () => void;
+  initiallyUncertain: boolean; onUncertainChange: (uncertain: boolean) => void;
 }) {
   const [inMyClaims, setInMyClaims] = useState(false);
   const [selected, setSelected] = useState<ClaimSelection>();
   const [conversationId, setConversationId] = useState<string>();
   const token = session.accessToken;
 
-  if (conversationId) return <ConversationScreen key={JSON.stringify([session.accessToken, conversationId])} conversationId={conversationId}
+  const conversation = conversationId && <ConversationScreen key={conversationId} conversationId={conversationId}
     session={session} onBack={() => setConversationId(undefined)} />;
-  if (selected) return <ClaimDetail key={selected.claimId} {...selected} token={token} open={setConversationId}
-    onBack={() => setSelected(undefined)} />;
-  if (target.screen === 'inbox') return <Inbox key={token} token={token} onBack={onBack} open={setConversationId} />;
-  if (target.screen === 'claim' && !inMyClaims) {
-    return <ClaimForm token={token} postId={target.postId} onBack={onBack} openMyClaims={() => setInMyClaims(true)} />;
+  const showHistory = target.screen === 'myClaims' || inMyClaims;
+  if (target.screen === 'claim' || target.screen === 'myClaims') {
+    const formVisible = !showHistory;
+    const historyVisible = showHistory && !selected && !conversationId;
+    return <>
+      {target.screen === 'claim' && <View style={formVisible ? flowStyles.screen : flowStyles.hidden}
+        pointerEvents={formVisible ? 'auto' : 'none'} accessibilityElementsHidden={!formVisible}
+        importantForAccessibility={formVisible ? 'auto' : 'no-hide-descendants'}>
+        <ClaimForm active={formVisible} token={token} postId={target.postId} onBack={onBack} onLogin={onLogin}
+          initiallyUncertain={initiallyUncertain} onUncertainChange={onUncertainChange}
+          openMyClaims={() => setInMyClaims(true)} />
+      </View>}
+      {showHistory && <View style={historyVisible ? flowStyles.screen : flowStyles.hidden}
+        pointerEvents={historyVisible ? 'auto' : 'none'} accessibilityElementsHidden={!historyVisible}
+        importantForAccessibility={historyVisible ? 'auto' : 'no-hide-descendants'}>
+        <SentClaimList active={historyVisible} token={token} select={setSelected} onLogin={onLogin}
+          sourcePostId={target.screen === 'claim' ? target.postId : undefined}
+          onBack={inMyClaims ? () => setInMyClaims(false) : onBack} />
+      </View>}
+      {selected && !conversationId && <ClaimDetail key={selected.claimId} {...selected} token={token}
+        open={setConversationId} onLogin={onLogin} onBack={() => setSelected(undefined)} />}
+      {conversation}
+    </>;
   }
-  const postId = target.screen === 'review' ? target.postId : undefined;
-  return <ClaimList token={token} postId={postId} select={setSelected}
-    onBack={inMyClaims ? () => setInMyClaims(false) : onBack} />;
+
+  if (conversation) return conversation;
+  if (selected) return <ClaimDetail key={selected.claimId} {...selected} token={token} open={setConversationId}
+    onBack={() => setSelected(undefined)} onLogin={onLogin} />;
+  if (target.screen === 'inbox') return <Inbox key={token} token={token} onBack={onBack} open={setConversationId} />;
+  return target.screen === 'review' ? <ClaimReviewList token={token} postId={target.postId}
+    select={setSelected} onBack={onBack} /> : null;
 }
 
-function ClaimForm({ token, postId, onBack, openMyClaims }: {
+const uncertainNotice = 'Chưa rõ yêu cầu đã được gửi hay chưa. Hãy kiểm tra trong Yêu cầu của tôi.';
+
+function ClaimForm({ active, token, postId, onBack, onLogin, openMyClaims, initiallyUncertain, onUncertainChange }: {
+  active: boolean; onLogin: () => void; initiallyUncertain: boolean; onUncertainChange: (uncertain: boolean) => void;
   token: string; postId: string; onBack: () => void; openMyClaims: () => void;
 }) {
   const read = useCallback((signal: AbortSignal) => getVerificationQuestions(token, postId, false, signal), [token, postId]);
-  const data = useRead(read);
   const request = useWrite();
   const [answers, setAnswers] = useState<Record<string, string>>({});
   const [notice, setNotice] = useState('');
   const [submitted, setSubmitted] = useState(false);
-  const [uncertain, setUncertain] = useState(false);
+  const [uncertain, setUncertain] = useState(initiallyUncertain);
+  const [postDenied, setPostDenied] = useState<ClaimChatError>();
+  const data = useRead(read, active && !submitted && !uncertain && !postDenied);
+  const denied = deniedStatus(postDenied ?? data.error);
   const questions = data.value?.questions ?? [];
 
+  useEffect(() => {
+    if (denied) setAnswers({});
+    else if (data.value) {
+      const ids = new Set(data.value.questions.map(question => question.questionId));
+      setAnswers(previous => Object.fromEntries(Object.entries(previous).filter(([id]) => ids.has(id))));
+    }
+  }, [data.value, denied]);
+
   function send() {
+    if (!active || denied || request.pending || data.loading || uncertain || submitted) return;
     const payload = questions.map(question => ({
       questionId: question.questionId, answer: (answers[question.questionId] ?? '').trim(),
     }));
     if (!payload.length || payload.some(answer => !answer.answer)) return;
     setNotice('');
-    request.write(signal => submitClaim(token, postId, { answers: payload }, signal), () => {
+    request.write(signal => {
+      // A cancelled client request can still commit. Keep this marker outside the screen.
+      onUncertainChange(true);
+      return submitClaim(token, postId, { answers: payload }, signal);
+    }, () => {
+      onUncertainChange(false);
       setSubmitted(true);
     }, error => {
-      const unknown = !(error instanceof ClaimChatError) || error.status >= 500;
-      setUncertain(unknown);
-      setNotice(requestError(error, unknown
-        ? 'Chưa biết yêu cầu đã được gửi hay chưa. Hãy kiểm tra trong Yêu cầu của tôi.'
-        : 'Chưa gửi được yêu cầu. Bài có thể đã ngừng nhận yêu cầu.'));
-      if (error instanceof ClaimChatError && error.status === 422) data.refresh();
+      if (!(error instanceof ClaimChatError) || error.status >= 500) {
+        setUncertain(true);
+        return;
+      }
+      onUncertainChange(false);
+      if (deniedStatus(error)) {
+        setPostDenied(error);
+        setAnswers({});
+        data.clear();
+      } else if (error.status === 422 && error.answersCode === 'CLAIM_QUESTIONS_CHANGED') {
+        setNotice('Câu hỏi đã thay đổi. Kiểm tra bộ câu hỏi mới trước khi gửi lại.');
+        data.refresh();
+      } else if (error.status === 429) {
+        setNotice(error.retryAfter === undefined ? 'Bạn đã dùng hết lượt gửi yêu cầu.'
+          : `Bạn đã dùng hết lượt gửi yêu cầu. Có thể thử lại từ ${displayTime(new Date(Date.now() + error.retryAfter * 1000).toISOString(), 'medium')}.`);
+      } else {
+        setNotice(error.status === 409 ? 'Bài có thể đã ngừng nhận yêu cầu hoặc bạn đã có yêu cầu đang chờ.'
+          : 'Dữ liệu gửi chưa hợp lệ. Hãy kiểm tra câu trả lời.');
+      }
     });
   }
 
-  return <Page title="Gửi yêu cầu nhận đồ" onBack={onBack}>
-    {!submitted && <ReadStatus {...data} fallback="Chưa tải được câu hỏi. Bài có thể đã ngừng nhận yêu cầu." />}
-    {!submitted && !data.loading && questions.map(question => <View key={question.questionId} style={styles.card}>
+  const showReadStatus = !submitted && !uncertain && !denied;
+  return <Page title="Gửi yêu cầu nhận đồ" onBack={onBack} active={active}
+    refresh={showReadStatus ? { run: () => { if (!request.pending && !data.loading) data.refresh(); },
+      pending: data.loading, disabled: request.pending } : undefined}>
+    {showReadStatus && <ReadStatus {...data} retryButton={false}
+      fallback={data.error instanceof ClaimChatError && data.error.status === 409
+        ? 'Hiện bạn chưa thể gửi yêu cầu cho bài này. Vuốt xuống để kiểm tra lại.'
+        : 'Chưa tải được câu hỏi. Vuốt xuống để thử lại.'} />}
+    {denied && <Text accessibilityRole="alert" style={styles.error}>{requestError(postDenied ?? data.error, '')}</Text>}
+    {denied === 401 && <Button title="Đăng nhập lại" onPress={onLogin} />}
+    {!submitted && !denied && !data.loading && questions.map(question => <View key={question.questionId} style={styles.card}>
       <Text style={styles.heading}>{question.text}</Text>
       <TextInput multiline style={styles.input} accessibilityLabel={question.text}
         placeholder="Câu trả lời của bạn" value={answers[question.questionId] ?? ''}
         editable={!request.pending && !uncertain}
         onChangeText={answer => setAnswers(current => ({ ...current, [question.questionId]: answer }))} />
     </View>)}
-    {!!notice && <Text accessibilityRole="alert" style={styles.error}>{notice}</Text>}
+    {(uncertain || (!denied && !!notice)) && <Text accessibilityRole="alert" style={styles.error}>
+      {uncertain ? uncertainNotice : notice}
+    </Text>}
     {submitted && <Text accessibilityLiveRegion="polite" style={styles.heading}>Yêu cầu đang chờ chủ bài duyệt.</Text>}
-    {!submitted && questions.length > 0 && !data.loading && !uncertain &&
+    {!submitted && !denied && questions.length > 0 && !data.loading && !uncertain &&
       <Button title={request.pending ? 'Đang gửi…' : 'Gửi yêu cầu'} tone="primary" onPress={send}
         disabled={request.pending || questions.some(question => !answers[question.questionId]?.trim())} />}
-    <Button title="Yêu cầu của tôi" tone={submitted ? 'primary' : 'secondary'} onPress={openMyClaims}
-      disabled={request.pending} />
+    {!denied && <Button title="Yêu cầu của tôi" tone={submitted ? 'primary' : 'secondary'} onPress={openMyClaims}
+      disabled={request.pending} />}
   </Page>;
 }
 
-function ClaimList({ token, postId, select, onBack }: {
-  token: string; postId?: string; select: (claim: ClaimSelection) => void; onBack: () => void;
+function SentClaimList({ active, token, sourcePostId, select, onBack, onLogin }: {
+  active: boolean; token: string; sourcePostId?: string; select: (claim: ClaimSelection) => void;
+  onBack: () => void; onLogin: () => void;
+}) {
+  useHardwareBack(onBack, active);
+  const [items, setItems] = useState<ClaimSummary[]>([]);
+  const [cursor, setCursor] = useState<string | null>(null);
+  const [failed, setFailed] = useState<{ cursor: string | null; error: unknown }>();
+  const [loading, setLoading] = useState<'first' | 'more' | 'refresh' | null>('first');
+  const request = useRef<AbortController | null>(null);
+  const started = useRef(false);
+
+  const load = useCallback((next: string | null, mode: 'first' | 'more' | 'refresh') => {
+    if (!active || request.current) return;
+    const controller = new AbortController();
+    request.current = controller;
+    setLoading(mode);
+    let pageCursor = next;
+    void withRequestTimeout(controller, gatewayReadTimeoutMs, async signal => {
+      try {
+        return await listMyClaims(token, pageCursor, signal);
+      } catch (error) {
+        if (!pageCursor || !(error instanceof ClaimChatError) || error.status !== 400 || signal.aborted) throw error;
+        pageCursor = null;
+        return listMyClaims(token, null, signal);
+      }
+    }).then(page => {
+      if (request.current !== controller) return;
+      setItems(previous => {
+        const merged = new Map((pageCursor ? previous : []).map(item => [item.claimId, item]));
+        for (const item of page.items) merged.set(item.claimId, item);
+        return [...merged.values()];
+      });
+      setCursor(page.nextCursor === pageCursor ? null : page.nextCursor);
+      setFailed(undefined);
+    }, error => {
+      if (request.current !== controller) return;
+      if (deniedStatus(error)) {
+        setItems([]);
+        setCursor(null);
+        pageCursor = null;
+      }
+      setFailed({ error, cursor: pageCursor });
+    }).finally(() => {
+      if (request.current !== controller) return;
+      request.current = null;
+      started.current = true;
+      setLoading(null);
+    });
+  }, [active, token]);
+
+  useLayoutEffect(() => {
+    if (!active) return;
+    if (!started.current) load(null, 'first');
+    else setLoading(null);
+    return () => {
+      request.current?.abort();
+      request.current = null;
+    };
+  }, [active, load]);
+
+  const denied = deniedStatus(failed?.error);
+  const refresh = () => { if (!denied) load(failed?.cursor ?? null, 'refresh'); };
+  return <Screen>
+    <Header title="Yêu cầu của tôi" onBack={onBack} />
+    <FlatList data={items} keyExtractor={item => item.claimId} alwaysBounceVertical
+      contentContainerStyle={inboxStyles.content}
+      accessibilityActions={!denied ? [{ name: 'refresh', label: 'Làm mới danh sách' }] : undefined}
+      onAccessibilityAction={event => { if (event.nativeEvent.actionName === 'refresh') refresh(); }}
+      refreshing={loading === 'refresh'} onRefresh={denied ? undefined : refresh}
+      onEndReachedThreshold={0.5}
+      onEndReached={() => { if (!loading && !failed && cursor) load(cursor, 'more'); }}
+      ListEmptyComponent={!loading && !failed ? <Text style={inboxStyles.status}>Chưa có yêu cầu nhận đồ.</Text> : undefined}
+      ListFooterComponent={loading === 'first' || loading === 'more'
+        ? <ActivityIndicator style={inboxStyles.status} color={colors.accent} accessibilityLabel="Đang tải yêu cầu" />
+        : failed ? <View style={inboxStyles.status}>
+          <Text accessibilityRole="alert" style={styles.error}>
+            {requestError(failed.error, failed.cursor ? 'Chưa tải được yêu cầu cũ. Vuốt xuống để thử lại.'
+              : 'Chưa tải được danh sách yêu cầu. Vuốt xuống để thử lại.')}
+          </Text>
+          {denied === 401 && <Button title="Đăng nhập lại" onPress={onLogin} />}
+        </View> : undefined}
+      renderItem={({ item }) => {
+        const title = item.postId === sourcePostId ? 'Yêu cầu cho bài đang xem' : 'Yêu cầu nhận đồ';
+        const time = displayTime(item.createdAt, 'medium');
+        return <Pressable accessibilityRole="button" accessibilityLabel={`${title}, ${statusLabel[item.status]}, ${time}`}
+          onPress={() => select({ postId: item.postId, claimId: item.claimId, review: false })}
+          style={({ pressed }) => [inboxStyles.row, pressed && inboxStyles.pressed]}>
+          <View style={inboxStyles.avatar}><Icon name="item" color={colors.accent} /></View>
+          <Text style={[styles.heading, inboxStyles.title]}>{title}</Text>
+          <View style={inboxStyles.metadata}>
+            <Text style={styles.muted}>{time}</Text>
+            <Text style={inboxStyles.badge}>{statusLabel[item.status]}</Text>
+          </View>
+        </Pressable>;
+      }} />
+  </Screen>;
+}
+
+function ClaimReviewList({ token, postId, select, onBack }: {
+  token: string; postId: string; select: (claim: ClaimSelection) => void; onBack: () => void;
 }) {
   const [cursor, setCursor] = useState<string | null>(null);
-  const read = useCallback((signal: AbortSignal) => postId
-    ? listPostClaims(token, postId, cursor, signal) : listMyClaims(token, cursor, signal), [token, postId, cursor]);
+  const read = useCallback((signal: AbortSignal) => listPostClaims(token, postId, cursor, signal), [token, postId, cursor]);
   const page = useRead(read);
   const next = page.value?.nextCursor;
   function firstPage() {
     setCursor(null);
     page.refresh();
   }
-  return <Page title={postId ? 'Yêu cầu nhận đồ' : 'Yêu cầu của tôi'} onBack={onBack}
+  return <Page title="Yêu cầu nhận đồ" onBack={onBack}
     action={<Button title="Làm mới" tone="plain" disabled={page.loading} onPress={firstPage} />}>
     <ReadStatus {...page} fallback="Chưa tải được danh sách yêu cầu." />
     {!page.loading && page.value?.items.length === 0 && <Text style={styles.muted}>Chưa có yêu cầu nhận đồ.</Text>}
@@ -110,15 +273,15 @@ function ClaimList({ token, postId, select, onBack }: {
       <Text style={styles.heading}>{statusLabel[claim.status]}</Text>
       <Text style={styles.muted}>Gửi lúc {displayTime(claim.createdAt)}</Text>
       <Button title="Xem yêu cầu" onPress={() => select({
-        claimId: claim.claimId, postId: claim.postId, review: Boolean(postId),
+        claimId: claim.claimId, postId: claim.postId, review: true,
       })} />
     </View>)}
     {!page.loading && next && <Button title="Trang tiếp theo" onPress={() => setCursor(next)} />}
   </Page>;
 }
 
-function ClaimDetail({ token, postId, claimId, review, open, onBack }: ClaimSelection & {
-  token: string; open: (id: string) => void; onBack: () => void;
+function ClaimDetail({ token, postId, claimId, review, open, onBack, onLogin }: ClaimSelection & {
+  token: string; open: (id: string) => void; onBack: () => void; onLogin: () => void;
 }) {
   const read = useCallback(async (signal: AbortSignal) => {
     const claim = await getClaim(token, postId, claimId, signal);
@@ -160,13 +323,17 @@ function ClaimDetail({ token, postId, claimId, review, open, onBack }: ClaimSele
   }
 
   return <Page title="Chi tiết yêu cầu" onBack={onBack}
-    action={<Button title="Làm mới" tone="plain" disabled={data.loading || request.pending} onPress={refresh} />}>
-    <ReadStatus {...data} refresh={refresh} fallback="Chưa tải được yêu cầu." />
+    action={review ? <Button title="Làm mới" tone="plain" disabled={data.loading || request.pending} onPress={refresh} /> : undefined}
+    refresh={review || deniedStatus(data.error) ? undefined
+      : { pending: data.loading, run: () => { if (!data.loading) refresh(); } }}>
+    <ReadStatus {...data} refresh={refresh} retryButton={review}
+      fallback={review ? 'Chưa tải được yêu cầu.' : 'Chưa tải được yêu cầu. Vuốt xuống để thử lại.'} />
+    {!review && deniedStatus(data.error) === 401 && <Button title="Đăng nhập lại" onPress={onLogin} />}
     {!!notice && <Text accessibilityRole="alert" style={styles.error}>{notice}</Text>}
     {!data.loading && claim && <>
       <View style={styles.card}>
         <Text style={styles.heading}>{statusLabel[claim.status]}</Text>
-        <Text style={styles.muted}>Gửi lúc {displayTime(claim.createdAt)}</Text>
+        <Text style={styles.muted}>Gửi lúc {displayTime(claim.createdAt, review ? 'short' : 'medium')}</Text>
       </View>
       {claim.answers.map((answer, index) => <View key={answer.questionId} style={styles.card}>
         <Text style={styles.heading}>{current?.questions.find(question => question.questionId === answer.questionId)?.text
@@ -280,4 +447,9 @@ const inboxStyles = StyleSheet.create({
     backgroundColor: colors.soft },
   metadata: { alignItems: 'flex-end', gap: 4, maxWidth: '42%' },
   badge: { color: colors.accent, backgroundColor: colors.soft, paddingHorizontal: 8, borderRadius: 10 },
+});
+
+const flowStyles = StyleSheet.create({
+  screen: { flex: 1 },
+  hidden: { ...StyleSheet.absoluteFill, opacity: 0 },
 });

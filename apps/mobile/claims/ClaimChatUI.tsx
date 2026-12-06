@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { ActivityIndicator, BackHandler, ScrollView, StyleSheet, Text } from 'react-native';
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { ActivityIndicator, BackHandler, RefreshControl, ScrollView, StyleSheet, Text } from 'react-native';
 import { Button, colors, Header, Screen } from '../MobileUI';
 import { ClaimChatError } from '../claim-chat-api';
 import { gatewayReadTimeoutMs } from '../identity-api';
@@ -16,12 +16,13 @@ export async function withRequestTimeout<T>(controller: AbortController, timeout
   }
 }
 
-export function useRead<T>(read: (signal: AbortSignal) => Promise<T>) {
+export function useRead<T>(read: (signal: AbortSignal) => Promise<T>, enabled = true) {
   const [value, setValue] = useState<T>();
   const [error, setError] = useState<Error>();
   const [loading, setLoading] = useState(true);
   const [revision, setRevision] = useState(0);
   useEffect(() => {
+    if (!enabled) return;
     let active = true;
     const controller = new AbortController();
     setLoading(true);
@@ -39,14 +40,18 @@ export function useRead<T>(read: (signal: AbortSignal) => Promise<T>) {
       active = false;
       controller.abort();
     };
-  }, [read, revision]);
-  return { value, error, loading, refresh: () => setRevision(value => value + 1) };
+  }, [enabled, read, revision]);
+  return {
+    value, error, loading,
+    refresh: () => { setLoading(true); setError(undefined); setRevision(value => value + 1); },
+    clear: () => setValue(undefined),
+  };
 }
 
 export function useWrite() {
   const pendingRequest = useRef<AbortController | null>(null);
   const [pending, setPending] = useState(false);
-  useEffect(() => () => {
+  useLayoutEffect(() => () => {
     pendingRequest.current?.abort();
     pendingRequest.current = null;
   }, []);
@@ -78,46 +83,62 @@ export function requestError(error: unknown, fallback: string) {
   return fallback;
 }
 
-export function displayTime(value: string) {
-  return new Date(value).toLocaleString('vi-VN', { dateStyle: 'short', timeStyle: 'short' });
+export function deniedStatus(error: unknown) {
+  if (!(error instanceof ClaimChatError)) return undefined;
+  return error.status === 401 || error.status === 403 || error.status === 404 ? error.status : undefined;
 }
 
-export function useHardwareBack(onBack: () => void) {
+export function displayTime(value: string, timeStyle: 'short' | 'medium' = 'short') {
+  return new Date(value).toLocaleString('vi-VN', { dateStyle: 'short', timeStyle });
+}
+
+export function useHardwareBack(onBack: () => void, enabled = true) {
   useEffect(() => {
+    if (!enabled) return;
     const back = BackHandler.addEventListener('hardwareBackPress', () => {
       onBack();
       return true;
     });
     return () => back.remove();
-  }, [onBack]);
+  }, [enabled, onBack]);
 }
 
-export function Page({ title, onBack, action, children }: {
+export function Page({ title, onBack, action, children, active = true, refresh }: {
   title: string; onBack: () => void; action?: ReactNode; children: ReactNode;
+  active?: boolean; refresh?: { run: () => void; pending: boolean; disabled?: boolean };
 }) {
-  useHardwareBack(onBack);
+  useHardwareBack(onBack, active);
   return <Screen>
     <Header title={title} onBack={onBack} action={action} />
-    <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.content}>
+    <ScrollView keyboardShouldPersistTaps="handled" alwaysBounceVertical={Boolean(refresh)}
+      contentContainerStyle={[styles.content, refresh && styles.refreshContent]}
+      refreshControl={refresh && <RefreshControl refreshing={refresh.pending} onRefresh={refresh.run}
+        enabled={!refresh.disabled} colors={[colors.accent]} tintColor={colors.accent} />}
+      accessibilityActions={refresh && !refresh.disabled ? [{ name: 'refresh', label: 'Làm mới' }] : undefined}
+      onAccessibilityAction={event => {
+        if (event.nativeEvent.actionName === 'refresh' && !refresh?.disabled) refresh?.run();
+      }}>
       {children}
     </ScrollView>
   </Screen>;
 }
 
-export function ReadStatus({ loading, error, refresh, fallback }: {
+export function ReadStatus({ loading, error, refresh, fallback, retryButton = true }: {
   loading: boolean; error?: Error; refresh: () => void; fallback: string;
+  retryButton?: boolean;
 }) {
   return <>
     {loading && <ActivityIndicator accessibilityLabel="Đang tải" color={colors.accent} />}
     {error && <>
       <Text accessibilityRole="alert" style={styles.error}>{requestError(error, fallback)}</Text>
-      <Button title="Tải lại" onPress={refresh} disabled={loading} />
+      {retryButton && <Button title="Tải lại" onPress={refresh} disabled={loading} />}
     </>}
   </>;
 }
 
 export const styles = StyleSheet.create({
   content: { padding: 18, paddingBottom: 28, gap: 14 },
+  refreshContent: { flexGrow: 1 },
   card: { padding: 16, borderRadius: 18, backgroundColor: colors.surface,
     borderWidth: 1, borderColor: colors.border, gap: 9 },
   heading: { color: colors.ink, fontSize: 17, fontWeight: '700' },
