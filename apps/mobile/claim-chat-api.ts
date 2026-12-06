@@ -1,5 +1,6 @@
 import { gateway, gatewayFetch } from './identity-api';
 import type { components } from './claim-chat-api.generated';
+import type { components as profileComponents } from './profile-api.generated';
 
 type Schemas = components['schemas'];
 export type Claim = Schemas['Claim'];
@@ -8,8 +9,17 @@ export type Conversation = Schemas['Conversation'];
 export type Message = Schemas['Message'];
 
 export class ClaimChatError extends Error {
-  constructor(readonly status: number, readonly code?: string) {
+  readonly status: number;
+  readonly code?: string;
+  readonly answersCode?: string;
+  readonly retryAfter?: number;
+
+  constructor(status: number, code?: string, answersCode?: string, retryAfter?: number) {
     super('Claim or conversation request failed');
+    this.status = status;
+    this.code = code;
+    this.answersCode = answersCode;
+    this.retryAfter = retryAfter;
   }
 }
 
@@ -23,8 +33,14 @@ async function request<T>(token: string, path: string, signal: AbortSignal, expe
     method: body ? 'POST' : 'GET', headers, cache: 'no-store', signal, body: body && JSON.stringify(body),
   });
   if (response.status !== expected) {
-    const problem = await response.json().catch(() => undefined);
-    throw new ClaimChatError(response.status, typeof problem?.code === 'string' ? problem.code : undefined);
+    const problem: Partial<profileComponents['schemas']['Problem']> | undefined = await response.json().catch(() => undefined);
+    const delay = response.status === 429 ? response.headers.get('Retry-After')?.trim() : undefined;
+    const seconds = delay && /^\d+$/.test(delay) ? Number(delay) : 0;
+    const retryAfter = Number.isSafeInteger(seconds) && seconds > 0 && seconds <= 30 * 86_400 ? seconds : undefined;
+    const answersCode = Array.isArray(problem?.errors)
+      ? problem.errors.find(field => field?.field === 'answers')?.code : undefined;
+    throw new ClaimChatError(response.status, typeof problem?.code === 'string' ? problem.code : undefined,
+      typeof answersCode === 'string' ? answersCode : undefined, retryAfter);
   }
   return response.json();
 }

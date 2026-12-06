@@ -74,3 +74,32 @@ export function createDraftImageWorker(db: Pool, storage: PostStorage) {
     }
   };
 }
+
+export function createDraftUploadCleanup(db: Pool, storage: PostStorage, retentionHours: number) {
+  return async () => {
+    const client = await db.connect();
+    try {
+      await client.query('BEGIN');
+      const { rows: [candidate] } = await client.query<{ upload_id: string }>(`
+        SELECT upload_id FROM public.draft_photo_uploads
+        WHERE status IN ('pendingUpload', 'ready', 'rejected', 'failed', 'expired') AND cleaned_at IS NULL
+          AND confirmation_expires_at <= now() - $1 * interval '1 hour'
+          AND upload_expires_at <= now() - $1 * interval '1 hour'
+          AND updated_at <= now() - $1 * interval '1 hour'
+        ORDER BY confirmation_expires_at, upload_id LIMIT 1 FOR UPDATE SKIP LOCKED`, [retentionHours]);
+      if (candidate) {
+        // Still hold the row lock used by confirmation. Keep the grant for status and idempotency.
+        await storage.removeVersions(draftPhotoKey(candidate.upload_id), true);
+        await client.query('UPDATE public.draft_photo_uploads SET cleaned_at = now() WHERE upload_id = $1',
+          [candidate.upload_id]);
+      }
+      await client.query('COMMIT');
+      return candidate ? 'cleaned' : 'idle';
+    } catch (error) {
+      await client.query('ROLLBACK').catch(() => {});
+      throw error;
+    } finally {
+      client.release();
+    }
+  };
+}

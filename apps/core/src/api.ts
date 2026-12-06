@@ -4,7 +4,9 @@ import { loadOutboxKey } from './modules/identity/credentials.js';
 import { registerIdentityRoutes } from './modules/identity/routes.js';
 import { createIdentityService } from './modules/identity/service.js';
 import { registerMedia } from './modules/media/routes.js';
-import { createMediaStorage } from './modules/media/storage.js';
+import { createMediaStorage, mediaStorageEnabled } from './modules/media/storage.js';
+import { registerSupabaseMedia } from './modules/media/supabase-routes.js';
+import { startImageWorker } from './modules/media/image-runner.js';
 import { registerMyPosts } from './modules/posts/my-posts.js';
 import { registerPosts } from './modules/posts/feed.js';
 import { registerPublicShare } from './modules/posts/public-share.js';
@@ -57,7 +59,32 @@ const identityDb = identityPassword ? new pg.Pool({
 const identity = identityDb && createIdentityService(identityDb, loadOutboxKey(process.env.LF_IDENTITY_OUTBOX_KEY));
 const origin = new URL(process.env.LF_PUBLIC_GATEWAY_ORIGIN ?? process.env.RENDER_EXTERNAL_URL ?? 'https://127.0.0.1');
 if (origin.protocol !== 'https:' || origin.href !== origin.origin + '/') throw new Error('Invalid public gateway origin');
-const media = process.env.LF_S3_ENDPOINT ? createMediaStorage() : undefined;
+const media = mediaStorageEnabled() ? createMediaStorage(false, origin.origin) : undefined;
+const imageWorkerEnabled = process.env.LF_IMAGE_WORKER_ENABLED === '1';
+const imageWorkerUser = process.env.LF_IMAGE_WORKER_DB_USER;
+const imageWorkerPassword = process.env.LF_IMAGE_WORKER_DB_PASSWORD;
+if (imageWorkerEnabled && (!media || !identityDb || !imageWorkerUser || !imageWorkerPassword ||
+  imageWorkerUser === (identityUser ?? 'core_identity') || imageWorkerUser === process.env.PGUSER)) {
+  throw new Error('The image worker requires private storage and distinct PostgreSQL credentials');
+}
+const imageWorkerDb = imageWorkerEnabled ? new pg.Pool({
+  ...poolConfig(2300, 2500),
+  user: imageWorkerUser, password: imageWorkerPassword, max: 1,
+}) : undefined;
+if (imageWorkerDb) {
+  const workerStorage = createMediaStorage(true, origin.origin);
+  let imageWorker: ReturnType<typeof startImageWorker> | undefined;
+  imageWorkerDb.on('error', () => app.log.error('Idle image worker PostgreSQL connection failed'));
+  app.addHook('onReady', async () => {
+    imageWorker = startImageWorker(imageWorkerDb, workerStorage, app.log,
+      Number(process.env.LF_AVATAR_RETENTION_HOURS ?? 24));
+  });
+  app.addHook('onClose', async () => {
+    await imageWorker?.stop();
+    workerStorage.close();
+    await imageWorkerDb.end();
+  });
+}
 
 if (identityDb && identity) {
   const identityCleanup = setInterval(() => {
@@ -90,6 +117,7 @@ if (media && mediaDb) {
   });
   app.register(scope => registerMedia(scope, mediaDb, media));
 } else if (media && identity) {
+  if (media.kind === 'supabase') app.register(scope => registerSupabaseMedia(scope, media));
   app.register(scope => registerAvatarUploads(scope, identity, media, draftPhotoHandlers(identity, media)));
   app.register(scope => registerDraftUploads(scope, identity, media));
   registerPublicAvatars(app, db, media);
@@ -104,6 +132,8 @@ app.get('/ready', async (_request, reply) => {
         EXISTS (SELECT FROM public.claim_conversations)`),
       mediaDb ? mediaDb.query('SELECT 1 FROM public.media_uploads LIMIT 1') : undefined,
       media?.ready(),
+      imageWorkerDb?.query(`SELECT EXISTS (SELECT cleaned_at FROM public.profile_uploads),
+        EXISTS (SELECT cleaned_at FROM public.draft_photo_uploads)`),
     ]);
     return { status: 'ready' };
   } catch {

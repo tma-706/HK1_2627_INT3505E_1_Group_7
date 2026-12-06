@@ -61,13 +61,13 @@
   post:
     tags:
       - Ảnh và upload
-    summary: Cấp quyền upload trực tiếp
+    summary: Cấp quyền upload ảnh nháp
     description: >-
       Tài khoản đã xác thực email, có phiên hiệu lực. Core kiểm lại chính sách khóa và quyền theo tài nguyên.
       Chỉ tác giả. Một quyền POST ghi ngắn hạn cho đúng một object tạm. Tối đa 5 ảnh bài đăng, JPG/PNG/WEBP và
       10.000.000 byte mỗi ảnh. Với Lost, kiểm metadata khai báo và trần số ảnh của nháp khi cấp grant.
       Lỗi validation chỉ trường tương ứng trong Problem.errors, dùng photoUploadIds khi vượt số ảnh.
-      Bản sửa phải còn quyền thay ảnh. Client gửi toàn bộ formFields qua HTTPS đến uploadUrl,
+      Bản sửa phải còn quyền thay ảnh. Client gửi toàn bộ formFields qua HTTPS đến uploadUrl của cấu hình kho,
       thêm tệp và giữ version nhận được. Khóa idempotency được ràng buộc với chủ thể, đích, mục đích và nội
       dung.
     operationId: createDraftPhotoUpload
@@ -291,7 +291,7 @@
   post:
     tags:
       - Ảnh và upload
-    summary: Cấp quyền upload trực tiếp
+    summary: Cấp quyền upload ảnh bổ trợ
     description: >-
       Tài khoản đã xác thực email, có phiên hiệu lực. Core kiểm lại chính sách khóa và quyền theo tài nguyên.
       Cấp upload gắn với mục đích và chủ thể. Upload cho phản hồi cần quyền tạo phản hồi trên bài Lost đích,

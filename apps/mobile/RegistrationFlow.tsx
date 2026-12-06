@@ -64,6 +64,7 @@ export default function RegistrationFlow({ feed }: { feed: (actions: FeedActions
   const [startup, setStartup] = useState<'loading' | 'ready' | 'failed'>('loading');
   const [postId, setPostId] = useState<string>();
   const [claimTarget, setClaimTarget] = useState<ClaimChatTarget>();
+  const uncertainClaims = useRef(new Set<string>());
   const [claimAccess, setClaimAccess] = useState<{ postId: string; token: string; kind: 'owner' | 'claimant' | 'error' }>();
   const [accessAttempt, setAccessAttempt] = useState(0);
   const [now, setNow] = useState(Date.now);
@@ -200,12 +201,15 @@ export default function RegistrationFlow({ feed }: { feed: (actions: FeedActions
     let expiryTimer: ReturnType<typeof setTimeout>;
     function scheduleExpiry() {
       const remainingMs = expiresAt - Date.now();
-      if (remainingMs <= 0) invalidateSession();
+      if (remainingMs <= 0) {
+        if (screen === 'claimChat' && claimTarget && 'postId' in claimTarget) resumeDetail.current = claimTarget.postId;
+        invalidateSession();
+      }
       else expiryTimer = setTimeout(scheduleExpiry, Math.min(remainingMs, 2_147_483_647));
     }
     scheduleExpiry();
     return () => clearTimeout(expiryTimer);
-  }, [invalidateSession, session?.expiresAt, staging]);
+  }, [claimTarget, invalidateSession, screen, session?.expiresAt, staging]);
 
   const token = session?.accessToken;
   useEffect(() => {
@@ -407,11 +411,23 @@ export default function RegistrationFlow({ feed }: { feed: (actions: FeedActions
       message: feedback?.message,
     });
 
-    if (screen === 'claimChat') return session && claimTarget
-      ? <ClaimChatFlow session={session} target={claimTarget} onBack={() => {
-        if ('postId' in claimTarget) navigate('detail');
-        else openFeed();
-      }} /> : null;
+    if (screen === 'claimChat' && session && claimTarget) {
+      const targetPostId = 'postId' in claimTarget ? claimTarget.postId : undefined;
+      const claimKey = JSON.stringify([session.accountId, targetPostId]);
+      return <ClaimChatFlow key={JSON.stringify([session.accessToken, claimTarget.screen, targetPostId])}
+        session={session} target={claimTarget} initiallyUncertain={uncertainClaims.current.has(claimKey)}
+        onUncertainChange={uncertain => {
+          if (uncertain) uncertainClaims.current.add(claimKey);
+          else uncertainClaims.current.delete(claimKey);
+        }} onLogin={() => {
+          resumeDetail.current = targetPostId;
+          invalidateSession();
+        }} onBack={() => {
+          if (targetPostId) navigate('detail');
+          else openFeed();
+        }} />;
+    }
+    if (screen === 'claimChat') return null;
 
     if (screen === 'postMenu') return session ? <MobileScreen>
       <Header title="Đăng bài" onBack={openFeed} backLabel="Về bảng tin" />

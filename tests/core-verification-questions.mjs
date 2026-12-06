@@ -30,8 +30,11 @@ async function api(path, status, token, method, body, headers) {
   return response;
 }
 
-async function account() {
-  const email = `uc07-${randomUUID()}@example.test`;
+async function login(email) {
+  return (await (await api('auth/sessions', 200, undefined, 'POST', { email, password })).json()).accessToken;
+}
+
+async function account(email = `uc07-${randomUUID()}@example.test`) {
   await api('accounts', 202, undefined, 'POST', { email, password });
   for (let i = 0; i < 40; i++) {
     const { messages } = await (await fetch(mailbox + '/api/v1/messages?limit=100', { signal: AbortSignal.timeout(5000) })).json();
@@ -41,7 +44,7 @@ async function account() {
       const token = detail.Text.match(/#token=([A-Za-z0-9_-]{43})(?:\s|$)/)?.[1];
       assert.ok(token);
       await api('email-verifications', 204, undefined, 'POST', { token });
-      return (await (await api('auth/sessions', 200, undefined, 'POST', { email, password })).json()).accessToken;
+      return login(email);
     }
     await delay(400);
   }
@@ -49,7 +52,8 @@ async function account() {
 }
 
 assert.equal(sql("SELECT version FROM public.schema_migrations WHERE version = '011'"), '011');
-const [owner, claimant, unrelated] = await Promise.all([account(), account(), account()]);
+const unrelatedEmail = `uc15-${randomUUID()}@example.test`;
+const [owner, claimant, unrelated] = await Promise.all([account(), account(), account(unrelatedEmail)]);
 
 const sharp = createRequire(new URL('../apps/core/package.json', import.meta.url))('sharp');
 
@@ -166,4 +170,32 @@ await api(base + '/claim-questions', 409, claimant);
 const rateLimit = await api(base + '/claims', 429, claimant, 'POST', answer(lockedQuestion.questionId));
 assert.ok(Number(rateLimit.headers.get('retry-after')) > 0);
 assert.equal((await rateLimit.json()).code, 'CLAIM_ATTEMPT_LIMIT');
-console.log('UC07 verification flow, authorization, concurrency and persistent lock passed.');
+
+const otherSession = await login(unrelatedEmail);
+const submissions = await Promise.all([unrelated, otherSession].map(token =>
+  request(base + '/claims', token, 'POST', answer(lockedQuestion.questionId))));
+assert.deepEqual(submissions.map(response => response.status).sort(), [201, 409]);
+const receipt = submissions.find(response => response.status === 201);
+const winningClaim = await receipt.json();
+assert.ok(unique.test(winningClaim.claimId));
+assert.equal(receipt.headers.get('location'), '/api/v1/' + base + '/claims/' + winningClaim.claimId);
+assert.equal((await submissions.find(response => response.status === 409).json()).code, 'ACTIVE_CLAIM_OR_POST_UNAVAILABLE');
+assert.equal(sql(`SELECT count(*) FROM public.post_interaction_events e
+  JOIN public.post_interactions i USING (interaction_kind, interaction_id, post_id)
+  WHERE e.post_id = '${postId}' AND e.event_type = 'claimSubmitted' AND i.sender_account_id = (
+    SELECT sender_account_id FROM public.post_interactions WHERE interaction_id = '${winningClaim.claimId}'
+  )`), '1');
+assert.equal(sql(`SELECT count(*) FROM public.activity_notification_outbox o JOIN public.posts p
+  ON p.post_id = '${postId}' AND o.recipient_account_id = p.author_account_id
+  WHERE o.event = 'newClaim' AND o.resource_id = '${winningClaim.claimId}'`), '1');
+
+sql(`UPDATE public.post_interaction_events SET occurred_at = clock_timestamp() - interval '720 hours' + interval '20 seconds'
+  WHERE interaction_id = '${claim.claimId}' AND event_type = 'claimSubmitted'`);
+const nearBoundary = await api(base + '/claims', 429, claimant, 'POST', answer(lockedQuestion.questionId));
+const retryAfter = Number(nearBoundary.headers.get('retry-after'));
+assert.ok(Number.isInteger(retryAfter) && retryAfter > 0 && retryAfter <= 20);
+sql(`UPDATE public.post_interaction_events SET occurred_at = clock_timestamp() - interval '720 hours'
+  WHERE interaction_id = '${claim.claimId}' AND event_type = 'claimSubmitted'`);
+await api(base + '/claim-questions', 200, claimant);
+await api(base + '/claims', 201, claimant, 'POST', answer(lockedQuestion.questionId));
+console.log('UC07 question lock and UC15 authorization, concurrent submissions, outbox and rolling quota passed.');
