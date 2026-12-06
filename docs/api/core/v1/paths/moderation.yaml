@@ -12,14 +12,20 @@
   post:
     tags:
       - Kiểm duyệt
-    summary: Báo cáo bài đăng
+    summary: Báo cáo bài đăng hoặc tranh chấp trao trả
     description: >-
       Tài khoản đã xác thực email, có phiên hiệu lực. Core kiểm lại chính sách khóa và quyền theo tài nguyên.
-      Bài Lost riêng tư trả 404 tại operation báo cáo công khai.
-      Tài khoản đã xác thực email báo cáo một lần trên mỗi bài. Khi có 5 báo cáo hợp lệ từ 5 tài khoản khác nhau
-      trong 24 giờ, Core ẩn bài và đưa vào hàng đợi kiểm duyệt. Rút/xử lý report không tự khôi phục bài.
+      Với báo cáo bài công khai, bài Lost riêng tư trả 404. Mỗi tài khoản báo cáo một lần trên mỗi bài.
+      Khi có 5 báo cáo hợp lệ từ 5 tài khoản khác nhau trong 24 giờ, Core ẩn bài và đưa vào hàng đợi kiểm duyệt.
+      Rút hoặc xử lý báo cáo công khai không tự khôi phục bài.
+      Với returnRequestId, chỉ hai bên của tương tác được chấp nhận gắn với yêu cầu thuộc postId được báo
+      tranh chấp, kể cả khi bài Lost là riêng tư. Người ngoài hoặc ID không khớp trả 404.
+      Core ghi báo cáo gắn với yêu cầu và chuyển Admin xem xét ngay, giữ nguyên trạng thái bài và yêu cầu.
+      Mỗi bên gửi một báo cáo trên mỗi yêu cầu trao trả. Báo cáo lặp trả 409 và tranh chấp không tính vào ngưỡng
+      tự ẩn của báo cáo công khai.
     operationId: reportPost
     x-use-cases:
+      - UC10
       - UC22
       - UC26
     x-access: member
@@ -30,9 +36,18 @@
       content:
         application/json:
           schema:
-            $ref: ../components/schemas/ReportWrite.yaml
-          example:
-            reason: spam
+            oneOf:
+              - $ref: ../components/schemas/ReportWrite.yaml
+              - $ref: ../components/schemas/ReturnDisputeReport.yaml
+          examples:
+            publicPost:
+              value:
+                reason: spam
+            returnDispute:
+              value:
+                reason: other
+                returnRequestId: return-123
+                note: Hai bên chưa thống nhất về việc đã nhận đồ.
     responses:
       '201':
         description: Tài nguyên đã được tạo.
@@ -104,6 +119,7 @@
       Chỉ người gửi report. Payload giới hạn ở biên nhận.
     operationId: getMyReportReceipt
     x-use-cases:
+      - UC10
       - UC19
       - UC22
     x-access: member
@@ -414,9 +430,9 @@
     summary: Xem trao trả cần xử lý
     description: >-
       Phiên hiệu lực và quyền quản trị tương ứng với thao tác. Core kiểm lại quyền mỗi lần gọi. Yêu cầu quyền
-      xem tranh chấp và hồ sơ cần xử lý. Trả yêu cầu vẫn chờ sau 7 ngày hoặc trường hợp tranh chấp đã được
-      chuyển đến quản trị. Sắp xếp theo thời điểm chuyển xem xét và ID tăng dần để ưu tiên mục cũ. Quy trình mở
-      tranh chấp và thao tác giải quyết còn mở.
+      xem tranh chấp và hồ sơ cần xử lý. Trả yêu cầu vẫn chờ từ needsReviewAt (startedAt cộng 7 ngày)
+      hoặc yêu cầu đã có báo cáo tranh chấp qua reportPost. Sắp xếp theo thời điểm chuyển xem xét và ID
+      tăng dần để ưu tiên mục cũ. Thao tác giải quyết của Admin còn chờ đặc tả.
     operationId: listPendingReturnReviews
     x-use-cases:
       - UC10
@@ -447,9 +463,9 @@
                   interactionId: item-123
                   status: pending
                   startedAt: '2026-11-24T05:00:00Z'
-                  confirmationDueAt: '2026-11-24T05:00:00Z'
-                  needsReviewAt: '2026-11-24T05:00:00Z'
-                  counterpartConfirmed: true
+                  confirmationDueAt: '2026-11-27T05:00:00Z'
+                  needsReviewAt: '2026-12-01T05:00:00Z'
+                  counterpartConfirmed: false
               nextCursor: null
       '400':
         $ref: ../components/responses.yaml#/invalidRequest

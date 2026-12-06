@@ -47,4 +47,4 @@ oneOf:
         examples:
           - '2026-11-24T05:00:00Z'
       returnRequest:
-        $ref: ./ReturnRequest.yaml
+        $ref: ./ParticipantReturnRequest.yaml

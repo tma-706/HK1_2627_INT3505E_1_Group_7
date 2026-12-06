@@ -1,0 +1,161 @@
+{
+  "run_id": "uc-10-0.2",
+  "mode": "product",
+  "status": "blocked",
+  "prepared_on": "2026-12-07",
+  "scenario_ids": [
+    "SCN-UC10-01",
+    "SCN-UC10-02",
+    "SCN-UC10-03",
+    "SCN-UC10-04",
+    "SCN-UC10-05",
+    "SCN-UC10-06",
+    "SCN-UC10-07",
+    "SCN-UC10-08",
+    "SCN-UC10-09"
+  ],
+  "destination": {
+    "branch": "codex/staging-android-verification-radius",
+    "baseline": "1d6274de9c1b98e857669b16d1b7a068b8398229",
+    "worktree": "current checkout",
+    "source_generation_authorized": true
+  },
+  "contract": {
+    "openapi": "3.1.0",
+    "info_version": "1.0.0",
+    "base_path": "/api/v1",
+    "working_diff": "inputs/contract-and-decisions.patch",
+    "additional_untracked_schema": "inputs/ReturnDisputeReport.yaml",
+    "patch_sha256": "499cf1ede80e8e432d5e1cfb36af53e2323e3687cec147205448a3f88760289a"
+  },
+  "input_sha256": {
+    "docs/use-cases/detail/uc-10/uc-10-spec.md": "d00deaee1e101c3a2ece7889cc3fa51f6926402e5459fbd967401897def2ce16",
+    "docs/use-cases/detail/uc-10/uc-10-ui.md": "e428f905f7ee5fe7a1e544f96e21e546d9be3f6574cdee7e1550172a13e9625a",
+    "docs/api/core/v1-notes.md": "9c911eb3966c19bfcf2997f8d57e47f6cac5109762ec721b74829ccac3429df6",
+    "docs/core-api/scope.md": "79a407792184386909365a9a73b4b1a8a816702de02880c0bf9b0e35248169e1",
+    "docs/core-api/domain-rules.md": "cac69dd5df1fedbaa0b7bc2a1d785bb03d628be22eb1d16a4421488c6e0160fe",
+    "docs/core-api/acceptance-tests.md": "aeaeac60f2ddf668887c71c29ed1f397bb7b9a3bf0fdddae7e1d1d99d8c3e0aa",
+    "docs/api/core/v1/components/schemas/ReturnDisputeReport.yaml": "43f8ef24ef346a6fa06955f799e96d6d6e448da30a2e9e1de1a6f34c680cc642",
+    "docs/api/core/v1/openapi.yaml": "b15adcecb55bc013516b373e181f237c7a56e3c5dd213e3efae5aa82f7fffd9c",
+    "docs/api/core/v1/paths/posts.yaml": "6b45bcedb1ff4ae8b9e79df33052ecc34435f7764ae43086dbda9f20b8a38b51",
+    "docs/api/core/v1/paths/communication.yaml": "49df259d53ee264c6b3b880d7dec618922b56433869039d6bbba2d5a571da08b",
+    "docs/api/core/v1/paths/moderation.yaml": "9d17dc06682f8e9cdf8d2a4254f5f60bb5282801526f615c500e1f55a7b34a61",
+    "docs/api/core/v1/components/schemas/ReturnRequest.yaml": "eda4be53c1ee768f758548e95135955b53fc2a02c9cd13f6df2a2265644eeb08",
+    "docs/project-overview.md": "b20f5fb301c093d08d85a67f0b3eb6a0f288cc6534d0bfb94db597a88b3bef3a",
+    "docs/testing-and-delivery.md": "a945494cc7a3908218b4216e6e5db7402acef9dcbfff295c29447e9027ed6104",
+    "docs/design/ui-guidelines.md": "af41ecd6e835f7618b482fae13367775ddf76f1d4a320b7b42ed7aae0a8e72e0"
+  },
+  "illustrations_sha256": {
+    "../uc-08/ui/chi-tiet-lich-su.svg": "692474a9300e9851767e2a5db756cd91426c489b54a7e0bcd80327dbec1f9a75",
+    "ui/chi-tiet-bai-tu-trao-tra.png": "07078e638c89fcc8126815cbb59419d97d04a7b2655aa7dc843d1c103016dfec",
+    "../uc-19/ui/chat-history.png": "66cd22c76a66069f375337885ec8c970521a98458f615e7d5523564966e55c06",
+    "ui/chat-co-thao-tac-trao-tra.png": "c7c4e35657fe789be94e425d32b8d4b6f007756b91ffb0aa5d07b87d589ca41a",
+    "ui/xac-nhan-khoi-tao.png": "ae30ef7ede8e900999b29f7f99374b641f3da9d7cf03e8529abef22ce6884f4f",
+    "ui/ben-khoi-tao-dang-cho.png": "060e2334109549f9e60216e446dd71efc1dfe9d8221dd296c6d8bbd8e1cb7e92",
+    "ui/thong-bao-nhac.png": "154a528ff3201ac056309dc2764af05c93b18ba9c9e766f21658455c6ea8cb2e",
+    "ui/ben-con-lai-xac-nhan.png": "cabd19f49f989988241b18d4006478eb5c723679de1a0d87782449120588184c",
+    "ui/da-trao-tra.png": "dc149509aa3a3b3c18df83f4e5830e330429dd2b702e1cd8d2cb856e21d7a084",
+    "../uc-19/ui/chat-readonly.png": "945ef4a6a5df3fbe44314b2c4c4540e36bf4ba40df3d8ad30fcd67721148e4ba",
+    "ui/chon-ly-do-dong.png": "902dee5041042d7ab533a5cb9ad21a81ec12187c10d37df5824e04f0b40b179f",
+    "ui/co-the-mo-lai.png": "cb522482be287c06353f0d48df17670c4c45e3dea86bc9878403f94bdcee9750",
+    "ui/het-han-mo-lai.png": "060004bfdaddfadabe7452309187bfdb08cf72ce76cab7a220bbb9691983c850",
+    "ui/ghi-y-kien-huy.png": "f8b14fefd5817b674eceb4f71527a994fcc198bf5601469e0a90a42a4c457a73",
+    "ui/cho-dong-y-huy.png": "d0168953e7ea9975df8edcf15fe5b8a7c600f0ee694654181ecc94c3a60e1920",
+    "ui/da-huy-trao-tra.png": "0ab73cf5a80a64d28ff896b12e7c5030afc992a7ea47fd4bf495066726c22355",
+    "ui/het-han-xac-nhan.png": "fe5f04d96e2fa7cc46faf3383adc6f3624ec6be60f4ed6d84482634fecd5b478",
+    "ui/can-xem-xet.png": "0d86d0425dbab46a3bfe2ca956e3f8bb1eaf629abc153fba0c1945105f2bdce7",
+    "ui/bao-cao-tranh-chap.png": "5ed2f5854097ddeaa247fa2db9c7d4d0854fb8d3e8c4cdd5442cdfb945300b1a",
+    "ui/bien-nhan-tranh-chap.png": "9fc3cf35adc27c73ef79bfba8f1520969090d256d564814b1ffd4fd9f249383f",
+    "ui/danh-sach-admin.png": "875265780eceefb52a369f8636262290d0fbed5209f907ee631b91f3ab3860cf",
+    "ui/dang-tai-yeu-cau.png": "ab97b33fccffc5da0b7ac793945c569cc1ce454a2084c13ec90df4c52fc6397b",
+    "ui/yeu-cau-khong-kha-dung.png": "e026c1c73c8704bc29a839d978b02060115433f67b06f2e0838fc9a9cb57fdf8",
+    "ui/chua-ro-ket-qua.png": "231ec7e6e27d1f95169ee5125aeafca80cf4d5ecd111616d8f4eac0205c938b5",
+    "../uc-19/ui/chat-refresh.png": "cd064ed7006f653fb84627179cd5c3564fc4af0b41c58834ffc24119dcab0c2c",
+    "../uc-08/ui/scr-03-lam-moi.svg": "5ab2a445f41c4b598146e7c1b9a5263d39faa4ba8cd5acb3f4c8066351367ca2"
+  },
+  "draft_author": {
+    "model": "gpt-6.1-terra",
+    "reasoning": "medium"
+  },
+  "orchestrator": "gpt-6.2-astra",
+  "baseline_contract_check": {
+    "command": "node tests/contract/check-core-contract.mjs --spec-only",
+    "exit_code": 0,
+    "operations": 100
+  },
+  "approval": {
+    "reference": "User reply: approve",
+    "bundle_sha256": "1f2e05904d74459f6df7a0061defdc7d972315b77db11e78b7b8cca07e576819"
+  },
+  "first_pass_security": "first-pass.json",
+  "repairs": [
+    {
+      "id": "repair-001",
+      "status": "applied",
+      "starting_source_sha256": "d53b69bde3e6a29432c9f3ee33418b96759556ec221fd8ad84dffa19803f5038",
+      "evidence": "Admin queue must require admin identity as well as reader grant",
+      "candidate_source_sha256": "f1b7086b14e24e1e61c5374165eb2e10ea6b2da6905f61a189876c56da856dfe"
+    },
+    {
+      "id": "repair-002",
+      "status": "applied",
+      "starting_source_sha256": "d53b69bde3e6a29432c9f3ee33418b96759556ec221fd8ad84dffa19803f5038",
+      "evidence": "Public report contract branch validation/status",
+      "candidate_source_sha256": "f1b7086b14e24e1e61c5374165eb2e10ea6b2da6905f61a189876c56da856dfe"
+    },
+    {
+      "id": "repair-003",
+      "status": "applied",
+      "starting_source_sha256": "d53b69bde3e6a29432c9f3ee33418b96759556ec221fd8ad84dffa19803f5038",
+      "evidence": "Mobile clock controls confirmation",
+      "candidate_source_sha256": "f1b7086b14e24e1e61c5374165eb2e10ea6b2da6905f61a189876c56da856dfe"
+    },
+    {
+      "id": "repair-004",
+      "status": "applied",
+      "starting_source_sha256": "d53b69bde3e6a29432c9f3ee33418b96759556ec221fd8ad84dffa19803f5038",
+      "evidence": "Mobile refresh retains stale request and stale action availability",
+      "candidate_source_sha256": "f1b7086b14e24e1e61c5374165eb2e10ea6b2da6905f61a189876c56da856dfe"
+    },
+    {
+      "id": "repair-005",
+      "status": "applied",
+      "starting_source_sha256": "d53b69bde3e6a29432c9f3ee33418b96759556ec221fd8ad84dffa19803f5038",
+      "evidence": "UC19 regression test query fixtures",
+      "candidate_source_sha256": "f1b7086b14e24e1e61c5374165eb2e10ea6b2da6905f61a189876c56da856dfe"
+    },
+    {
+      "id": "repair-006",
+      "status": "applied",
+      "starting_source_sha256": "d53b69bde3e6a29432c9f3ee33418b96759556ec221fd8ad84dffa19803f5038",
+      "evidence": "Worker completion and reminder delivery must serialize",
+      "candidate_source_sha256": "f1b7086b14e24e1e61c5374165eb2e10ea6b2da6905f61a189876c56da856dfe"
+    }
+  ],
+  "checkpoint": "candidate_implemented_runtime_evidence_partial",
+  "bundle": {
+    "path": "approval.md",
+    "sha256": "1f2e05904d74459f6df7a0061defdc7d972315b77db11e78b7b8cca07e576819",
+    "reviewer": "gpt-6.2-astra",
+    "security_requirements": [
+      "SR-01",
+      "SR-02",
+      "SR-03",
+      "SR-04",
+      "SR-05",
+      "SR-06",
+      "SR-07",
+      "SR-08",
+      "SR-09"
+    ]
+  },
+  "source_generation_model": "gpt-6.2-sol",
+  "initial_source_sha256": "d53b69bde3e6a29432c9f3ee33418b96759556ec221fd8ad84dffa19803f5038",
+  "candidate_source_sha256": "f1b7086b14e24e1e61c5374165eb2e10ea6b2da6905f61a189876c56da856dfe",
+  "candidate_assessment": "candidate-assessment.json",
+  "remaining": [
+    "Full gateway/Compose runtime blocked by Docker engine pipe access",
+    "Android two-session UI and accessibility run requires an attached device",
+    "Multi-connection PostgreSQL race/rollback and precise time boundaries need stack runtime"
+  ]
+}

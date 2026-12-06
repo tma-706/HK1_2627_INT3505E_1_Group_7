@@ -1,0 +1,77 @@
+type: object
+additionalProperties: false
+required:
+  - requestId
+  - postId
+  - interactionId
+  - status
+  - startedAt
+  - confirmationDueAt
+  - needsReviewAt
+  - counterpartConfirmed
+  - viewerRole
+  - myCancellationConsent
+  - otherCancellationConsent
+  - myDisputeReceipt
+  - canConfirm
+  - confirmationExpired
+  - needsReview
+properties:
+  requestId:
+    type: string
+    minLength: 1
+    examples:
+      - item-123
+  postId:
+    type: string
+    minLength: 1
+    examples:
+      - item-123
+  interactionId:
+    type: string
+    minLength: 1
+    examples:
+      - item-123
+  status:
+    type: string
+    enum:
+      - pending
+      - confirmed
+      - cancelled
+  startedAt:
+    type: string
+    format: date-time
+    examples:
+      - '2026-11-24T05:00:00Z'
+  confirmationDueAt:
+    type: string
+    format: date-time
+    description: Mốc bắt đầu từ chối xác nhận, bằng startedAt cộng 72 giờ.
+    examples:
+      - '2026-11-27T05:00:00Z'
+  needsReviewAt:
+    type: string
+    format: date-time
+    description: Mốc đưa yêu cầu còn chờ vào danh sách Admin, bằng startedAt cộng 7 ngày.
+    examples:
+      - '2026-12-01T05:00:00Z'
+  counterpartConfirmed:
+    type: boolean
+    description: Bên còn lại so với người khởi tạo đã xác nhận hay chưa.
+  viewerRole:
+    type: string
+    enum: [initiator, counterpart]
+  myCancellationConsent:
+    type: [boolean, 'null']
+  otherCancellationConsent:
+    type: [boolean, 'null']
+  myDisputeReceipt:
+    anyOf:
+      - $ref: ./ReportReceipt.yaml
+      - type: 'null'
+  canConfirm:
+    type: boolean
+  confirmationExpired:
+    type: boolean
+  needsReview:
+    type: boolean

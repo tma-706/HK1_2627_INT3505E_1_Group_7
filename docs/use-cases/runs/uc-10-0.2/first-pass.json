@@ -1,0 +1,59 @@
+{
+  "initial_source_sha256": "d53b69bde3e6a29432c9f3ee33418b96759556ec221fd8ad84dffa19803f5038",
+  "auditor": {
+    "model": "gpt-6.1-terra",
+    "reasoning": "medium"
+  },
+  "counts": {
+    "met": 0,
+    "unmet": 3,
+    "not_evaluable": 6
+  },
+  "rows": [
+    {
+      "id": "SR-01",
+      "status": "not_evaluable",
+      "evidence": "withSession; embedded smoke covered 401, detailed session policy matrix pending"
+    },
+    {
+      "id": "SR-02",
+      "status": "not_evaluable",
+      "evidence": "embedded participants, stranger, owner and queue checks passed; require admin role in addition to grant"
+    },
+    {
+      "id": "SR-03",
+      "status": "not_evaluable",
+      "evidence": "embedded scoped reminder payload and role projection checked; Android not exercised"
+    },
+    {
+      "id": "SR-04",
+      "status": "unmet",
+      "evidence": "existing OpenAPI public report body reaches dispute-only validation"
+    },
+    {
+      "id": "SR-05",
+      "status": "not_evaluable",
+      "evidence": "transaction and embedded sequential transitions; multi-connection race not exercised"
+    },
+    {
+      "id": "SR-06",
+      "status": "not_evaluable",
+      "evidence": "embedded report/receipt isolation and duplicate checks passed; public report workflow not in run"
+    },
+    {
+      "id": "SR-07",
+      "status": "not_evaluable",
+      "evidence": "embedded at 49h and >=168h and duplicate Worker runs; exact boundaries not covered"
+    },
+    {
+      "id": "SR-08",
+      "status": "unmet",
+      "evidence": "mobile uses device clock for confirmation and prioritizes stale request after cancellation"
+    },
+    {
+      "id": "SR-09",
+      "status": "unmet",
+      "evidence": "existing UC19 scripted database expectation does not include authorized projection query"
+    }
+  ]
+}
