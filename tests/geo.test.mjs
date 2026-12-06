@@ -40,9 +40,9 @@ test('GEO checks Lost radius and allows overlap beyond the campus edge', () => {
   assert.equal(validatePostLocation('lost', circle(outside, 5), campus), undefined);
 });
 
-test('public search accepts radius from 5 through 100 meters', () => {
-  for (const radius of [5, 25, 100]) assert.deepEqual(validateSearchCircle(inside, radius, campus), circle(inside, radius));
-  for (const radius of [4, 5.5, 101, 150, 400]) assert.equal(validateSearchCircle(inside, radius, campus), undefined);
+test('public search accepts integer radii from 1 through 50 meters', () => {
+  for (const radius of [1, 4, 25, 50]) assert.deepEqual(validateSearchCircle(inside, radius, campus), circle(inside, radius));
+  for (const radius of [0, 1.5, 51, 100, 400]) assert.equal(validateSearchCircle(inside, radius, campus), undefined);
 });
 
 test('native map uses GeoJSON coordinate order and closed circles with a ground radius in meters', () => {

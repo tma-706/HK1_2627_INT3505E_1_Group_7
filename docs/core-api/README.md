@@ -38,3 +38,9 @@ Stack hiện dùng migration 001–016. Cho dịch vụ `migrate` hoàn tất tr
 Dùng [hướng dẫn stack HTTPS](../../README.md#chạy-uc-01-với-gateway-và-hộp-thư-local)
 để khởi tạo PostgreSQL qua dịch vụ `migrate` và chạy Core, Worker, kho ảnh cùng Mailpit.
 Bộ [kiểm thử tích hợp](../../tests/) gọi các operation qua gateway. Chọn suite theo [kịch bản nghiệm thu](acceptance-tests.md).
+
+### Gửi email Identity qua Resend
+
+Đặt `LF_RESEND_API_KEY` và `LF_RESEND_FROM_EMAIL` trong môi trường của Worker để gửi thư xác thực và đặt lại mật khẩu qua Resend. Địa chỉ gửi phải thuộc tên miền đã xác minh, ví dụ `no-reply@hahoangloc.codes`. Giữ API key trong cấu hình bí mật của Worker. Để trống cả hai biến khi chạy bộ kiểm thử Mailpit.
+
+Đặt `LF_VERIFICATION_LINK_URL` và `LF_PASSWORD_RESET_LINK_URL` theo các điểm mở liên kết của môi trường triển khai. Worker giữ token trong fragment. Worker tiếp tục dùng `LF_TEST_MAIL_API_URL` cho thông báo đổi mật khẩu của Profile, kể cả khi Resend được bật cho Identity.

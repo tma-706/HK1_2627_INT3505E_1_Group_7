@@ -4,7 +4,7 @@ import { ActivityIndicator, BackHandler, Image, ScrollView, StyleSheet, Text, Te
 import { Button, colors, Header, Screen } from './MobileUI';
 import { randomUUID } from 'expo-crypto';
 import { launchImageLibraryAsync } from 'expo-image-picker';
-import { sampleCampusGeo } from '@lost-found/post-rules/geo';
+import { sampleCampusGeo, searchRadius } from '@lost-found/post-rules/geo';
 import LostTimeRange, { dateTimeValue, lostTimeLabel, selectedDateTime, type TimeRange } from './LostTimeRange';
 import { PostLocationPicker } from './geo/PostLocationFields';
 import { FoundPostError, postDraftApi, type Draft, type LostInput, type UploadStatus } from './found-post-api';
@@ -108,7 +108,11 @@ export default function LostPostFlow({ token, resumeId, onBack, onLogin, onMyPos
       setTitle(saved.title);
       setDescription(saved.description);
       setRange({ from: dateTimeValue(new Date(saved.occurredAt)), to: dateTimeValue(new Date(saved.occurredUntil ?? saved.occurredAt)) });
-      setLocation(saved.location?.kind === 'circle' ? saved.location : null);
+      const location = saved.location?.kind === 'circle' ? saved.location : null;
+      setLocation(location && {
+        ...location,
+        radiusM: Math.min(searchRadius.max, Math.max(searchRadius.min, location.radiusM)),
+      });
     });
   }
 

@@ -97,3 +97,15 @@ export async function loadPost(postId: string, accessToken: string | undefined, 
 export function register(body: IdentityRequests['registerAccount'], signal: AbortSignal) {
   return post('accounts', body, signal);
 }
+
+export function requestVerificationEmail(body: IdentityRequests['requestVerificationEmail'], signal: AbortSignal) {
+  return post('email-verification-requests', body, signal);
+}
+
+export function verifyAccountEmail(body: IdentityRequests['verifyAccountEmail'], signal: AbortSignal) {
+  return post('email-verifications', body, signal);
+}
+
+export function emailVerificationToken(link: string) {
+  return /^campus-lost-found(?:-staging)?:\/\/verify-email\/?#token=([A-Za-z0-9_-]{43})$/.exec(link.trim())?.[1];
+}

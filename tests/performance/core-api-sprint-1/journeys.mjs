@@ -468,7 +468,7 @@ export const journeys = {
   'uc12-search': (c, f, i) => c.browse(true, i % 2 ? f.token : undefined),
   async 'uc12-radius'(c) {
     const query = { type: 'found', searchLat: '21.0383464', searchLng: '105.7833447',
-      searchRadiusM: '100', limit: '1' };
+      searchRadiusM: '50', limit: '1' };
     await c.page('listPublicPosts.radius', 'posts', query, undefined, data =>
       check(data.items[0]?.postId === 'fixture-found-keys', 'missing_radius_fixture'));
     const first = await c.page('listPublicPosts', 'posts', { type: 'found', limit: '1' }, undefined, data =>

@@ -5,7 +5,7 @@ import {
   decryptToken, encryptToken, hashPassword, loadOutboxKey, passwordMatches, tokenDigest,
 } from '../apps/core/dist/modules/identity/credentials.js';
 import { registerIdentityRoutes } from '../apps/core/dist/modules/identity/routes.js';
-import { createEmailWorker, mailpitSender } from '../apps/core/dist/modules/identity/email-jobs.js';
+import { createEmailWorker, mailpitSender, resendSender } from '../apps/core/dist/modules/identity/email-jobs.js';
 import {
   createIdentityService, isRegistrationPassword, isVerificationToken, normalizeEmail,
 } from '../apps/core/dist/modules/identity/service.js';
@@ -277,6 +277,33 @@ test('mail sender keeps verification secrets in the URL fragment and rejects pro
   await send(args);
   providerStatus = 503;
   await assert.rejects(send(args), /could not be delivered/);
+});
+
+test('Resend sender keeps a stable idempotency key across retries and keeps the token in the fragment', async t => {
+  const requests = [];
+  t.mock.method(globalThis, 'fetch', async (url, options) => {
+    assert.equal(url, 'https://api.resend.com/emails');
+    assert.equal(options.method, 'POST');
+    assert.equal(options.redirect, 'error');
+    assert.equal(options.headers.Authorization, 'Bearer re_fixture');
+    requests.push({ key: options.headers['Idempotency-Key'], message: JSON.parse(options.body) });
+    return new Response(null, { status: requests.length === 1 ? 503 : 200 });
+  });
+  const from = 'no-reply@example.test';
+  const linkUrl = new URL('https://app.example.test/verify');
+  const send = resendSender('re_fixture', from, linkUrl);
+  const job = { email, token, eventId: 'fixture-event' };
+  await assert.rejects(send(job), /could not be delivered/);
+  await send(job);
+  assert.deepEqual(requests[0], requests[1]);
+  const { key: idempotencyKey, message } = requests[0];
+  assert.equal(idempotencyKey, 'identity/verification/fixture-event');
+  assert.equal(message.from, `Campus Lost & Found <${from}>`);
+  assert.deepEqual(message.to, [email]);
+  assert.match(message.text, /dán đường link rồi bấm Xác thực email/);
+  const link = new URL(message.text.split('\n').at(-1));
+  assert.equal(link.search, '');
+  assert.equal(new URLSearchParams(link.hash.slice(1)).get('token'), token);
 });
 
 test('Identity HTTP validates inputs and translates receipts, token states and session results', async t => {

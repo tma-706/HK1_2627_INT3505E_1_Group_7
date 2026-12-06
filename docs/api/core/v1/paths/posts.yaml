@@ -1543,11 +1543,11 @@
             - 105.782
       - in: query
         name: searchRadiusM
-        description: Bán kính tìm kiếm từ 5 đến 100 mét. Gửi cùng searchLat, searchLng và type=found.
+        description: Bán kính tìm kiếm từ 1 đến 50 mét. Gửi cùng searchLat, searchLng và type=found.
         schema:
           type: integer
-          minimum: 5
-          maximum: 100
+          minimum: 1
+          maximum: 50
           examples:
             - 25
       - in: query
