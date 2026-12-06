@@ -8,6 +8,7 @@ import {
 import { gatewayReadTimeoutMs, type LocalSession } from '../identity-api';
 import { deniedStatus, displayTime, Page, ReadStatus, requestError, styles, useHardwareBack, useRead, useWrite, withRequestTimeout } from './ClaimChatUI';
 import ConversationScreen from './ConversationScreen';
+import PostReturnScreen, { requestReturn, type Reminder } from '../PostReturnScreen';
 
 export type ClaimChatTarget =
   | { screen: 'claim' | 'review'; postId: string }
@@ -27,6 +28,7 @@ export default function ClaimChatFlow({ target, session, onBack, onLogin, initia
   const [inMyClaims, setInMyClaims] = useState(false);
   const [selected, setSelected] = useState<ClaimSelection>();
   const [conversationId, setConversationId] = useState<string>();
+  const [notifications, setNotifications] = useState(false);
   const token = session.accessToken;
 
   const conversation = conversationId && <ConversationScreen key={conversationId} conversationId={conversationId}
@@ -59,7 +61,10 @@ export default function ClaimChatFlow({ target, session, onBack, onLogin, initia
   if (conversation) return conversation;
   if (selected) return <ClaimDetail key={selected.claimId} {...selected} token={token} open={setConversationId}
     onBack={() => setSelected(undefined)} onLogin={onLogin} />;
-  if (target.screen === 'inbox') return <Inbox key={token} token={token} onBack={onBack} open={setConversationId} />;
+  if (target.screen === 'inbox') return notifications
+    ? <ReturnReminders token={token} onBack={() => setNotifications(false)} onLogin={onLogin} />
+    : <Inbox key={token} token={token} onBack={onBack} open={setConversationId}
+        openNotifications={() => setNotifications(true)} />;
   return target.screen === 'review' ? <ClaimReviewList token={token} postId={target.postId}
     select={setSelected} onBack={onBack} /> : null;
 }
@@ -350,8 +355,8 @@ function ClaimDetail({ token, postId, claimId, review, open, onBack, onLogin }: 
   </Page>;
 }
 
-function Inbox({ token, onBack, open }: {
-  token: string; onBack: () => void; open: (id: string) => void;
+function Inbox({ token, onBack, open, openNotifications }: {
+  token: string; onBack: () => void; open: (id: string) => void; openNotifications: () => void;
 }) {
   useHardwareBack(onBack);
   const [items, setItems] = useState<Conversation[]>([]);
@@ -403,6 +408,7 @@ function Inbox({ token, onBack, open }: {
   const refresh = () => load(failed?.cursor ?? null, 'refresh');
   return <Screen>
     <Header title="Tin nhắn" onBack={onBack} />
+    <Button title="Thông báo trao trả" onPress={openNotifications} />
     <FlatList data={items} keyExtractor={item => item.conversationId}
       alwaysBounceVertical contentContainerStyle={inboxStyles.content}
       accessibilityActions={[{ name: 'refresh', label: 'Làm mới danh sách' }]}
@@ -453,3 +459,47 @@ const flowStyles = StyleSheet.create({
   screen: { flex: 1 },
   hidden: { ...StyleSheet.absoluteFill, opacity: 0 },
 });
+function ReturnReminders({ token, onBack, onLogin }: { token: string; onBack: () => void; onLogin: () => void }) {
+  const [target, setTarget] = useState<Reminder>();
+  const [items, setItems] = useState<Reminder[]>([]);
+  const [cursor, setCursor] = useState<string | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const request = useRef<AbortController | null>(null);
+  const load = useCallback((after?: string) => {
+    if (request.current) return;
+    const controller = new AbortController();
+    request.current = controller;
+    setBusy(true);
+    setFailed(false);
+    void withRequestTimeout(controller, gatewayReadTimeoutMs, signal =>
+      requestReturn<{ items: Reminder[]; nextCursor: string | null }>(
+        token, 'me/notifications' + (after ? '?cursor=' + encodeURIComponent(after) : ''), signal))
+      .then(page => {
+        if (request.current !== controller) return;
+        setItems(previous => after ? [...previous, ...page.items] : page.items);
+        setCursor(page.nextCursor);
+      }, () => { if (request.current === controller) setFailed(true); })
+      .finally(() => {
+        if (request.current !== controller) return;
+        request.current = null;
+        setBusy(false);
+      });
+  }, [token]);
+  useEffect(() => {
+    load();
+    return () => { request.current?.abort(); request.current = null; };
+  }, [load]);
+  useHardwareBack(() => target ? setTarget(undefined) : onBack());
+  if (target?.postId) return <PostReturnScreen key={target.resourceId} token={token} postId={target.postId}
+    initialRequestId={target.resourceId} onBack={() => setTarget(undefined)} onLogin={onLogin} />;
+  return <Screen>
+    <Header title="Thông báo trao trả" onBack={onBack} />
+    <FlatList data={items} keyExtractor={item => item.notificationId}
+      alwaysBounceVertical contentContainerStyle={inboxStyles.content}
+      refreshing={busy} onRefresh={() => load()} onEndReached={() => { if (cursor && !failed) load(cursor); }}
+      ListFooterComponent={failed ? <Text accessibilityRole="alert">Vuốt xuống để làm mới.</Text> : undefined}
+      renderItem={({ item }) => item.event === 'returnReminder' && item.postId
+        ? <Button title={`Nhắc xác nhận trao trả · ${displayTime(item.createdAt)}`} onPress={() => setTarget(item)} /> : null} />
+  </Screen>;
+}

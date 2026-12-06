@@ -137,6 +137,19 @@ export async function runScenarios(call, { mailbox, media, project }) {
   const report = await call('reportMessage', 201, { token: memberToken, params: messageParams, body: { reason: 'spam' } });
   await call('getMyReportReceipt', 200, { token: memberToken, params: { reportId: report.reportId } });
   await call('listMyNotifications', 200, { token: memberToken });
+  const started = await call('closePost', 200, { token, params, body: { reason: 'returnedViaApp' } });
+  const requestId = started.returnRequest.requestId;
+  const returnParams = { ...params, requestId };
+  const returnView = await call('getReturnRequest', 200, { token: memberToken, params: returnParams });
+  assert.equal(returnView.viewerRole, 'counterpart');
+  await call('setMyReturnCancellation', 200, { token, params: returnParams, body: { agreed: true } });
+  const dispute = await call('reportPost', 201, { token: memberToken, params,
+    body: { reason: 'other', returnRequestId: requestId } });
+  await call('getMyReportReceipt', 200, { token: memberToken, params: { reportId: dispute.reportId } });
+  const returned = await call('confirmPostReturn', 200, { token: memberToken, params, body: { requestId } });
+  assert.equal(returned.status, 'returned');
+  const readOnly = await call('getConversation', 200, { token: memberToken, params: chatParams });
+  assert.equal(readOnly.mode, 'readOnly');
 
   // A pending Lost response is pre-seeded because submitFinderResponse is not implemented.
   const lostId = randomUUID();
@@ -158,6 +171,8 @@ export async function runScenarios(call, { mailbox, media, project }) {
     stdio: ['pipe', 'ignore', 'inherit'],
   });
   const responseParams = { postId: lostId, responseId };
+  await call('closePost', 200, { token, params: { postId: lostId }, body: { reason: 'postedByMistake' } });
+  await call('reopenPost', 200, { token, params: { postId: lostId } });
   await call('getFinderResponse', 200, { token: memberToken, params: responseParams });
   await call('decideFinderResponse', 200, { token, params: responseParams, body: { decision: 'accept' } });
 
@@ -168,10 +183,13 @@ export async function runScenarios(call, { mailbox, media, project }) {
     input: `BEGIN;
       UPDATE public.identity_accounts SET role = 'admin' WHERE account_id = '${member.accountId}';
       INSERT INTO public.account_lookup_permissions VALUES ('${member.accountId}');
+      INSERT INTO public.return_review_readers VALUES ('${member.accountId}');
       COMMIT;`,
     stdio: ['pipe', 'ignore', 'inherit'],
   });
   await call('listAdminAccounts', 200, { token: memberToken, query: { q: ownerEmail } });
+  const reviews = await call('listPendingReturnReviews', 200, { token: memberToken });
+  assert.ok(reviews.items.some(item => item.requestId === requestId));
 
   await call('changeMyPassword', 204, { token, body: { currentPassword: password, newPassword: nextPassword } });
   await call('revokeCurrentSession', 204, { token });

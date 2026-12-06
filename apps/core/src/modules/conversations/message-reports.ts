@@ -22,7 +22,10 @@ export async function getMyReportReceipt(context: DraftContext, reportId: string
   if (!reportId || reportId.includes('\0')) throw new DraftError(400);
   const { rows: [receipt] } = await context.client.query(`
     SELECT report_id AS "reportId", created_at AS "createdAt" FROM public.message_reports
-    WHERE report_id = $1 AND reporter_account_id = $2 AND created_at + interval '12 months' > clock_timestamp()`,
+    WHERE report_id = $1 AND reporter_account_id = $2 AND created_at + interval '12 months' > clock_timestamp()
+    UNION ALL
+    SELECT report_id AS "reportId", created_at AS "createdAt" FROM public.return_dispute_reports
+    WHERE report_id = $1 AND reporter_id = $2`,
   [reportId, context.accountId]);
   if (!receipt) throw new DraftError(404);
   return receipt;

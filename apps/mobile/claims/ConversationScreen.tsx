@@ -1,3 +1,4 @@
+import PostReturnScreen, { type ReturnActions } from '../PostReturnScreen';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, AppState, FlatList, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Button, colors, Header, Screen } from '../MobileUI';
@@ -29,7 +30,8 @@ export default function ConversationScreen({ conversationId, session, onBack }: 
   conversationId: string; session: LocalSession; onBack: () => void;
 }) {
   const [reportTarget, setReportTarget] = useState<string>();
-  useHardwareBack(() => reportTarget ? setReportTarget(undefined) : onBack());
+  const [showReturn, setShowReturn] = useState(false);
+  useHardwareBack(() => showReturn ? setShowReturn(false) : reportTarget ? setReportTarget(undefined) : onBack());
   const token = session.accessToken;
   const [history, setHistory] = useState<History>();
   const [readError, setReadError] = useState<Error>();
@@ -148,6 +150,13 @@ export default function ConversationScreen({ conversationId, session, onBack }: 
     setUncertainAfter(undefined);
   }
 
+  const returnActions = (history?.conversation as (Conversation & { returnActions?: ReturnActions }) | undefined)?.returnActions;
+  if (showReturn && history && returnActions) return <PostReturnScreen key={conversationId} token={token}
+    postId={history.conversation.postId} initialActions={returnActions}
+    readActions={async signal => ((await getConversation(token, conversationId, signal)) as Conversation & { returnActions?: ReturnActions }).returnActions}
+    onLogin={() => { setHistory(undefined); setShowReturn(false); onBack(); }}
+    onBack={() => { setShowReturn(false); void read(); }} />;
+
   if (reportTarget && history?.messages.some(item => item.messageId === reportTarget)) {
     return <MessageReport token={token} conversationId={conversationId} messageId={reportTarget}
       onBack={() => setReportTarget(undefined)} onDenied={error => {
@@ -177,6 +186,8 @@ export default function ConversationScreen({ conversationId, session, onBack }: 
       }}
       keyboardShouldPersistTaps="handled" contentContainerStyle={styles.content}
       ListHeaderComponent={<>
+        {(returnActions?.canStartReturn || returnActions?.activeReturnRequestId) &&
+          <Button title="Trao trả" onPress={() => setShowReturn(true)} />}
         {readError && <Text accessibilityRole="alert" style={styles.error}>
           {requestError(readError, 'Chưa tải được tin nhắn. Vuốt xuống để thử lại.')}
         </Text>}
