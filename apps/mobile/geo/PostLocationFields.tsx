@@ -45,9 +45,10 @@ export function PostLocationPicker(props: PickerProps) {
   const [postPosition, setPostPosition] = useState(() =>
     type === 'found' && initialLocation?.kind === 'point' ? initialLocation.point
       : type === 'lost' && initialLocation?.kind === 'circle' ? initialLocation.center : undefined);
+  const maxLostRadius = Math.min(searchRadius.max, campus.maxLostRadiusM);
   const [radiusM, setRadius] = useState(() =>
     initialLocation?.kind === 'circle' ? initialLocation.radiusM
-      : type === 'search' ? 25 : Math.min(50, campus.maxLostRadiusM));
+      : type === 'search' ? 25 : maxLostRadius);
   const position = 'onPointChange' in props ? props.point : 'onCircleChange' in props ? props.circle?.center : postPosition;
   const [pickError, setPickError] = useState(false);
   const [gpsNotice, setGpsNotice] = useState('');
@@ -121,7 +122,7 @@ export function PostLocationPicker(props: PickerProps) {
         onPress={() => void moveToGps()} disabled={disabled || locating || !hasCamera} />}
       {type === 'search' && !!gpsNotice && <Text accessibilityRole="alert" style={styles.notice}>{gpsNotice}</Text>}
       {pickError && <Text accessibilityRole="alert" style={styles.error}>Hãy chọn điểm trong khuôn viên.</Text>}
-      {type === 'lost' && <RadiusSlider value={radiusM} max={campus.maxLostRadiusM} onChange={changeRadius} />}
+      {type === 'lost' && <RadiusSlider value={radiusM} min={searchRadius.min} max={maxLostRadius} onChange={changeRadius} />}
       {type === 'search' && <RadiusSlider value={radiusM} {...searchRadius}
         label="Bán kính tìm kiếm" onChange={changeRadius} />}
       {confirmed && 'onConfirm' in props && <LocationSummary location={confirmed} />}

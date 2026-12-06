@@ -60,11 +60,11 @@ circle() {
 }
 
 page fixture-found-keys --data-urlencode type=found --data-urlencode searchLat=21.0383464 \
-  --data-urlencode searchLng=105.7833447 --data-urlencode searchRadiusM=5 \
+  --data-urlencode searchLng=105.7833447 --data-urlencode searchRadiusM=1 \
   --data-urlencode areaId=library --data-urlencode 'q=chìa khóa'
 page fixture-found-bottle --data-urlencode type=found --data-urlencode searchLat=21.03994340 \
-  --data-urlencode searchLng=105.78219180 --data-urlencode searchRadiusM=100
-for radius in 4 101 150; do
+  --data-urlencode searchLng=105.78219180 --data-urlencode searchRadiusM=50
+for radius in 0 51 100; do
   case "$(circle --data-urlencode "searchRadiusM=$radius")" in
     '400 application/problem+json'*) ;;
     *) echo 'Expected out-of-range radius rejection' >&2; exit 1 ;;

@@ -1,5 +1,5 @@
 import type { PublicPost } from '@lost-found/public-feed';
-import { sampleCampusGeo, validateSearchCircle, type Coordinates } from '@lost-found/post-rules/geo';
+import { isWithinRadius, sampleCampusGeo, validateSearchCircle } from '@lost-found/post-rules/geo';
 import type { MyPost } from '../my-posts-api';
 import { profileSettings, publicAuthor, registerOrLogin } from './accounts';
 import { draftRoute } from './drafts';
@@ -44,14 +44,6 @@ function withoutSearchPoint({ searchPoint, ...post }: DemoPost) {
   return post;
 }
 
-function withinRadius(a: Coordinates, b: Coordinates, radius: number) {
-  const radians = Math.PI / 180;
-  const h = Math.sin((a.latitude - b.latitude) * radians / 2) ** 2 +
-    Math.cos(a.latitude * radians) * Math.cos(b.latitude * radians) *
-    Math.sin((a.longitude - b.longitude) * radians / 2) ** 2;
-  return 12_742_017.6 * Math.asin(Math.sqrt(Math.min(1, h))) <= radius;
-}
-
 function page<T>(items: T[], query: URLSearchParams) {
   const offset = Number(query.get('cursor') ?? 0);
   if (!Number.isSafeInteger(offset) || offset < 0) throw new OfflineError(400, 'cursor');
@@ -65,7 +57,7 @@ function publicFeed(query: URLSearchParams) {
   const geo = ['searchLat', 'searchLng', 'searchRadiusM'].some(key => query.has(key));
   if (geo && !validateSearchCircle(center, radius, sampleCampusGeo)) throw new OfflineError(400);
   // New posts have no public subarea. Never search using an author's private pin.
-  const posts: PublicPost[] = demos.filter(post => !geo || withinRadius(center, post.searchPoint, radius)).map(withoutSearchPoint);
+  const posts: PublicPost[] = demos.filter(post => !geo || isWithinRadius(center, post.searchPoint, radius)).map(withoutSearchPoint);
   if (!geo) {
     for (const saved of offlineDb().getAllSync<PostRow>("SELECT * FROM posts WHERE type = 'found'")) {
       const item = publicPost(saved);

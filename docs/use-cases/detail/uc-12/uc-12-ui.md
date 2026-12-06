@@ -23,7 +23,7 @@ Màn **Bộ lọc** hiển thị bản đồ ở trên và lịch chọn ngày �
 
 ![Vùng tròn và thanh bán kính dưới bản đồ](ui/chon-khu-vuc.png)
 
-Chạm bản đồ để đặt tâm. Vòng tròn xuất hiện cùng thanh **Bán kính** và số mét. Kéo thanh để xem vòng thay đổi ngay. Chạm điểm khác sẽ chuyển tâm và giữ bán kính đang chọn. **Bỏ vùng** đưa bộ lọc vị trí về trạng thái trống. Thao tác bàn phím trong bản thử dùng Enter để đặt tâm, phím mũi tên để dịch tâm và thanh trượt để đổi bán kính. Giá trị khởi tạo là 25 m, thanh trượt có khoảng 5–100 m và bước 5 m. Mobile giới hạn tâm trong hoặc trên biên campus. Khi chạm ngoài campus, nhắc chọn tâm trong khuôn viên và giữ tâm cũ. [SCN-UC12-07](uc-12-spec.md#scn-uc12-07)
+Chạm bản đồ để đặt tâm. Vòng tròn xuất hiện cùng thanh **Bán kính** và số mét. Kéo thanh để xem vòng thay đổi ngay. Chạm điểm khác sẽ chuyển tâm và giữ bán kính đang chọn. **Bỏ vùng** đưa bộ lọc vị trí về trạng thái trống. Thao tác bàn phím trong bản thử dùng Enter để đặt tâm, phím mũi tên để dịch tâm và thanh trượt để đổi bán kính. Giá trị khởi tạo là 25 m, thanh trượt có khoảng 1–50 m và bước 1 m. Mobile giới hạn tâm trong hoặc trên biên campus. Khi chạm ngoài campus, nhắc chọn tâm trong khuôn viên và giữ tâm cũ. [SCN-UC12-07](uc-12-spec.md#scn-uc12-07)
 
 <a name="tam-ngoai-campus"></a>
 ### Chạm ngoài khuôn viên

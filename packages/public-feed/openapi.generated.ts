@@ -125,7 +125,7 @@ export interface operations {
                 searchLat?: number;
                 /** @description Kinh độ WGS84 của tâm do người tìm chọn. Gửi cùng searchLat, searchRadiusM và type=found. */
                 searchLng?: number;
-                /** @description Bán kính tìm kiếm từ 5 đến 100 mét. Gửi cùng searchLat, searchLng và type=found. */
+                /** @description Bán kính tìm kiếm từ 1 đến 50 mét. Gửi cùng searchLat, searchLng và type=found. */
                 searchRadiusM?: number;
                 /** @description Cận dưới bao gồm của occurredAt, thời điểm nhặt đồ ghi trong bài Found. */
                 from?: string;

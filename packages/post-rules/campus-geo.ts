@@ -160,7 +160,16 @@ export function validatePostLocation(type: GeoPostType, value: unknown, campus: 
 }
 
 export type SearchCircle = Extract<PostLocation, { kind: 'circle' }>;
-export const searchRadius = { min: 5, max: 100 };
+export const searchRadius = { min: 1, max: 50 };
+
+export function isWithinRadius(center: Coordinates, point: Coordinates, radiusM: number): boolean {
+  const radians = Math.PI / 180;
+  const latDelta = (point.latitude - center.latitude) * radians;
+  const lngDelta = (point.longitude - center.longitude) * radians;
+  const haversine = Math.sin(latDelta / 2) ** 2 +
+    Math.cos(center.latitude * radians) * Math.cos(point.latitude * radians) * Math.sin(lngDelta / 2) ** 2;
+  return 12_742_017.6 * Math.asin(Math.sqrt(Math.min(1, haversine))) <= radiusM;
+}
 
 export function validateSearchCircle(center: Coordinates, radiusM: number, campus: CampusGeo): SearchCircle | undefined {
   if (!isInCampus(center, campus) || !Number.isInteger(radiusM) || radiusM < searchRadius.min || radiusM > searchRadius.max) return;

@@ -287,7 +287,8 @@ test('public feed filters by a campus circle and binds the cursor to those filte
   const first = { postId: 'first', publishedAt: at, occurredAt: at, type: 'found', title: 'Ví da' };
   const next = { ...first, postId: 'second' };
   const prefix = '/api/v1/posts?type=found&limit=1';
-  const filters = '&searchLat=' + point.latitude + '&searchLng=' + point.longitude + '&searchRadiusM=5';
+  const center = '&searchLat=' + point.latitude + '&searchLng=' + point.longitude;
+  const filters = center + '&searchRadiusM=1';
   const rows = { sql: /FROM public.posts .*public.published_post_search_areas/, rows: [first, next],
     check: args => assert.deepEqual(args.slice(8), [2, ['xuan-thuy-library']]) };
   const db = scriptedDb(rows, { sql: /FROM public.public_post_renditions/ },
@@ -301,6 +302,7 @@ test('public feed filters by a campus circle and binds the cursor to those filte
     '&from=2026-12-04T00:00:00Z&to=2026-12-04T00:00:00Z', '&cursor=bad']) {
     assert.equal((await get(prefix + suffix)).statusCode, 400, suffix);
   }
+  assert.equal((await get(prefix + center + '&searchRadiusM=51')).statusCode, 400);
   const page = await get(prefix + filters);
   assert.equal(page.statusCode, 200, page.body);
   assert.deepEqual(page.json().items.map(item => item.postId), ['first']);

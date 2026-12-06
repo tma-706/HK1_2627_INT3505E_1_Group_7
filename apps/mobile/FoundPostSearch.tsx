@@ -1,4 +1,5 @@
-import { gatewayFetch, gatewayOrigin, gatewayReadTimeoutMs } from './identity-api';
+import { gatewayReadTimeoutMs } from './identity-api';
+import { loadFoundPostSearch } from './found-post-search-api';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator, BackHandler, FlatList, Keyboard, Pressable, StyleSheet, Text,
@@ -6,7 +7,7 @@ import {
 } from 'react-native';
 import { Button, colors, Header, Screen } from './MobileUI';
 import {
-  loadPublicPosts, PublicFeedError, type FoundPostSearchQuery, type PublicPost, type PublicPostPage,
+  PublicFeedError, type FoundPostSearchQuery, type PublicPost, type PublicPostPage,
 } from '@lost-found/public-feed';
 import FoundPostCard, { mergePosts } from './FoundPostCard';
 import SearchDateFilter, { dateQuery, type SearchFilters } from './SearchDateFilter';
@@ -59,8 +60,7 @@ export default function FoundPostSearch({ visible, onBack, onOpenPost }: {
     }, gatewayReadTimeoutMs);
     pending.current = { controller, timer };
     setResult(previous ? { kind: 'page', page: previous, more: 'loading' } : { kind: 'loading' });
-    void loadPublicPosts(gatewayOrigin, controller.signal,
-      previous?.nextCursor ?? undefined, applied.current, gatewayFetch)
+    void loadFoundPostSearch(applied.current, controller.signal, previous?.nextCursor ?? undefined)
       .then(page => settle({
         kind: 'page',
         page: { items: mergePosts(previous?.items ?? [], page.items), nextCursor: page.nextCursor },

@@ -1,9 +1,12 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import {
-  ActivityIndicator, BackHandler, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View,
+  ActivityIndicator, BackHandler, KeyboardAvoidingView, Linking, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View,
 } from 'react-native';
 import { Button, colors, Header, Icon, Screen as MobileScreen } from './MobileUI';
-import { gatewayMode, gatewayReadTimeoutMs, login, register, revoke, type LocalSession } from './identity-api';
+import {
+  emailVerificationToken, gatewayMode, gatewayReadTimeoutMs, login, register, requestVerificationEmail, revoke,
+  verifyAccountEmail, type LocalSession,
+} from './identity-api';
 import { restoreSession } from './offline/session';
 import { clearStagingSession, restoreStagingSession, saveStagingSession } from './staging-session';
 import { getMyPost, MyPostsError } from './my-posts-api';
@@ -17,7 +20,7 @@ import FoundPostSearch from './FoundPostSearch';
 import LostPostFlow from './LostPostFlow';
 
 type Screen = 'search' | 'feed' | 'register' | 'verified' | 'login' | 'detail' | 'admin' | 'profile' | 'myPosts'
-  | 'postMenu' | 'foundPost' | 'lostPost' | 'claimChat';
+  | 'checkEmail' | 'verifyEmail' | 'resendEmail' | 'postMenu' | 'foundPost' | 'lostPost' | 'claimChat';
 type Feedback = { kind: 'invalid' | 'expired' | 'retry' | 'forbidden' | 'credentials'; message: string };
 export type FeedActions = {
   openRegistration?: () => void;
@@ -36,6 +39,7 @@ export type FeedActions = {
 
 const headings = {
   register: 'Đăng ký tài khoản', verified: 'Tài khoản đã tạo', login: 'Đăng nhập', admin: 'Quản trị',
+  checkEmail: 'Kiểm tra email', verifyEmail: 'Xác thực email', resendEmail: 'Gửi lại email xác thực',
 };
 
 function Action({ label, onPress, disabled, secondary = false, testID }: {
@@ -50,7 +54,9 @@ export default function RegistrationFlow({ feed }: { feed: (actions: FeedActions
   const [searchOpen, setSearchOpen] = useState(false);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const verificationToken = useRef<string>(undefined);
   const [feedback, setFeedback] = useState<Feedback>();
+  const [verificationLink, setVerificationLink] = useState('');
   const [pending, setPending] = useState(false);
   const [invalidField, setInvalidField] = useState<'email' | 'password'>();
   const [loginRetryByEmail, setLoginRetryByEmail] = useState<Record<string, number>>({});
@@ -83,6 +89,10 @@ export default function RegistrationFlow({ feed }: { feed: (actions: FeedActions
     setPassword('');
     setNow(Date.now());
     if (next === 'feed') setSearchOpen(false);
+    if (next !== 'verifyEmail') {
+      verificationToken.current = undefined;
+      setVerificationLink('');
+    }
     setScreen(next);
   }, [cancel]);
 
@@ -139,6 +149,44 @@ export default function RegistrationFlow({ feed }: { feed: (actions: FeedActions
     return () => { cancelled = true; };
   }, [staging, startup]);
 
+  const confirmEmail = useCallback((pastedLink?: string) => {
+    const token = verificationToken.current ?? (pastedLink && emailVerificationToken(pastedLink));
+    if (!token) {
+      setFeedback({ kind: 'invalid', message: 'Hãy dán toàn bộ liên kết xác thực từ email.' });
+      return;
+    }
+    void run(signal => verifyAccountEmail({ token }, signal), response => {
+      if (response.status === 204) navigate('verified');
+      else if (response.status === 400 || response.status === 410) {
+        verificationToken.current = undefined;
+        setVerificationLink('');
+        setFeedback({ kind: 'expired', message: 'Liên kết không còn hiệu lực. Bạn có thể yêu cầu gửi lại email.' });
+      } else setFeedback({ kind: 'retry', message: 'Chưa xác thực được email. Vui lòng thử lại.' });
+    });
+  }, [navigate, run]);
+
+  useEffect(() => {
+    if (!staging) return;
+    let listening = true;
+    let receivedLink = false;
+    const openVerification = (url: string | null | undefined) => {
+      const token = url && emailVerificationToken(url);
+      if (!listening || !token || token === verificationToken.current) return;
+      receivedLink = true;
+      navigate('verifyEmail');
+      verificationToken.current = token;
+      confirmEmail();
+    };
+    const sub = Linking.addEventListener('url', ({ url }) => openVerification(url));
+    void Linking.getInitialURL().then(url => {
+      if (!receivedLink) openVerification(url);
+    }).catch(() => undefined);
+    return () => {
+      listening = false;
+      sub.remove();
+    };
+  }, [confirmEmail, navigate, staging]);
+
   const invalidateSession = useCallback(() => {
     if (staging) void clearStagingSession().catch(() => undefined);
     setSession(undefined);
@@ -191,6 +239,7 @@ export default function RegistrationFlow({ feed }: { feed: (actions: FeedActions
   function submitForm(earlyLoginRetry = false) {
     if (active.current || (cooling && !earlyLoginRetry)) return;
     const registration = screen === 'register';
+    const resending = screen === 'resendEmail';
     if (!/^[^\s@]+@[^\s@]+$/.test(normalizedEmail) || normalizedEmail.length > 254) {
       setInvalidField('email');
       setFeedback({ kind: 'invalid', message: 'Hãy nhập địa chỉ email hợp lệ.' });
@@ -245,10 +294,26 @@ export default function RegistrationFlow({ feed }: { feed: (actions: FeedActions
       });
       return;
     }
+    if (resending) {
+      void run(signal => requestVerificationEmail({ email: normalizedEmail }, signal), response => {
+        if (response.status === 202) navigate('checkEmail');
+        else if (response.status === 429) {
+          const delay = Number(response.headers.get('Retry-After'));
+          setFeedback({ kind: 'retry', message: Number.isSafeInteger(delay) && delay > 0
+            ? `Bạn có thể gửi lại sau ${delay} giây.` : 'Bạn đã gửi quá nhiều yêu cầu. Vui lòng thử lại sau.' });
+        } else if (response.status === 400) {
+          setInvalidField('email');
+          setFeedback({ kind: 'invalid', message: 'Hãy nhập địa chỉ email hợp lệ.' });
+        } else setFeedback({ kind: 'retry', message: 'Chưa gửi được yêu cầu. Vui lòng thử lại.' });
+      });
+      return;
+    }
     void run(signal => register({ email: normalizedEmail, password }, signal), response => {
-      if (response.status === 201) {
+      if (staging && response.status === 202) {
+        navigate('checkEmail');
+      } else if (!staging && response.status === 201) {
         navigate('verified');
-      } else if (response.status === 409) {
+      } else if (!staging && response.status === 409) {
         setInvalidField('email');
         setFeedback({ kind: 'invalid', message: 'Email này đã có tài khoản trên thiết bị.' });
       } else if (response.status === 400) {
@@ -325,7 +390,7 @@ export default function RegistrationFlow({ feed }: { feed: (actions: FeedActions
 
   function renderScreen(screen: Exclude<Screen, 'search'>) {
     if (screen === 'feed') return feed({
-      openRegistration: staging ? undefined : () => navigate('register'),
+      openRegistration: () => navigate('register'),
       openLogin: () => navigate('login'),
       openSearch: () => { setSearchOpen(true); navigate('search'); },
       openPost: id => {
@@ -433,12 +498,13 @@ export default function RegistrationFlow({ feed }: { feed: (actions: FeedActions
         claimAccessError={access === 'error' ? () => setAccessAttempt(current => current + 1) : undefined} />;
     }
     if (screen === 'detail') return null;
-    const form = screen === 'register' || screen === 'login';
-    const primaryLabel = screen === 'register' ? 'Đăng ký' : 'Đăng nhập';
+    const credentials = screen === 'register' || screen === 'login';
+    const form = credentials || screen === 'resendEmail';
+    const primaryLabel = screen === 'register' ? 'Đăng ký' : screen === 'resendEmail' ? 'Gửi lại email' : 'Đăng nhập';
 
     return (
       <MobileScreen>
-        <Header title={headings[screen]} onBack={openFeed} backLabel="Về bảng tin" />
+        <Header title={screen === 'verified' && staging ? 'Xác thực thành công' : headings[screen]} onBack={openFeed} backLabel="Về bảng tin" />
         <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
           <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.content}>
             <View style={styles.hero}>
@@ -447,24 +513,27 @@ export default function RegistrationFlow({ feed }: { feed: (actions: FeedActions
             </View>
             <View style={styles.card}>
               {form && <>
-                <Text style={styles.hint}>{staging ? 'Dùng tài khoản đã xác thực email.' : 'Tài khoản và dữ liệu chỉ được lưu trên thiết bị này.'}</Text>
+                {screen === 'login' && staging && <Text style={styles.hint}>Dùng tài khoản đã xác thực email.</Text>}
+                {!staging && <Text style={styles.hint}>Tài khoản và dữ liệu chỉ được lưu trên thiết bị này.</Text>}
                 <Text style={styles.label}>Email</Text>
                 <TextInput accessibilityLabel="Email" value={email} onChangeText={value => edit('email', value)}
                   keyboardType="email-address" autoCapitalize="none" autoCorrect={false} autoComplete="email"
                   style={[styles.input, invalidField === 'email' && styles.invalid]} />
                 {invalidField === 'email' && <Text accessibilityRole="alert" style={styles.alert}>{feedback?.message}</Text>}
-                <Text style={styles.label}>Mật khẩu</Text>
-                <TextInput accessibilityLabel="Mật khẩu" value={password} onChangeText={value => edit('password', value)}
-                  secureTextEntry autoCapitalize="none" autoCorrect={false}
-                  autoComplete={screen === 'register' ? 'new-password' : 'current-password'}
-                  style={[styles.input, invalidField === 'password' && styles.invalid]} />
-                {invalidField === 'password'
-                  ? <Text accessibilityRole="alert" style={styles.alert}>{feedback?.message}</Text>
-                  : screen === 'register' && <Text style={styles.hint}>Từ 15 đến 128 ký tự.</Text>}
+                {credentials && <>
+                  <Text style={styles.label}>Mật khẩu</Text>
+                  <TextInput accessibilityLabel="Mật khẩu" value={password} onChangeText={value => edit('password', value)}
+                    secureTextEntry autoCapitalize="none" autoCorrect={false}
+                    autoComplete={screen === 'register' ? 'new-password' : 'current-password'}
+                    style={[styles.input, invalidField === 'password' && styles.invalid]} />
+                  {invalidField === 'password'
+                    ? <Text accessibilityRole="alert" style={styles.alert}>{feedback?.message}</Text>
+                    : screen === 'register' && <Text style={styles.hint}>Từ 15 đến 128 ký tự.</Text>}
+                </>}
               </>}
               {pending && <View style={styles.notice} accessibilityLiveRegion="polite">
                 <ActivityIndicator color={colors.accent} />
-                <Text style={styles.body}>{screen === 'login' ? 'Đang đăng nhập…' : 'Đang xử lý…'}</Text>
+                <Text style={styles.body}>{screen === 'login' ? 'Đang đăng nhập…' : screen === 'verifyEmail' ? 'Đang xác thực…' : 'Đang xử lý…'}</Text>
               </View>}
               {feedback && !invalidField && <Text accessibilityRole="alert" style={styles.alert}>{feedback.message}</Text>}
               {form && <>
@@ -476,8 +545,27 @@ export default function RegistrationFlow({ feed }: { feed: (actions: FeedActions
                 {cooling && <Action secondary label="Đã mở khóa? Thử lại"
                   onPress={() => submitForm(true)} disabled={pending} />}
               </>}
+              {screen === 'checkEmail' && <>
+                <Text style={styles.body}>Đã tiếp nhận yêu cầu. Hãy sao chép liên kết xác thực trong email.</Text>
+                <Action label="Nhập liên kết xác thực" onPress={() => navigate('verifyEmail')} />
+                <Action secondary label="Gửi lại email xác thực" onPress={() => navigate('resendEmail')} />
+                <Action label="Đăng nhập" onPress={() => navigate('login')} />
+              </>}
+              {screen === 'verifyEmail' && !pending && <>
+                <TextInput accessibilityLabel="Liên kết xác thực" placeholder="Dán liên kết từ email"
+                  value={verificationLink} onChangeText={setVerificationLink}
+                  autoCapitalize="none" autoCorrect={false} style={styles.input} />
+                <Action label="Xác thực email" onPress={() => confirmEmail(verificationLink)} />
+                <Action secondary label="Gửi lại email xác thực" onPress={() => navigate('resendEmail')} />
+                <Action secondary label="Đăng nhập" onPress={() => navigate('login')} />
+              </>}
+              {screen === 'login' && staging && <Action secondary label="Gửi lại email xác thực"
+                onPress={() => navigate('resendEmail')} disabled={pending} />}
+              {screen === 'login' && staging && <Action secondary label="Nhập liên kết xác thực"
+                onPress={() => navigate('verifyEmail')} disabled={pending} />}
               {screen === 'verified' && <>
-                <Text style={[styles.body, styles.notice]}>Tài khoản đã được tạo trên thiết bị.</Text>
+                <Text style={[styles.body, styles.notice]}>{staging
+                  ? 'Email đã được xác thực. Bạn có thể đăng nhập.' : 'Tài khoản đã được tạo trên thiết bị.'}</Text>
                 <Action label="Đăng nhập" onPress={() => navigate('login')} />
               </>}
               {screen === 'admin' && <>
