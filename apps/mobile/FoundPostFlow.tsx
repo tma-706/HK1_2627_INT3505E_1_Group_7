@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, BackHandler, Image, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Button, colors, Header, Screen } from './MobileUI';
-import { randomUUID } from 'expo-crypto';
 import { launchImageLibraryAsync } from 'expo-image-picker';
+import { imageFailure, selectPhoto, type PendingPhoto } from './image-upload';
 import { sampleCampusGeo } from '@lost-found/post-rules/geo';
 import { FeedPostDetails } from './PostDetail';
 import { DateTimeFields, dateTimeValue, selectedDateTime, type DateTimeValue } from './LostTimeRange';
@@ -12,7 +12,6 @@ import { foundPostApi, FoundPostError, type Draft, type FoundInput, type Review,
 
 type Step = 'details' | 'questions' | 'preview' | 'complete';
 type SessionApi = ReturnType<typeof foundPostApi>;
-type PendingPhoto = { uri: string; key: string };
 type Issue = { message: string; field?: string; unknown?: boolean; denied?: boolean; loginRequired?: boolean };
 const fieldMessages: Record<string, string> = {
   title: 'Nhập tiêu đề, tối đa 100 ký tự.',
@@ -83,7 +82,7 @@ export default function FoundPostFlow({ token, resumeId, resumeQuestions, onBack
       : status === 403 ? 'Bạn không có quyền thao tác.' : 'Bản nháp không khả dụng.' });
   }
 
-  function run(action: (api: SessionApi, signal: AbortSignal) => Promise<void>, publishing = false) {
+  function run(action: (api: SessionApi, signal: AbortSignal) => Promise<void>, publishing = false, uploads = 0) {
     if (active.current) return;
     const controller = new AbortController();
     active.current = controller;
@@ -101,7 +100,7 @@ export default function FoundPostFlow({ token, resumeId, resumeQuestions, onBack
         verifyBeforeWrite.current = true;
         setIssue({ message: 'Chưa xác nhận được kết quả. Hãy thử lại.' });
       }
-    }, 45_000);
+    }, 45_000 + uploads * 30_000);
     void action(foundPostApi(token, controller.signal), controller.signal).catch((error: unknown) => {
       if (active.current !== controller) return;
       const status = error instanceof FoundPostError ? error.status : 0;
@@ -116,7 +115,7 @@ export default function FoundPostFlow({ token, resumeId, resumeQuestions, onBack
       }
       if (status === 0 || status >= 500 || status === 409) verifyBeforeWrite.current = true;
       const field = error instanceof FoundPostError ? error.field : undefined;
-      setIssue({ field, message: (field && fieldMessages[field]) || (error instanceof FoundPostError && status < 500
+      setIssue({ field, message: (field && fieldMessages[field]) || (error instanceof FoundPostError && (field === 'photos' || status < 500)
         ? error.message : 'Chưa xác nhận được kết quả. Hãy thử lại.') });
     }).finally(() => {
       clearTimeout(wait);
@@ -175,20 +174,16 @@ export default function FoundPostFlow({ token, resumeId, resumeQuestions, onBack
     checkActive(signal);
     verifyBeforeWrite.current = false;
     remember(saved);
-    for (const { uri, key } of pendingPhotos) {
-      const photo = await api.uploadPhoto(saved.draftId, uri);
-      checkActive(signal);
-      if (['expired', 'failed', 'rejected'].includes(photo.status)) {
-        const nextKey = randomUUID();
-        setPendingPhotos(items => items.map(item => item.key === key ? { ...item, key: nextKey } : item));
-        throw new FoundPostError(422, 'photos', 'Ảnh chưa dùng được. Hãy chọn lại.');
-      }
-      if (!saved.photoUploadIds.includes(photo.uploadId)) {
+    for (const pending of pendingPhotos) {
+      const knownUpload = pending.remote?.grant.uploadId ?? pending.local?.uploadId;
+      if (!knownUpload || !saved.photoUploadIds.includes(knownUpload)) {
+        const photo = await api.uploadPhoto(saved.draftId, pending);
+        checkActive(signal);
         saved = await api.update(saved.draftId, { photoUploadIds: [...saved.photoUploadIds, photo.uploadId] });
         checkActive(signal);
         remember(saved);
       }
-      setPendingPhotos(items => items.filter(item => item.key !== key));
+      setPendingPhotos(items => items.filter(item => item !== pending));
     }
     return saved;
   }
@@ -204,7 +199,7 @@ export default function FoundPostFlow({ token, resumeId, resumeQuestions, onBack
       const chosen = await launchImageLibraryAsync({ mediaTypes: ['images'], allowsMultipleSelection: remaining > 1,
         orderedSelection: remaining > 1, selectionLimit: remaining });
       if (chosen.canceled) return;
-      const selected = chosen.assets.map(({ uri }) => ({ uri, key: randomUUID() }));
+      const selected = chosen.assets.map(({ uri }) => selectPhoto(uri));
       setPendingPhotos(items => {
         const used = new Set(items.map(item => item.uri));
         return [...items, ...selected.filter(({ uri }) => {
@@ -267,23 +262,24 @@ export default function FoundPostFlow({ token, resumeId, resumeQuestions, onBack
   const reviewId = review?.reviewId;
   const waitingForPhotos = statuses.some(photo => photo.status === 'processing' || photo.status === 'pendingUpload');
   useEffect(() => {
-    if (step !== 'preview' || busy || !draftId || !reviewId || !uploadIds || !waitingForPhotos) return;
+    if (step !== 'preview' || busy || !draftId || !reviewId || !uploadIds?.length) return;
     const request = new AbortController();
     const api = foundPostApi(token, request.signal);
+    const interval = waitingForPhotos ? 2000 : 30_000;
     let timer: ReturnType<typeof setTimeout>;
     async function refresh() {
       try {
         const photos = await Promise.all(uploadIds!.map(id => api.photo(id)));
-        const fresh = await api.review(draftId!, reviewId!);
+        const fresh = waitingForPhotos ? await api.review(draftId!, reviewId!) : undefined;
         if (request.signal.aborted) return;
         setStatuses(photos);
-        setReview(fresh);
+        if (fresh) setReview(fresh);
       } catch {
         // Retain the current preview while a transient status request fails.
       }
-      if (!request.signal.aborted) timer = setTimeout(refresh, 2000);
+      if (!request.signal.aborted) timer = setTimeout(refresh, interval);
     }
-    timer = setTimeout(refresh, 2000);
+    timer = setTimeout(refresh, interval);
     return () => { request.abort(); clearTimeout(timer); };
   }, [step, busy, token, draftId, reviewId, uploadIds, waitingForPhotos]);
 
@@ -377,7 +373,7 @@ export default function FoundPostFlow({ token, resumeId, resumeQuestions, onBack
         </View>)}
         {statuses.map((photo, index) => photo.status !== 'ready' && <View key={photo.uploadId} style={styles.field}>
           <Text>Ảnh {index + 1} · {photo.status === 'processing' || photo.status === 'pendingUpload'
-            ? 'Đang xử lý' : 'Chưa thể dùng'}</Text>
+            ? 'Đang xử lý' : imageFailure(photo.status)}</Text>
           <Button title="Bỏ ảnh" disabled={busy} onPress={() => omitPhoto(photo.uploadId)} />
         </View>)}
         {textEdit && <>
@@ -395,7 +391,7 @@ export default function FoundPostFlow({ token, resumeId, resumeQuestions, onBack
         {!draft.areaId && <Text style={styles.error}>{fieldMessages.location}</Text>}
       </>}
       {step === 'complete' && <>
-        <Text>Bài báo nhặt đã được lưu vào bảng tin trên thiết bị.</Text>
+        <Text>Bài báo nhặt đã được đăng.</Text>
         <Button tone="primary" title="Xem bài của tôi" onPress={() => onMyPosts(postId)} />
       </>}
     </ScrollView>
@@ -406,12 +402,12 @@ export default function FoundPostFlow({ token, resumeId, resumeQuestions, onBack
       <Button tone="plain" title="Lưu nháp" disabled={busy || pickingPhotos} onPress={() => run(async (api, signal) => {
         await save(api, signal);
         setNotice('Đã lưu nháp.');
-      })} />
+      }, false, pendingPhotos.length)} />
       <View style={styles.next}>
-        <Button tone="primary" title="Tiếp tục" disabled={busy || pickingPhotos || photoCount === 0} onPress={() => run(async (api, signal) => {
+        <Button tone="primary" title="Tiếp tục" disabled={busy || pickingPhotos} onPress={() => run(async (api, signal) => {
           await save(api, signal);
           setStep('questions');
-        })} />
+        }, false, pendingPhotos.length)} />
       </View>
     </View>}
   </Screen>;

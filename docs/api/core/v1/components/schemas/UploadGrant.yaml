@@ -19,10 +19,15 @@ properties:
   uploadUrl:
     type: string
     format: uri
+    description: >-
+      Đích HTTPS do Core cấp theo kho cấu hình. S3 dùng đích trực tiếp của kho.
+      Staging dùng endpoint Core chuyển tệp đã kiểm độ dài, MIME khai báo và SHA-256 vào kho Supabase private.
+      Gửi multipart POST với tất cả formFields rồi tới một trường file. Không gửi CoreSession đến đích này.
     examples:
       - https://example.test/resource
   formFields:
     type: object
+    description: Các trường ký theo lượt cấp, giữ nguyên tên và giá trị.
     additionalProperties:
       type: string
     minProperties: 1

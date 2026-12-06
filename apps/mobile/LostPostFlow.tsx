@@ -2,8 +2,8 @@ import { displayablePhoto } from './photo-uri';
 import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, BackHandler, Image, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Button, colors, Header, Screen } from './MobileUI';
-import { randomUUID } from 'expo-crypto';
 import { launchImageLibraryAsync } from 'expo-image-picker';
+import { selectPhoto, type PendingPhoto } from './image-upload';
 import { sampleCampusGeo, searchRadius } from '@lost-found/post-rules/geo';
 import LostTimeRange, { dateTimeValue, lostTimeLabel, selectedDateTime, type TimeRange } from './LostTimeRange';
 import { PostLocationPicker } from './geo/PostLocationFields';
@@ -11,7 +11,6 @@ import { FoundPostError, postDraftApi, type Draft, type LostInput, type UploadSt
 
 type Step = 'details' | 'preview' | 'complete';
 type Api = ReturnType<typeof postDraftApi>;
-type PendingPhoto = { uri: string; key: string };
 type Issue = { message: string; field?: string; unavailable?: boolean; unknown?: boolean };
 const fields: Record<string, string> = {
   title: 'Nhập tiêu đề, tối đa 100 ký tự.',
@@ -20,7 +19,6 @@ const fields: Record<string, string> = {
   occurredUntil: 'Chọn ngày và giờ kết thúc từ mốc bắt đầu trở đi.',
   location: 'Xác nhận khu vực mất trước khi lưu bài.',
   photoUploadIds: 'Kiểm tra ảnh hoặc gỡ ảnh chưa sẵn sàng.',
-  photos: 'Chọn ảnh JPG, PNG hoặc WebP, tối đa 10 MB mỗi ảnh.',
   contentType: 'Chọn ảnh JPG, PNG hoặc WebP.',
   sizeBytes: 'Ảnh tối đa 10 MB.',
 };
@@ -64,14 +62,14 @@ export default function LostPostFlow({ token, resumeId, onBack, onLogin, onMyPos
     setDraft(saved);
   }
 
-  function run(label: string, operation: (api: Api, signal: AbortSignal) => Promise<void>, publishing = false) {
+  function run(label: string, operation: (api: Api, signal: AbortSignal) => Promise<void>, publishing = false, uploads = 0) {
     if (active.current) return;
     const request = new AbortController();
     active.current = request;
     setBusy(label);
     setIssue(undefined);
     setNotice('');
-    const timer = setTimeout(() => request.abort(), 45_000);
+    const timer = setTimeout(() => request.abort(), 45_000 + uploads * 30_000);
     void operation(postDraftApi(token, request.signal), request.signal).catch((error: unknown) => {
       if (active.current !== request) return;
       const status = error instanceof FoundPostError ? error.status : 0;
@@ -89,7 +87,8 @@ export default function LostPostFlow({ token, resumeId, onBack, onLogin, onMyPos
       }
       if (status === 0 || status === 409 || status >= 500) verifyBeforeWrite.current = true;
       const field = error instanceof FoundPostError ? error.field : undefined;
-      setIssue({ field, message: (field && fields[field]) || 'Chưa thể hoàn tất thao tác. Hãy kiểm tra thông tin hoặc thử lại.' });
+      const message = error instanceof FoundPostError && field === 'photos' ? error.message : field && fields[field];
+      setIssue({ field, message: message || 'Chưa thể hoàn tất thao tác. Hãy kiểm tra thông tin hoặc thử lại.' });
     }).finally(() => {
       clearTimeout(timer);
       if (active.current === request) {
@@ -180,19 +179,16 @@ export default function LostPostFlow({ token, resumeId, onBack, onLogin, onMyPos
     activeRequest(signal);
     remember(saved);
     verifyBeforeWrite.current = false;
-    for (const { uri, key } of pendingPhotos) {
-      const photo = await api.uploadPhoto(saved.draftId, uri);
-      activeRequest(signal);
-      if (photo.status === 'expired' || photo.status === 'failed' || photo.status === 'rejected') {
-        setPendingPhotos(items => items.map(item => item.key === key ? { ...item, key: randomUUID() } : item));
-        throw new FoundPostError(422, 'photos');
-      }
-      if (!saved.photoUploadIds.includes(photo.uploadId)) {
+    for (const pending of pendingPhotos) {
+      const knownUpload = pending.remote?.grant.uploadId ?? pending.local?.uploadId;
+      if (!knownUpload || !saved.photoUploadIds.includes(knownUpload)) {
+        const photo = await api.uploadPhoto(saved.draftId, pending);
+        activeRequest(signal);
         saved = await api.update(saved.draftId, { photoUploadIds: [...saved.photoUploadIds, photo.uploadId] });
         activeRequest(signal);
         remember(saved);
       }
-      setPendingPhotos(items => items.filter(item => item.key !== key));
+      setPendingPhotos(items => items.filter(item => item !== pending));
     }
     return saved;
   }
@@ -214,7 +210,7 @@ export default function LostPostFlow({ token, resumeId, onBack, onLogin, onMyPos
         const selected = selection.assets.flatMap(({ uri }) => {
           if (used.has(uri)) return [];
           used.add(uri);
-          return [{ uri, key: randomUUID() }];
+          return [selectPhoto(uri)];
         });
         return [...items, ...selected.slice(0, remaining)];
       });
@@ -250,7 +246,7 @@ export default function LostPostFlow({ token, resumeId, onBack, onLogin, onMyPos
       remember(current);
       setPhotos(images);
       setStep('preview');
-    });
+    }, false, pendingPhotos.length);
   }
 
   const ready = draft?.location?.kind === 'circle'
@@ -287,7 +283,7 @@ export default function LostPostFlow({ token, resumeId, onBack, onLogin, onMyPos
         <Button title="Kiểm tra bài của tôi" onPress={() => onMyPosts()} />
       </> : step === 'complete' ? <>
         <Text style={styles.heading}>Đã lưu bài báo mất</Text>
-        <Text style={styles.callout}>Chỉ bạn có thể xem bài đã lưu trên thiết bị này.</Text>
+        <Text style={styles.callout}>Chỉ bạn có thể xem bài báo mất.</Text>
         <Button title="Xem bài của tôi" onPress={() => onMyPosts(postId)} />
       </> : step === 'preview' && draft ? <>
         <Text style={styles.heading}>Xem trước</Text>
@@ -334,7 +330,7 @@ export default function LostPostFlow({ token, resumeId, onBack, onLogin, onMyPos
       <Button tone="plain" title="Lưu nháp" onPress={() => run('Đang lưu nháp…', async (api, signal) => {
         await save(api, signal);
         setNotice('Đã lưu nháp.');
-      })} disabled={!!busy || pickingPhotos} />
+      }, false, pendingPhotos.length)} disabled={!!busy || pickingPhotos} />
       <View style={styles.next}>
         <Button title="Xem trước" tone="primary" onPress={preview} disabled={!!busy || pickingPhotos} />
       </View>

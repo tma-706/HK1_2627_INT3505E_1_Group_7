@@ -29,3 +29,19 @@ services:
         generateValue: true
       - key: LF_IDENTITY_OUTBOX_KEY
         sync: false
+      - key: LF_MEDIA_PROVIDER
+        value: supabase
+      - key: LF_SUPABASE_URL
+        sync: false
+      - key: LF_SUPABASE_STORAGE_KEY
+        sync: false
+      - key: LF_SUPABASE_STORAGE_BUCKET
+        sync: false
+      - key: LF_MEDIA_GRANT_SECRET
+        generateValue: true
+      - key: LF_IMAGE_WORKER_ENABLED
+        value: "1"
+      - key: LF_IMAGE_WORKER_DB_USER
+        sync: false
+      - key: LF_IMAGE_WORKER_DB_PASSWORD
+        sync: false

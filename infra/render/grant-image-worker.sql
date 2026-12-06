@@ -1,0 +1,22 @@
+\set ON_ERROR_STOP on
+\getenv image_worker_password LF_IMAGE_WORKER_DB_PASSWORD
+SELECT current_database() AS database_name \gset
+
+-- Run as the migration owner in staging, after migration 019.
+BEGIN;
+SELECT 'CREATE ROLE core_image_worker LOGIN NOINHERIT'
+WHERE NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'core_image_worker') \gexec
+ALTER ROLE core_image_worker PASSWORD :'image_worker_password';
+GRANT CONNECT ON DATABASE :"database_name" TO core_image_worker;
+GRANT USAGE ON SCHEMA public TO core_image_worker;
+GRANT SELECT (upload_id, content_type, size_bytes, sha256, source_version, rendition_key,
+    status, updated_at, next_attempt_at, lease_id, lease_until, attempts, confirmation_expires_at, cleaned_at),
+    UPDATE (rendition_key, status, failure_code, updated_at, next_attempt_at, lease_id, lease_until, attempts, cleaned_at)
+    ON public.profile_uploads TO core_image_worker;
+GRANT SELECT (upload_id, content_type, size_bytes, sha256, source_version, status, next_attempt_at, updated_at,
+    attempts, lease_id, lease_until, confirmation_expires_at, upload_expires_at, cleaned_at),
+    UPDATE (status, rendition_key, failure_code, updated_at, next_attempt_at, attempts,
+    lease_id, lease_until, public_clues, cleaned_at)
+    ON public.draft_photo_uploads TO core_image_worker;
+GRANT SELECT ON public.attached_avatar_renditions, public.draft_photo_processing_policy TO core_image_worker;
+COMMIT;
