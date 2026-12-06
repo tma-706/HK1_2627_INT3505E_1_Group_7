@@ -38,3 +38,5 @@ properties:
     format: date-time
     examples:
       - '2026-11-24T05:00:00Z'
+  returnActions:
+    $ref: ./ReturnActions.yaml

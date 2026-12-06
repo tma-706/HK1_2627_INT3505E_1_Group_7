@@ -16,6 +16,8 @@ required:
   - newResponseCount
   - acceptedInteractionId
 properties:
+  returnActions:
+    $ref: ./ReturnActions.yaml
   postId:
     type: string
     minLength: 1

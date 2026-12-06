@@ -1,0 +1,32 @@
+{
+  "base": "1d6274de9c1b98e857669b16d1b7a068b8398229",
+  "files": {
+    "apps/core/src/api.ts": "68db1895bbe9c8bd78f616589ac0b5a66ea72c4537d45fd05e4a58f54405da8a",
+    "apps/core/src/modules/conversations/claim-conversations.ts": "ad4df82d3cabcb15f345f4ac1e1d088dc0aa8fd690f4227f2708179fbd4b64cb",
+    "apps/core/src/modules/conversations/message-notifications.ts": "fd0d0365d33c6b49565464b13d3fe96a61dfa6cedf23cf85d828b73d59198caa",
+    "apps/core/src/modules/conversations/message-reports.ts": "69e27d22707a9fc528710a010ec1e2057aca6e5d938443b288fd1e3c80070067",
+    "apps/core/src/modules/identity/verification-runner.ts": "d9e55fc6d7591f85cb3de3e7c42fbdca5f3ae498aaa13af6b4c8229fd0ed104a",
+    "apps/core/src/modules/posts/my-posts.ts": "821106333f82bcab1c6b9466bf3481ebd9c7a9349c1e4cd68b6df628c7af400e",
+    "apps/core/src/modules/posts/post-return-routes.ts": "12a7f5391ca2e368308eef523bdf2ab1db56dc41b0bca794cd7f67f639fbb91f",
+    "apps/core/src/modules/posts/post-returns.ts": "f8944de59d68471dcf7ac60f86c6d5ab5b1ff3b4fcb8c8c01ecbe15a7bebd7aa",
+    "apps/core/src/worker.ts": "2221afdb9014c5d008eb392552fa06b2b87f570f8e7298f5f4a2ff01be77c329",
+    "apps/mobile/MyPostsFlow.tsx": "f254f99e7faf02d9e1fa566170495af260c3571abbf980838b4b18771388c4ad",
+    "apps/mobile/PostReturnScreen.tsx": "9ab7554565004dadaab4bab9494fc22bfea8ff12410bd002532e30e521c96403",
+    "apps/mobile/claims/ClaimChatFlow.tsx": "e494f153583963163ced32537212557426cc268de04ec2b8e350df8b7c519b0b",
+    "apps/mobile/claims/ConversationScreen.tsx": "e2fc9c64dfe624192f4df3da432675dceb57233a8fbe7c3baa2d6b8ffc3b5bc4",
+    "db/init-local.sql": "4efa797aafb65c839cc9dc1bf99b04055efd1c559ed785b369ae0b52c48b1a89",
+    "db/migrations/020_post_returns.sql": "693799e4f2369a4bc18b56d38467fd124924ab67d3b667b72d6235bfb9f434d8",
+    "docs/api/core/v1/components/schemas/ClosureResult.yaml": "02e28c11368fe48017b5f32a607b95346ddb5edbe4b6a97754d6b29f65e95974",
+    "docs/api/core/v1/components/schemas/Conversation.yaml": "30a1d336c39668ba43282cda8b5119b063c2f8b86d3a67ea890465cc248986dc",
+    "docs/api/core/v1/components/schemas/MyPost.yaml": "df4d3dec43fdb0a1d8742825764b6b45a275c20bad8c9482b3ce30e4829f62ca",
+    "docs/api/core/v1/components/schemas/Notification.yaml": "88415ae619383b8f0f05bf6c0adbdff0761298d162e5095983a9eb0d27db8ef2",
+    "docs/api/core/v1/components/schemas/ParticipantReturnRequest.yaml": "0fe78c29f56c6af52f51017aacb05b2a6f4fd07d4fbd944256683e3145aacc1f",
+    "docs/api/core/v1/components/schemas/PostLifecycle.yaml": "b98cf67030528bdbb9e1b3fa206a090a7b51d713408d49cc41abcf57d62e1d4e",
+    "docs/api/core/v1/components/schemas/ReturnActions.yaml": "c71bd6a2246de8389d9fb343aa4a8fccc0e69daec36e5d5e60dca10d48a14fde",
+    "docs/api/core/v1/components/schemas/ReturnDisputeReport.yaml": "43f8ef24ef346a6fa06955f799e96d6d6e448da30a2e9e1de1a6f34c680cc642",
+    "docs/api/core/v1/components/schemas/ReturnRequest.yaml": "eda4be53c1ee768f758548e95135955b53fc2a02c9cd13f6df2a2265644eeb08",
+    "docs/api/core/v1/paths/communication.yaml": "49df259d53ee264c6b3b880d7dec618922b56433869039d6bbba2d5a571da08b",
+    "docs/api/core/v1/paths/moderation.yaml": "9d17dc06682f8e9cdf8d2a4254f5f60bb5282801526f615c500e1f55a7b34a61",
+    "docs/api/core/v1/paths/posts.yaml": "5bc7facddb7ba012b3b613c0d4a7db3aeb3955f06eb1392b4a40b17cdaccf673"
+  }
+}

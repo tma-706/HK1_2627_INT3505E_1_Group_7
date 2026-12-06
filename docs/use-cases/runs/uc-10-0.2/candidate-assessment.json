@@ -1,0 +1,59 @@
+{
+  "candidate_source_sha256": "f1b7086b14e24e1e61c5374165eb2e10ea6b2da6905f61a189876c56da856dfe",
+  "auditor": {
+    "model": "gpt-6.1-terra",
+    "reasoning": "medium"
+  },
+  "counts": {
+    "met": 0,
+    "unmet": 0,
+    "not_evaluable": 9
+  },
+  "rows": [
+    {
+      "id": "SR-01",
+      "status": "not_evaluable",
+      "evidence": "Source uses withSession. Fastify/PGlite exercised authenticated and missing-session requests. Full session policy matrix over gateway pending."
+    },
+    {
+      "id": "SR-02",
+      "status": "not_evaluable",
+      "evidence": "Fastify/PGlite exercised owner, counterpart, outsider, Lost private dispute and Admin grant. Live gateway/RLS matrix pending."
+    },
+    {
+      "id": "SR-03",
+      "status": "not_evaluable",
+      "evidence": "Fastify/PGlite exercised participant projection and scoped reminder payload. Android notifications and gateway HTTP not exercised."
+    },
+    {
+      "id": "SR-04",
+      "status": "not_evaluable",
+      "evidence": "Fastify/PGlite exercised invalid request type, wrong ownership and duplicate reports. Full HTTP contract runtime pending. Public report delivery belongs to UC22 and valid public requests can return 503."
+    },
+    {
+      "id": "SR-05",
+      "status": "not_evaluable",
+      "evidence": "Post lock, transactions and Worker row lock reviewed. Fastify/PGlite sequential workflow passed. Concurrent independent PostgreSQL connections and injected rollback not tested."
+    },
+    {
+      "id": "SR-06",
+      "status": "not_evaluable",
+      "evidence": "Fastify/PGlite exercised receipt owner, immediate Admin queue and duplicate handling. Public auto-hide threshold comparison requires the separate UC22 workflow."
+    },
+    {
+      "id": "SR-07",
+      "status": "not_evaluable",
+      "evidence": "Fastify/PGlite exercised aged records and Worker duplicate suppression. Exact boundary and concurrent Worker/confirmation tests pending."
+    },
+    {
+      "id": "SR-08",
+      "status": "not_evaluable",
+      "evidence": "Code review verified Core timing flags and swipe-to-refresh reconciliation. No attached Android device for UI, accessibility or loss-of-response tests."
+    },
+    {
+      "id": "SR-09",
+      "status": "not_evaluable",
+      "evidence": "Core build, client type check and OpenAPI schema check passed. Embedded runtime exercised registered modules. Gateway stack and Android runtime pending."
+    }
+  ]
+}
