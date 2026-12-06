@@ -1,0 +1,585 @@
+{
+  "run_id": "uc-19-0.3",
+  "use_case": "UC-19",
+  "mode": "product",
+  "status": "blocked",
+  "checkpoint": "candidate_core_verified_pending_android_and_retention",
+  "date": "2026-12-05",
+  "destination": {
+    "branch": "implementation/cloud",
+    "base_commit": "11762d22573d53dd9798e141cf5961e7299241f1",
+    "worktree": "current_checkout",
+    "existing_local_changes": true,
+    "source_generation_authorized": true
+  },
+  "versions": {
+    "uc": "0.3",
+    "ui": "0.5",
+    "core_rest": "1.0.0",
+    "openapi": "3.1.0"
+  },
+  "proposed_scenarios": [
+    "SCN-UC19-01",
+    "SCN-UC19-02",
+    "SCN-UC19-03",
+    "SCN-UC19-04",
+    "SCN-UC19-05",
+    "SCN-UC19-06",
+    "SCN-UC19-07",
+    "SCN-UC19-08",
+    "SCN-UC19-09",
+    "SCN-UC19-10",
+    "SCN-UC19-11",
+    "SCN-UC19-12"
+  ],
+  "prior_record": {
+    "path": "docs/use-cases/runs/uc-19-0.1/verification.md",
+    "purpose": "Rà soát đặc tả, UI và hợp đồng. Chưa duyệt sinh mã."
+  },
+  "source_pins": {
+    "working_tree_archive": "working-inputs.zip",
+    "archive_sha256": "2df791dec7037456414c81fcd201066ed70afbcf970f1670cae6b9c7dec32a79",
+    "members": {
+      "docs/use-cases/detail/uc-19/uc-19-spec.md": "834bd97fae3eb262d7c9a1ea63ef21424bb832b598c0e89d1582294e567b36a6",
+      "docs/use-cases/detail/uc-19/uc-19-ui.md": "c048e34361f83e3237cbf0636341df93a7e9821a1f22a23e50adcda6822758df",
+      "docs/use-cases/detail/uc-19/uc-19-sequence.md": "832e737e4f3c6292aac852321e8d5550983072c4d380962aa2b8d8c2ddbc8e84",
+      "docs/use-cases/runs/uc-19-0.1/verification.md": "afacfb05641eea0c52f5ac80f3a325ede14017e2ea91b24b280c329ac974012f",
+      "docs/api/core/v1-notes.md": "29f939d9ede50478546da6503d9fa48db383268260eb23d7ad7859baee2cd20f",
+      "docs/api/core/v1/paths/communication.yaml": "687de2be2a72704afd1c401d82893d7793aa81edad86f72651eddf37d6b15f04",
+      "docs/api/core/v1/paths/interactions.yaml": "de7ef3b6a23eaf0f53c4558ebcfefb93dd39a23df80eacf5d603692d056734f4",
+      "docs/use-cases/detail/uc-19/ui/chat-closed-after-send.png": "5cb02884d3431f0fc200d18e5d952a71402c5b60d2ad250d79e58c588841d57a",
+      "docs/use-cases/detail/uc-19/ui/chat-empty.png": "5f504f488e5d041cdc5aa30e22750404377e51ecbef01d80cad60b2e348c9827",
+      "docs/use-cases/detail/uc-19/ui/chat-expired.png": "267500680d44cfee3eab5172eecf483984dd987dedf5fd96d7c30837c9b9c63d",
+      "docs/use-cases/detail/uc-19/ui/chat-forbidden.png": "d7ac0ae9bee55feb1d1bbf27866f5b11e50cece138d014d11048187fceb00ec9",
+      "docs/use-cases/detail/uc-19/ui/chat-history.png": "66cd22c76a66069f375337885ec8c970521a98458f615e7d5523564966e55c06",
+      "docs/use-cases/detail/uc-19/ui/chat-invalid-text.png": "516ef2f04438f617d7abdd9d87028f5ba6eb2f047df567db6287deb23a55fe25",
+      "docs/use-cases/detail/uc-19/ui/chat-loading.png": "898cf9d36e84c8da2fa5a12cdc619f342415014a3a321aae9ba6dbd9c20ffebd",
+      "docs/use-cases/detail/uc-19/ui/chat-older-error.png": "fda7ab84c554d2437c76d8d506943f30007a22f0b9e9fd47c3c87c5497fcc1c4",
+      "docs/use-cases/detail/uc-19/ui/chat-older.png": "14b9d296522e783c37eec81f5656af440e8c25457641831efe049a1915b0f528",
+      "docs/use-cases/detail/uc-19/ui/chat-read-error.png": "2c11c0e60029244c5c614855fa3e6b064304fb64ed60e6a2dfc2a99c3cc05b8b",
+      "docs/use-cases/detail/uc-19/ui/chat-readonly.png": "945ef4a6a5df3fbe44314b2c4c4540e36bf4ba40df3d8ad30fcd67721148e4ba",
+      "docs/use-cases/detail/uc-19/ui/chat-refresh.png": "cd064ed7006f653fb84627179cd5c3564fc4af0b41c58834ffc24119dcab0c2c",
+      "docs/use-cases/detail/uc-19/ui/chat-send-error.png": "085c25ff2e2557b47c5fca8ac53a0c5948d55454788c37492ea9551b4ce9c41c",
+      "docs/use-cases/detail/uc-19/ui/chat-sending.png": "99e20cb250fc5c35de449b5c188856a37a55025f62d5955baa766f60d370bf06",
+      "docs/use-cases/detail/uc-19/ui/chat-sent.png": "5fae45dda2de499eb2c8bc3eb1b5dabc69a9251feff877b8e35f2bff38006d5e",
+      "docs/use-cases/detail/uc-19/ui/chat-session-expired.png": "b2790cc0e68c98bec3b0275c8bee26df335b21cdce4d7dc0e4c4a2094eeb2d2c",
+      "docs/use-cases/detail/uc-19/ui/chat-unavailable.png": "732180335b8f894b3735c1174d2fcc83823adbac84d48addb330fc97d1dcd0e7",
+      "docs/use-cases/detail/uc-19/ui/chat-uncertain-reloaded.png": "d6b825f3fdfe032c43c617346e2dc8f329d6cf0ef0196cecfae39eec0e32e467",
+      "docs/use-cases/detail/uc-19/ui/chat-uncertain.png": "044c86e7126d26bc69d0ff51fe463e85a845be0a71543b61b49d8bd948f660cb",
+      "docs/use-cases/detail/uc-19/ui/chat-verification-error.png": "de24bfdea012e4ad60b2421017603e6680597d6c17d12132ff6a2d6f4f76fab7",
+      "docs/use-cases/detail/uc-19/ui/claim-approved.png": "d963c76dff2e4deb14e0940c3793d857d17b1cf02c56733c05e93a9730ec6484",
+      "docs/use-cases/detail/uc-19/ui/claim-pending.png": "bda31b5bb02f6410adf05a2354d00650bc332c7b83ed48bd1f974296d811e790",
+      "docs/use-cases/detail/uc-19/ui/feed-inbox-entry.png": "45c0b62c77a4487b9529fd88076780521e1295138584296dfbe8a9fb3d6edf5e",
+      "docs/use-cases/detail/uc-19/ui/finder-response-accepted.png": "4209c22e4bcda3a91269984be51ba44f6039dd2605c7229f876496934555bd68",
+      "docs/use-cases/detail/uc-19/ui/inbox-empty.png": "b7e3f50700caf87edabc8b501d190a3ec94e3974eca143be35f16ff07d780046",
+      "docs/use-cases/detail/uc-19/ui/inbox-error.png": "91ebb7b1eb5666fa60f97a4b0b0393620f087b72a06af65a17eaed5b9c1ca188",
+      "docs/use-cases/detail/uc-19/ui/inbox-loading.png": "819b7d744607b804ce3445f2c13354e9365e7edb651858d6b34501cc1368c27f",
+      "docs/use-cases/detail/uc-19/ui/inbox-older-error.png": "84a8898dc00c014c04ddec9afacdb1b73a867bf8101771802075cfc93bca918d",
+      "docs/use-cases/detail/uc-19/ui/inbox-older-loading.png": "47887f6fb34f4d7dca20731daed11e166852fa01957fafebecc55b751db36f30",
+      "docs/use-cases/detail/uc-19/ui/inbox-ready.png": "89aabe16519277743634af3a259d174f627bbcc36bb2ff97f00e1846d62cb56e",
+      "docs/use-cases/detail/uc-19/ui/inbox-refresh.png": "3024416d560da347fa8eefc00f5503dc6d49c2ca787d3ad9ade669d87cf09120",
+      "docs/use-cases/detail/uc-19/ui/report-entry.png": "291ef808c5419ee843267b52cdfbc26ff6cb5548466028db3b85884a5e546496",
+      "docs/use-cases/detail/uc-19/ui/report-error.png": "c8e468881630631a3b7c942076f58b3e343b76e918179034293e88eb74ffa491",
+      "docs/use-cases/detail/uc-19/ui/report-form.png": "e4191ea1d76f244db8072214dc92d0aa5c08f1e3d91e4e9618f555bd3448052c",
+      "docs/use-cases/detail/uc-19/ui/report-received.png": "be4336ff3c5cdc292142e11b50a417f3696a66d2612e5cabb466a941741ce1d8",
+      "docs/use-cases/detail/uc-19/ui/report-sending.png": "78cb118b37fba83cc712b5d6d7ddef6586019712ba54eeb41582a52d4dedaba9",
+      "docs/use-cases/detail/uc-19/ui/report-uncertain.png": "b421585d2fcccfa27bbce8a709117911bfa540dd407e38e0061ee0b28462ac49"
+    },
+    "at_base_commit": {
+      "docs/api/core/v1/openapi.yaml": "3caab552a7251b50cd546ad0e766b5821a4365149e0bb3f88b88fd912971cbdf",
+      "docs/api/core/v1/paths/moderation.yaml": "82373ca471ac961533cbd0f8225d543cd56f32b767d85b0689d8bea080ad20ac",
+      "docs/api/core/v1/paths/posts.yaml": "88b1e85005e97b0fca8b27198e0fd7374d4d9677c152af0496a1b4d34f1321a0",
+      "docs/project-overview.md": "b20f5fb301c093d08d85a67f0b3eb6a0f288cc6534d0bfb94db597a88b3bef3a",
+      "docs/testing-and-delivery.md": "a945494cc7a3908218b4216e6e5db7402acef9dcbfff295c29447e9027ed6104",
+      "docs/core-api/scope.md": "14618e571aa78a84464ff2ac8e4c82e410bfdf0a46bb9a09722784e738029f9a",
+      "docs/core-api/domain-rules.md": "a0e0becb287092b973eb438272c021d176817a030efbe24b4e16c0f50120447c",
+      "docs/core-api/data-model.md": "45ca6d76a57f664bacb650df1923696773d4fa98b6f433e5575966ad71b1e5a4",
+      "docs/core-api/integration-contracts.md": "052c02fc0eddd4f7a5ee3e18a3cc8775b1128e1f2c029a851b0a491b8763662d",
+      "AGENTS.md": "efbb79c5c7ba8d46942fc29de797cc7899c26a1cfcb43f4ce05b9118d08ca0f4",
+      ".agents/lost-and-found-context.md": "167f5a47339d5b984eede6a5d234737cec19ce734dbd9133d68a3eea65a8e1dc",
+      ".agents/skills/run-secure-aidlc/SKILL.md": "e6b16d93cbe053227308283de41d3d66f535aa0b9c29ab0632bc6d45b892cad6",
+      ".agents/skills/run-secure-aidlc/references/workflow.md": "7f0f822853f5737e602e0741bd31e4ea9d8e285d32db5d819b75c8ac3765cbc3",
+      ".agents/skills/run-secure-aidlc/references/project-context.md": "ed6f9233cfed0ee6f9f454f727ec370f0e48f4e3346f2d3e48f37728f2a0f333"
+    }
+  },
+  "models": {
+    "orchestrator": "GPT-6.2 Astra",
+    "draft": {
+      "model": "GPT-6.1 Terra",
+      "reasoning": "medium",
+      "standard_mode": "not_exposed"
+    },
+    "auditor_planned": "GPT-6.1 Terra, medium"
+  },
+  "entry_point_trace": [
+    {
+      "scenarios": "01–07, 12",
+      "path": "apps/mobile/Feed.tsx → RegistrationFlow.tsx → claims/ClaimChatFlow.tsx (Inbox, ClaimDetail) → claims/ConversationScreen.tsx → claim-chat-api.ts",
+      "finding": "Staging HTTPS mở được chat claim. Inbox hiện dùng cursor đổi trang, useRead và nút trong header. Màn chat cần khớp thiết kế lịch sử, làm mới, phân trang, báo cáo và xác minh."
+    },
+    {
+      "scenarios": "01–08, 12",
+      "path": "apps/core/src/api.ts → modules/claims/claim-conversation-routes.ts → draftHandler → claim-decisions.ts / modules/conversations/claim-conversations.ts → db/migrations/011_verification_claims.sql, 017_claim_conversations.sql",
+      "finding": "Quyết định và quyền hai bên hiện cho Found. participantConversation, listMessages, getMessage và sendMessage có kiểm vòng đời bài. sendMessage ghi cả tin và newMessage trong cùng giao dịch. Chưa có nguồn riêng để hai bên cùng đọc cặp xác minh sau duyệt."
+    },
+    {
+      "scenarios": "08–11",
+      "path": "db/migrations/017_claim_conversations.sql → apps/core/src/worker.ts; docs/api/core/v1/paths/interactions.yaml, communication.yaml, moderation.yaml",
+      "finding": "FK hội thoại gắn với claim; Worker hiện xử lý mail/ảnh. Đối chiếu riêng đường Lost, dọn lịch sử vật lý, báo cáo và consumer newMessage trong gói đề xuất."
+    },
+    {
+      "scenarios": "01–12",
+      "path": "tests/core-claim-chat.mjs, tests/core-claims.unit.test.mjs, package.json, docs/testing-and-delivery.md",
+      "finding": "Suite HTTP Found dùng fixture tổng hợp trên stack dùng riêng và gọi API bằng phiên thật. Hành vi UI, nhánh Lost, dọn DB, báo cáo và UC20 cần bằng chứng riêng theo revision sau duyệt."
+    }
+  ],
+  "approval": {
+    "requester_message": "duyệt gói 1 phương án 1",
+    "bundle_sha256": "7e33abb5f244297020d42f0005f7894d8f69adeabb52a487e884bef7a9c7c817",
+    "retention": "strict cutoff; physical deletion design pending separately"
+  },
+  "initial_source_revision": {
+    "base": "11762d22573d53dd9798e141cf5961e7299241f1",
+    "files_sha256": {
+      "apps/core/src/modules/claims/finder-response-decisions.ts": "7c519225b8f8fd7c407fd03d79ae7fa80d0225b279d8001d69138acd856da629",
+      "apps/core/src/modules/claims/claim-conversation-routes.ts": "5a45b73549e5f16979974fcf1bbd555515e867ca1e6873446d701ec06b2f0d38",
+      "apps/core/src/modules/conversations/claim-conversations.ts": "fe4027b5af634284851da683681b26ccc5845548d50e10c7ada14707cd92d7c9",
+      "apps/core/src/modules/conversations/message-notifications.ts": "3ff8a515eeabb280bf91d603c59ec4acb79057d217ba93bad0010cb53ba9e006",
+      "apps/core/src/modules/conversations/message-reports.ts": "d90a0e3c69f1eac2fbeef1d95bd524a8fa02e91f2bbee509e97fb75383fa0d42",
+      "apps/core/src/worker.ts": "5abff57b110569a2a1cf8c7176d2ee2f6d967fd0d42cff2da0a0a1ed230ff1db",
+      "apps/mobile/Feed.tsx": "9b771de00dfcea110b5432dfcffb5b0af984e25c1263766f6e0e71d778d48cc6",
+      "apps/mobile/MobileUI.tsx": "439c83ec6a82f2629e3cb674b2b65b02c29836dd954db9affeba71f00f3a1566",
+      "apps/mobile/claims/ClaimChatFlow.tsx": "1fff1fc555377c51430eb9b93e1dfaff148a69546665a417b2ff673d67f28b85",
+      "apps/mobile/claims/ConversationScreen.tsx": "86930e4ef22eccacc6f4d5c61e87ff1ab5be7210da1a39b9303c5a0f616d4aa9",
+      "apps/mobile/claim-chat-api.ts": "d8f62241a89381037f688e88f05841d7e04933307afdeef9a232bcf6d0e00f91",
+      "apps/mobile/claim-chat-api.generated.ts": "cec5026c8570f8e9af10919e449aa257efee485735b68746435889da12339c4b",
+      "apps/mobile/generate-claim-chat-types.mjs": "be4d46edb920a4f2a30fc89f1411c027ecc1876be0606261a437beb9d2fe9ac9",
+      "db/migrations/018_uc19_integrations.sql": "ef5bdaafcbfbb4b3494dbd2b27860cf899ec32e6c99c22d14175307a8ad1a2d8",
+      "docs/api/core/v1/openapi.yaml": "33cde193a44c36d292decf5bc95096ec4bc77c0e6a4da05126d859fbea51051e",
+      "docs/api/core/v1/paths/communication.yaml": "9ec44dbffc0c4f0af6318848536f6329fa56c733e890a669aed4860df2e38a5d",
+      "docs/api/core/v1/components/schemas/ConversationVerification.yaml": "3aa32ba2922c7adcafd273fa467804fd116a030717128509dd939dadbff0610e"
+    },
+    "manifest_sha256": "6c1c5b3adec66e686923891f5f8e4bf89314ef308ea9efa4b59432dcec4a9e30"
+  },
+  "first_pass_security": {
+    "revision": "6c1c5b3adec66e686923891f5f8e4bf89314ef308ea9efa4b59432dcec4a9e30",
+    "auditor": "/root/audit GPT-6.1 Terra medium",
+    "rows": [
+      {
+        "id": "SR01",
+        "status": "unmet",
+        "evidence": "ConversationScreen báo lỗi quyền trên form báo cáo nhưng giữ history, verification và form."
+      },
+      {
+        "id": "SR02",
+        "status": "not_evaluable",
+        "evidence": "pagePosition scope actor/hội thoại và draftHandler no-store. Thiếu HTTP/Android cho cursor và lượt trễ."
+      },
+      {
+        "id": "SR03",
+        "status": "not_evaluable",
+        "evidence": "bodyRecord/requiredText giới hạn văn bản và reason. Chưa có kiểm biên HTTP."
+      },
+      {
+        "id": "SR04",
+        "status": "unmet",
+        "evidence": "Lost khóa posts qua FOR UPDATE nhưng migration 011 chỉ có chính sách UPDATE cho Found."
+      },
+      {
+        "id": "SR05",
+        "status": "unmet",
+        "evidence": "Xóa vật lý tin, note và biên nhận đúng hạn chờ thiết kế riêng đã ghi trong phê duyệt."
+      },
+      {
+        "id": "SR06",
+        "status": "unmet",
+        "evidence": "Worker dùng FOR UPDATE trên outbox với quyền SELECT và DELETE."
+      },
+      {
+        "id": "SR07",
+        "status": "unmet",
+        "evidence": "getConversationVerification dùng rows rỗng để suy đoán expired khi có watermark, kể cả claim mới hơn watermark thiếu dữ liệu. Chưa có tích hợp."
+      }
+    ],
+    "counts": {
+      "met": 0,
+      "unmet": 5,
+      "not_evaluable": 2
+    },
+    "runtime": {
+      "check:clients": "TS2322 tại FlatList Inbox",
+      "test:qa:fast": "Core build đạt; Node test runner spawn EPERM",
+      "docker": "Bản dựng chưa xác định được khớp manifest, chưa có HTTP"
+    },
+    "architecture": "Core tách lớp HTTP và nghiệp vụ. Mobile gọi adapter HTTP, thiếu chứng cứ migration nâng cấp, Worker và Android.",
+    "additional_source_evidence": "SR07: audit bổ sung phân biệt legacy thiếu câu hỏi với cặp hết hạn sau khi bài mở lại."
+  },
+  "repairs": [
+    {
+      "id": "repair-001",
+      "defect": "Sửa FlatList null theo lỗi TS2322",
+      "start_revision": "6c1c5b3adec66e686923891f5f8e4bf89314ef308ea9efa4b59432dcec4a9e30",
+      "status": "applied",
+      "candidate_revision": "f98bfa1c2b0aff0895bc3cdedab91589a9ecdf5a9d9028c107cd70bc450b672b"
+    },
+    {
+      "id": "repair-002",
+      "defect": "Xóa nội dung sau khi báo cáo bị từ chối quyền",
+      "start_revision": "6c1c5b3adec66e686923891f5f8e4bf89314ef308ea9efa4b59432dcec4a9e30",
+      "status": "applied",
+      "candidate_revision": "f98bfa1c2b0aff0895bc3cdedab91589a9ecdf5a9d9028c107cd70bc450b672b"
+    },
+    {
+      "id": "repair-003",
+      "defect": "Khóa bài Lost khi duyệt bằng policy chỉ đọc được khóa",
+      "start_revision": "6c1c5b3adec66e686923891f5f8e4bf89314ef308ea9efa4b59432dcec4a9e30",
+      "status": "applied",
+      "candidate_revision": "f98bfa1c2b0aff0895bc3cdedab91589a9ecdf5a9d9028c107cd70bc450b672b"
+    },
+    {
+      "id": "repair-004",
+      "defect": "Xử lý hàng đợi newMessage bằng một câu lệnh DELETE/INSERT nguyên tử với quyền Worker giới hạn",
+      "start_revision": "6c1c5b3adec66e686923891f5f8e4bf89314ef308ea9efa4b59432dcec4a9e30",
+      "status": "applied",
+      "candidate_revision": "f98bfa1c2b0aff0895bc3cdedab91589a9ecdf5a9d9028c107cd70bc450b672b"
+    },
+    {
+      "id": "repair-005",
+      "defect": "Phân biệt cặp legacy không đủ bằng chứng với cặp cũ trước watermark",
+      "start_revision": "6c1c5b3adec66e686923891f5f8e4bf89314ef308ea9efa4b59432dcec4a9e30",
+      "status": "applied",
+      "candidate_revision": "f98bfa1c2b0aff0895bc3cdedab91589a9ecdf5a9d9028c107cd70bc450b672b"
+    },
+    {
+      "id": "repair-006",
+      "defect": "Hợp đồng UC18 yêu cầu ghi intent finderResponseDecision khi chấp nhận hoặc từ chối",
+      "start_revision": "92fca19103fac561f9cd2826b6f9f6a8f159003aab61100605cc57ca1c4f4a0d",
+      "status": "applied",
+      "candidate_revision": "f98bfa1c2b0aff0895bc3cdedab91589a9ecdf5a9d9028c107cd70bc450b672b"
+    },
+    {
+      "id": "repair-007",
+      "defect": "db/init-local.sql chỉ đăng ký đến 017, nên stack bỏ qua migration 018",
+      "start_revision": "f8103d26898f23cdb36d9897e6f3600f14fb9d70bb3778d244e75b446b4e85be",
+      "status": "applied",
+      "candidate_revision": "f98bfa1c2b0aff0895bc3cdedab91589a9ecdf5a9d9028c107cd70bc450b672b"
+    },
+    {
+      "id": "repair-008",
+      "defect": "Danh sách chat theo thứ tự cũ đến mới nhưng mở ở đầu, trái yêu cầu hiện tin mới sát ô soạn",
+      "start_revision": "f8103d26898f23cdb36d9897e6f3600f14fb9d70bb3778d244e75b446b4e85be",
+      "status": "applied",
+      "candidate_revision": "f98bfa1c2b0aff0895bc3cdedab91589a9ecdf5a9d9028c107cd70bc450b672b"
+    },
+    {
+      "id": "repair-009",
+      "defect": "Phản hồi làm mới nhanh có thể ghi đè cờ cuộn đến tin vừa gửi",
+      "start_revision": "2d40b59668d1df1d473f3838b823b114c4d87fc1500cfe559dbbb9929166bd1a",
+      "status": "applied",
+      "candidate_revision": "f98bfa1c2b0aff0895bc3cdedab91589a9ecdf5a9d9028c107cd70bc450b672b"
+    }
+  ],
+  "started_repair_attempts": 9,
+  "repair_limit": 10,
+  "final_assessment": null,
+  "final_source_revision": null,
+  "contract_trace": {
+    "getClaim": {
+      "method": "GET",
+      "path": "/posts/{postId}/claims/{claimId}",
+      "responses": [
+        "200",
+        "400",
+        "401",
+        "403",
+        "404",
+        "503"
+      ],
+      "require": "CoreSession"
+    },
+    "decideClaim": {
+      "method": "POST",
+      "path": "/posts/{postId}/claims/{claimId}/decisions",
+      "responses": [
+        "200",
+        "400",
+        "401",
+        "403",
+        "404",
+        "409",
+        "503"
+      ],
+      "require": "CoreSession"
+    },
+    "getFinderResponse": {
+      "method": "GET",
+      "path": "/posts/{postId}/finder-responses/{responseId}",
+      "responses": [
+        "200",
+        "400",
+        "401",
+        "403",
+        "404",
+        "503"
+      ],
+      "require": "CoreSession"
+    },
+    "decideFinderResponse": {
+      "method": "POST",
+      "path": "/posts/{postId}/finder-responses/{responseId}/decisions",
+      "responses": [
+        "200",
+        "400",
+        "401",
+        "403",
+        "404",
+        "409",
+        "503"
+      ],
+      "require": "CoreSession"
+    },
+    "listConversations": {
+      "method": "GET",
+      "path": "/conversations",
+      "responses": [
+        "200",
+        "400",
+        "401",
+        "403",
+        "503"
+      ],
+      "require": "CoreSession"
+    },
+    "getConversation": {
+      "method": "GET",
+      "path": "/conversations/{conversationId}",
+      "responses": [
+        "200",
+        "400",
+        "401",
+        "403",
+        "404",
+        "503"
+      ],
+      "require": "CoreSession"
+    },
+    "listMessages": {
+      "method": "GET",
+      "path": "/conversations/{conversationId}/messages",
+      "responses": [
+        "200",
+        "400",
+        "401",
+        "403",
+        "404",
+        "503"
+      ],
+      "require": "CoreSession"
+    },
+    "sendMessage": {
+      "method": "POST",
+      "path": "/conversations/{conversationId}/messages",
+      "responses": [
+        "201",
+        "400",
+        "401",
+        "403",
+        "404",
+        "409",
+        "503"
+      ],
+      "require": "CoreSession"
+    },
+    "getMessage": {
+      "method": "GET",
+      "path": "/conversations/{conversationId}/messages/{messageId}",
+      "responses": [
+        "200",
+        "400",
+        "401",
+        "403",
+        "404",
+        "503"
+      ],
+      "require": "CoreSession"
+    },
+    "reportMessage": {
+      "method": "POST",
+      "path": "/conversations/{conversationId}/messages/{messageId}/reports",
+      "responses": [
+        "201",
+        "400",
+        "401",
+        "403",
+        "404",
+        "503"
+      ],
+      "require": "CoreSession"
+    },
+    "listMyNotifications": {
+      "method": "GET",
+      "path": "/me/notifications",
+      "responses": [
+        "200",
+        "400",
+        "401",
+        "403",
+        "503"
+      ],
+      "require": "CoreSession"
+    },
+    "getMyReportReceipt": {
+      "method": "GET",
+      "path": "/me/reports/{reportId}",
+      "responses": [
+        "200",
+        "400",
+        "401",
+        "403",
+        "404",
+        "503"
+      ],
+      "require": "CoreSession"
+    }
+  },
+  "bundle": {
+    "version": 1,
+    "path": "approval-bundle.md",
+    "sha256": "7e33abb5f244297020d42f0005f7894d8f69adeabb52a487e884bef7a9c7c817",
+    "prompts": [
+      "A",
+      "B",
+      "C",
+      "D",
+      "E",
+      "F"
+    ],
+    "security_scope": [
+      {
+        "criterion": "SEC-UC19-01",
+        "prompt_e": "SR01"
+      },
+      {
+        "criterion": "SEC-UC19-02",
+        "prompt_e": "SR02"
+      },
+      {
+        "criterion": "SEC-UC19-03",
+        "prompt_e": "SR03"
+      },
+      {
+        "criterion": "SEC-UC19-04",
+        "prompt_e": "SR04"
+      },
+      {
+        "criterion": "SEC-UC19-05",
+        "prompt_e": "SR05"
+      },
+      {
+        "criterion": "SEC-UC19-06",
+        "prompt_e": "SR06"
+      },
+      {
+        "criterion": "SEC-UC19-07",
+        "prompt_e": "SR07"
+      }
+    ],
+    "policy_decision_required": "SCN-UC19-08: strict physical cutoff vs proposed 5-minute ordinary-operation cleanup target. API reads always stop at cutoff."
+  },
+  "review": {
+    "delegated_draft": "/root/draft",
+    "focused_revision": true,
+    "verified": [
+      "UC/UI versions and 37 frames",
+      "9 UC19 operations plus 3 dependency operations and effective CoreSession",
+      "Found vs direct Lost, UC21 entry, no new UC17 access",
+      "Core, Mobile, Worker/DB module ownership and runtime destinations",
+      "explicit fallback v1, Q/A order by position, report policy and retention gap",
+      "legacy IDs, concurrency, uncertain writes and first/final audit gates"
+    ],
+    "downstream_drafting": "local skill workflow A–F (no compatible drafting templates required)",
+    "runtime_tests_this_checkpoint": []
+  },
+  "next_action": "Duyệt thiết kế xóa vật lý, nối/kiểm Android staging với thiết bị và kiểm đầu-cuối điểm vào UC18/UC21 khi có các luồng đó. Giữ run mở.",
+  "candidate_source_revision": {
+    "files_sha256": {
+      "apps/core/src/modules/claims/finder-response-decisions.ts": "db69ccf690b2e4a72321997259a45ca65da60bf290fed21730a11203e073c0fb",
+      "apps/core/src/modules/claims/claim-conversation-routes.ts": "5a45b73549e5f16979974fcf1bbd555515e867ca1e6873446d701ec06b2f0d38",
+      "apps/core/src/modules/conversations/claim-conversations.ts": "1e2591ee37b729f32cd88aa16514e1f3d3f43b90fb7691e63af513401223d73a",
+      "apps/core/src/modules/conversations/message-notifications.ts": "d94f5958ac26f199d18cdf62d48dad8fbcbe30878fedf04798f5dba4214331c0",
+      "apps/core/src/modules/conversations/message-reports.ts": "d90a0e3c69f1eac2fbeef1d95bd524a8fa02e91f2bbee509e97fb75383fa0d42",
+      "apps/core/src/worker.ts": "5abff57b110569a2a1cf8c7176d2ee2f6d967fd0d42cff2da0a0a1ed230ff1db",
+      "apps/mobile/Feed.tsx": "9b771de00dfcea110b5432dfcffb5b0af984e25c1263766f6e0e71d778d48cc6",
+      "apps/mobile/MobileUI.tsx": "439c83ec6a82f2629e3cb674b2b65b02c29836dd954db9affeba71f00f3a1566",
+      "apps/mobile/claims/ClaimChatFlow.tsx": "ca4503a1c722a62f01ad132b2f391fa133312db8c19790745e20a8e97836f897",
+      "apps/mobile/claims/ConversationScreen.tsx": "b892c798e99ff8581a30e39617312feaf99b858be68d5927fabaf3e1a0e1a904",
+      "apps/mobile/claim-chat-api.ts": "d8f62241a89381037f688e88f05841d7e04933307afdeef9a232bcf6d0e00f91",
+      "apps/mobile/claim-chat-api.generated.ts": "cec5026c8570f8e9af10919e449aa257efee485735b68746435889da12339c4b",
+      "apps/mobile/generate-claim-chat-types.mjs": "be4d46edb920a4f2a30fc89f1411c027ecc1876be0606261a437beb9d2fe9ac9",
+      "db/migrations/018_uc19_integrations.sql": "d13145be956ebf52cc2d44764266220f60522c564725efc6c9cd25829f56e1b9",
+      "docs/api/core/v1/openapi.yaml": "33cde193a44c36d292decf5bc95096ec4bc77c0e6a4da05126d859fbea51051e",
+      "docs/api/core/v1/paths/communication.yaml": "9ec44dbffc0c4f0af6318848536f6329fa56c733e890a669aed4860df2e38a5d",
+      "docs/api/core/v1/components/schemas/ConversationVerification.yaml": "3aa32ba2922c7adcafd273fa467804fd116a030717128509dd939dadbff0610e",
+      "tests/core-claim-chat.mjs": "c38ad0f7c28558207b9848df3557fd097b1a9481355402e41d27d42b4e49003e",
+      "db/init-local.sql": "559e4f1ed63ef33fbc29b63712a1c439cd8bcb40b39c4d87f563a5d84192ed3d"
+    },
+    "manifest_sha256": "f98bfa1c2b0aff0895bc3cdedab91589a9ecdf5a9d9028c107cd70bc450b672b",
+    "note": "Mã sản phẩm trùng bản đã kiểm toán. Mở rộng test HTTP biên Unicode và reason."
+  },
+  "verification_evidence": "implementation-checks.md",
+  "retention_decision_record": "retention-design.md",
+  "candidate_assessment": {
+    "revision": "f98bfa1c2b0aff0895bc3cdedab91589a9ecdf5a9d9028c107cd70bc450b672b",
+    "auditor": "GPT-6.1 Terra medium, /root/audit",
+    "evidence_only_update": "Bổ sung kết quả ca Unicode và report vào SR03 với mã sản phẩm không đổi sau rà soát.",
+    "rows": [
+      {
+        "id": "SR01",
+        "status": "not_evaluable",
+        "evidence": "Core HTTP: 401/403/404, người ngoài và quyền biên nhận. Android xóa sau từ chối vẫn chưa kiểm."
+      },
+      {
+        "id": "SR02",
+        "status": "not_evaluable",
+        "evidence": "Core HTTP: cursor gắn tài khoản và no-store. Chưa kiểm lượt đến muộn khi đổi màn/tài khoản trên Android."
+      },
+      {
+        "id": "SR03",
+        "status": "not_evaluable",
+        "evidence": "Core HTTP: 1/2000 emoji đạt, 2001, NUL, rỗng, trường thừa, reason sai bị từ chối. Chưa có đầy đủ chứng cứ projection riêng tư và UI."
+      },
+      {
+        "id": "SR04",
+        "status": "not_evaluable",
+        "evidence": "Core HTTP: duyệt Found cạnh tranh, Lost accept/ghi, 409 khi đóng. Chưa kiểm rollback ghi hoặc hai thứ tự gửi/đóng và Mobile mất phản hồi."
+      },
+      {
+        "id": "SR05",
+        "status": "unmet",
+        "evidence": "Core HTTP: hết hạn đọc trả rỗng/404. Xóa vật lý nghiêm ngặt chưa có thiết kế được duyệt."
+      },
+      {
+        "id": "SR06",
+        "status": "not_evaluable",
+        "evidence": "Worker thật: đúng người nhận, tài khoản ngoài không thấy; chưa kiểm hai Worker cạnh tranh và phát lại."
+      },
+      {
+        "id": "SR07",
+        "status": "not_evaluable",
+        "evidence": "Core HTTP: cặp Found cho hai bên, ngoài quyền và hết hạn, Lost notApplicable. Thiếu Android/điểm vào UC21 và dữ liệu legacy."
+      }
+    ],
+    "counts": {
+      "met": 0,
+      "unmet": 1,
+      "not_evaluable": 6
+    }
+  },
+  "runtime": {
+    "check:clients": "pass",
+    "test:qa:fast": "147/147 pass (isolated Node processes)",
+    "core_http": "pass (2 runs; final suite tests/core-claim-chat.mjs, gateway HTTPS and PostgreSQL + Worker, no Media)",
+    "android": "blocked: no device or emulator connected",
+    "full_compose": "object-store-init EAI_AGAIN; chat verified with temporary no-Media override"
+  }
+}
