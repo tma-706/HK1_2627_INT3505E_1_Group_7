@@ -12,13 +12,13 @@ Ngày 01/12/2026, nhóm xác nhận bỏ tính năng danh mục đồ vật kh�
 
 Core có xác thực, hồ sơ, nháp và xuất bản Found/Lost, câu hỏi xác minh, một phần claim, bài chính chủ, feed, tìm kiếm, chi tiết và trang web chia sẻ. Các nhóm sửa bài đã đăng, trao trả, phản hồi Lost, chat, inbox, Matching và phần lớn quản trị còn thuộc thiết kế v1. Công bố ghi sự kiện UC21 cùng giao dịch. Consumer Matching và việc trả đề xuất chờ tích hợp. [Ghi chú v1](../api/core/v1-notes.md#trạng-thái-đăng-ký-operation)
 
-APK Android chạy trên SQLite. Chia sẻ UC-14 của APK gửi ảnh hoặc văn bản qua Android. Luồng chia sẻ liên kết qua Core có hợp đồng và test riêng. [Đặc tả UC-14](../use-cases/detail/uc-14/uc-14-spec.md#apk-android-offline)
+Luồng chia sẻ liên kết qua Core có hợp đồng và test riêng. [Đặc tả UC-14](../use-cases/detail/uc-14/uc-14-spec.md)
 
 ### Phần triển khai cho demo staging
 
 Core xử lý danh sách và quyết định claim Found (UC15–UC16) cùng các operation đọc hội thoại, đọc lịch sử và gửi tin văn bản REST (UC19). Duyệt claim, vô hiệu các claim chờ khác và mở hội thoại diễn ra trong một giao dịch. Core ghi sự kiện thông báo vào outbox cho UC20. Gửi thông báo, phản hồi Lost, báo cáo tin nhắn và dọn lịch sử hết hạn cần các luồng riêng.
 
-APK staging dùng HTTPS với Core. Bản APK offline tiếp tục dùng SQLite. [Runbook staging](render-staging.md)
+APK staging dùng HTTPS với Core. [Runbook staging](render-staging.md)
 
 ## Thứ tự bàn giao dự kiến
 

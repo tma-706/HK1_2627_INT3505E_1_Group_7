@@ -45,3 +45,13 @@ services:
         sync: false
       - key: LF_IMAGE_WORKER_DB_PASSWORD
         sync: false
+      - key: LF_EMAIL_WORKER_ENABLED
+        sync: false
+      - key: LF_EMAIL_WORKER_DB_USER
+        sync: false
+      - key: LF_EMAIL_WORKER_DB_PASSWORD
+        sync: false
+      - key: LF_RESEND_API_KEY
+        sync: false
+      - key: LF_RESEND_FROM_EMAIL
+        sync: false

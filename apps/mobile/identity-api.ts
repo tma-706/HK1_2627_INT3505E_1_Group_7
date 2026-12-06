@@ -1,49 +1,28 @@
 import type { PublicPost } from '@lost-found/public-feed';
 import type { IdentityRequests, PasswordSession } from './identity-api.generated';
 
-export type LocalSession = Omit<PasswordSession, 'expiresAt'> & { expiresAt?: string };
-
-export const localGateway = 'https://lost-found.invalid';
+export type LocalSession = PasswordSession;
 const apiPrefix = '/api/v1/';
-export let gatewayMode: 'offline' | 'https' = 'offline';
-export let gatewayOrigin = localGateway;
-export let gatewayReadTimeoutMs = 12_000;
+export let gatewayOrigin: string;
+export const gatewayReadTimeoutMs = 75_000;
 
-export function configureGateway(mode?: string, origin?: string) {
-  if (mode === undefined || mode === 'offline') {
-    gatewayMode = 'offline';
-    gatewayOrigin = localGateway;
-    gatewayReadTimeoutMs = 12_000;
-    return;
+export function configureGateway(origin?: string) {
+  if (!origin || !/^https:\/\/[^/\\?#@\s]+\/?$/i.test(origin)) {
+    throw new Error('EXPO_PUBLIC_GATEWAY_URL phải là địa chỉ HTTPS của Core.');
   }
-  if (mode !== 'https' || !origin || !/^https:\/\/[^/\\?#@\s]+\/?$/i.test(origin)) {
-    throw new Error('Cấu hình kết nối phải dùng chế độ offline hoặc địa chỉ HTTPS của Core.');
-  }
-  const url = new URL(origin);
-  if (url.origin === localGateway) throw new Error('Địa chỉ HTTPS của Core không hợp lệ.');
-  gatewayMode = mode;
-  gatewayOrigin = url.origin;
-  gatewayReadTimeoutMs = 75_000;
+  gatewayOrigin = new URL(origin).origin;
 }
 
 export function gateway(path: string) {
+  if (!gatewayOrigin) throw new Error('Chưa cấu hình địa chỉ HTTPS của Core.');
   return gatewayOrigin + apiPrefix + path;
 }
 
-let localFetch: ((url: string, options?: RequestInit) => Promise<Response>) | undefined;
-export function registerLocalGateway(transport: typeof localFetch) {
-  localFetch = transport;
-}
-
 export function gatewayFetch(url: string, options?: RequestInit) {
-  if (!url.startsWith(gatewayOrigin + apiPrefix)) {
+  if (!url.startsWith(gateway(''))) {
     return Promise.reject(new Error('Địa chỉ API không hợp lệ.'));
   }
-  if (gatewayMode === 'https') return fetch(url, { ...options, redirect: 'error' });
-  if (!localFetch) {
-    return Promise.reject(new Error('Cơ sở dữ liệu trên thiết bị chưa sẵn sàng.'));
-  }
-  return localFetch(url, options);
+  return fetch(url, { ...options, redirect: 'error' });
 }
 
 export function isSession(value: unknown): value is LocalSession {
@@ -53,7 +32,7 @@ export function isSession(value: unknown): value is LocalSession {
     && (session.role === 'member' || session.role === 'admin')
     && typeof session.accessToken === 'string' && /^[a-zA-Z0-9_-]{43}$/.test(session.accessToken)
     && session.tokenType === 'Bearer'
-    && (gatewayMode === 'offline' || (typeof session.expiresAt === 'string' && Date.parse(session.expiresAt) > Date.now()));
+    && typeof session.expiresAt === 'string' && Date.parse(session.expiresAt) > Date.now();
 }
 
 async function post(path: string, body: object, signal: AbortSignal) {

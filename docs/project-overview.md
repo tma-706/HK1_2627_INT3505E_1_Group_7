@@ -75,14 +75,14 @@ Các ranh giới trên mô tả quyền sở hữu nghiệp vụ. Bố cục mã
 
 - **Mobile.** Nhóm màn hình, trạng thái và API client theo tính năng khi thêm code. Đặt điều hướng giữa các tính năng và đích quay lại sau đăng nhập ở lớp điều phối ứng dụng. Một số màn hiện nằm trực tiếp dưới `apps/mobile/`. Khi sửa, lần theo điểm vào hiện có trước khi quyết định di chuyển file.
 - **Core.** Đặt hành vi trong module sở hữu nghiệp vụ. Với một thao tác nhiều bước, để route xử lý HTTP và gọi hàm nghiệp vụ có tên theo thao tác. Dùng phần truy vấn chung khi có nhiều caller. Ví dụ, `publishPost` chịu trách nhiệm về trình tự xuất bản và gọi `draft-store.ts` để đọc hoặc khóa dữ liệu nháp.
-- **Ranh giới ứng dụng.** APK Android gọi adapter cục bộ qua giao diện request/response nội bộ. Core cung cấp HTTP qua Gateway và có bộ kiểm thử riêng. Khi cả hai ứng dụng cần cùng một quy tắc thuần, dùng package với `exports` rõ ràng. Package quy tắc dùng chung giữ độc lập với Fastify, PostgreSQL và Expo.
+- **Ranh giới ứng dụng.** APK Android gọi API Core qua Gateway HTTPS. Core có bộ kiểm thử riêng. Khi cả hai ứng dụng cần cùng một quy tắc thuần, dùng package với `exports` rõ ràng. Package quy tắc dùng chung giữ độc lập với Fastify, PostgreSQL và Expo.
 - **Hợp đồng và dữ liệu.** Sửa OpenAPI khi đổi giao diện HTTP và sinh lại kiểu client liên quan bằng script trong `package.json`. Sửa schema qua migration có thứ tự. Khi đổi thao tác ghi đã có, kiểm dữ liệu cũ và giữ các ghi cần nhất quán trong cùng transaction.
 
 Khi review một thay đổi, kiểm hướng phụ thuộc giữa các module (*coupling*) và kiểm xem mỗi phần có cùng phục vụ một trách nhiệm hay không (*cohesion*). Ví dụ, việc gọi quy tắc vị trí qua `@lost-found/post-rules/geo` giảm phụ thuộc vào bố cục thư mục Core. Việc tách `publishPost` giúp tập trung quy tắc xuất bản ở một điểm đọc.
 
 ### Đọc code theo use case
 
-- **APK Android** bắt đầu ở [index.ts](../apps/mobile/index.ts), nơi gắn adapter cục bộ trước khi mở [App.tsx](../apps/mobile/App.tsx). [offline/api.ts](../apps/mobile/offline/api.ts) điều phối yêu cầu. [accounts.ts](../apps/mobile/offline/accounts.ts) xử lý tài khoản và hồ sơ. [drafts.ts](../apps/mobile/offline/drafts.ts) xử lý nháp, bản duyệt và đăng bài. Từ màn chi tiết, theo [share-post.ts](../apps/mobile/offline/share-post.ts) để đọc thao tác chia sẻ.
+- **APK Android** bắt đầu ở [index.ts](../apps/mobile/index.ts), nơi cấu hình địa chỉ Core trước khi mở [App.tsx](../apps/mobile/App.tsx). [identity-api.ts](../apps/mobile/identity-api.ts) gửi yêu cầu HTTPS. [RegistrationFlow.tsx](../apps/mobile/RegistrationFlow.tsx) điều phối đăng ký, xác thực, phiên và điều hướng sang hội thoại.
 - **Core** bắt đầu ở [api.ts](../apps/core/src/api.ts), nơi đăng ký route theo module. Với một request cụ thể, tra đường dẫn và kiểu dữ liệu trong [OpenAPI](api/core/v1/openapi.yaml) rồi tìm route dưới `apps/core/src/modules/`. [worker.ts](../apps/core/src/worker.ts) xử lý công việc nền.
 - **Quy tắc dùng chung** nằm trong [packages/post-rules](../packages/post-rules/package.json). Mobile và Core cùng dùng hai điểm vào `@lost-found/post-rules/geo` và `@lost-found/post-rules/text` để kiểm vị trí, kiểm văn bản, che thông tin nhạy cảm và cảnh báo câu hỏi xác minh.
 - **Dữ liệu và kiểm thử** nằm dưới `db/` và `tests/`. Tra migration khi cần xác minh ràng buộc dữ liệu. Tra test của use case để xem đầu vào, lỗi và kết quả mong đợi.
@@ -90,7 +90,7 @@ Khi review một thay đổi, kiểm hướng phụ thuộc giữa các module (
 #### Ví dụ UC-06 · Đăng bài báo nhặt
 
 1. Đọc [đặc tả UC-06](use-cases/detail/uc-06/uc-06-spec.md) để nắm điều kiện đăng.
-2. Với APK, mở [FoundPostFlow.tsx](../apps/mobile/FoundPostFlow.tsx) và tìm `publish`. [found-post-api.ts](../apps/mobile/found-post-api.ts) chuyển yêu cầu xuất bản tới adapter. [offline/drafts.ts](../apps/mobile/offline/drafts.ts) kiểm dữ liệu rồi lưu bài trong SQLite.
+2. Với APK, mở [FoundPostFlow.tsx](../apps/mobile/FoundPostFlow.tsx) và tìm `publish`. [found-post-api.ts](../apps/mobile/found-post-api.ts) gửi yêu cầu xuất bản tới Core.
 3. Với Core, mở [drafts.ts](../apps/core/src/modules/posts/drafts.ts) và tìm `publications`. Route `POST /api/v1/post-drafts/:draftId/publications` gọi `publishPost` và trả HTTP 201 cùng đường dẫn bài của tác giả.
 4. Mở [publish-post.ts](../apps/core/src/modules/posts/publish-post.ts) để review thứ tự kiểm nháp, vị trí, câu hỏi, văn bản và ảnh rồi ghi bài. [draft-store.ts](../apps/core/src/modules/posts/draft-store.ts) cung cấp truy vấn đọc và khóa nháp, ảnh, câu hỏi và bản duyệt. Lớp phiên bao quanh thao tác ghi bằng một giao dịch PostgreSQL, bao gồm bản ghi bàn giao cho đối sánh.
 5. Đọc [test tích hợp UC-06](../tests/core-found-post.mjs) để đối chiếu hành vi từ yêu cầu HTTP đến dữ liệu đã lưu.

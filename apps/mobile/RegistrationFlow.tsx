@@ -4,10 +4,9 @@ import {
 } from 'react-native';
 import { Button, colors, Header, Icon, Screen as MobileScreen } from './MobileUI';
 import {
-  emailVerificationToken, gatewayMode, gatewayReadTimeoutMs, login, register, requestVerificationEmail, revoke,
+  emailVerificationToken, gatewayReadTimeoutMs, login, register, requestVerificationEmail, revoke,
   verifyAccountEmail, type LocalSession,
 } from './identity-api';
-import { restoreSession } from './offline/session';
 import { clearStagingSession, restoreStagingSession, saveStagingSession } from './staging-session';
 import { getMyPost, MyPostsError } from './my-posts-api';
 import { readWithTimeout } from './post-detail-requests';
@@ -38,7 +37,7 @@ export type FeedActions = {
 };
 
 const headings = {
-  register: 'Đăng ký tài khoản', verified: 'Tài khoản đã tạo', login: 'Đăng nhập', admin: 'Quản trị',
+  register: 'Đăng ký tài khoản', verified: 'Xác thực thành công', login: 'Đăng nhập', admin: 'Quản trị',
   checkEmail: 'Kiểm tra email', verifyEmail: 'Xác thực email', resendEmail: 'Gửi lại email xác thực',
 };
 
@@ -49,7 +48,6 @@ function Action({ label, onPress, disabled, secondary = false, testID }: {
 }
 
 export default function RegistrationFlow({ feed }: { feed: (actions: FeedActions) => ReactNode }) {
-  const staging = gatewayMode === 'https';
   const [screen, setScreen] = useState<Screen>('feed');
   const [searchOpen, setSearchOpen] = useState(false);
   const [email, setEmail] = useState('');
@@ -103,7 +101,7 @@ export default function RegistrationFlow({ feed }: { feed: (actions: FeedActions
     active.current = controller;
     setFeedback(undefined);
     setPending(true);
-    const timer = setTimeout(() => controller.abort(), staging ? gatewayReadTimeoutMs : 60_000);
+    const timer = setTimeout(() => controller.abort(), gatewayReadTimeoutMs);
     try {
       const response = await operation(controller.signal);
       if (controller.signal.aborted) throw new Error('Request aborted.');
@@ -119,7 +117,7 @@ export default function RegistrationFlow({ feed }: { feed: (actions: FeedActions
         setPending(false);
       }
     }
-  }, [staging]);
+  }, []);
 
   useEffect(() => () => {
     const controller = active.current;
@@ -139,7 +137,7 @@ export default function RegistrationFlow({ feed }: { feed: (actions: FeedActions
     let cancelled = false;
     void (async () => {
       try {
-        const saved = staging ? await restoreStagingSession() : restoreSession();
+        const saved = await restoreStagingSession();
         if (cancelled) return;
         setSession(saved);
         setStartup('ready');
@@ -148,7 +146,7 @@ export default function RegistrationFlow({ feed }: { feed: (actions: FeedActions
       }
     })();
     return () => { cancelled = true; };
-  }, [staging, startup]);
+  }, [startup]);
 
   const confirmEmail = useCallback((pastedLink?: string) => {
     const token = verificationToken.current ?? (pastedLink && emailVerificationToken(pastedLink));
@@ -167,7 +165,6 @@ export default function RegistrationFlow({ feed }: { feed: (actions: FeedActions
   }, [navigate, run]);
 
   useEffect(() => {
-    if (!staging) return;
     let listening = true;
     let receivedLink = false;
     const openVerification = (url: string | null | undefined) => {
@@ -186,17 +183,17 @@ export default function RegistrationFlow({ feed }: { feed: (actions: FeedActions
       listening = false;
       sub.remove();
     };
-  }, [confirmEmail, navigate, staging]);
+  }, [confirmEmail, navigate]);
 
   const invalidateSession = useCallback(() => {
-    if (staging) void clearStagingSession().catch(() => undefined);
+    void clearStagingSession().catch(() => undefined);
     setSession(undefined);
     setClaimTarget(undefined);
     navigate('login');
-  }, [navigate, staging]);
+  }, [navigate]);
 
   useEffect(() => {
-    if (!staging || !session?.expiresAt) return;
+    if (!session?.expiresAt) return;
     const expiresAt = Date.parse(session.expiresAt);
     let expiryTimer: ReturnType<typeof setTimeout>;
     function scheduleExpiry() {
@@ -209,11 +206,11 @@ export default function RegistrationFlow({ feed }: { feed: (actions: FeedActions
     }
     scheduleExpiry();
     return () => clearTimeout(expiryTimer);
-  }, [claimTarget, invalidateSession, screen, session?.expiresAt, staging]);
+  }, [claimTarget, invalidateSession, screen, session?.expiresAt]);
 
   const token = session?.accessToken;
   useEffect(() => {
-    if (!staging || screen !== 'detail' || !postId || !token) return;
+    if (screen !== 'detail' || !postId || !token) return;
     setClaimAccess(undefined);
     return readWithTimeout<'owner' | 'claimant' | 'expired'>(async signal => {
       try {
@@ -228,7 +225,7 @@ export default function RegistrationFlow({ feed }: { feed: (actions: FeedActions
       if (kind === 'expired') invalidateSession();
       else setClaimAccess({ postId, token, kind });
     }, () => setClaimAccess({ postId, token, kind: 'error' }), gatewayReadTimeoutMs);
-  }, [accessAttempt, invalidateSession, postId, screen, staging, token]);
+  }, [accessAttempt, invalidateSession, postId, screen, token]);
 
   function edit(field: 'email' | 'password', value: string) {
     cancel();
@@ -264,7 +261,7 @@ export default function RegistrationFlow({ feed }: { feed: (actions: FeedActions
     if (screen === 'login') {
       void run(async signal => {
         const result = await login({ email: normalizedEmail, password }, signal);
-        if (staging && result.session) await saveStagingSession(result.session, signal);
+        if (result.session) await saveStagingSession(result.session, signal);
         return result;
       }, result => {
         const { response, retryAfter, session: issued } = result;
@@ -313,13 +310,8 @@ export default function RegistrationFlow({ feed }: { feed: (actions: FeedActions
       return;
     }
     void run(signal => register({ email: normalizedEmail, password }, signal), response => {
-      if (staging && response.status === 202) {
+      if (response.status === 202) {
         navigate('checkEmail');
-      } else if (!staging && response.status === 201) {
-        navigate('verified');
-      } else if (!staging && response.status === 409) {
-        setInvalidField('email');
-        setFeedback({ kind: 'invalid', message: 'Email này đã có tài khoản trên thiết bị.' });
       } else if (response.status === 400) {
         setFeedback({ kind: 'invalid', message: 'Vui lòng kiểm tra dữ liệu đã nhập.' });
       } else setFeedback({ kind: 'retry', message: 'Tạm thời chưa xử lý được yêu cầu. Vui lòng thử lại.' });
@@ -360,7 +352,7 @@ export default function RegistrationFlow({ feed }: { feed: (actions: FeedActions
     if (!session) return;
     void run(async signal => {
       const response = await revoke(session.accessToken, signal);
-      if (staging && !signal.aborted && (response.status === 204 || response.status === 401)) await clearStagingSession();
+      if (!signal.aborted && (response.status === 204 || response.status === 401)) await clearStagingSession();
       return response;
     }, response => {
       if (response.status === 204 || response.status === 401) {
@@ -373,7 +365,7 @@ export default function RegistrationFlow({ feed }: { feed: (actions: FeedActions
   if (startup !== 'ready') return <MobileScreen>
     <View style={styles.content}>
       {startup === 'loading' ? <ActivityIndicator accessibilityLabel="Đang mở ứng dụng" /> : <>
-        <Text accessibilityRole="alert">{staging ? 'Chưa mở được phiên đăng nhập trên thiết bị.' : 'Chưa mở được dữ liệu trên thiết bị.'}</Text>
+        <Text accessibilityRole="alert">Chưa mở được phiên đăng nhập trên thiết bị.</Text>
         <Button title="Thử lại" onPress={() => setStartup('loading')} />
       </>}
     </View>
@@ -404,8 +396,8 @@ export default function RegistrationFlow({ feed }: { feed: (actions: FeedActions
       openAdmin: session?.role === 'admin' ? () => navigate('admin') : undefined,
       openProfile: session ? () => navigate('profile') : undefined,
       openPostMenu: session ? () => { resumePost.current = null; navigate('postMenu'); } : undefined,
-      openInbox: staging && session ? () => openClaimChat({ screen: 'inbox' }) : undefined,
-      openMyClaims: staging && session ? () => openClaimChat({ screen: 'myClaims' }) : undefined,
+      openInbox: session ? () => openClaimChat({ screen: 'inbox' }) : undefined,
+      openMyClaims: session ? () => openClaimChat({ screen: 'myClaims' }) : undefined,
       signedIn: Boolean(session),
       pending,
       message: feedback?.message,
@@ -498,7 +490,7 @@ export default function RegistrationFlow({ feed }: { feed: (actions: FeedActions
       onLogin={invalidateSession} /> : null;
     if (screen === 'detail' && postId) {
       const access = claimAccess?.postId === postId && claimAccess.token === token ? claimAccess.kind : undefined;
-      const mayRequestClaim = staging && (!session || access === 'claimant');
+      const mayRequestClaim = !session || access === 'claimant';
       return <PostDetail key={JSON.stringify([postId, session?.accountId, token])} postId={postId}
         token={token}
         backLabel={searchOpen ? 'Quay lại kết quả' : undefined}
@@ -520,7 +512,7 @@ export default function RegistrationFlow({ feed }: { feed: (actions: FeedActions
 
     return (
       <MobileScreen>
-        <Header title={screen === 'verified' && staging ? 'Xác thực thành công' : headings[screen]} onBack={openFeed} backLabel="Về bảng tin" />
+        <Header title={headings[screen]} onBack={openFeed} backLabel="Về bảng tin" />
         <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
           <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.content}>
             <View style={styles.hero}>
@@ -529,8 +521,7 @@ export default function RegistrationFlow({ feed }: { feed: (actions: FeedActions
             </View>
             <View style={styles.card}>
               {form && <>
-                {screen === 'login' && staging && <Text style={styles.hint}>Dùng tài khoản đã xác thực email.</Text>}
-                {!staging && <Text style={styles.hint}>Tài khoản và dữ liệu chỉ được lưu trên thiết bị này.</Text>}
+                {screen === 'login' && <Text style={styles.hint}>Dùng tài khoản đã xác thực email.</Text>}
                 <Text style={styles.label}>Email</Text>
                 <TextInput accessibilityLabel="Email" value={email} onChangeText={value => edit('email', value)}
                   keyboardType="email-address" autoCapitalize="none" autoCorrect={false} autoComplete="email"
@@ -575,13 +566,12 @@ export default function RegistrationFlow({ feed }: { feed: (actions: FeedActions
                 <Action secondary label="Gửi lại email xác thực" onPress={() => navigate('resendEmail')} />
                 <Action secondary label="Đăng nhập" onPress={() => navigate('login')} />
               </>}
-              {screen === 'login' && staging && <Action secondary label="Gửi lại email xác thực"
+              {screen === 'login' && <Action secondary label="Gửi lại email xác thực"
                 onPress={() => navigate('resendEmail')} disabled={pending} />}
-              {screen === 'login' && staging && <Action secondary label="Nhập liên kết xác thực"
+              {screen === 'login' && <Action secondary label="Nhập liên kết xác thực"
                 onPress={() => navigate('verifyEmail')} disabled={pending} />}
               {screen === 'verified' && <>
-                <Text style={[styles.body, styles.notice]}>{staging
-                  ? 'Email đã được xác thực. Bạn có thể đăng nhập.' : 'Tài khoản đã được tạo trên thiết bị.'}</Text>
+                <Text style={[styles.body, styles.notice]}>Email đã được xác thực. Bạn có thể đăng nhập.</Text>
                 <Action label="Đăng nhập" onPress={() => navigate('login')} />
               </>}
               {screen === 'admin' && <>

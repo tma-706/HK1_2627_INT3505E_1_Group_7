@@ -4,6 +4,7 @@ import Fastify from '../apps/core/node_modules/fastify/fastify.js';
 import {
   decryptToken, encryptToken, hashPassword, loadOutboxKey, passwordMatches, tokenDigest,
 } from '../apps/core/dist/modules/identity/credentials.js';
+import { configureVerificationSender, startVerificationEmailWorker } from '../apps/core/dist/modules/identity/email-runner.js';
 import { registerIdentityRoutes } from '../apps/core/dist/modules/identity/routes.js';
 import { createEmailWorker, mailpitSender, resendSender } from '../apps/core/dist/modules/identity/email-jobs.js';
 import {
@@ -304,6 +305,40 @@ test('Resend sender keeps a stable idempotency key across retries and keeps the 
   const link = new URL(message.text.split('\n').at(-1));
   assert.equal(link.search, '');
   assert.equal(new URLSearchParams(link.hash.slice(1)).get('token'), token);
+});
+
+test('the inline verification worker uses Resend and finishes an active job before stopping', async t => {
+  assert.throws(() => configureVerificationSender({}), /LF_RESEND_API_KEY/);
+  const send = configureVerificationSender({ LF_RESEND_API_KEY: 're_fixture',
+    LF_RESEND_FROM_EMAIL: 'no-reply@example.test' });
+  const started = Promise.withResolvers();
+  const provider = Promise.withResolvers();
+  t.mock.method(globalThis, 'fetch', async (url, options) => {
+    assert.equal(url, 'https://api.resend.com/emails');
+    assert.equal(options.headers['Idempotency-Key'], 'identity/verification/event-1');
+    assert.deepEqual(JSON.parse(options.body).to, [email]);
+    started.resolve();
+    return provider.promise;
+  });
+  const job = { event_id: 'event-1', lease_id: 'lease-1', encrypted_token: encryptToken(token, key, 'event-1'), attempts: 1 };
+  const db = scriptedDb(
+    { sql: /WITH due/ },
+    { sql: /WITH candidate/, rows: [job] },
+    { sql: /SELECT account.email_normalized/, rows: [
+      { email_normalized: email, expires_at: new Date(Date.now() + 60_000), invalidated: false },
+    ] },
+    { sql: /SET state = \$3/, check: args => assert.deepEqual(args, ['event-1', 'lease-1', 'SENT', null]) },
+  );
+  const info = t.mock.fn();
+  const error = t.mock.fn();
+  const worker = startVerificationEmailWorker(db, key, send, { info, error });
+  await started.promise;
+  const stopping = worker.stop();
+  provider.resolve(new Response(null, { status: 200 }));
+  await stopping;
+  db.assertDone();
+  assert.equal(info.mock.calls[0].arguments[0], 'Verification email worker: sent');
+  assert.equal(error.mock.callCount(), 0);
 });
 
 test('Identity HTTP validates inputs and translates receipts, token states and session results', async t => {

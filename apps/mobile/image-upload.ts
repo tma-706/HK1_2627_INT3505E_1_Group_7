@@ -18,7 +18,6 @@ export type PendingPhoto = {
   uri: string;
   key: string;
   remote?: { grant: UploadGrant; sha256: string; receipt?: { objectVersion?: string } };
-  local?: UploadStatus;
 };
 
 export function selectPhoto(uri: string): PendingPhoto {

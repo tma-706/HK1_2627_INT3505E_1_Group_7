@@ -95,7 +95,24 @@ Core cấp grant multipart POST tối đa 300 giây. Android gửi form tới đ
 
 Sau deploy, kiểm `/ready` rồi dùng hai tài khoản đã xác thực trên APK để đăng Lost có một ảnh, đăng Found có hai ảnh với một lần gián đoạn và thử lại, và đổi riêng avatar. Đọc lại từng kết quả sau khi mở lại ứng dụng. Restart Core khi có job đã xác nhận và kiểm ảnh xuất hiện sau khi Core phục hồi. Dùng phiên thứ hai gọi `GET /api/v1/uploads/{uploadId}` của tài khoản thứ nhất để kiểm 404. Nếu còn giữ URL đối tượng gốc, yêu cầu không có khóa Storage phải bị từ chối. Chỉ lưu trạng thái, ID kiểm thử và kết quả, tránh ghi token hoặc URL ký.
 
-Luồng mail vẫn cần worker riêng. Chế độ S3 tự host dùng [runbook hiện hành](cloud-deployment.md).
+### Email xác thực qua Resend trên Render Free
+
+Web Service có thể chạy Worker email xác thực cùng tiến trình Core. Worker đọc hàng đợi đăng ký và gửi lại qua Resend, dùng cùng khóa outbox với API và dùng role PostgreSQL riêng. Render Free tạm ngủ khi không có request. Worker tiếp tục khi Core thức dậy. [Render Free](https://render.com/docs/free) · [Xác minh tên miền Resend](https://resend.com/docs/dashboard/domains/introduction)
+
+Dùng kết nối quản trị Supabase đã cấu hình ở bước 1 để cấp quyền cho role email.
+
+```bash
+read -rsp 'Email worker database password: ' LF_EMAIL_WORKER_DB_PASSWORD
+printf '
+'
+export LF_EMAIL_WORKER_DB_PASSWORD
+psql -X --file infra/render/grant-email-worker.sql
+unset LF_EMAIL_WORKER_DB_PASSWORD
+```
+
+Trong Environment của Web Service, đặt **LF_EMAIL_WORKER_DB_USER** thành **core_email_worker.<project-ref>**, nhập **LF_EMAIL_WORKER_DB_PASSWORD** và **LF_RESEND_API_KEY** dưới dạng bí mật, rồi đặt **LF_RESEND_FROM_EMAIL** thành địa chỉ gửi thuộc tên miền đã xác minh trên Resend. Đặt **LF_EMAIL_WORKER_ENABLED=1** sau khi đủ cấu hình và triển khai revision có Worker.
+
+Mở **Logs** để kiểm dòng **Verification email worker started**. Đăng ký bằng một hộp thư kiểm thử có thể đọc, kiểm Worker ghi **sent**, kiểm thư đến và dùng liên kết để xác thực. Nếu yêu cầu cũ đã hết hạn, dùng chức năng gửi lại. Chế độ S3 tự host dùng [runbook VPS](cloud-deployment.md).
 
 ## 3. Chuẩn bị và đọc thử mẫu
 
@@ -132,7 +149,7 @@ npm ci
 (
   set -e
   cd apps/mobile
-  export EXPO_NO_DOTENV=1 EXPO_PUBLIC_TRANSPORT=https
+  export EXPO_NO_DOTENV=1
   export EXPO_PUBLIC_GATEWAY_URL="$LF_PUBLIC_GATEWAY_ORIGIN"
   npx expo prebuild --clean --platform android --no-install
   cd android
@@ -146,7 +163,7 @@ adb -s '<serial-A>' install -r .local/campus-staging.apk
 adb -s '<serial-B>' install -r .local/campus-staging.apk
 ```
 
-Hai bản dùng cùng thư mục native sinh tự động và cùng đường dẫn APK build trong `apps/mobile/android`. Giữ bản sao staging ở `.local/campus-staging.apk` trước lần prebuild tiếp theo. Staging cài với application ID `vn.campus.lostfound.staging`. Để kiểm APK offline, build theo hướng dẫn với `EXPO_PUBLIC_TRANSPORT=offline`, cài rồi tắt mạng. [Quy trình APK offline](../../README.md#apk-android-chạy-offline)
+APK cài với application ID `vn.campus.lostfound.staging` và dùng địa chỉ HTTPS được đặt lúc build. Giữ bản sao ở `.local/campus-staging.apk` trước lần prebuild tiếp theo. [Cách build APK](../../README.md#apk-android-online)
 
 Nếu cần đo cold start, để dịch vụ không có truy cập ít nhất 15 phút, rồi đo từ yêu cầu đầu tiên tới khi `/ready` trả JSON ready. Có thể ghi thời lượng lần gọi đầu bằng `curl --max-time 120 -fsS -w '\ntime_total=%{time_total}\n' "$LF_PUBLIC_GATEWAY_ORIGIN/ready"`. Ghi thời gian này riêng trước đồng hồ diễn tập. [Render Free](https://render.com/docs/free)
 

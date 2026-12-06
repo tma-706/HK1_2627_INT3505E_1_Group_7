@@ -175,7 +175,7 @@ export default function FoundPostFlow({ token, resumeId, resumeQuestions, onBack
     verifyBeforeWrite.current = false;
     remember(saved);
     for (const pending of pendingPhotos) {
-      const knownUpload = pending.remote?.grant.uploadId ?? pending.local?.uploadId;
+      const knownUpload = pending.remote?.grant.uploadId;
       if (!knownUpload || !saved.photoUploadIds.includes(knownUpload)) {
         const photo = await api.uploadPhoto(saved.draftId, pending);
         checkActive(signal);

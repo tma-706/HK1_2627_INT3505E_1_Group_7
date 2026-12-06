@@ -314,12 +314,13 @@ jobs:
           retention-days: 14
 
   android:
-    name: Mobile / Android emulator offline
+    name: Mobile / Android emulator over HTTPS
     needs: [initial, spectral, semgrep]
     runs-on: ubuntu-24.04
     timeout-minutes: 40
     env:
       EXPO_NO_DOTENV: '1'
+      EXPO_PUBLIC_GATEWAY_URL: ${{ vars.STAGING_CORE_HTTPS_ORIGIN || 'https://campus-lost-found-staging-lelr.onrender.com' }}
       STAGING_ARTIFACTS: ${{ github.workspace }}/staging-android-evidence
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -348,9 +349,9 @@ jobs:
           test -r /dev/kvm && test -w /dev/kvm
       - run: npm ci --no-audit --no-fund
       - run: npm run check:clients
-      - name: Run Mobile SQLite integration scenarios
+      - name: Test Mobile media upload over HTTPS
         run: npm run test:integration:mobile
-      - name: Build the offline APK for the emulator
+      - name: Build the online APK for the emulator
         working-directory: apps/mobile
         run: |
           npx --no-install expo prebuild --clean --platform android --no-install
@@ -361,7 +362,7 @@ jobs:
           ./gradlew --stop
           mkdir -p "$STAGING_ARTIFACTS"
           cp app/build/outputs/apk/release/app-release.apk "$STAGING_ARTIFACTS/campus-lost-found-staging-x86_64.apk"
-      - name: Launch the APK and verify the seeded feed offline
+      - name: Launch the APK and verify the Core feed over HTTPS
         uses: ReactiveCircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
         with:
           api-level: 35
@@ -402,6 +403,6 @@ jobs:
           {
             echo '### Staging verified'
             printf 'Verified commit: %s\n\n' "$GITHUB_SHA"
-            echo 'Initial checks, Core/Worker integration, staging security policy, Core performance regression and Android offline smoke passed.'
+            echo 'Initial checks, Core/Worker integration, staging security policy, Core performance regression and Android HTTPS smoke passed.'
             echo 'The reports and Android APK are attached to this workflow run.'
           } >> "$GITHUB_STEP_SUMMARY"

@@ -3,5 +3,5 @@
   "compilerOptions": {
     "strict": true
   },
-  "include": ["*.ts", "*.tsx", "geo/**/*.ts", "geo/**/*.tsx", "offline/**/*.ts"]
+  "include": ["*.ts", "*.tsx", "geo/**/*.ts", "geo/**/*.tsx", "claims/**/*.ts", "claims/**/*.tsx"]
 }

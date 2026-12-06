@@ -1,5 +1,5 @@
-import { gateway, gatewayFetch, gatewayMode } from './identity-api';
-import { ImageUploadError, imageFailure, readPhoto, uploadImage, uploadStatus, type PendingPhoto } from './image-upload';
+import { gateway, gatewayFetch } from './identity-api';
+import { ImageUploadError, imageFailure, uploadImage, uploadStatus, type PendingPhoto } from './image-upload';
 import type { components } from './profile-api.generated';
 
 type Schemas = components['schemas'];
@@ -38,11 +38,6 @@ export async function changePassword(token: string, body: Schemas['PasswordChang
 
 export async function prepareAvatar(token: string, selected: PendingPhoto, signal: AbortSignal) {
   try {
-    if (gatewayMode === 'offline') {
-      await readPhoto(selected.uri, signal);
-      const { saveLocalPhoto } = await import('./offline/media');
-      return (await saveLocalPhoto(token, null, selected.uri, signal)).uploadId;
-    }
     let photo = await uploadImage(token, signal, selected);
     const deadline = Date.now() + 120_000;
     while ((photo.status === 'processing' || photo.status === 'pendingUpload') && !signal.aborted && Date.now() < deadline) {

@@ -2,7 +2,7 @@
 
 Stack staging dùng Docker Compose trên một VPS Linux. PostgreSQL lưu dữ liệu nghiệp vụ và SeaweedFS lưu ảnh trong hai volume riêng. Caddy cấp HTTPS cho hai hostname. Gateway API và gateway ảnh dùng lại cấu hình Nginx của stack cục bộ. Core cấp presigned POST, Mobile hoặc client tích hợp gửi ảnh trực tiếp qua gateway ảnh, và Worker đọc đúng phiên bản đã xác nhận.
 
-Trên nhánh Sprint 1, APK hiện dùng SQLite và ảnh trên thiết bị. Runbook này triển khai Core và bộ lưu trữ cloud để kiểm thử qua HTTP. Đồng bộ dữ liệu từ APK cần tích hợp Mobile với Core. Staging dùng Mailpit qua SSH tunnel để thử đăng ký và đặt lại mật khẩu với tài khoản tổng hợp.
+Runbook này triển khai Core và bộ lưu trữ cloud. APK kết nối với Core qua HTTPS. Staging dùng Mailpit qua SSH tunnel để thử đăng ký và đặt lại mật khẩu với tài khoản tổng hợp.
 
 ## 1. Nhóm chuẩn bị VPS và DNS
 

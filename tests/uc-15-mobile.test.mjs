@@ -17,8 +17,7 @@ const claimId = 'claim #1';
 const answers = [{ questionId: 'question-1', answer: 'Đường chỉ màu xanh.' }];
 
 function mockGateway(t, respond) {
-  configureGateway('https', origin);
-  t.after(() => configureGateway('offline'));
+  configureGateway(origin);
   return t.mock.method(globalThis, 'fetch', respond);
 }
 

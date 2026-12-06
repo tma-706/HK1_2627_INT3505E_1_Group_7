@@ -1,9 +1,7 @@
-import { gatewayMode, gatewayOrigin } from './identity-api';
+import { gatewayOrigin } from './identity-api';
 
 export function displayablePhoto(uri: string | null | undefined): uri is string {
   if (!uri) return false;
-  if (uri.startsWith('file:///') || /^asset:\/demo-posts\/[a-z0-9-]+\.jpg$/.test(uri)) return true;
-  if (gatewayMode !== 'https') return false;
   try {
     const url = new URL(uri);
     if (url.protocol !== 'https:' || url.username || url.password) return false;

@@ -180,7 +180,7 @@ export default function LostPostFlow({ token, resumeId, onBack, onLogin, onMyPos
     remember(saved);
     verifyBeforeWrite.current = false;
     for (const pending of pendingPhotos) {
-      const knownUpload = pending.remote?.grant.uploadId ?? pending.local?.uploadId;
+      const knownUpload = pending.remote?.grant.uploadId;
       if (!knownUpload || !saved.photoUploadIds.includes(knownUpload)) {
         const photo = await api.uploadPhoto(saved.draftId, pending);
         activeRequest(signal);

@@ -67,7 +67,7 @@ EXPO_PUBLIC_GEO_DEV=1 npx expo run:android
 
 Trong PowerShell, đặt `$env:EXPO_PUBLIC_GEO_DEV = '1'` rồi chạy hai lệnh `npx` trên. Bỏ biến này khi chạy màn ứng dụng thông thường.
 
-Màn thử mở nền OpenFreeMap quanh VNU Xuân Thủy. Chạm trong viền xanh để đặt ghim Found hoặc tâm vùng Lost. Đổi bán kính, kéo và thu phóng. Mẫu chỉ đọc hiển thị vị trí đã xác nhận. Dùng **Lọc Found** với nguồn GPS **Thiết bị** hoặc chọn mẫu trong vùng, bị từ chối, ngoài vùng, hết thời gian và lỗi. Để nghiệm thu APK, tắt toàn bộ kết nối thiết bị rồi mở bản đồ và thử chọn điểm hoặc vùng. [Cách build APK offline](../../README.md#apk-android-chạy-offline)
+Màn thử mở nền OpenFreeMap quanh VNU Xuân Thủy. Chạm trong viền xanh để đặt ghim Found hoặc tâm vùng Lost. Đổi bán kính, kéo và thu phóng. Mẫu chỉ đọc hiển thị vị trí đã xác nhận. Dùng **Lọc Found** với nguồn GPS **Thiết bị** hoặc chọn mẫu trong vùng, bị từ chối, ngoài vùng, hết thời gian và lỗi. Để nghiệm thu APK, dùng bản online để mở màn chọn vị trí và xác minh nền bản đồ đóng gói, thao tác chọn điểm và vùng. [Cách build APK](../../README.md#apk-android-online)
 
 ### Lệnh kiểm tra
 

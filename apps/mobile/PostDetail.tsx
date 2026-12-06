@@ -1,28 +1,13 @@
-import { requireNativeModule } from 'expo';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, Alert, BackHandler, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, BackHandler, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Button, colors, Header, Icon, Screen } from './MobileUI';
 import { PostPhoto } from './FoundPostCard';
 import type { PublicPost } from '@lost-found/public-feed';
-import { gatewayMode, gatewayReadTimeoutMs, loadPost } from './identity-api';
+import { gatewayReadTimeoutMs, loadPost } from './identity-api';
 import { readWithTimeout } from './post-detail-requests';
 import { displayLocation, foundTimeLabel } from './feed-post';
-import { createOfflinePostShare, type NativePostShare, type ShareMode } from './offline/share-post';
 
 type Result = { kind: 'loading' | 'missing' | 'error' } | { kind: 'ready'; post: PublicPost };
-
-function chooseShareMode() {
-  return new Promise<ShareMode | undefined>(resolve => {
-    Alert.alert('Chia sẻ bài đăng', 'Ảnh tổng hợp giữ tên, vị trí và thời gian ngay trên ảnh.', [
-      { text: 'Hủy', style: 'cancel', onPress: () => resolve(undefined) },
-      { text: 'Từng ảnh kèm chữ', onPress: () => resolve('photos') },
-      { text: 'Ảnh tổng hợp', onPress: () => resolve('card') },
-    ], { cancelable: true, onDismiss: () => resolve(undefined) });
-  });
-}
-
-const nativeShare: NativePostShare = (...args) =>
-  requireNativeModule<{ share: NativePostShare }>('OfflinePostShareModule').share(...args);
 
 export function FeedPostDetails({ title, type, areaId, publicLocationLabel, occurredAt, photos }: Pick<PublicPost, 'title' | 'type' | 'occurredAt' | 'photos'> & {
   areaId?: string;
@@ -62,15 +47,7 @@ export default function PostDetail({ postId, token, backLabel = 'Quay lại bả
 }) {
   const [result, setResult] = useState<Result>({ kind: 'loading' });
   const [attempt, setAttempt] = useState(0);
-  const [shareFailed, setShareFailed] = useState(false);
-  const [shareOffline] = useState(() => createOfflinePostShare(chooseShareMode, nativeShare));
   const post = result.kind === 'ready' ? result.post : undefined;
-
-  function sharePost() {
-    if (!post || gatewayMode !== 'offline') return;
-    setShareFailed(false);
-    void shareOffline(post).catch(() => setShareFailed(true));
-  }
 
   useEffect(() => readWithTimeout(
     signal => loadPost(postId, token, signal),
@@ -89,8 +66,7 @@ export default function PostDetail({ postId, token, backLabel = 'Quay lại bả
 
   return (
     <Screen>
-      <Header title="Chi tiết bài" onBack={onBack} backLabel={backLabel}
-        action={post && gatewayMode === 'offline' && <Button title="Chia sẻ" tone="plain" onPress={sharePost} />} />
+      <Header title="Chi tiết bài" onBack={onBack} backLabel={backLabel} />
       <ScrollView contentContainerStyle={styles.content}>
         {result.kind === 'loading' && <ActivityIndicator color={colors.accent} accessibilityLabel="Đang tải chi tiết bài" />}
         {result.kind === 'missing' && <Text accessibilityRole="alert" style={styles.body}>Bài không còn khả dụng.</Text>}
@@ -100,10 +76,6 @@ export default function PostDetail({ postId, token, backLabel = 'Quay lại bả
             setResult({ kind: 'loading' });
             setAttempt(value => value + 1);
           }} />
-        </>}
-        {post && shareFailed && <>
-          <Text accessibilityRole="alert" style={styles.body}>Chưa chia sẻ được bài.</Text>
-          <Button title="Thử lại" accessibilityLabel="Thử chia sẻ lại" onPress={sharePost} />
         </>}
         {post && <FeedPostDetails title={post.title} type={post.type} areaId={post.areaId}
           publicLocationLabel={post.publicLocationLabel} occurredAt={post.occurredAt} photos={post.photos} />}

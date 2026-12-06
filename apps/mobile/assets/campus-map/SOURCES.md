@@ -1,6 +1,6 @@
-# Nền OpenFreeMap đi kèm APK offline
+# Nền OpenFreeMap đóng gói trong APK
 
-`campus.pmtiles` chứa 22 tile vector z12–14 trích từ gói PMTiles OpenFreeMap `20261122_124456_pt` quanh VNU Xuân Thủy. Dữ liệu từ OpenStreetMap theo giấy phép ODbL, sử dụng lược đồ OpenMapTiles. `style.json` định nghĩa nền offline của ứng dụng. Mobile dùng đường bao OpenStreetMap 1582527687 v1 để che nền ngoài campus. [Đường bao dùng trong ứng dụng](https://www.openstreetmap.org/way/1582527687/history/1) [OpenFreeMap · Full planet downloads](https://github.com/hyperknot/openfreemap#full-planet-downloads) · [OpenMapTiles](https://openmaptiles.org/) · [OpenStreetMap · ODbL](https://www.openstreetmap.org/copyright)
+`campus.pmtiles` chứa 22 tile vector z12–14 trích từ gói PMTiles OpenFreeMap `20261122_124456_pt` quanh VNU Xuân Thủy. Dữ liệu từ OpenStreetMap theo giấy phép ODbL, sử dụng lược đồ OpenMapTiles. `style.json` định nghĩa nền bản đồ đóng gói của ứng dụng. Mobile dùng đường bao OpenStreetMap 1582527687 v1 để che nền ngoài campus. [Đường bao dùng trong ứng dụng](https://www.openstreetmap.org/way/1582527687/history/1) [OpenFreeMap · Full planet downloads](https://github.com/hyperknot/openfreemap#full-planet-downloads) · [OpenMapTiles](https://openmaptiles.org/) · [OpenStreetMap · ODbL](https://www.openstreetmap.org/copyright)
 
 Phông Noto Sans Regular lấy từ kho glyph của OpenFreeMap. Các dải Unicode đóng gói bao phủ chữ Latin và dấu tiếng Việt. Giấy phép SIL Open Font License 1.1 đi kèm trong [fonts/OFL.txt](fonts/OFL.txt).
 
@@ -19,4 +19,4 @@ pmtiles extract https://btrfs.openfreemap.com/areas/planet/20261122_124456_pt/ti
 pmtiles verify campus.pmtiles
 ```
 
-Khi cập nhật snapshot, kiểm tra khung zoom và vùng kéo của camera trong `OpenFreeMap.tsx`, tên đường tiếng Việt và thao tác chọn vùng trên APK chạy hoàn toàn offline.
+Khi cập nhật snapshot, kiểm tra khung zoom và vùng kéo của camera trong `OpenFreeMap.tsx`, tên đường tiếng Việt và thao tác chọn vùng trên APK Android.

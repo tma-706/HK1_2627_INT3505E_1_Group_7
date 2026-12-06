@@ -1,6 +1,6 @@
 import { randomUUID } from 'expo-crypto';
-import { gateway, gatewayFetch, gatewayMode } from './identity-api';
-import { ImageUploadError, imageFailure, readPhoto, uploadImage, type PendingPhoto } from './image-upload';
+import { gateway, gatewayFetch } from './identity-api';
+import { ImageUploadError, imageFailure, uploadImage, type PendingPhoto } from './image-upload';
 import type { MyPost } from './my-posts-api';
 import type { components } from './found-post-api.generated';
 
@@ -64,22 +64,14 @@ export function postDraftApi(token: string, signal: AbortSignal) {
     photo: (id: string) => request<UploadStatus>(uploadPath(id)),
     async uploadPhoto(draftId: string, photo: PendingPhoto) {
       try {
-        if (gatewayMode === 'https') {
-          const status = await uploadImage(token, signal, photo, draftId);
-          const failure = imageFailure(status.status);
-          if (failure) {
-            photo.remote = undefined;
-            photo.key = randomUUID();
-            throw new ImageUploadError(422, failure);
-          }
-          return status;
+        const status = await uploadImage(token, signal, photo, draftId);
+        const failure = imageFailure(status.status);
+        if (failure) {
+          photo.remote = undefined;
+          photo.key = randomUUID();
+          throw new ImageUploadError(422, failure);
         }
-        if (!photo.local) {
-          await readPhoto(photo.uri, signal);
-          const { saveLocalPhoto } = await import('./offline/media');
-          photo.local = await saveLocalPhoto(token, draftId, photo.uri, signal);
-        }
-        return photo.local;
+        return status;
       } catch (error) {
         throw new FoundPostError(error instanceof ImageUploadError ? error.status : 0, 'photos',
           error instanceof ImageUploadError ? error.message : 'Chưa lưu được ảnh. Hãy thử lại hoặc chọn ảnh khác.');

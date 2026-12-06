@@ -1,6 +1,6 @@
 import { isWithinRadius, xuanThuyDemoSearchPoints } from '@lost-found/post-rules/geo';
 import { loadPublicPosts, PublicFeedError, type FoundPostSearchQuery } from '@lost-found/public-feed';
-import { gatewayFetch, gatewayMode, gatewayOrigin } from './identity-api';
+import { gatewayFetch, gatewayOrigin } from './identity-api';
 
 const legacyMinimum = 5;
 const publicSearchPoints = Object.values(xuanThuyDemoSearchPoints);
@@ -11,7 +11,7 @@ export async function loadFoundPostSearch(query: FoundPostSearchQuery, signal: A
     return await load(query);
   } catch (error) {
     const { searchLat, searchLng, searchRadiusM } = query;
-    if (!(error instanceof PublicFeedError) || error.status !== 400 || signal.aborted || gatewayMode !== 'https'
+    if (!(error instanceof PublicFeedError) || error.status !== 400 || signal.aborted
       || searchLat === undefined || searchLng === undefined || searchRadiusM === undefined
       || searchRadiusM < 1 || searchRadiusM >= legacyMinimum) throw error;
 

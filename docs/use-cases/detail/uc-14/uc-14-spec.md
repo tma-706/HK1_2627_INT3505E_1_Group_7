@@ -1,10 +1,5 @@
 # UC-14 · Chia sẻ bài đăng
 
-
-## APK Android offline
-
-Từ **Chi tiết bài**, APK chia sẻ tên vật phẩm, vị trí công khai và thời gian tìm thấy hiển thị trên bài. Với bài có ảnh, **Ảnh tổng hợp** đặt thông tin và toàn bộ ảnh trong một JPEG để chuyển qua bảng chia sẻ Android. **Từng ảnh kèm chữ** chuyển từng ảnh của bài và văn bản riêng để ứng dụng nhận có thể dùng từng tệp. Bài mẫu không có ảnh chia sẻ dưới dạng văn bản. APK cấp quyền đọc tạm thời cho từng ảnh và giữ tọa độ riêng trong ứng dụng. Các luồng chia sẻ liên kết Core được mô tả bên dưới.
-
 **Đặc tả 0.2 · Đã duyệt · 03/12/2026** · [Story](uc-14-story.md) · [Giao diện 0.2](uc-14-ui.md)
 
 Phê duyệt ngày 03/12/2026 áp dụng cho tài liệu phiên bản 0.2. Các quyết định sản phẩm được ghi ở mục còn mở của đặc tả vẫn cần xác nhận riêng. [Bản ghi phê duyệt](../../runs/uc-14-0.2/verification.md#phê-duyệt)

@@ -12,14 +12,15 @@ Campus Lost & Found giúp người mất và người nhặt được đồ tạ
 - [Chiến lược kiểm thử và quy trình CI/CD](docs/testing-and-delivery.md)
 - [Chạy Core và mock cục bộ](docs/core-api/README.md)
 
-## APK Android chạy offline
+## APK Android online
 
-Android có một bản chạy offline. MapLibre đọc nền OpenFreeMap đã đóng gói cho cơ sở 144 Xuân Thủy. SQLite lưu tài khoản, bài và ảnh trên thiết bị, đồng thời nạp tám bài nhặt mẫu có ảnh ở lần mở đầu tiên. Ứng dụng mở lại tài khoản đang dùng khi khởi động và kết thúc phiên khi người dùng chọn **Đăng xuất**. Bộ mẫu có bài một, hai và ba ảnh để thử bảng tin, tìm kiếm và chia sẻ. Từ chi tiết bài, ứng dụng chia sẻ văn bản, từng ảnh kèm chữ hoặc một ảnh tổng hợp qua Android. Các luồng xác thực email, đặt lại mật khẩu qua email và trao trả giữa các thiết bị thuộc Core API. [Nguồn và phạm vi nền](apps/mobile/assets/campus-map/SOURCES.md)
+APK dùng Core qua HTTPS cho đăng ký, xác thực email, đăng nhập, bảng tin, bài đăng và hội thoại. MapLibre dùng bản đồ VNU Xuân Thủy đóng gói sẵn. [Nguồn dữ liệu bản đồ](apps/mobile/assets/campus-map/SOURCES.md)
 
-Chạy `npm ci` ở gốc repo. Từ `apps/mobile`, tạo dự án Android rồi build APK. Sao lưu phần native chỉnh tay trước khi tạo lại. Gói dùng mã ứng dụng `vn.campus.lostfound.offline`. Dùng cùng khóa ký khi cài đè bản có cùng mã ứng dụng để giữ dữ liệu trên thiết bị.
+Chạy `npm ci` ở gốc repo. Từ `apps/mobile`, đặt địa chỉ HTTPS của Core rồi tạo dự án Android và build. Dùng cùng khóa ký nếu cài đè gói `vn.campus.lostfound.staging`. [Runbook Core staging](docs/core-api/render-staging.md)
 
 ```sh
 export EXPO_NO_DOTENV=1
+export EXPO_PUBLIC_GATEWAY_URL=https://campus-lost-found-staging-lelr.onrender.com
 npx expo prebuild --clean --platform android --no-install
 cd android
 ./gradlew :app:assembleRelease -PreactNativeArchitectures=arm64-v8a,armeabi-v7a -Pandroid.enableMinifyInReleaseBuilds=false

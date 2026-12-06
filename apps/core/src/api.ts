@@ -1,6 +1,7 @@
 import Fastify from 'fastify';
 import pg, { type PoolConfig } from 'pg';
 import { loadOutboxKey } from './modules/identity/credentials.js';
+import { configureVerificationSender, startVerificationEmailWorker } from './modules/identity/email-runner.js';
 import { registerIdentityRoutes } from './modules/identity/routes.js';
 import { createIdentityService } from './modules/identity/service.js';
 import { registerMedia } from './modules/media/routes.js';
@@ -56,7 +57,8 @@ const identityDb = identityPassword ? new pg.Pool({
   user: identityUser ?? 'core_identity', password: identityPassword,
 }) : undefined;
 
-const identity = identityDb && createIdentityService(identityDb, loadOutboxKey(process.env.LF_IDENTITY_OUTBOX_KEY));
+const outboxKey = identityDb && loadOutboxKey(process.env.LF_IDENTITY_OUTBOX_KEY);
+const identity = identityDb && outboxKey && createIdentityService(identityDb, outboxKey);
 const origin = new URL(process.env.LF_PUBLIC_GATEWAY_ORIGIN ?? process.env.RENDER_EXTERNAL_URL ?? 'https://127.0.0.1');
 if (origin.protocol !== 'https:' || origin.href !== origin.origin + '/') throw new Error('Invalid public gateway origin');
 const media = mediaStorageEnabled() ? createMediaStorage(false, origin.origin) : undefined;
@@ -83,6 +85,34 @@ if (imageWorkerDb) {
     await imageWorker?.stop();
     workerStorage.close();
     await imageWorkerDb.end();
+  });
+}
+
+const emailWorkerEnabled = process.env.LF_EMAIL_WORKER_ENABLED === '1';
+const emailWorkerUser = process.env.LF_EMAIL_WORKER_DB_USER;
+const emailWorkerPassword = process.env.LF_EMAIL_WORKER_DB_PASSWORD;
+if (emailWorkerEnabled && (!outboxKey || !emailWorkerUser || !emailWorkerPassword ||
+  [identityUser ?? 'core_identity', process.env.PGUSER, imageWorkerUser].includes(emailWorkerUser))) {
+  throw new Error('The email worker requires Identity and distinct PostgreSQL credentials');
+}
+const emailWorkerDb = emailWorkerEnabled ? new pg.Pool({
+  ...poolConfig(2300, 2500),
+  user: emailWorkerUser, password: emailWorkerPassword, max: 1,
+}) : undefined;
+if (emailWorkerDb && outboxKey) {
+  const sendVerification = configureVerificationSender();
+  let emailWorker: ReturnType<typeof startVerificationEmailWorker> | undefined;
+  emailWorkerDb.on('error', () => app.log.error('Idle verification email worker PostgreSQL connection failed'));
+  app.addHook('onReady', async () => {
+    emailWorker = startVerificationEmailWorker(emailWorkerDb, outboxKey, sendVerification, app.log);
+    app.log.info('Verification email worker started');
+  });
+  app.addHook('onClose', async () => {
+    try {
+      await emailWorker?.stop();
+    } finally {
+      await emailWorkerDb.end();
+    }
   });
 }
 
@@ -132,6 +162,7 @@ app.get('/ready', async (_request, reply) => {
         EXISTS (SELECT FROM public.claim_conversations)`),
       mediaDb ? mediaDb.query('SELECT 1 FROM public.media_uploads LIMIT 1') : undefined,
       media?.ready(),
+      emailWorkerDb?.query('SELECT event_id FROM public.identity_email_jobs LIMIT 0'),
       imageWorkerDb?.query(`SELECT EXISTS (SELECT cleaned_at FROM public.profile_uploads),
         EXISTS (SELECT cleaned_at FROM public.draft_photo_uploads)`),
     ]);

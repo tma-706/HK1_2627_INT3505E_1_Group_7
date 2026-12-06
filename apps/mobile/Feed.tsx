@@ -1,4 +1,4 @@
-import { gatewayFetch, gatewayMode, gatewayOrigin, gatewayReadTimeoutMs } from './identity-api';
+import { gatewayFetch, gatewayOrigin, gatewayReadTimeoutMs } from './identity-api';
 import { useCallback, useLayoutEffect, useRef, useState } from 'react';
 import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Button, colors, Icon, Screen } from './MobileUI';
@@ -35,7 +35,7 @@ function Loading({ label }: { label: string }) {
 }
 
 function Tab({ label, icon, selected, onPress, disabled }: {
-  label: string; icon: 'feed' | 'post' | 'notifications' | 'profile' | 'chat';
+  label: string; icon: 'feed' | 'post' | 'profile' | 'chat';
   selected?: boolean; onPress: () => void; disabled?: boolean;
 }) {
   return <Pressable accessibilityRole="tab" accessibilityState={{ selected: Boolean(selected), disabled: Boolean(disabled) }}
@@ -52,7 +52,6 @@ export default function Feed({
   signedIn, pending, message,
 }: FeedActions) {
   const [state, setState] = useState<FeedState>({ busy: 'initial' });
-  const [notificationsUnavailable, setNotificationsUnavailable] = useState(false);
   const currentState = useRef(state);
   const active = useRef<Request | null>(null);
   const list = useRef<FlatList<PublicPost>>(null);
@@ -148,7 +147,6 @@ export default function Feed({
         <Text accessibilityRole="header" style={styles.heading}>Bảng tin</Text>
         {openMyClaims && <Button title="Yêu cầu của tôi" tone="plain" onPress={openMyClaims} />}
         {message && <Text accessibilityRole="alert" style={styles.body}>{message}</Text>}
-        {notificationsUnavailable && signedIn && <Text accessibilityRole="alert" style={styles.body}>Thông báo chưa khả dụng.</Text>}
       </View>
       {busy === 'refresh' && <Loading label="Đang cập nhật" />}
       {refreshError && <Notice message="Chưa cập nhật được bảng tin." label="Thử lại" onPress={refresh} />}
@@ -174,9 +172,7 @@ export default function Feed({
       <View style={styles.tabs} accessibilityRole="tablist">
         <Tab label="Bảng tin" icon="feed" selected onPress={refresh} />
         {<Tab label="Đăng bài" icon="post" onPress={openPostMenu ?? openLogin} disabled={pending} />}
-        {gatewayMode === 'https'
-          ? <Tab label="Tin nhắn" icon="chat" onPress={openInbox ?? openLogin} disabled={pending} />
-          : <Tab label="Thông báo" icon="notifications" onPress={signedIn ? () => setNotificationsUnavailable(true) : openLogin} disabled={pending} />}
+        <Tab label="Tin nhắn" icon="chat" onPress={openInbox ?? openLogin} disabled={pending} />
         <Tab label="Hồ sơ" icon="profile" onPress={openProfile ?? openLogin} disabled={pending} />
       </View>
     </Screen>
