@@ -12,11 +12,11 @@ module.exports = {
   name: staging ? 'Campus Lost & Found Staging' : 'Campus Lost & Found Offline',
   slug: 'campus-lost-found',
   scheme: staging ? ['campus-lost-found-staging', 'campus-lost-found'] : 'campus-lost-found-offline',
-  version: staging ? '0.1.2' : '0.1.0',
+  version: staging ? '0.1.3' : '0.1.0',
   android: {
     package: staging ? 'vn.campus.lostfound.staging' : 'vn.campus.lostfound.offline',
     allowBackup: false,
-    ...(staging && { versionCode: 3 }),
+    ...(staging && { versionCode: 4 }),
     ...(staging ? { permissions: ['android.permission.INTERNET'] } : { blockedPermissions: ['android.permission.INTERNET'] }),
   },
   ios: { bundleIdentifier: 'vn.campus.lostfound' },

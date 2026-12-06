@@ -28,7 +28,7 @@ psql -X --file infra/render/restrict-data-api.sql
 psql -X -c 'SELECT version FROM public.schema_migrations ORDER BY version;'
 ```
 
-Lần đầu áp dụng migration 001–017. Lần hai giữ nguyên danh sách, dữ liệu và chỉ áp lại grant cùng các mật khẩu đã nhập. Kiểm tra quyền bằng hai phiên riêng. `\conninfo` cho thấy hostname, cổng và TLS. Lệnh `test` xác nhận role PostgreSQL của từng kết nối. Reader đọc được cột bảng tin và không có cột đọc tài khoản. Identity đọc được bảng tài khoản và phiên.
+Checkout này áp dụng migration 001–019. Lần chạy thứ hai giữ nguyên danh sách, dữ liệu và áp lại grant cùng các mật khẩu đã nhập. Kiểm tra quyền bằng hai phiên riêng. `\conninfo` cho thấy hostname, cổng và TLS. Lệnh `test` xác nhận role PostgreSQL của từng kết nối. Reader đọc được cột bảng tin và không có cột đọc tài khoản. Identity đọc được bảng tài khoản và phiên.
 
 ```bash
 (
@@ -73,7 +73,29 @@ Tạo Blueprint từ revision staging có [render.yaml](../../render.yaml). Vớ
 - `LF_PG_TLS_CA_PEM` nhận nội dung PEM đã tải. Core xác thực chứng chỉ và hostname cho cả hai pool.
 - Blueprint tạo `LF_CURSOR_SECRET`. Tạo `LF_IDENTITY_OUTBOX_KEY` bằng `node -p "require('node:crypto').randomBytes(32).toString('hex')"` và giữ nguyên giữa các lần restart.
 
-Blueprint chạy Core API. Worker gửi email và xử lý ảnh versioned cần môi trường và cấu hình riêng. Bài demo được chuẩn bị sẵn, không yêu cầu đăng ký, xác thực qua mail, đặt lại mật khẩu, upload, xác nhận phiên bản ảnh hoặc xuất bản ảnh trong buổi demo. Chế độ tự host vẫn theo [runbook hiện hành](cloud-deployment.md).
+### Ảnh staging
+
+Xác nhận gói Free của đúng dịch vụ Render và project Supabase trước khi thay đổi. Ghi SHA và ID của lần deploy Render hiện hành, lưu APK cũ cùng SHA-256, version code, application ID và fingerprint chứng chỉ ký để đối chiếu khi cần rollback.
+
+Trong **Storage**, tạo bucket private riêng cho staging. Đặt giới hạn bucket 10.000.000 byte và cho phép `image/jpeg`, `image/png`, `image/webp`. Giữ quyền đọc và ghi của bucket cho Core, không cấp quyền truy cập qua các role client. Kiểm cấu hình bucket và chính sách Storage trước khi thử tải ảnh. [Bucket private](https://supabase.com/docs/guides/storage/buckets/fundamentals)
+
+Trong phiên psql quản trị từ bước 1, cấp role chỉ xử lý ảnh sau khi đã áp migration 019.
+
+```bash
+read -rsp 'Image worker database password: ' LF_IMAGE_WORKER_DB_PASSWORD
+printf '\n'
+export LF_IMAGE_WORKER_DB_PASSWORD
+psql -X --file infra/render/grant-image-worker.sql
+unset LF_IMAGE_WORKER_DB_PASSWORD
+```
+
+Trong Render, đặt `LF_SUPABASE_URL` thành HTTPS origin của project, `LF_SUPABASE_STORAGE_BUCKET` thành tên bucket và `LF_SUPABASE_STORAGE_KEY` thành khóa Storage server-side. Đặt `LF_IMAGE_WORKER_DB_USER=core_image_worker.<project-ref>` cùng mật khẩu role. Giữ `LF_MEDIA_GRANT_SECRET` ổn định giữa các lần triển khai. Các gói APK chỉ cần URL Core.
+
+Core cấp grant multipart POST tối đa 300 giây. Android gửi form tới đích HTTPS của grant rồi xác nhận qua REST v1. Với Supabase staging, Core kiểm kích thước và SHA-256 trước khi ghi vào đường dẫn tạm duy nhất của grant. Xác nhận thành công ghi job vào PostgreSQL. Cùng tiến trình Core xử lý từng ảnh, thu hồi lease hết hạn và dọn upload bỏ dở. Render Free có thể ngủ khi không có yêu cầu đến. Job đang chờ sẽ tiếp tục khi dịch vụ thức dậy. Trình xử lý ảnh không cần biến môi trường mail. [Render Free](https://render.com/docs/free)
+
+Sau deploy, kiểm `/ready` rồi dùng hai tài khoản đã xác thực trên APK để đăng Lost có một ảnh, đăng Found có hai ảnh với một lần gián đoạn và thử lại, và đổi riêng avatar. Đọc lại từng kết quả sau khi mở lại ứng dụng. Restart Core khi có job đã xác nhận và kiểm ảnh xuất hiện sau khi Core phục hồi. Dùng phiên thứ hai gọi `GET /api/v1/uploads/{uploadId}` của tài khoản thứ nhất để kiểm 404. Nếu còn giữ URL đối tượng gốc, yêu cầu không có khóa Storage phải bị từ chối. Chỉ lưu trạng thái, ID kiểm thử và kết quả, tránh ghi token hoặc URL ký.
+
+Luồng mail vẫn cần worker riêng. Chế độ S3 tự host dùng [runbook hiện hành](cloud-deployment.md).
 
 ## 3. Chuẩn bị và đọc thử mẫu
 

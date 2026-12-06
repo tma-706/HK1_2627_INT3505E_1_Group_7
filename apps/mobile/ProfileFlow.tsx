@@ -3,13 +3,14 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { ActivityIndicator, Alert, BackHandler, Image, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Button, colors, Header, Screen as MobileScreen } from './MobileUI';
 import { launchImageLibraryAsync } from 'expo-image-picker';
+import { selectPhoto, type PendingPhoto } from './image-upload';
 import { changePassword, loadProfile, prepareAvatar, ProfileError, saveProfile, type Profile, type ProfileUpdate } from './profile-api';
 
 const perfBuild = process.env.EXPO_PUBLIC_MOBILE_PERF === '1';
 
 type Screen = 'profile' | 'settings' | 'edit' | 'password';
 type Notice = { message: string; field?: string; next?: 'login' | 'leave' };
-type DraftImage = { abort: AbortController; uri: string; result: Promise<string | null> };
+type DraftImage = { abort: AbortController; photo: PendingPhoto; result: Promise<string | null> };
 
 function Action({ label, onPress, disabled = false, secondary = false }: {
   label: string; onPress: () => void; disabled?: boolean; secondary?: boolean;
@@ -40,7 +41,7 @@ export default function ProfileFlow({ token, onBack, onLogin, renderPosts, onLog
   const [showSavedProfile, setShowSavedProfile] = useState(false);
   const [needsProfileCheck, setNeedsProfileCheck] = useState(false);
   const [image, setImage] = useState<DraftImage>();
-  const [imageState, setImageState] = useState<'working' | 'ready' | 'error'>();
+  const [imageState, setImageState] = useState<'working' | 'ready' | 'retry' | 'error'>();
   const [current, setCurrent] = useState('');
   const [next, setNext] = useState('');
   const [confirmation, setConfirmation] = useState('');
@@ -136,25 +137,8 @@ export default function ProfileFlow({ token, onBack, onLogin, renderPosts, onLog
       const result = await launchImageLibraryAsync({ mediaTypes: ['images'], allowsMultipleSelection: false });
       if (result.canceled || !mounted.current) return;
       const asset = result.assets[0];
-      selected.current?.abort.abort();
-      const abort = new AbortController();
-      const draft: DraftImage = {
-        abort, uri: asset.uri, result: prepareAvatar(token, asset.uri, abort.signal).then(id => {
-          if (selected.current !== draft || abort.signal.aborted) return null;
-          setImageState('ready');
-          return id;
-        }).catch(error => {
-          if (selected.current === draft && !abort.signal.aborted) {
-            setImageState('error');
-            if (!denied(error)) setNotice({ message: error instanceof ProfileError ? error.message : 'Chưa chuẩn bị được ảnh. Hãy chọn ảnh khác.' });
-          }
-          return null;
-        }),
-      };
-      selected.current = draft;
-      setImage(draft);
-      setImageState('working');
-      setNotice(undefined);
+      if (!asset) return;
+      startAvatar(selectPhoto(asset.uri));
     } catch {
       if (mounted.current) setNotice({ message: 'Không mở được trình chọn ảnh.' });
     } finally {
@@ -162,11 +146,45 @@ export default function ProfileFlow({ token, onBack, onLogin, renderPosts, onLog
     }
   }
 
-  function discard() {
+  function startAvatar(photo: PendingPhoto) {
+    selected.current?.abort.abort();
+    const abort = new AbortController();
+    const deadline = setTimeout(() => abort.abort(), 130_000);
+    const draft: DraftImage = {
+      abort, photo, result: prepareAvatar(token, photo, abort.signal).then(id => {
+        if (selected.current !== draft || abort.signal.aborted) return null;
+        setImageState('ready');
+        return id;
+      }).catch(error => {
+        if (selected.current === draft && !abort.signal.aborted && !denied(error)) {
+          const canRetry = error instanceof ProfileError && (error.status === 0 || error.status === 429 || error.status >= 500);
+          setImageState(canRetry ? 'retry' : 'error');
+          setNotice({ message: error instanceof ProfileError ? error.message : 'Chưa chuẩn bị được ảnh. Hãy chọn ảnh khác.' });
+        }
+        return null;
+      }).finally(() => {
+        clearTimeout(deadline);
+        if (selected.current === draft && abort.signal.aborted) {
+          setImageState('retry');
+          setNotice({ message: 'Tải ảnh đại diện quá thời gian. Hãy thử lại.' });
+        }
+      }),
+    };
+    selected.current = draft;
+    setImage(draft);
+    setImageState('working');
+    setNotice(undefined);
+  }
+
+  function clearImage() {
     selected.current?.abort.abort();
     selected.current = null;
     setImage(undefined);
     setImageState(undefined);
+  }
+
+  function discard() {
+    clearImage();
     setShowSavedProfile(false);
     setNeedsProfileCheck(false);
     nameEdited.current = false;
@@ -314,9 +332,15 @@ export default function ProfileFlow({ token, onBack, onLogin, renderPosts, onLog
           <AuthorAvatar uri={profile.avatarUrl} name={profile.displayName} small />
           <Text style={style.body}>{profile.displayName}</Text>
         </View>}
-        {image ? <Image accessibilityLabel="Ảnh đã chọn" source={{ uri: image.uri }} style={style.avatar} />
+        {image ? <Image accessibilityLabel="Ảnh đã chọn" source={{ uri: image.photo.uri }} style={style.avatar} />
           : <AuthorAvatar uri={profile.avatarUrl} name={profile.displayName} />}
         <Action label="Chọn ảnh" secondary disabled={busy || needsProfileCheck} onPress={() => { void choose(); }} />
+        {image && imageState === 'retry' && <Action label="Thử tải ảnh lại" secondary
+          disabled={busy || needsProfileCheck} onPress={() => startAvatar(image.photo)} />}
+        {image && <Button title="Bỏ ảnh đã chọn" tone="plain" disabled={busy || needsProfileCheck} onPress={() => {
+          clearImage();
+          setNotice(undefined);
+        }} />}
         <Text style={style.body}>{imageState === 'working' ? 'Đang chuẩn bị ảnh…'
           : imageState === 'ready' ? 'Ảnh đã sẵn sàng' : 'JPEG, PNG, WebP · tối đa 10 MB'}</Text>
         {field('Tên hiển thị', name, 'displayName', value => {
@@ -325,7 +349,7 @@ export default function ProfileFlow({ token, onBack, onLogin, renderPosts, onLog
         })}
         <Text style={style.label}>Email · Chỉ đọc</Text><Text style={style.body}>{profile.email}</Text>
         {needsProfileCheck ? <Action label="Kiểm tra hồ sơ" disabled={busy} onPress={() => reload(true)} />
-          : <Action label={busy ? 'Đang lưu…' : 'Lưu'} disabled={busy || imageState === 'error'} onPress={save} />}
+          : <Action label={busy ? 'Đang lưu…' : 'Lưu'} disabled={busy || imageState === 'error' || imageState === 'retry'} onPress={save} />}
       </>}
       {!terminal && screen === 'password' && <>
         {field('Mật khẩu hiện tại', current, 'currentPassword', setCurrent, true)}

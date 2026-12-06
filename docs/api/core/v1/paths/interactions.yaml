@@ -524,8 +524,8 @@
     description: >-
       Tài khoản đã xác thực email, có phiên hiệu lực. Core kiểm lại chính sách khóa và quyền theo tài nguyên.
       Chỉ Finder tạo bài. Duyệt/từ chối claim đang chờ. Approve đồng thời khóa nhận claim mới và chuyển claim
-      đang chờ khác sang Superseded. Chỉ một claim được approve. Core ghi quyết định và quyền mở chat nguyên tử,
-      phát thông báo qua tác vụ nền.
+      đang chờ khác sang Superseded. Chỉ một claim được approve. Core tạo hội thoại trong cùng giao dịch duyệt
+      và trả conversationId trong claim đã duyệt. Tác vụ nền xử lý thông báo.
     operationId: decideClaim
     x-use-cases:
       - UC16
@@ -996,8 +996,9 @@
     summary: Chấp nhận hoặc từ chối phản hồi
     description: >-
       Tài khoản đã xác thực email, có phiên hiệu lực. Core kiểm lại chính sách khóa và quyền theo tài nguyên.
-      Chỉ Owner tạo bài. Accept tối đa một phản hồi. Quyết định, chuyển các phản hồi chờ khác sang Superseded và
-      mở quyền chat được ghi nguyên tử. Tạo thông báo cho các bên liên quan.
+      Chỉ Owner tạo bài. Accept tối đa một phản hồi. Core ghi quyết định, chuyển các phản hồi chờ khác sang
+      Superseded và tạo hội thoại trong cùng giao dịch. Phản hồi đã chấp nhận có conversationId. Tạo thông báo
+      cho các bên liên quan.
     operationId: decideFinderResponse
     x-use-cases:
       - UC18

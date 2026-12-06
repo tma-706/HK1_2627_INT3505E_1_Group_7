@@ -4,5 +4,6 @@ properties:
   objectVersion:
     type: string
     minLength: 1
+    description: Mã nhận diện nội dung từ header x-amz-version-id của lượt upload, nếu đích trả header này.
     examples:
       - demo-storage-version

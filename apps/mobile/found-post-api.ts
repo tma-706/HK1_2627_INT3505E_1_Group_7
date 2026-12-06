@@ -1,5 +1,6 @@
-import { File } from 'expo-file-system';
+import { randomUUID } from 'expo-crypto';
 import { gateway, gatewayFetch, gatewayMode } from './identity-api';
+import { ImageUploadError, imageFailure, readPhoto, uploadImage, type PendingPhoto } from './image-upload';
 import type { MyPost } from './my-posts-api';
 import type { components } from './found-post-api.generated';
 
@@ -61,15 +62,28 @@ export function postDraftApi(token: string, signal: AbortSignal) {
     publish: (id: string, textReviewId?: string) =>
       request<MyPost>(draftPath(id) + '/publications', 'POST', textReviewId === undefined ? {} : { textReviewId }),
     photo: (id: string) => request<UploadStatus>(uploadPath(id)),
-    async uploadPhoto(draftId: string, uri: string) {
-      if (gatewayMode === 'https') throw new FoundPostError(503, 'photos', 'Tải ảnh lên chưa khả dụng trên bản thử nghiệm.');
-      const file = new File(uri);
-      const contentType = file.type;
-      if (!['image/jpeg', 'image/png', 'image/webp'].includes(contentType) || file.size < 1 || file.size > 10_000_000) {
-        throw new FoundPostError(422, 'photos', 'Chọn ảnh JPEG, PNG hoặc WebP dưới 10 MB.');
+    async uploadPhoto(draftId: string, photo: PendingPhoto) {
+      try {
+        if (gatewayMode === 'https') {
+          const status = await uploadImage(token, signal, photo, draftId);
+          const failure = imageFailure(status.status);
+          if (failure) {
+            photo.remote = undefined;
+            photo.key = randomUUID();
+            throw new ImageUploadError(422, failure);
+          }
+          return status;
+        }
+        if (!photo.local) {
+          await readPhoto(photo.uri, signal);
+          const { saveLocalPhoto } = await import('./offline/media');
+          photo.local = await saveLocalPhoto(token, draftId, photo.uri, signal);
+        }
+        return photo.local;
+      } catch (error) {
+        throw new FoundPostError(error instanceof ImageUploadError ? error.status : 0, 'photos',
+          error instanceof ImageUploadError ? error.message : 'Chưa lưu được ảnh. Hãy thử lại hoặc chọn ảnh khác.');
       }
-      const { saveLocalPhoto } = await import('./offline/media');
-      return saveLocalPhoto(token, draftId, uri, signal);
     },
   };
 }

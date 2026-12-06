@@ -217,6 +217,12 @@ SELECT NOT EXISTS (SELECT FROM public.schema_migrations WHERE version = '018') A
     INSERT INTO public.schema_migrations VALUES ('018');
 \endif
 
+SELECT NOT EXISTS (SELECT FROM public.schema_migrations WHERE version = '019') AS apply_migration \gset
+\if :apply_migration
+    \ir migrations/019_draft_upload_cleanup.sql
+    INSERT INTO public.schema_migrations VALUES ('019');
+\endif
+
 \if :{?seed_public_posts}
 \else
     \set seed_public_posts true

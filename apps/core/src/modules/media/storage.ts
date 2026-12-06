@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { DeleteObjectCommand, GetObjectCommand, HeadObjectCommand, ListObjectsV2Command, ListObjectVersionsCommand, PutObjectCommand, S3Client, S3ServiceException } from '@aws-sdk/client-s3';
 import { createPresignedPost } from '@aws-sdk/s3-presigned-post';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
+import { createSupabaseMediaStorage } from './supabase-storage.js';
 
 export interface ImageObject {
   object_key: string;
@@ -16,16 +17,40 @@ function required(name: string): string {
   return value;
 }
 
-export function createMediaStorage(worker = false) {
+function provider() {
+  const value = process.env.LF_MEDIA_PROVIDER ?? (process.env.LF_S3_ENDPOINT ? 's3' : undefined);
+  if (value !== undefined && value !== 's3' && value !== 'supabase') throw new Error('Invalid LF_MEDIA_PROVIDER');
+  return value;
+}
+
+export function mediaStorageEnabled() {
+  return provider() !== undefined;
+}
+
+export function createMediaStorage(worker = false, origin = process.env.LF_PUBLIC_GATEWAY_ORIGIN ?? process.env.RENDER_EXTERNAL_URL) {
+  const uploadSeconds = Number(process.env.LF_MEDIA_UPLOAD_SECONDS ?? 300);
+  if (!Number.isInteger(uploadSeconds) || uploadSeconds < 1 || uploadSeconds > 300) {
+    throw new Error('LF_MEDIA_UPLOAD_SECONDS must be an integer between 1 and 300');
+  }
+  if (provider() === 'supabase') {
+    return createSupabaseMediaStorage({
+      projectUrl: required('LF_SUPABASE_URL'),
+      bucket: required('LF_SUPABASE_STORAGE_BUCKET'),
+      key: required('LF_SUPABASE_STORAGE_KEY'),
+      grantSecret: required('LF_MEDIA_GRANT_SECRET'),
+      origin: origin ?? required('LF_PUBLIC_GATEWAY_ORIGIN'),
+      uploadSeconds,
+    });
+  }
+  return createS3Storage(worker, uploadSeconds);
+}
+
+function createS3Storage(worker: boolean, uploadSeconds: number) {
   const bucket = required('LF_S3_BUCKET');
   const endpoint = required('LF_S3_ENDPOINT');
   const publicEndpoint = new URL(required('LF_S3_PUBLIC_ENDPOINT'));
   if (publicEndpoint.protocol !== 'https:' || publicEndpoint.href !== publicEndpoint.origin + '/') {
     throw new Error('LF_S3_PUBLIC_ENDPOINT must be an HTTPS origin');
-  }
-  const uploadSeconds = Number(process.env.LF_MEDIA_UPLOAD_SECONDS ?? 300);
-  if (!Number.isInteger(uploadSeconds) || uploadSeconds < 1 || uploadSeconds > 300) {
-    throw new Error('LF_MEDIA_UPLOAD_SECONDS must be an integer between 1 and 300');
   }
   const config = {
     credentials: {
@@ -56,6 +81,7 @@ export function createMediaStorage(worker = false) {
   }
 
   return {
+    kind: 's3' as const,
     uploadEndpoint: new URL(bucket, publicEndpoint).href,
     close() {
       internal.destroy();
