@@ -9,6 +9,7 @@ import { createMediaStorage, mediaStorageEnabled } from './modules/media/storage
 import { registerSupabaseMedia } from './modules/media/supabase-routes.js';
 import { startImageWorker } from './modules/media/image-runner.js';
 import { registerMyPosts } from './modules/posts/my-posts.js';
+import { registerPostReturns } from './modules/posts/post-return-routes.js';
 import { registerPosts } from './modules/posts/feed.js';
 import { registerPublicShare } from './modules/posts/public-share.js';
 import { registerPostDrafts } from './modules/posts/drafts.js';
@@ -158,6 +159,7 @@ if (identityDb && identity) {
   app.register(scope => registerPushDevices(scope, identity));
   app.register(scope => registerProfile(scope, identity, origin.origin, cursorSecret));
   app.register(scope => registerMyPosts(scope, identity, cursorSecret, origin.origin, media));
+  app.register(scope => registerPostReturns(scope, identity, cursorSecret));
   app.register(scope => registerPostDrafts(scope, identity, origin.origin, media));
   app.register(scope => registerVerificationRoutes(scope, identity, undefined, media));
   app.register(scope => registerClaimConversationRoutes(scope, identity, cursorSecret));

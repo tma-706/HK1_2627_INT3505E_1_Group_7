@@ -5,7 +5,7 @@ import { createEmailWorker, mailpitSender, resendSender } from './modules/identi
 import { normalizeEmail } from './modules/identity/service.js';
 import { createMediaStorage } from './modules/media/storage.js';
 import { createAvatarCleanup, createAvatarWorker, createPasswordChangeMailer } from './modules/profile/worker.js';
-import { deliverMessageNotifications } from './modules/conversations/message-notifications.js';
+import { deliverMessageNotifications, deliverReturnReminders } from './modules/conversations/message-notifications.js';
 import { createDraftImageWorker } from './modules/posts/draft-image-worker.js';
 import { configurePushProvider } from './modules/push/expo.js';
 import { createPushWorker } from './modules/push/worker.js';
@@ -50,7 +50,7 @@ try {
   while (!stopping) {
     try {
       const outcomes = await Promise.allSettled([verificationWorker.processNext(), resetWorker.processNext(),
-        processChangeMail(), deliverMessageNotifications(db), ...(processAvatar ? [processAvatar()] : []), ...(cleanupAvatar ? [cleanupAvatar()] : []),
+        processChangeMail(), deliverMessageNotifications(db), deliverReturnReminders(db), ...(processAvatar ? [processAvatar()] : []), ...(cleanupAvatar ? [cleanupAvatar()] : []),
         ...(processDraftImage ? [processDraftImage()] : []), ...(processPush ? [processPush()] : [])]);
       for (const result of outcomes) {
         if (result.status === 'rejected') console.error('Worker could not process a job');

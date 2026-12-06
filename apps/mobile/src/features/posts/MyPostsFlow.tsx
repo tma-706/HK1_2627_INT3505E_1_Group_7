@@ -1,3 +1,4 @@
+import PostReturnScreen, { type ReturnActions } from './PostReturnScreen';
 import { displayablePhoto } from '../../shared/photo-uri';
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { ActivityIndicator, BackHandler, FlatList, Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
@@ -90,6 +91,7 @@ export default function MyPostsFlow({ token, onBack, onLogin, onQuestionLogin, i
   const [list, setList] = useState<Page<MyPost>>(emptyPage);
   const [selected, setSelected] = useState<string>();
   const [detail, setDetail] = useState<MyPost>();
+  const [returnTarget, setReturnTarget] = useState<string>();
   const [detailError, setDetailError] = useState<number>();
   const [editingQuestions, setEditingQuestions] = useState(initialEditQuestions);
   const [questionLoginTarget, setQuestionLoginTarget] = useState<string>();
@@ -242,7 +244,11 @@ export default function MyPostsFlow({ token, onBack, onLogin, onQuestionLogin, i
   }, []);
 
   useEffect(() => {
-    const subscription = BackHandler.addEventListener('hardwareBackPress', () => { back(); return true; });
+    const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (returnTarget) { setReturnTarget(undefined); openDetail(returnTarget); }
+      else back();
+      return true;
+    });
     return () => subscription.remove();
   });
 
@@ -266,6 +272,13 @@ export default function MyPostsFlow({ token, onBack, onLogin, onQuestionLogin, i
     if (error.status === 400) loadHistory(selected, 'initial');
     else loadHistory(selected, error.mode, error.cursor);
   }
+
+  if (returnTarget && detail?.postId === returnTarget && !terminal) return <PostReturnScreen
+    key={returnTarget} token={token} postId={returnTarget}
+    initialActions={(detail as MyPost & { returnActions?: ReturnActions }).returnActions}
+    readActions={async signal => ((await getMyPost(token, returnTarget, signal)) as MyPost & { returnActions?: ReturnActions }).returnActions}
+    onLogin={() => { setReturnTarget(undefined); closeAccess(401); }}
+    onBack={() => { setReturnTarget(undefined); openDetail(returnTarget); }} />;
 
   if (editingQuestions && detail?.type === 'found' && !terminal) return <Screen>
     <Header title="Câu hỏi xác minh" onBack={back} />
@@ -346,6 +359,8 @@ export default function MyPostsFlow({ token, onBack, onLogin, onQuestionLogin, i
               <View style={styles.card}>
                 <PostPhoto key={detail.photos?.[0]?.url} photo={detail.photos?.[0]} />
                 <Text accessibilityRole="header" style={styles.heading}>{detail.title}</Text>
+                {(detail as MyPost & { returnActions?: ReturnActions }).returnActions &&
+                  <Action label="Đóng bài và trao trả" onPress={() => setReturnTarget(detail.postId)} />}
                 {detail.occurredUntil && <Text style={styles.text}>
                   {new Date(detail.occurredAt).toLocaleString('vi-VN')} – {new Date(detail.occurredUntil).toLocaleString('vi-VN')}
                 </Text>}
