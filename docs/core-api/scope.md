@@ -74,7 +74,7 @@ Tra ngược mỗi operation qua `x-use-cases` trong đặc tả. Một operatio
 | [UC12 · Tìm bài báo nhặt](../use-cases/detail/uc-12/uc-12-spec.md) | `listPublicPosts` với `type=found` trên mọi trang, `q` tùy chọn và `from`/`to` lọc theo `occurredAt`. Bộ ba `searchLat`, `searchLng`, `searchRadiusM` lọc theo điểm đại diện của tiểu khu công khai. [Bàn giao UC12](../api/core/v1-notes.md#uc12--tìm-bài-báo-nhặt-công-khai) |
 | [UC13 · View Post Detail](../use-cases/detail/uc-13/uc-13-spec.md) | `getPublicPost`, `getPublicPostPhoto` khi có ảnh, `createPasswordSession` khi chuyển sang UC02. Quyền nhận đồ được kiểm tại các operation UC15. |
 | [UC14 · Chia sẻ bài đăng](../use-cases/detail/uc-14/uc-14-story.md) | `getPublicPost` để lấy `shareUrl` và kiểm lại điều kiện công khai khi mở, `getPublicPostPhoto` nếu đích hiển thị ảnh. [Bàn giao UC14](../api/core/v1-notes.md#uc14--chia-sẻ-bài-đăng) |
-| UC15 · Submit Claim | `getClaimQuestions`, `submitClaim`, `listMyClaims`, `getClaim`, `withdrawClaim`, `resubmitClaimAnswers` |
+| [UC15 · Gửi yêu cầu nhận đồ](../use-cases/detail/uc-15/uc-15-spec.md) | `getClaimQuestions`, `submitClaim`, `listMyClaims`, `getClaim`. Hợp đồng vòng đời còn có `withdrawClaim` và `resubmitClaimAnswers`. |
 | UC16 · Review Claim | `listPostClaims`, `listMyClaims`, `getClaim`, `decideClaim` |
 | UC17 · Respond to Lost Post | `submitFinderResponse`, `listMyFinderResponses`, `getFinderResponse`, `updateFinderResponse`, `withdrawFinderResponse`, `createAuxiliaryUpload`, `confirmUpload`, `getUploadStatus`. Luồng cấp quyền để gửi phản hồi mới cho bài Lost riêng tư chờ quyết định. |
 | UC18 · Review Finder Response | `listFinderResponses`, `getFinderResponse`, `decideFinderResponse` |

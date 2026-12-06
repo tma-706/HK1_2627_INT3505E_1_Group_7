@@ -1,0 +1,465 @@
+{
+  "run_id": "uc-15-0.3",
+  "use_case": "UC-15",
+  "mode": "product",
+  "status": "blocked",
+  "checkpoint": "core_verified_android_runtime_pending",
+  "destination": {
+    "branch": "codex/staging-android-verification-radius",
+    "base_commit": "759bce7e0c080805037c8ce932ed9dbc8d41158a",
+    "worktree": "current_checkout",
+    "environments": [
+      "Mobile Android staging HTTPS",
+      "Core qua HTTPS Gateway và PostgreSQL cô lập"
+    ],
+    "existing_local_documentation_changes": true,
+    "source_generation_authorized": true
+  },
+  "scope": {
+    "uc_version": "0.3",
+    "ui_version": "0.2",
+    "core_rest_version": "1.0.0",
+    "openapi_version": "3.1.0",
+    "scenarios": [
+      "SCN-UC15-01",
+      "SCN-UC15-02",
+      "SCN-UC15-03",
+      "SCN-UC15-04",
+      "SCN-UC15-05",
+      "SCN-UC15-06",
+      "SCN-UC15-07"
+    ],
+    "operations": [
+      "getClaimQuestions",
+      "submitClaim",
+      "listMyClaims",
+      "getClaim"
+    ],
+    "proposed_schema_change": false,
+    "proposed_migration": false
+  },
+  "sources": [
+    {
+      "path": "docs/use-cases/detail/uc-15/uc-15-spec.md",
+      "sha256": "2ac64818dacc0e9f5d3f2e2345b4d6cf55c6ac844da716f288af2c177c69b2af"
+    },
+    {
+      "path": "docs/use-cases/detail/uc-15/uc-15-ui.md",
+      "sha256": "0a85f617215c1a7755209af93ac283f37a72101a98c2fecd2f40a27ff00d84cd"
+    },
+    {
+      "path": "docs/use-cases/detail/uc-15/uc-15-sequence.md",
+      "sha256": "a569207a2a6274d25f7b4d0a1aae2d234b5aa6b74f418515fd1f7864c1ebd420"
+    },
+    {
+      "path": "docs/use-cases/runs/uc-15-0.2/verification.md",
+      "sha256": "e5eb4e9f055dec484dac9b273bae48c18731772dc9ce8c8dc748b7f939c8155d"
+    },
+    {
+      "path": "docs/use-cases/runs/uc-15-0.3/verification.md",
+      "sha256": "7ff96d24bcba5b1f895c476fa1d431a9594951a89ba4517c4155e22a46b4ecfd"
+    },
+    {
+      "path": "docs/api/core/v1/openapi.yaml",
+      "sha256": "b15adcecb55bc013516b373e181f237c7a56e3c5dd213e3efae5aa82f7fffd9c"
+    },
+    {
+      "path": "docs/api/core/v1/paths/interactions.yaml",
+      "sha256": "79227f9821472cd741a2d12e2eaf84a1924d895db8ed2821225d637d31a0b533"
+    },
+    {
+      "path": "docs/api/core/v1-notes.md",
+      "sha256": "515bd90d24a93c5a34290d269d3cb67dd8c6151f6dc1bb2e565ab5ac1fad39bf"
+    },
+    {
+      "path": "docs/core-api/scope.md",
+      "sha256": "4ec4d5baf2548ba886c6511c367e07f8a6bc112ff105d86dd6969ef2796e06f1"
+    },
+    {
+      "path": "docs/core-api/domain-rules.md",
+      "sha256": "a0e0becb287092b973eb438272c021d176817a030efbe24b4e16c0f50120447c"
+    },
+    {
+      "path": "docs/core-api/acceptance-tests.md",
+      "sha256": "b94bc7ad71a10feb2654813c4c853f8c81388b5a08496d4b748133c165769577"
+    },
+    {
+      "path": "docs/core-api/data-model.md",
+      "sha256": "45ca6d76a57f664bacb650df1923696773d4fa98b6f433e5575966ad71b1e5a4"
+    },
+    {
+      "path": "docs/core-api/integration-contracts.md",
+      "sha256": "052c02fc0eddd4f7a5ee3e18a3cc8775b1128e1f2c029a851b0a491b8763662d"
+    },
+    {
+      "path": "docs/project-overview.md",
+      "sha256": "b20f5fb301c093d08d85a67f0b3eb6a0f288cc6534d0bfb94db597a88b3bef3a"
+    },
+    {
+      "path": "docs/testing-and-delivery.md",
+      "sha256": "a945494cc7a3908218b4216e6e5db7402acef9dcbfff295c29447e9027ed6104"
+    },
+    {
+      "path": "docs/design/ui-guidelines.md",
+      "sha256": "af41ecd6e835f7618b482fae13367775ddf76f1d4a320b7b42ed7aae0a8e72e0"
+    },
+    {
+      "path": "docs/use-cases/detail/uc-07/uc-07-spec.md",
+      "sha256": "264578701d2a7a2d0f2d703d31c97060151810ebb7e963fa906866eaabf1c1cd"
+    },
+    {
+      "path": "docs/use-cases/detail/uc-13/uc-13-spec.md",
+      "sha256": "5fa32d29eb6780d8277dcbc8eae5d31ee4b059bf4e75ceca8de68ed1dfa25332"
+    },
+    {
+      "path": "docs/use-cases/detail/uc-19/uc-19-ui.md",
+      "sha256": "c048e34361f83e3237cbf0636341df93a7e9821a1f22a23e50adcda6822758df"
+    },
+    {
+      "path": ".agents/lost-and-found-context.md",
+      "sha256": "167f5a47339d5b984eede6a5d234737cec19ce734dbd9133d68a3eea65a8e1dc"
+    },
+    {
+      "path": "docs/api/core/v1/components/schemas/VerificationQuestions.yaml",
+      "sha256": "d33b6ca2c42853650cb6b9a3b4acd2613cacc33c89af7c48c143124e45272112"
+    },
+    {
+      "path": "docs/api/core/v1/components/schemas/VerificationQuestion.yaml",
+      "sha256": "71e721abd8cb7b8d7b5e104f0a7dfc2d226cac0d4db0271315857d06016efd2c"
+    },
+    {
+      "path": "docs/api/core/v1/components/schemas/ClaimAnswerSubmission.yaml",
+      "sha256": "7f00e84404f2b29467d054932cda802d1e316889fb7d862d84a08fb0a0958b6c"
+    },
+    {
+      "path": "docs/api/core/v1/components/schemas/ClaimAnswer.yaml",
+      "sha256": "d3d04524d12a9a16844d12edf992a71e92add17c365a4c706091cf29b5f4a243"
+    },
+    {
+      "path": "docs/api/core/v1/components/schemas/Claim.yaml",
+      "sha256": "68836e2800d69ef1f40875b10e68ac9aa1356540c6c5697abc3dc446908cc0b4"
+    },
+    {
+      "path": "docs/api/core/v1/components/schemas/MyClaimPage.yaml",
+      "sha256": "0c57849d3e9d68992533f303d1c76a767c8a4b8f0e46b300912bb7a085a81a7e"
+    },
+    {
+      "path": "docs/api/core/v1/components/schemas/MyClaim.yaml",
+      "sha256": "1b77a1061e2f3b16ca7e3d08e731f6f7e69bec9d58d08ed02c069b08c95db3b7"
+    },
+    {
+      "path": "docs/api/core/v1/components/schemas/Problem.yaml",
+      "sha256": "8adfb8d70660e7bdbd3d9b049aca2f213cd86b247f68d5abed0a36248af5bdac"
+    },
+    {
+      "path": "docs/api/core/v1/components/responses.yaml",
+      "sha256": "4073e90e1e476a96c051604b0ed7d312071f82963cdd4961b89d26cc88f12e5e"
+    },
+    {
+      "path": "docs/api/core/v1/components/security-schemes.yaml",
+      "sha256": "133e55114b0f9d36afe97ac9616a010a7f700ed081576a28306200569b6fd027"
+    },
+    {
+      "path": "docs/api/core/v1/components/parameters/Cursor.yaml",
+      "sha256": "d27605965c14c5491f66bdf48b3d1123f5bb4f1a7a1b83d6e4e1acc508355edb"
+    },
+    {
+      "path": "docs/api/core/v1/components/parameters/Limit.yaml",
+      "sha256": "a63ea413eb4ed46a6509861b8bd68d096a42b9c71f0add386504fb474e7703a5"
+    },
+    {
+      "path": "db/migrations/011_verification_claims.sql",
+      "sha256": "ab19047939dc0c8d3b0f2e7bc20a8edc4e52fafc299b5050099da1dbafae02f2"
+    }
+  ],
+  "approval_bundle": {
+    "path": "docs/use-cases/runs/uc-15-0.3/approval.md",
+    "sha256": "852ac7fa092b55bbd26981571e5dabf4260faf2e9ea0ef7ac2d306680074e04e",
+    "version": "0.1",
+    "sections": [
+      "A",
+      "B",
+      "C",
+      "D",
+      "E",
+      "F"
+    ],
+    "reference": {
+      "approver": "requester",
+      "date": "2026-12-06",
+      "message": "Duyệt UC-15 0.3, bộ prompt 0.1"
+    },
+    "decisions_approved": [
+      {
+        "id": "post_outcome",
+        "scenarios": [
+          "SCN-UC15-05",
+          "SCN-UC15-07"
+        ],
+        "proposal": "Đối chiếu thủ công qua lịch sử và chi tiết, giữ trạng thái chưa rõ khi thiếu bằng chứng, giữ Core REST 1.0.0."
+      },
+      {
+        "id": "denied_and_quota_ui",
+        "scenarios": [
+          "SCN-UC15-02",
+          "SCN-UC15-03",
+          "SCN-UC15-04"
+        ],
+        "proposal": "Xóa dữ liệu biểu mẫu khi bị từ chối, đi UC02 với 401, về bài với 403/404, dùng Retry-After hợp lệ cho 429."
+      }
+    ]
+  },
+  "security_scope": [
+    {
+      "sec_id": "SEC-UC15-01",
+      "sr_id": "SR-01",
+      "rationale_source": "approval.md, Prompt C"
+    },
+    {
+      "sec_id": "SEC-UC15-02",
+      "sr_id": "SR-02",
+      "rationale_source": "approval.md, Prompt C"
+    },
+    {
+      "sec_id": "SEC-UC15-03",
+      "sr_id": "SR-03",
+      "rationale_source": "approval.md, Prompt C"
+    },
+    {
+      "sec_id": "SEC-UC15-04",
+      "sr_id": "SR-04",
+      "rationale_source": "approval.md, Prompt C"
+    },
+    {
+      "sec_id": "SEC-UC15-05",
+      "sr_id": "SR-05",
+      "rationale_source": "approval.md, Prompt C"
+    }
+  ],
+  "assignments": {
+    "drafting": {
+      "model": "GPT-6.1 Terra",
+      "reasoning": "medium"
+    },
+    "implementation": "Active orchestrator, model generation not otherwise configured",
+    "first_pass_audit": {
+      "model": "GPT-6.1 Terra",
+      "reasoning": "medium"
+    },
+    "final_audit": {
+      "model": "GPT-6.1 Terra",
+      "reasoning": "medium"
+    }
+  },
+  "trace": {
+    "mobile": [
+      "apps/mobile/RegistrationFlow.tsx",
+      "apps/mobile/claims/ClaimChatFlow.tsx",
+      "apps/mobile/claims/ClaimChatUI.tsx",
+      "apps/mobile/claim-chat-api.ts",
+      "apps/mobile/identity-api.ts",
+      "apps/mobile/index.ts"
+    ],
+    "core": [
+      "apps/core/src/api.ts",
+      "apps/core/src/modules/posts/verification-routes.ts",
+      "apps/core/src/modules/posts/draft-http.ts",
+      "apps/core/src/modules/identity/service.ts",
+      "apps/core/src/modules/posts/published-questions.ts",
+      "apps/core/src/modules/claims/verification-claims.ts",
+      "apps/core/src/modules/claims/claim-conversation-routes.ts",
+      "apps/core/src/modules/claims/claim-decisions.ts"
+    ],
+    "integrations": [
+      "tests/core-verification-questions.mjs",
+      "tests/core-claim-chat.mjs"
+    ],
+    "regressions": [
+      "tests/core-claims.unit.test.mjs",
+      "tests/core-uc19-decisions.unit.test.mjs",
+      "tests/uc-13-core.test.mjs",
+      "tests/uc-13-mobile.test.mjs"
+    ]
+  },
+  "evidence": {
+    "pre_approval": [
+      "Rà source, route, schema, lệnh kiểm thử và phạm vi suite hiện có.",
+      "node tests/contract/check-core-contract.mjs --spec-only đạt, bundle và biên dịch schema cho 100 operation trên hợp đồng đầu vào.",
+      "Đối chiếu 34 SHA-256, bốn liên kết tệp cục bộ và sáu prompt. git diff --check đạt.",
+      "verification.md và ../uc-15-0.2/verification.md ghi bằng chứng thiết kế và baseline, không dùng làm nghiệm thu ứng viên."
+    ],
+    "current_candidate_runtime": {
+      "status": "partial",
+      "checks": [
+        {
+          "command": "npm run check:clients",
+          "result": "pass"
+        },
+        {
+          "command": "npm run test:qa:fast",
+          "result": "pass",
+          "passed": 174,
+          "failed": 0
+        },
+        {
+          "command": "node tests/contract/check-core-contract.mjs --spec-only",
+          "result": "pass",
+          "compiled_operations": 100
+        },
+        {
+          "command": "node tests/core-verification-questions.mjs",
+          "environment": "Nginx HTTPS loopback, Core và PostgreSQL 17, Compose campus-uc15-03",
+          "result": "pass"
+        },
+        {
+          "command": "node tests/core-claim-chat.mjs",
+          "environment": "Nginx HTTPS loopback, Core và PostgreSQL 17, Compose campus-uc15-03",
+          "result": "pass"
+        },
+        {
+          "command": "expo export --platform android --max-workers 1",
+          "environment": "Android staging HTTPS, Metro và Hermes",
+          "result": "pass",
+          "modules": 802,
+          "bundle_bytes": 2285379,
+          "bundle_sha256": "68209fea006dab44284d2d6864df287606dc24a0c57b2f6a2f5da3f960af748e"
+        },
+        {
+          "command": "adb devices -l",
+          "result": "blocked",
+          "reason": "Không có thiết bị kết nối và máy chỉ có platform-tools, chưa có Android SDK/emulator để chạy trên máy này."
+        }
+      ],
+      "local_stack_adjustment": "Dùng bản LF cùng nội dung script SeaweedFS hỗ trợ checkout Windows CRLF qua Compose override .local/uc15-media-lf.yaml. Không sửa tệp infra theo dõi bởi Git.",
+      "http_timing": {
+        "environment": "Core log mẫu kiểm tích hợp cục bộ, trộn kết quả thành công và lỗi nghiệp vụ",
+        "getClaimQuestions": {
+          "n": 8,
+          "p50_ms": 54.34,
+          "p95_ms": 73.1
+        },
+        "submitClaim": {
+          "n": 14,
+          "p50_ms": 53.16,
+          "p95_ms": 118.51
+        }
+      }
+    }
+  },
+  "initial_source_revision": {
+    "base_commit": "759bce7e0c080805037c8ce932ed9dbc8d41158a",
+    "kind": "working_tree_file_manifest",
+    "manifest_sha256": "9b32460e1ed591ac801d4e03af2518f1537f183fc01a3823b9563f5ec6a6c785",
+    "files": [
+      {
+        "path": "apps/mobile/RegistrationFlow.tsx",
+        "sha256": "141a50099bd673f308ccf5ef4e7d68875d00a8d1e8a6c10bf74d27313f90937e"
+      },
+      {
+        "path": "apps/mobile/claim-chat-api.ts",
+        "sha256": "70fadeb024ec89c7135be3cf7122bec28d524c9e6c0cd0a64234f6809d60b170"
+      },
+      {
+        "path": "apps/mobile/claims/ClaimChatFlow.tsx",
+        "sha256": "9c6ee21b872cc701c8fd8ca5828715ccdd9e0a9127c852b45336e6bc08650c05"
+      },
+      {
+        "path": "apps/mobile/claims/ClaimChatUI.tsx",
+        "sha256": "abad81b40a4783b64d6f6d274984dc1b56e1ae7ea7211fdfa345af571b1bf6b2"
+      },
+      {
+        "path": "tests/core-verification-questions.mjs",
+        "sha256": "c0ce51f923db73e4beb638310b0c5df3c6e8b86e65e5dc540bb29c3448295d12"
+      },
+      {
+        "path": "tests/uc-15-mobile.test.mjs",
+        "sha256": "0bc525c1ba8863f2ee8201938ebf1790fb9ff25766d4e8b8e798418ec56b581f"
+      }
+    ]
+  },
+  "first_pass_security": {
+    "revision": "9b32460e1ed591ac801d4e03af2518f1537f183fc01a3823b9563f5ec6a6c785",
+    "counts": {
+      "met": 0,
+      "unmet": 0,
+      "not_evaluable": 5
+    },
+    "rows": [
+      {
+        "sr_id": "SR-01",
+        "status": "not_evaluable",
+        "source": "draft-http.ts:21–24, verification-routes.ts:47–55, verification-claims.ts:108–118, claim-decisions.ts:34–48",
+        "gap": "Thiếu nghiệm thu HTTP đủ vai trò và xác nhận trở về đúng bài từ UC02 trên Android."
+      },
+      {
+        "sr_id": "SR-02",
+        "status": "not_evaluable",
+        "source": "draft-http.ts:30, verification-routes.ts:17–19, api.ts:47, claim-chat-api.ts:26–34",
+        "gap": "Chưa có quan sát projection và log runtime qua Gateway."
+      },
+      {
+        "sr_id": "SR-03",
+        "status": "not_evaluable",
+        "source": "verification-claims.ts:37–47,64–71, ClaimChatFlow.tsx:92–97,116–118, test transport UC15",
+        "gap": "Thiếu bằng chứng DB/HTTP cho đủ bộ ID và tương tác xác nhận lại sau 422 trên Android."
+      },
+      {
+        "sr_id": "SR-04",
+        "status": "not_evaluable",
+        "source": "identity/service.ts:37–53,90–113, published-questions.ts:18–26, verification-claims.ts:51–95, core-claims.unit.test.mjs",
+        "gap": "Stack đang khởi tạo. Chưa có bằng chứng PostgreSQL cho tranh chấp, rollback, biên quota và sự kiện đúng người nhận."
+      },
+      {
+        "sr_id": "SR-05",
+        "status": "not_evaluable",
+        "source": "claim-decisions.ts:34–48, ClaimChatFlow.tsx:92–110,170–217, RegistrationFlow.tsx:415–425, test transport UC15",
+        "gap": "Thiếu bằng chứng giao diện với phản hồi đến muộn, đổi phiên, mất POST và thao tác phân trang trên Android."
+      }
+    ],
+    "project_constraints": "Rà module Mobile sở hữu hành vi, gateway và chiều phụ thuộc. Core giữ các điểm vào và transaction theo baseline. Kiểm kiểu client, QA 174/174 và bundle hợp đồng 100 operation đạt. Không phát hiện sai lệch mã có bằng chứng đủ mở sửa chữa."
+  },
+  "repairs": [],
+  "final_assessment": {
+    "revision": "9b32460e1ed591ac801d4e03af2518f1537f183fc01a3823b9563f5ec6a6c785",
+    "counts": {
+      "met": 0,
+      "unmet": 0,
+      "not_evaluable": 5
+    },
+    "rows": [
+      {
+        "sr_id": "SR-01",
+        "status": "not_evaluable",
+        "evidence": "Core HTTPS: quyền tác giả, người gửi, người ngoài, 404 chung và cặp bài–claim đã kiểm. Source rà phiên và điểm mở màn.",
+        "gap": "Chưa kiểm đủ 401/403 và phiên hết hạn trên toàn bộ operation. Chưa chạy lại UC02 và điểm vào màn gửi trên Android."
+      },
+      {
+        "sr_id": "SR-02",
+        "status": "not_evaluable",
+        "evidence": "Core HTTPS: no-store và lịch sử không có answers. Không có khóa authorization, answers hoặc questions trong các log operation mẫu.",
+        "gap": "Chưa có bằng chứng đủ các bản chiếu công khai và toàn bộ nhánh log lỗi."
+      },
+      {
+        "sr_id": "SR-03",
+        "status": "not_evaluable",
+        "evidence": "HTTP/DB: 422 với ID cũ và cạnh tranh giữa lưu câu hỏi và gửi claim. Kiểm transport Mobile đọc đúng mã field.",
+        "gap": "Chưa kiểm đầy đủ các ca bộ ba, thiếu/trùng/rỗng trong runtime và xác nhận lại trên Mobile."
+      },
+      {
+        "sr_id": "SR-04",
+        "status": "not_evaluable",
+        "evidence": "Core HTTPS/PostgreSQL: hai phiên cùng người gửi 201/409, đúng một lượt và một newClaim cho chủ bài, khóa câu hỏi. Quota trả 429 sát trước mốc và cho ghi sau khi lượt đầu đủ 30 ngày.",
+        "gap": "Chưa kiểm đồng hồ tại mốc bằng tuyệt đối, rollback tiêm lỗi, đầy đủ cách ly quota và mọi trạng thái kết thúc."
+      },
+      {
+        "sr_id": "SR-05",
+        "status": "not_evaluable",
+        "evidence": "Core HTTPS: pagination và cursor theo tài khoản/vai trò. Test transport: POST mất phản hồi chỉ gọi một lần, cursor và claim được mã hóa URL.",
+        "gap": "Chưa chạy Mobile đổi ngữ cảnh, nhận phản hồi cũ, mất POST, thử lại cursor, giữ vị trí cuộn và cử chỉ trên Android."
+      }
+    ],
+    "project_constraints": "Rà assembly Mobile qua HTTPS gateway và giới hạn module, test ranh giới import đạt. Core/schema/migration giữ baseline đã duyệt. Runtime Core và build Hermes gắn với cùng ứng viên. Không có lỗi nguồn đã xác chứng để mở lần sửa.",
+    "disposition": "incomplete_android_runtime"
+  },
+  "next_action": "Khi có Android device hoặc emulator đã cấu hình, chạy SCN-UC15-01–07 trên bản staging HTTPS, bổ sung bằng chứng Core còn thiếu ở các SR rồi đánh giá lại trên cùng revision."
+}

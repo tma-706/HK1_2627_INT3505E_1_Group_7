@@ -15,8 +15,10 @@
     summary: Xem câu hỏi để gửi claim
     description: >-
       Tài khoản đã xác thực email, có phiên hiệu lực. Core kiểm lại chính sách khóa và quyền theo tài nguyên.
-      Chỉ người đủ điều kiện gửi claim cho bài Found Open và Visible. Core kiểm điều kiện khi đọc từng bài.
-      Finder đọc qua getPostVerificationQuestions. Bảng tin, tìm kiếm và chi tiết công khai không trả câu hỏi.
+      Chỉ người khác tác giả đủ điều kiện gửi claim cho bài Found Open và Visible. Trả 1–3 câu hiện hành
+      theo thứ tự tác giả lưu, gồm questionId và nội dung câu hỏi. Tác giả đọc qua getPostVerificationQuestions.
+      Bài chính chủ, bài Lost, bài bị ẩn hoặc gỡ và ID vắng dùng chung 404.
+      Bảng tin, tìm kiếm và chi tiết công khai không trả câu hỏi. Đọc câu hỏi không sử dụng lượt gửi.
     operationId: getClaimQuestions
     x-use-cases:
       - UC07
@@ -51,7 +53,25 @@
       '404':
         $ref: ../components/responses.yaml#/concealed
       '409':
-        $ref: ../components/responses.yaml#/conflict
+        description: >-
+          Bài không còn nhận claim, tài khoản đã có claim đang chờ, đã hết lượt hoặc bài thiếu câu hỏi.
+          Các trường hợp này trả cùng mã ACTIVE_CLAIM_OR_POST_UNAVAILABLE.
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../components/schemas/Problem.yaml
+            example:
+              type: urn:campus-lost-found:problem:active-claim-or-post-unavailable
+              title: Trạng thái hoặc dữ liệu hiện hành xung đột với thao tác.
+              status: 409
+              code: ACTIVE_CLAIM_OR_POST_UNAVAILABLE
+        headers:
+          Cache-Control:
+            description: Phản hồi có thể thay đổi theo phiên, quyền hoặc trạng thái tài nguyên.
+            schema:
+              type: string
+              const: no-store
+            required: true
       '503':
         $ref: ../components/responses.yaml#/unavailable
 /posts/{postId}/claims:
@@ -71,12 +91,17 @@
     summary: Gửi claim nhận đồ
     description: >-
       Tài khoản đã xác thực email, có phiên hiệu lực. Core kiểm lại chính sách khóa và quyền theo tài nguyên.
-      Chỉ Found Open và Visible còn nhận claim. Mỗi tài khoản chỉ có một claim hoạt động trên bài. Trả lời mỗi
-      câu hiện hành đúng một lần. Tối đa 3 lượt gửi hoặc gửi lại trong 30 ngày trượt, kể cả khi claim đã rút,
-      hết hạn hoặc bị bác. Core kiểm điều kiện, danh sách questionId hiện hành và tính lượt trong cùng giao dịch.
-      Danh sách questionId không còn khớp trả 422. Mobile đọc lại getClaimQuestions trước khi gửi lại.
+      Chỉ người khác tác giả được gửi claim cho bài Found Open và Visible còn nhận claim. Bài chính chủ,
+      bài Lost, bài bị ẩn hoặc gỡ và ID vắng dùng chung 404. Tài khoản có claim đang chờ hoặc bài đã có
+      claim được chấp nhận nhận 409, kể cả khi bài vẫn Open. Trả lời mỗi câu hiện hành đúng một lần.
+      Tối đa 3 lượt ghi thành công trong 30 ngày trượt cho mỗi tài khoản trên mỗi bài, dùng chung với
+      gửi lại câu trả lời theo vòng đời claim. Claim đã rút, hết hạn hoặc bị từ chối vẫn tính lượt.
+      Lượt đủ 30 ngày rời cửa sổ trước khi tính lượt mới. Core kiểm điều kiện, danh sách questionId
+      hiện hành và tính lượt trong cùng giao dịch. Danh sách questionId không còn khớp trả 422 với
+      errors[].code là CLAIM_QUESTIONS_CHANGED. Mobile đọc lại getClaimQuestions trước khi gửi lại.
       Core tuần tự hóa việc ghi claim với replacePostVerificationQuestions theo từng bài. Claim đầu tiên
-      được ghi thành công khóa câu hỏi trong cùng giao dịch. Tác giả tự đánh giá câu trả lời theo UC16.
+      được ghi thành công khóa câu hỏi trong cùng giao dịch. Core ghi claim pending và sự kiện newClaim
+      vào outbox cho tác giả trong giao dịch đó. Tác giả tự đánh giá câu trả lời theo UC16.
     operationId: submitClaim
     x-use-cases:
       - UC07
@@ -96,7 +121,7 @@
                 answer: Khóa kéo có móc bằng vải tối màu.
     responses:
       '201':
-        description: Tài nguyên đã được tạo.
+        description: Claim đã được ghi ở trạng thái pending và chờ tác giả duyệt.
         headers:
           Location:
             description: 'URI tham chiếu của tài nguyên. Mẫu: /api/v1/posts/{postId}/claims/{claimId}'
@@ -133,7 +158,8 @@
       '404':
         $ref: ../components/responses.yaml#/concealed
       '409':
-        description: Trạng thái hoặc dữ liệu hiện hành xung đột với thao tác.
+        description: >-
+          Tài khoản đã có claim đang chờ, bài đã có claim được chấp nhận hoặc bài công khai không còn Open.
         content:
           application/problem+json:
             schema:
@@ -151,9 +177,30 @@
               const: no-store
             required: true
       '422':
-        $ref: ../components/responses.yaml#/unprocessable
+        description: Bộ questionId gửi lên không khớp bộ câu hỏi hiện hành của bài.
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../components/schemas/Problem.yaml
+            example:
+              type: urn:campus-lost-found:problem:business-rule-violation
+              title: Dữ liệu không đạt điều kiện nghiệp vụ của thao tác.
+              status: 422
+              code: BUSINESS_RULE_VIOLATION
+              errors:
+                - field: answers
+                  code: CLAIM_QUESTIONS_CHANGED
+                  message: Dữ liệu chưa đạt yêu cầu.
+        headers:
+          Cache-Control:
+            description: Phản hồi có thể thay đổi theo phiên, quyền hoặc trạng thái tài nguyên.
+            schema:
+              type: string
+              const: no-store
+            required: true
       '429':
-        description: Đã đạt hạn mức. Retry-After cho biết số giây trước thời điểm có thể thử lại.
+        description: >-
+          Đã đạt hạn mức gửi. Retry-After là số giây đến khi lượt cũ nhất rời cửa sổ, làm tròn lên.
         headers:
           Retry-After:
             description: Số giây đến mốc thử lại.
