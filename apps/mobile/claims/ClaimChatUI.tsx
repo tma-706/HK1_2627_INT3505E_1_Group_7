@@ -44,19 +44,25 @@ export function useRead<T>(read: (signal: AbortSignal) => Promise<T>, enabled = 
   return {
     value, error, loading,
     refresh: () => { setLoading(true); setError(undefined); setRevision(value => value + 1); },
+    replace: (next: T) => setValue(() => next),
     clear: () => setValue(undefined),
   };
 }
 
 export function useWrite() {
   const pendingRequest = useRef<AbortController | null>(null);
+  const mounted = useRef(false);
   const [pending, setPending] = useState(false);
-  useLayoutEffect(() => () => {
-    pendingRequest.current?.abort();
-    pendingRequest.current = null;
+  useLayoutEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+      pendingRequest.current?.abort();
+      pendingRequest.current = null;
+    };
   }, []);
   function write<T>(run: (signal: AbortSignal) => Promise<T>, receive: (result: T) => void, fail: (error: unknown) => void) {
-    if (pendingRequest.current) return;
+    if (!mounted.current || pendingRequest.current) return;
     const controller = new AbortController();
     pendingRequest.current = controller;
     setPending(true);
