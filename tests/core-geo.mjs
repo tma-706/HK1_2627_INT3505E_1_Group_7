@@ -35,7 +35,7 @@ try {
       ('${visible}', 'found', 'Fixture Public', 'Synthetic post location fixture', 'keys', 'vnu-xuan-thuy',
        '2026-11-09', '2026-11-10', 'open', 'visible', 'Fixture', 'https://example.test/', 'heldByFinder', '${owner}', NULL);
     INSERT INTO public.published_post_locations (post_id, post_type, latitude, longitude, radius_m, campus_version)
-    VALUES ('${found}', 'found', 21.037, 105.782, NULL, '${version}'),
+    VALUES ('${found}', 'found', 21.038, 105.780, NULL, '${version}'),
            ('${lost}', 'lost', 21.037, 105.782, 60, '${version}'),
            ('${visible}', 'found', 21.037, 105.782, NULL, '${version}');
     DO $$
@@ -75,7 +75,9 @@ try {
     await reader.connect();
     try {
       const coordinates = { latitude: 21.037, longitude: 105.782 };
-      assert.deepEqual(await readPublishedPostLocation(identity, owner, found), { location: { kind: 'point', point: coordinates } });
+      assert.deepEqual(await readPublishedPostLocation(identity, owner, found), {
+        location: { kind: 'point', point: { latitude: 21.038, longitude: 105.780 } },
+      });
       assert.deepEqual(await readPublishedPostLocation(identity, owner, lost), { location: { kind: 'circle', center: coordinates, radiusM: 60 } });
       assert.deepEqual(await readPublishedPostLocation(identity, owner, legacy), { location: null });
       assert.equal(await readPublishedPostLocation(identity, other, found), undefined);

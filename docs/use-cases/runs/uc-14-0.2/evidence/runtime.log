@@ -1,0 +1,5 @@
+Guest/member/author JSON and processed WebP match, no private fixture markers or EXIF. Existing and new rows use canonical same-origin links. API URLs still return JSON to HTML Accept. Reads preserve the database row. Initial HTML has generic metadata.
+Core and Nginx emit no-store on detail/photo 200/404. Saved URLs return one common 404 across five state changes, missing/Lost/incorrect image pairing and replaced image ID.
+Chrome mobile viewport renders four fields, loads WebP, retains text with no photo, renders invalid route, and revalidates and clears hidden content on a persisted-page lifecycle event.
+Browser controlled 400/503/network, retry, temporary image failure, consecutive image 404 and late navigation completed.
+Captured 12 sequential HTTP pairs and 16 browser navigation samples. Sprint 1 load profile is a separate check.

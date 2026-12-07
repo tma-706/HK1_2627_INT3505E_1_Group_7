@@ -1,12 +1,20 @@
 import { setTimeout as delay } from 'node:timers/promises';
 import pg from 'pg';
 import { loadOutboxKey } from './modules/identity/credentials.js';
-import { createEmailWorker, mailpitSender } from './modules/identity/email-jobs.js';
+import { createEmailWorker, mailpitSender, resendSender } from './modules/identity/email-jobs.js';
+import { normalizeEmail } from './modules/identity/service.js';
 import { createMediaStorage } from './modules/media/storage.js';
 import { createAvatarCleanup, createAvatarWorker, createPasswordChangeMailer } from './modules/profile/worker.js';
 import { createDraftImageWorker } from './modules/posts/draft-image-worker.js';
 
 const key = loadOutboxKey(process.env.LF_IDENTITY_OUTBOX_KEY);
+const resendApiKey = process.env.LF_RESEND_API_KEY;
+const resendFrom = process.env.LF_RESEND_FROM_EMAIL;
+if ((resendApiKey || resendFrom)
+  && (!resendApiKey || !/^re_[A-Za-z0-9_-]+$/.test(resendApiKey)
+    || !resendFrom || normalizeEmail(resendFrom) !== resendFrom)) {
+  throw new Error('Set LF_RESEND_API_KEY and a valid LF_RESEND_FROM_EMAIL together');
+}
 const mailUrl = new URL(process.env.LF_TEST_MAIL_API_URL ?? '');
 const linkUrl = new URL(process.env.LF_VERIFICATION_LINK_URL ?? 'campus-lost-found://verify-email');
 const resetUrl = new URL(process.env.LF_PASSWORD_RESET_LINK_URL ?? 'campus-lost-found://reset-password');
@@ -18,8 +26,12 @@ if (!['http:', 'https:'].includes(mailUrl.protocol) || mailUrl.username || mailU
 
 const db = new pg.Pool({ connectionTimeoutMillis: 1500, query_timeout: 2500, statement_timeout: 2300 });
 db.on('error', () => console.error('Idle email worker database connection failed'));
-const verificationWorker = createEmailWorker(db, key, mailpitSender(mailUrl, linkUrl));
-const resetWorker = createEmailWorker(db, key, mailpitSender(mailUrl, resetUrl, 'passwordReset'), undefined, 'passwordReset');
+const verificationSender = resendApiKey && resendFrom
+  ? resendSender(resendApiKey, resendFrom, linkUrl) : mailpitSender(mailUrl, linkUrl);
+const resetSender = resendApiKey && resendFrom
+  ? resendSender(resendApiKey, resendFrom, resetUrl, 'passwordReset') : mailpitSender(mailUrl, resetUrl, 'passwordReset');
+const verificationWorker = createEmailWorker(db, key, verificationSender);
+const resetWorker = createEmailWorker(db, key, resetSender, undefined, 'passwordReset');
 const avatarStorage = process.env.LF_S3_ENDPOINT ? createMediaStorage(true) : undefined;
 const processAvatar = avatarStorage && createAvatarWorker(db, avatarStorage);
 const processDraftImage = avatarStorage && createDraftImageWorker(db, avatarStorage);

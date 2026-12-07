@@ -7,8 +7,8 @@ import { api, avatarUrl, bearer, problem, sessionProblem, uuid } from './http.js
 const defaultName = 'Thành viên';
 
 function nameError(name: unknown) {
-  if (typeof name !== 'string' || !name.trim() || [...name].length < 2 || [...name].length > 50) {
-    return 'Nhập tên hiển thị từ 2 đến 50 ký tự.';
+  if (typeof name !== 'string' || !name.trim() || [...name].length > 50) {
+    return 'Nhập tên hiển thị, tối đa 50 ký tự.';
   }
   const normalized = name.normalize('NFKC');
   const contact = /[^\s@]+@[^\s@]+|(?:https?:\/\/|www\.)|[\p{L}\p{N}-]+\.(?:com|net|org|edu|gov|io|vn|me|info)(?=\W|$)|(?:\p{Nd}[.\s()+-]*){8,}/iu;

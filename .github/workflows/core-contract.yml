@@ -1,0 +1,47 @@
+name: Core API contract
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  contract:
+    name: Core API contract
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      COMPOSE_FILE: compose.yaml:compose.core.yaml
+      COMPOSE_PROJECT_NAME: lf-contract-${{ github.run_id }}-${{ github.run_attempt }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 22.x
+          cache: npm
+          cache-dependency-path: infra/mock/package-lock.json
+      - run: npm ci --prefix infra/mock --no-audit --no-fund
+      - run: npm run test:contract -- --spec-only
+      - name: Prepare local TLS and a disposable key
+        run: |
+          key=$(openssl rand -hex 32)
+          echo "::add-mask::$key"
+          echo "LF_IDENTITY_OUTBOX_KEY=$key" >> "$GITHUB_ENV"
+          sh infra/nginx/generate-local-tls.sh
+      - name: Start Core and its dependencies
+        run: |
+          docker compose up -d --build --wait --wait-timeout 150 core worker media-edge
+          docker compose up -d --no-deps --wait --wait-timeout 90 nginx
+      - name: Check every OpenAPI operation
+        run: npm run test:contract
+        env:
+          NODE_EXTRA_CA_CERTS: ${{ github.workspace }}/.local/tls/gateway-ca.crt
+      - name: Remove the disposable stack
+        if: always()
+        run: |
+          docker compose ps --all
+          docker compose down --volumes --remove-orphans

@@ -1,0 +1,8 @@
+
+> check:clients
+> npm run check --workspaces --if-present
+
+
+> check
+> tsc --noEmit
+

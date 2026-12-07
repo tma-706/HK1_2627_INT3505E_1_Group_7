@@ -1,0 +1,340 @@
+{
+  "run_id": "uc-14-0.2",
+  "use_case": "UC-14",
+  "mode": "product",
+  "status": "complete",
+  "checkpoint": "final_candidate_verified",
+  "destination": {
+    "branch": "implementation/core-api",
+    "base_commit": "cf0e530c38f97cdd0ed94108c9a92252147675e4",
+    "worktree": "current_checkout",
+    "existing_local_changes": true,
+    "source_generation_authorized": true
+  },
+  "proposed_scenarios": {
+    "implementation_and_acceptance": [
+      "SCN-UC14-01",
+      "SCN-UC14-02",
+      "SCN-UC14-03",
+      "SCN-UC14-04"
+    ],
+    "runtime_performance_measurement": [
+      "SCN-UC14-05"
+    ]
+  },
+  "sources": {
+    "spec": {
+      "path": "docs/use-cases/detail/uc-14/uc-14-spec.md",
+      "snapshot": "inputs/uc-14-spec.md",
+      "sha256": "eb38806162fba5f0193d4365649ada3e87d05c0a6faee3804f03ee229d19e44b",
+      "version": "0.2"
+    },
+    "ui": {
+      "path": "docs/use-cases/detail/uc-14/uc-14-ui.md",
+      "snapshot": "inputs/uc-14-ui.md",
+      "sha256": "6e858ef17e325fe5bbdd45d8ec08d9bd19a2c2b19a5168b914c98166856785f3",
+      "version": "0.2"
+    },
+    "story": {
+      "path": "docs/use-cases/detail/uc-14/uc-14-story.md",
+      "snapshot": "inputs/uc-14-story.md",
+      "sha256": "dbe81cc5c6d65e6ee2684054b9a2c14f768605c46ce1a89b0dc5bf9df313ccd6"
+    },
+    "sequence": {
+      "path": "docs/use-cases/detail/uc-14/uc-14-sequence.md",
+      "snapshot": "inputs/uc-14-sequence.md",
+      "sha256": "23682e87b342cef95dc0676528ef10cf3fb869a80a6b8d3e43e0139a9e605e53"
+    },
+    "spec_approval": {
+      "path": "docs/use-cases/runs/uc-14-0.2/verification.md",
+      "snapshot": "inputs/verification.md",
+      "sha256": "7bc8cdb8a523292ec8ef4ce724ac5e90ec2931a81676dd8056bc246704bc0211",
+      "version": "0.2"
+    },
+    "uc13_spec": {
+      "path": "docs/use-cases/detail/uc-13/uc-13-spec.md",
+      "snapshot": "inputs/uc-13-spec.md",
+      "sha256": "c5eaafc2b181551a522a1ab1c9b4b6b7684ce79ac40e6491f7cd729a58274336",
+      "version": "0.4"
+    },
+    "ui_guidelines": {
+      "path": "docs/design/ui-guidelines.md",
+      "snapshot": "inputs/ui-guidelines.md",
+      "sha256": "700c60d77df7a90caadfb2d91c3adb596513fa8c7315f407594747ab3984ff77",
+      "version": "0.3"
+    },
+    "openapi": {
+      "path": "docs/api/core/v1/openapi.yaml",
+      "snapshot": "inputs/openapi.yaml",
+      "sha256": "d665124f3d07ca6fdedd63fca6a187c906ff48f37c57fd581e132a00bcc81b27",
+      "version": "Core REST 1.0.0 / OpenAPI 3.1.0"
+    },
+    "posts": {
+      "path": "docs/api/core/v1/paths/posts.yaml",
+      "snapshot": "inputs/posts.yaml",
+      "sha256": "048883fdb5fa1da496a8d7ccdf77fca3877835a997aeedf14b60c74dc013825b"
+    },
+    "media": {
+      "path": "docs/api/core/v1/paths/media.yaml",
+      "snapshot": "inputs/media.yaml",
+      "sha256": "17593141842bc519a6e7e9f62f982ce09c76679ae353149c5c15f1c370e256be"
+    },
+    "public_post": {
+      "path": "docs/api/core/v1/components/schemas/PublicPost.yaml",
+      "snapshot": "inputs/PublicPost.yaml",
+      "sha256": "e9743fad9d0fa4abaceed4aeb7ffb108e0f8095a0cdbaa8bc3239931e9324810"
+    },
+    "public_photo": {
+      "path": "docs/api/core/v1/components/schemas/PublicPhoto.yaml",
+      "snapshot": "inputs/PublicPhoto.yaml",
+      "sha256": "26a0b1ba191e0c8304d47e4e9e3ef79824b46b12584ec75b4e2f1db376fec86c"
+    },
+    "responses": {
+      "path": "docs/api/core/v1/components/responses.yaml",
+      "snapshot": "inputs/responses.yaml",
+      "sha256": "e7d731bb9f4a22afc5275f8751d1d75ee51c422c6f43d13dbe0f4249e75b0023"
+    },
+    "api_notes": {
+      "path": "docs/api/core/v1-notes.md",
+      "snapshot": "inputs/v1-notes.md",
+      "sha256": "c265ed3863d8cc5693ae7d03c9fdc69e9eb87fc350a80832cd029000eeb12f23"
+    },
+    "acceptance_tests": {
+      "path": "docs/core-api/acceptance-tests.md",
+      "snapshot": "inputs/acceptance-tests.md",
+      "sha256": "562ad47554beb13fc492884e4b629fdc5c1486f8f9b569c83367a9120b215929"
+    },
+    "core_scope": {
+      "path": "docs/core-api/scope.md",
+      "snapshot": "inputs/scope.md",
+      "sha256": "afd8e6a71310a3b112ab3d3100de08b866f73151f7d70a1681ae56dbb5abc880"
+    },
+    "performance_plan": {
+      "path": "tests/performance/core-api-sprint-1/test-plan.md",
+      "snapshot": "inputs/test-plan.md",
+      "sha256": "a228bafdc8f4e7b7ddbe33d94d7b88132f82e7b3af876f83b3720fd069a40e99"
+    },
+    "project_context": {
+      "path": ".agents/lost-and-found-context.md",
+      "snapshot": "inputs/lost-and-found-context.md",
+      "sha256": "5827bcf565a36a1923c1c701d79855f2ce9bca3745f03eda7da26cd16ee34a1a"
+    },
+    "implementation_baseline": {
+      "path": "docs/architecture/implementation-baseline.md",
+      "snapshot": "inputs/implementation-baseline.md",
+      "sha256": "a487191d913f5ae68c90492af7d4de755556505b875797cbd7c0c97b07cc8eac",
+      "commit": "f44919453e5d6f116ffd5e914f8abaf7b84d8ac3"
+    },
+    "local_stack": {
+      "path": "docs/infrastructure/local-stack.md",
+      "snapshot": "inputs/local-stack.md",
+      "sha256": "0470d40b07e30310c1521d983541104e08497590462db9033de20df697aa552f",
+      "commit": "f44919453e5d6f116ffd5e914f8abaf7b84d8ac3"
+    },
+    "infra_acceptance": {
+      "path": "docs/infrastructure/acceptance.md",
+      "snapshot": "inputs/acceptance.md",
+      "sha256": "afca0b09027c264eae8837b11ae445f052db3ade939ddadb1138d38e17297d0a",
+      "commit": "f44919453e5d6f116ffd5e914f8abaf7b84d8ac3"
+    }
+  },
+  "approval": {
+    "status": "approved",
+    "bundle": "approval.md",
+    "version": "0.1",
+    "sha256": "6ecfd4954c5c78091fe6ca28fd723dc672b979939b615a07057a738c2caee6d1",
+    "reference": "Requester replied ‘approve’ to implementation bundle 0.1 on 2026-12-03."
+  },
+  "repairs": [
+    {
+      "id": "repair-001",
+      "execution_began": true,
+      "status": "verified",
+      "starting_revision": "f0124709d68e9ca1809dae2525538c8532ad77a8cdf75f17fefbae2117449193",
+      "affected_requirements": [
+        "SR-UC14-06"
+      ],
+      "defect": "Fastify shorthand get receives an array where it expects a single route path.",
+      "evidence": "evidence/first-pass.md",
+      "authorization": "Approved bundle 0.1, Prompt F",
+      "outcome": "Registered the root and wildcard paths independently with a shared, typed handler.",
+      "resulting_source": {
+        "revision": "2cca1406de2f75ac45725f8949b26efd3df020f7d32451686dd2c9ace26d05f8",
+        "manifest": "evidence/repair-001-source.json"
+      },
+      "focused_reaudit": "evidence/repairs.md",
+      "checks": [
+        "evidence/qa.log",
+        "evidence/runtime.log"
+      ]
+    },
+    {
+      "id": "repair-002",
+      "execution_began": true,
+      "status": "verified",
+      "starting_revision": "2cca1406de2f75ac45725f8949b26efd3df020f7d32451686dd2c9ace26d05f8",
+      "affected_requirements": [
+        "SR-UC14-03"
+      ],
+      "defect": "A repeated photo 404 can leave stale article content without a final revalidation.",
+      "evidence": "evidence/first-pass.md",
+      "authorization": "Approved bundle 0.1, Prompt F",
+      "outcome": "Revalidates on each photo 404 and falls back to a fresh text-only read after two misses.",
+      "resulting_source": {
+        "revision": "447989698ab7fe669414dd32025c0f31fee133ad2bbe86fb8c0dec0adf4aba49",
+        "manifest": "evidence/repair-002-source.json"
+      },
+      "focused_reaudit": "evidence/repairs.md",
+      "checks": [
+        "evidence/qa.log",
+        "evidence/runtime.log"
+      ]
+    }
+  ],
+  "proposed_security_scope": [
+    "SR-UC14-01",
+    "SR-UC14-02",
+    "SR-UC14-03",
+    "SR-UC14-04",
+    "SR-UC14-05",
+    "SR-UC14-06",
+    "SR-UC14-07"
+  ],
+  "proposed_schema": {
+    "migration": null,
+    "api_payload_schema_changes": false,
+    "share_url_value": "canonical public web URL on read"
+  },
+  "model_assignments": {
+    "prompt_drafting": {
+      "model": "gpt-6.1-terra",
+      "reasoning_effort": "medium"
+    },
+    "orchestrator": {
+      "model": "active session model"
+    },
+    "first_pass_audit": {
+      "model": "gpt-6.1-terra",
+      "reasoning_effort": "medium"
+    },
+    "final_audit": {
+      "model": "gpt-6.1-terra",
+      "reasoning_effort": "medium"
+    }
+  },
+  "next_action": null,
+  "initial_source": {
+    "revision": "f0124709d68e9ca1809dae2525538c8532ad77a8cdf75f17fefbae2117449193",
+    "manifest": "evidence/initial-source.json"
+  },
+  "first_pass_security": {
+    "revision": "f0124709d68e9ca1809dae2525538c8532ad77a8cdf75f17fefbae2117449193",
+    "evidence": "evidence/first-pass.md",
+    "counts": {
+      "met": 0,
+      "unmet": 2,
+      "not_evaluable": 5
+    },
+    "results": [
+      {
+        "sr": "SR-UC14-01",
+        "status": "not_evaluable",
+        "finding": "Missing guest/member and native sharing runtime evidence.",
+        "evidence": "evidence/first-pass.md"
+      },
+      {
+        "sr": "SR-UC14-02",
+        "status": "not_evaluable",
+        "finding": "Missing role/field/photo browser and media evidence.",
+        "evidence": "evidence/first-pass.md"
+      },
+      {
+        "sr": "SR-UC14-03",
+        "status": "unmet",
+        "finding": "A second photo 404 bypasses detail revalidation.",
+        "evidence": "evidence/first-pass.md"
+      },
+      {
+        "sr": "SR-UC14-04",
+        "status": "not_evaluable",
+        "finding": "Missing Core/gateway cache and page restoration evidence.",
+        "evidence": "evidence/first-pass.md"
+      },
+      {
+        "sr": "SR-UC14-05",
+        "status": "not_evaluable",
+        "finding": "Missing controlled failure and stale-response runtime evidence.",
+        "evidence": "evidence/first-pass.md"
+      },
+      {
+        "sr": "SR-UC14-06",
+        "status": "unmet",
+        "finding": "Route registration fails the Core build.",
+        "evidence": "evidence/first-pass.md"
+      },
+      {
+        "sr": "SR-UC14-07",
+        "status": "not_evaluable",
+        "finding": "Missing gateway HTML inspection.",
+        "evidence": "evidence/first-pass.md"
+      }
+    ]
+  },
+  "final_source": {
+    "revision": "447989698ab7fe669414dd32025c0f31fee133ad2bbe86fb8c0dec0adf4aba49",
+    "manifest": "evidence/repair-002-source.json"
+  },
+  "final_security": {
+    "revision": "447989698ab7fe669414dd32025c0f31fee133ad2bbe86fb8c0dec0adf4aba49",
+    "evidence": "evidence/final-audit.md",
+    "counts": {
+      "met": 7,
+      "unmet": 0,
+      "not_evaluable": 0
+    },
+    "results": [
+      {
+        "sr": "SR-UC14-01",
+        "status": "met",
+        "evidence": "evidence/final-audit.md"
+      },
+      {
+        "sr": "SR-UC14-02",
+        "status": "met",
+        "evidence": "evidence/final-audit.md"
+      },
+      {
+        "sr": "SR-UC14-03",
+        "status": "met",
+        "evidence": "evidence/final-audit.md"
+      },
+      {
+        "sr": "SR-UC14-04",
+        "status": "met",
+        "evidence": "evidence/final-audit.md"
+      },
+      {
+        "sr": "SR-UC14-05",
+        "status": "met",
+        "evidence": "evidence/final-audit.md"
+      },
+      {
+        "sr": "SR-UC14-06",
+        "status": "met",
+        "evidence": "evidence/final-audit.md"
+      },
+      {
+        "sr": "SR-UC14-07",
+        "status": "met",
+        "evidence": "evidence/final-audit.md"
+      }
+    ]
+  },
+  "runtime_verification": {
+    "revision": "447989698ab7fe669414dd32025c0f31fee133ad2bbe86fb8c0dec0adf4aba49",
+    "status": "passed",
+    "evidence": "evidence/final-verification.md",
+    "platform": "Android emulator with a synthetic receiver, Chromium and local Docker Compose",
+    "performance_threshold": "pending separate approval"
+  }
+}

@@ -1,0 +1,15 @@
+Android Expo/Hermes embedded bundle and signed debug package hashes
+4f8249916db47ec940b57353b26f870417aefcc827693f211c9f7deb9bfd21d2  .local/uc14/android-bundle/compiled.hbc
+646991d6525d46fe61a720dba5f28fa059b1b24d92bdfa7f97c225f8ff33ec88  .local/uc14/candidate.apk
+
+Final Core host build
+73fa0af12199de678e2d95469b9e59f7331ba50936dce440ae8562757615d8d6  apps/core/dist/api.js
+e0b0068867945ddab40a10dbe8f2b85864cf5041cc2c11719414625ee59da952  apps/core/dist/modules/posts/public-share.js
+4ae09047c811e65558d32dff69a3476b2495b998dd9c1ca17a179b9270546452  apps/core/dist/modules/posts/public-share-browser.js
+782ecb9ceea693e08a83de111bf4235543a74342c0406fc50da41625b7160bc8  apps/core/dist/modules/posts/feed.js
+
+Running Core container build
+73fa0af12199de678e2d95469b9e59f7331ba50936dce440ae8562757615d8d6  /app/dist/api.js
+e0b0068867945ddab40a10dbe8f2b85864cf5041cc2c11719414625ee59da952  /app/dist/modules/posts/public-share.js
+4ae09047c811e65558d32dff69a3476b2495b998dd9c1ca17a179b9270546452  /app/dist/modules/posts/public-share-browser.js
+782ecb9ceea693e08a83de111bf4235543a74342c0406fc50da41625b7160bc8  /app/dist/modules/posts/feed.js

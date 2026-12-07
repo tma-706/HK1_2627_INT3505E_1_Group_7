@@ -43,7 +43,7 @@
 
 ## Luồng ngoại lệ
 
-- **E1 · Dữ liệu hồ sơ sai tại C2–C4.** Với `400` có lỗi tên, hiện [lỗi tên](uc-04-ui.md#ten-khong-hop-le). Tên chỉ có khoảng trắng, ngoài 2–50 ký tự hoặc chứa email, số điện thoại, số giấy tờ hay liên kết bị từ chối. Với tệp bị từ chối, hết hạn, xử lý thất bại hoặc ID ảnh bị Core từ chối (`404`/`409`), hiện [lỗi ảnh](uc-04-ui.md#anh-khong-hop-le) và cho chọn lại. Dùng lý do sẵn có và giữ tên đang sửa. Nếu tệp đang xử lý thì tiếp tục chờ, miễn là vẫn đúng bản nháp. Toàn bộ lần lưu liên quan giữ hồ sơ cũ khi bị từ chối. [SCN‑UC04‑02](#scn-uc04-02) · [SCN‑UC04‑03](#scn-uc04-03)
+- **E1 · Dữ liệu hồ sơ sai tại C2–C4.** Với `400` có lỗi tên, hiện [lỗi tên](uc-04-ui.md#ten-khong-hop-le). Tên rỗng, chỉ có khoảng trắng, dài hơn 50 ký tự hoặc chứa email, số điện thoại, số giấy tờ hay liên kết bị từ chối. Với tệp bị từ chối, hết hạn, xử lý thất bại hoặc ID ảnh bị Core từ chối (`404`/`409`), hiện [lỗi ảnh](uc-04-ui.md#anh-khong-hop-le) và cho chọn lại. Dùng lý do sẵn có và giữ tên đang sửa. Nếu tệp đang xử lý thì tiếp tục chờ, miễn là vẫn đúng bản nháp. Toàn bộ lần lưu liên quan giữ hồ sơ cũ khi bị từ chối. [SCN‑UC04‑02](#scn-uc04-02) · [SCN‑UC04‑03](#scn-uc04-03)
 - **E2 · Mật khẩu cần sửa tại P1–P2.** Hai lần nhập mới không khớp thì hiện [lỗi xác nhận](uc-04-ui.md#xac-nhan-khong-khop) ngay ở Mobile. Với policy hoặc mật khẩu mới trùng, hiện [lỗi mật khẩu mới](uc-04-ui.md#mat-khau-moi-khong-hop-le). Mật khẩu hiện tại sai trước ngưỡng trả `422` và hiện [lỗi mật khẩu hiện tại](uc-04-ui.md#mat-khau-hien-tai-sai). Sửa trường liên quan và trở lại P1. [SCN‑UC04‑06](#scn-uc04-06) · [SCN‑UC04‑07](#scn-uc04-07)
 - **E3 · Khóa đổi mật khẩu tại P2.** Core tính theo tài khoản, cửa sổ trượt 15 phút. Lần sai thứ năm tạo khóa 15 phút và trả `429`. Các lượt đang khóa nhận cùng mã kể cả với mật khẩu đúng và giữ nguyên mốc hết khóa. Mobile hiển thị [thời gian còn lại](uc-04-ui.md#doi-mat-khau-bi-khoa) theo `Retry-After`, cho về hồ sơ để sửa tên/ảnh, rồi cho thử lại khi hết hạn. [SCN‑UC04‑07](#scn-uc04-07)
 - **E4 · Phiên hoặc quyền thay đổi tại H1, C2–C4 hoặc P2.** `401` đưa tới [phiên hết hiệu lực](uc-04-ui.md#phien-het-han), xóa giá trị mật khẩu và chuyển UC02 theo thao tác của người dùng. `403` đưa tới [không thể tiếp tục](uc-04-ui.md#khong-du-quyen). Mobile dùng thông báo chung vì phản hồi `FORBIDDEN` không phân biệt khóa và điều kiện khác. Lần ghi bị từ chối giữ dữ liệu cũ. [SCN‑UC04‑01](#scn-uc04-01) · [SCN‑UC04‑09](#scn-uc04-09)
@@ -70,7 +70,7 @@ Dùng hai tài khoản có phiên, một khách, một Admin có quyền và m�
 <a name="scn-uc04-02"></a>
 ### SCN‑UC04‑02 · Kiểm tên hiển thị
 
-Chủ tài khoản có phiên thử tên 2 và 50 ký tự, tên trống, toàn khoảng trắng, độ dài 1 và 51, rồi từng loại dữ liệu bị cấm. Đạt khi `updateMyProfile` lưu và hiển thị tên hợp lệ, từ chối tên sai với lý do tại trường và giữ tên cũ. **Nguồn** C1, C3–C4, E1, TC3, Q4. **SEC** kiểm dữ liệu cá nhân. **Lớp** Mobile, Core.
+Chủ tài khoản có phiên thử tên 1 và 50 ký tự, tên trống, toàn khoảng trắng, tên dài 51 ký tự, rồi từng loại dữ liệu bị cấm. Đạt khi `updateMyProfile` lưu và hiển thị tên hợp lệ, từ chối tên sai với lý do tại trường và giữ tên cũ. **Nguồn** C1, C3–C4, E1, TC3, Q4. **SEC** kiểm dữ liệu cá nhân. **Lớp** Mobile, Core.
 
 <a name="scn-uc04-03"></a>
 ### SCN‑UC04‑03 · Vòng đời ảnh và lưu đồng thời tên

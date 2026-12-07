@@ -1,6 +1,6 @@
 # UC08 · Giao diện Bài viết của tôi
 
-**UI 0.2 · Chờ duyệt phần GEO** · [Đặc tả UC08 0.2](uc-08-spec.md)
+**UI 0.3 · Chờ duyệt** · [Đặc tả UC08 0.3](uc-08-spec.md)
 
 Phạm vi phê duyệt gồm luồng giao diện và 26 khung minh họa. [Ghi nhận phê duyệt](uc-08-spec.md#diem-cho-duyet)
 
@@ -206,3 +206,7 @@ Phạm vi phê duyệt gồm luồng giao diện và 26 khung minh họa. [Ghi n
 ![Các trạng thái của vùng vị trí riêng](ui/chi-tiet-vi-tri-rieng.svg)
 
 Minh họa cục bộ phần bổ sung 0.2 dùng dữ liệu tổng hợp và kiểu trình bày của màn chi tiết hiện có. Các khung 0.1 đã duyệt vẫn là nguồn cho phần chi tiết và lịch sử. Cần kiểm cuộn, cỡ chữ động và trình đọc màn hình trên Mobile. [Hồ sơ phê duyệt 0.1](../../runs/uc-08-0.1/approval.md)
+
+## Hiển thị giờ Lost
+
+Danh sách dùng mốc đầu để giữ thẻ gọn. Chi tiết hiện cả hai mốc khi `occurredUntil` có giá trị. Với bài cũ giữ hiển thị một mốc. Bộ hình hiện tại dùng UI 0.2. [Hướng dẫn UI 0.3](../../../design/ui-guidelines.md)

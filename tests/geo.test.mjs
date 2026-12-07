@@ -1,17 +1,19 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { isInCampus, sampleCampusGeo as campus, validatePostLocation } from '../apps/core/dist/modules/posts/campus-geo.js';
-import { findCameraTarget } from '../apps/mobile/geo/location-effects.ts';
-import { createMapProjection } from '../apps/mobile/geo/simulated-map-projection.ts';
+import { isInCampus, sampleCampusGeo as campus, validatePostLocation, validateSearchCircle, xuanThuyDemoSearchPoints } from '../packages/post-rules/campus-geo.ts';
+import { findCameraTarget } from '../apps/mobile/src/geo/location-effects.ts';
+import { campusMapGeometry, circleRing, toLngLat } from '../apps/mobile/src/geo/map-geometry.ts';
 
 const inside = { latitude: 21.037, longitude: 105.782 };
 const outside = { latitude: 21.03499, longitude: 105.782 };
-const edge = { latitude: 21.0365, longitude: 105.7845 };
+const westOfCampus = { latitude: 21.038, longitude: 105.780 };
+const northInside = { latitude: 21.04015, longitude: 105.7823 };
+const edge = { latitude: (21.0374653 + 21.0368553) / 2, longitude: (105.7811082 + 105.7816698) / 2 };
 const point = point => ({ kind: 'point', point });
 const circle = (center, radiusM) => ({ kind: 'circle', center, radiusM });
 
 test('GEO accepts a Found point inside, on an oblique edge and on a vertex', () => {
-  for (const position of [inside, edge, campus.polygon[0]]) {
+  for (const position of [inside, northInside, edge, campus.polygon[0], ...Object.values(xuanThuyDemoSearchPoints)]) {
     assert.deepEqual(validatePostLocation('found', point(position), campus), {
       areaId: 'vnu-xuan-thuy', campusVersion: campus.version, location: point(position),
     });
@@ -19,7 +21,7 @@ test('GEO accepts a Found point inside, on an oblique edge and on a vertex', () 
 });
 
 test('GEO rejects invalid coordinates, wrong post types and payload fields', () => {
-  for (const position of [outside, { ...edge, longitude: edge.longitude + 1e-6 }, null,
+  for (const position of [outside, westOfCampus, { ...edge, longitude: edge.longitude - 1e-6 }, null,
     { ...inside, latitude: NaN }, { ...inside, latitude: 91 }, { ...inside, longitude: Infinity },
     { ...inside, longitude: -181 }, { ...inside, latitude: '21.037' }, { ...inside, altitude: 10 }]) {
     assert.equal(validatePostLocation('found', point(position), campus), undefined);
@@ -38,24 +40,33 @@ test('GEO checks Lost radius and allows overlap beyond the campus edge', () => {
   assert.equal(validatePostLocation('lost', circle(outside, 5), campus), undefined);
 });
 
-test('simulated map taps resolve to the rendered coordinates across viewport sizes and zoom levels', () => {
-  const center = { latitude: 21.038, longitude: 105.781 };
-  for (const [width, height, zoom] of [[280, 270, 1], [600, 270, 2.5]]) {
-    const map = createMapProjection(campus.camera, center, width, height, zoom);
-    assert.deepEqual(map.project(center), { x: width / 2, y: height / 2 });
-    for (const position of [inside, outside, ...campus.polygon]) {
-      const { x, y } = map.project(position);
-      assert.deepEqual(map.unproject(x, y), position);
+test('public search accepts radius from 5 through 100 meters', () => {
+  for (const radius of [5, 25, 100]) assert.deepEqual(validateSearchCircle(inside, radius, campus), circle(inside, radius));
+  for (const radius of [4, 5.5, 101, 150, 400]) assert.equal(validateSearchCircle(inside, radius, campus), undefined);
+});
+
+test('native map uses GeoJSON coordinate order and closed circles with a ground radius in meters', () => {
+  const { latitude, longitude } = campus.camera;
+  const radians = Math.PI / 180;
+  assert.deepEqual(toLngLat(campus.camera), [longitude, latitude]);
+  for (const radius of [50, 200, 400]) {
+    const ring = circleRing(campus.camera, radius);
+    assert.deepEqual(ring.at(-1), ring[0]);
+    for (const [lng, lat] of ring) {
+      const haversine = Math.sin((lat - latitude) * radians / 2) ** 2
+        + Math.cos(latitude * radians) * Math.cos(lat * radians) * Math.sin((lng - longitude) * radians / 2) ** 2;
+      const distance = 2 * 6_371_008.8 * Math.asin(Math.sqrt(haversine));
+      assert.ok(Math.abs(distance - radius) < 0.01);
     }
-    const x = width / 2;
-    const y = height / 2;
-    const radius = 60 * map.pixelsPerMeter;
-    assert.ok(map.unproject(x + radius, y).longitude > center.longitude);
-    assert.ok(map.unproject(x, y - radius).latitude > center.latitude);
   }
-  const base = createMapProjection(campus.camera, center, 320, 270, 1);
-  const magnified = createMapProjection(campus.camera, center, 320, 270, 2);
-  assert.equal(magnified.pixelsPerMeter, base.pixelsPerMeter * 2);
+});
+
+test('campus cutout follows the same boundary used to validate positions', () => {
+  const { bounds, mask, outline } = campusMapGeometry(campus.polygon);
+  assert.deepEqual(bounds, [105.7811082, 21.0368368, 105.7837541, 21.0409457]);
+  const [shell, hole] = mask.coordinates;
+  for (const ring of [shell, hole, outline.coordinates]) assert.deepEqual(ring[0], ring.at(-1));
+  assert.deepEqual(new Set(hole.map(String)), new Set(campus.polygon.map(p => String(toLngLat(p)))));
 });
 
 test('GPS doubles move the camera only with an in-campus fix', async () => {
@@ -63,6 +74,8 @@ test('GPS doubles move the camera only with an in-campus fix', async () => {
     findCameraTarget({ requestPermission, locate }, point => isInCampus(point, campus), new AbortController().signal, 10);
   const granted = async () => true;
   assert.deepEqual(await run(granted, async () => inside), { kind: 'target', point: inside });
+  assert.deepEqual(await run(granted, async () => northInside), { kind: 'target', point: northInside });
+  assert.deepEqual(await run(granted, async () => westOfCampus), { kind: 'outside' });
   assert.deepEqual(await run(granted, async () => outside), { kind: 'outside' });
   assert.deepEqual(await run(async () => false, async () => assert.fail('GPS sampled without permission')), { kind: 'denied' });
   assert.deepEqual(await run(granted, async () => { throw new Error('unavailable'); }), { kind: 'failed' });

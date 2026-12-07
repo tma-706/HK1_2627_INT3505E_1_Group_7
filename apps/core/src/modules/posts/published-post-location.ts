@@ -1,5 +1,5 @@
 import type { PoolClient } from 'pg';
-import type { PostLocation } from './campus-geo.js';
+import type { PostLocation } from '@lost-found/post-rules/geo';
 
 type LocationRow = { latitude: number | null; longitude: number | null; radius_m: number | null };
 

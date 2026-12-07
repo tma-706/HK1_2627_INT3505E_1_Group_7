@@ -15,3 +15,10 @@ INSERT INTO public.posts (
      '2026-11-27T07:00:00Z', '2026-11-27T08:00:00Z', 'open', 'hidden', 'Minh',
      'https://example.test/posts/fixture-hidden-keys', 'heldByFinder')
 ON CONFLICT (post_id) DO NOTHING;
+
+-- Explicit opt-ins for synthetic posts in the local demo.
+INSERT INTO public.published_post_search_areas (post_id, subarea_id) VALUES
+    ('fixture-found-keys', 'xuan-thuy-library'),
+    ('fixture-found-bottle', 'xuan-thuy-sports'),
+    ('fixture-hidden-keys', 'xuan-thuy-library')
+ON CONFLICT (post_id) DO NOTHING;

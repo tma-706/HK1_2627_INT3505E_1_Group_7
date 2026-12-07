@@ -2,6 +2,14 @@
 
 **Đặc tả 0.3 · Phạm vi triển khai đã duyệt**
 
+## Phạm vi APK Android online
+
+APK online gửi đăng ký qua Core, nhận 202 rồi chờ email xác thực. Người dùng mở liên kết hoặc dán liên kết vào APK. Sau khi Core trả 204, APK cho chuyển sang đăng nhập như mô tả bên dưới. [Kiến trúc Android](../../../project-overview.md#đăng-ký-xác-thực-email-và-đăng-nhập-trên-android-online)
+
+## Phạm vi APK Android
+
+APK gửi đăng ký đến Core và chuyển sang màn kiểm tra email khi nhận `202`. Worker gửi thư xác thực để người dùng kích hoạt tài khoản. [Màn đăng ký](../../../../apps/mobile/src/features/auth/AuthScreen.tsx)
+
 ## Mục tiêu, phạm vi và nguồn
 
 Khách tạo tài khoản bằng email và mật khẩu. Core chỉ cho tài khoản dùng chức năng yêu cầu đăng nhập sau khi email được xác thực và phiên hợp lệ được cấp theo UC02.

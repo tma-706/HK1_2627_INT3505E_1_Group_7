@@ -1,0 +1,1 @@
+Chrome: after two consecutive image 404s, a final 200 detail response displays new text and makes no third image request.

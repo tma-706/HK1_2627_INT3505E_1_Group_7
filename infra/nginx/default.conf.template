@@ -55,6 +55,12 @@ server {
         return 503 '{"type":"urn:campus-lost-found:problem:service-unavailable","title":"Dịch vụ hoặc phụ thuộc tạm thời không khả dụng.","status":503,"code":"SERVICE_UNAVAILABLE"}';
     }
 
+    location ^~ /share/ {
+        proxy_pass http://feed_api;
+        proxy_connect_timeout 2s;
+        proxy_set_header Host $host;
+    }
+
     location / {
         return 404;
     }

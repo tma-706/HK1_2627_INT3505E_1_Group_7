@@ -1,0 +1,85 @@
+{
+  "profile": "uc14-share",
+  "revision": "447989698ab7fe669414dd32025c0f31fee133ad2bbe86fb8c0dec0adf4aba49",
+  "contractVersion": "1.0.0",
+  "configuration": {
+    "type": "load",
+    "phases": [
+      {
+        "name": "load",
+        "cycle": [
+          "uc14-share"
+        ],
+        "rate": 4,
+        "repeats": 6,
+        "maxInFlight": 10
+      }
+    ]
+  },
+  "evidence": {
+    "minStartRatio": 0.95,
+    "minSuccessfulJourneys": 3,
+    "maxJourneyFailurePct": 0,
+    "maxRate": 24,
+    "maxInFlight": 24
+  },
+  "startedAt": "2026-12-03T04:16:44.603Z",
+  "node": "v24.4.0",
+  "measurementHash": null,
+  "runner": {},
+  "durationMs": 4481.68,
+  "smoke": {
+    "uc14-share": "pass"
+  },
+  "phases": {
+    "load": {
+      "cases": {
+        "uc14-share": {
+          "http.getPublicPost": {
+            "attempts": 12,
+            "successes": 12,
+            "failures": 0,
+            "errorPct": 0,
+            "p50Ms": 5.53,
+            "p95Ms": 7.85,
+            "p99Ms": 7.85
+          },
+          "journey": {
+            "attempts": 6,
+            "successes": 6,
+            "failures": 0,
+            "errorPct": 0,
+            "p50Ms": 12.19,
+            "p95Ms": 14.26,
+            "p99Ms": 14.26
+          }
+        }
+      },
+      "failures": [],
+      "insufficient": [],
+      "stopped": null,
+      "verdict": "pass",
+      "planned": 6,
+      "started": 6,
+      "dropped": 0,
+      "notScheduledAfterStop": 0,
+      "startedAtMs": 2979.07,
+      "scheduledMs": 1500,
+      "elapsedMs": 1501.73,
+      "offeredJourneyStartsPerSec": 4,
+      "startsPerScheduledSecond": 4,
+      "successfulJourneysPerElapsedSecond": 4,
+      "apiCallsPerElapsedSecond": 7.99,
+      "schedulerLag": {
+        "attempts": 6,
+        "successes": 6,
+        "failures": 0,
+        "errorPct": 0,
+        "p50Ms": 0.03,
+        "p95Ms": 1.32,
+        "p99Ms": 1.32
+      }
+    }
+  },
+  "verdict": "pass"
+}

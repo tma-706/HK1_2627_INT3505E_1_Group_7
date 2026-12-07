@@ -4,6 +4,12 @@ required:
   - titlePreview
   - descriptionPreview
 properties:
+  publicLocationLabelPreview:
+    description: Nhãn địa điểm sau rà soát; null nghĩa là không hiển thị nhãn riêng.
+    anyOf:
+      - type: string
+        maxLength: 100
+      - type: 'null'
   titlePreview:
     type: string
     minLength: 1

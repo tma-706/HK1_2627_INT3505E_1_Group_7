@@ -12,12 +12,24 @@ type Target = { email_normalized: string; expires_at: Date; invalidated: boolean
 type EmailPurpose = 'verification' | 'passwordReset';
 type Send = (mail: { email: string; token: string; eventId: string }) => Promise<void>;
 
-export function mailpitSender(apiUrl: URL, linkUrl: URL, purpose: EmailPurpose = 'verification'): Send {
+function identityMessage(linkUrl: URL, purpose: EmailPurpose, token: string) {
   const reset = purpose === 'passwordReset';
   const minutes = reset ? passwordResetMinutes : verificationMinutes;
+  const link = new URL(linkUrl);
+  link.hash = new URLSearchParams({ token }).toString();
+  return {
+    subject: reset ? 'Đặt lại mật khẩu Campus Lost & Found' : 'Xác thực email Campus Lost & Found',
+    text: reset
+      ? `Mở liên kết trong ${minutes} phút kể từ khi liên kết được cấp.\n${link.href}`
+      : `Sao chép toàn bộ đường link bên dưới, gồm cả phần #token.\n`
+        + `Mở app Campus Lost & Found, vào màn Kiểm tra email, chọn Nhập liên kết xác thực, dán đường link rồi bấm Xác thực email.\n`
+        + `Đường link có hiệu lực ${minutes} phút kể từ khi được cấp.\n\n${link.href}`,
+  };
+}
+
+export function mailpitSender(apiUrl: URL, linkUrl: URL, purpose: EmailPurpose = 'verification'): Send {
   return async ({ email, token, eventId }) => {
-    const link = new URL(linkUrl);
-    link.hash = new URLSearchParams({ token }).toString();
+    const { subject, text } = identityMessage(linkUrl, purpose, token);
     const response = await fetch(new URL('/api/v1/send', apiUrl), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -26,10 +38,31 @@ export function mailpitSender(apiUrl: URL, linkUrl: URL, purpose: EmailPurpose =
       body: JSON.stringify({
         From: { Email: 'no-reply@campus-lost-found.test', Name: 'Campus Lost & Found' },
         To: [{ Email: email }],
-        Subject: reset ? 'Đặt lại mật khẩu Campus Lost & Found' : 'Xác thực email Campus Lost & Found',
-        Text: `Mở liên kết trong ${minutes} phút kể từ khi liên kết được cấp.\n${link.href}`,
+        Subject: subject,
+        Text: text,
         Headers: { 'Message-ID': `<${eventId}@campus-lost-found.test>` },
       }),
+    });
+    await response.body?.cancel();
+    if (!response.ok) throw new Error('Identity email could not be delivered');
+  };
+}
+
+export function resendSender(
+  apiKey: string, from: string, linkUrl: URL, purpose: EmailPurpose = 'verification',
+): Send {
+  return async ({ email, token, eventId }) => {
+    const { subject, text } = identityMessage(linkUrl, purpose, token);
+    const response = await fetch('https://api.resend.com/emails', {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${apiKey}`,
+        'Content-Type': 'application/json',
+        'Idempotency-Key': `identity/${purpose}/${eventId}`,
+      },
+      redirect: 'error',
+      signal: AbortSignal.timeout(5000),
+      body: JSON.stringify({ from: `Campus Lost & Found <${from}>`, to: [email], subject, text }),
     });
     await response.body?.cancel();
     if (!response.ok) throw new Error('Identity email could not be delivered');

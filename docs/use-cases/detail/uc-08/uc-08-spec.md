@@ -1,6 +1,10 @@
 # UC08 · Bài viết của tôi
 
-**Đặc tả 0.2 · Chờ duyệt phần GEO** · [Giao diện 0.2](uc-08-ui.md)
+**Đặc tả 0.3 · Chờ duyệt** · [Giao diện 0.3](uc-08-ui.md)
+
+## Phạm vi APK Android
+
+APK gọi Core để đọc danh sách, chi tiết và lịch sử tương tác của bài chính chủ. Nghiệm thu lịch sử với dữ liệu tương tác trên stack tích hợp. [Client bài chính chủ](../../../../apps/mobile/src/features/posts/my-posts-api.ts)
 
 ## Mục tiêu, phạm vi và nguồn
 
@@ -117,3 +121,7 @@ A mở lần lượt bài Found, bài Lost và bài lịch sử thiếu tọa đ
 - SCN-UC08-01 đến 08 có tiêu chí để triển khai và viết bài kiểm thử. Đã đối chiếu operation, mã lỗi, schema, liên kết và bản render của các khung. Cần chạy Core, Mobile và dữ liệu mẫu trên bản triển khai để xác nhận kết quả, gồm dữ liệu lịch sử do các UC liên quan sinh ra.
 
 - **Q3 · GEO 0.2 chờ duyệt.** SCN-UC08-10 cần kiểm trên Core và Mobile. Minh họa dùng dữ liệu tổng hợp.
+
+## Khoảng giờ Lost và nhãn Found
+
+Kiểm `getMyPost` với một Lost có `occurredUntil` và một Lost cũ chỉ có `occurredAt`. Chi tiết hiện khoảng giờ khi có mốc cuối, còn danh sách dùng mốc đầu. Với Found, API chính chủ có thể trả `publicLocationLabel` đã duyệt. Ghim riêng vẫn đọc qua `getMyPostLocation`. [MyPost](../../../api/core/v1/components/schemas/MyPost.yaml) · [Hiển thị Mobile](../../../../apps/mobile/src/features/posts/MyPostsFlow.tsx)

@@ -1,13 +1,21 @@
 {
   "name": "campus-lost-found",
   "private": true,
-  "workspaces": ["apps/mobile", "packages/public-feed"],
+  "workspaces": [
+    "apps/mobile",
+    "packages/public-feed",
+    "packages/post-rules"
+  ],
   "scripts": {
+    "test:qa:fast": "npm run build --prefix apps/core && node --test tests/*.test.mjs",
+    "test:contract": "node tests/contract/check-core-contract.mjs",
+    "test:coverage:core": "npm run build --prefix apps/core && node --test --experimental-test-coverage --test-coverage-include='apps/core/dist/modules/**/*.js' --test-coverage-lines=100 tests/*.test.mjs",
     "generate:feed": "node packages/public-feed/generate-types.mjs",
-    "generate:identity": "node apps/mobile/generate-identity-types.mjs",
-    "generate:profile": "node apps/mobile/generate-profile-types.mjs",
-    "generate:found-post": "node apps/mobile/generate-found-post-types.mjs",
-    "generate:my-posts": "node apps/mobile/generate-my-posts-types.mjs",
+    "generate:identity": "node apps/mobile/scripts/generate-identity-types.mjs",
+    "generate:profile": "node apps/mobile/scripts/generate-profile-types.mjs",
+    "generate:post-draft": "node apps/mobile/scripts/generate-post-draft-types.mjs",
+    "generate:found-post": "npm run generate:post-draft",
+    "generate:my-posts": "node apps/mobile/scripts/generate-my-posts-types.mjs",
     "check:clients": "npm run check --workspaces --if-present"
   },
   "devDependencies": {

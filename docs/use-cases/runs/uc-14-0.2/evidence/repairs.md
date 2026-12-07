@@ -1,0 +1,4 @@
+# UC-14 · Kiểm toán lại sửa chữa
+
+- **repair-001 · SR-UC14-06.** Đăng ký từng đường dẫn Fastify bằng một chuỗi và dùng handler có kiểu chung. GPT-6.1 Terra, medium, đối chiếu hash `public-share.ts` theo bản ghi sửa này. Xác nhận lỗi biên dịch đã được xử lý. Bộ QA trên bản sau sửa tiếp theo có cùng hash route, build Core và 30 ca đạt. Nginx phục vụ URL gốc đích, asset JS và URL chia sẻ ở runtime. URL API lịch sử giữ JSON. [Revision lúc sửa](repair-001-source.json) · [QA](qa.log) · [Core và browser](runtime.log)
+- **repair-002 · SR-UC14-03.** Mỗi 404 ảnh làm đọc mới chi tiết. Sau hai lượt ảnh 404, lần đọc chi tiết cuối hiển thị trạng thái hiện tại hoặc văn bản hiện tại. GPT-6.1 Terra, medium, đối chiếu hash file browser, giới hạn số lượt, hủy request, no-store và đọc lại khi trang được khôi phục. Chrome đã thử hai 404 ảnh và bài đổi sang không khả dụng ở lần đọc chi tiết thứ ba. [Revision lúc sửa](repair-002-source.json) · [Core và browser](runtime.log)

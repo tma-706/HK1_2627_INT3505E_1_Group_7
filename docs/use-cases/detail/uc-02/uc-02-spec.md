@@ -2,6 +2,14 @@
 
 **Đặc tả 0.2 · Chờ duyệt**
 
+## Phạm vi APK Android online
+
+APK online đăng nhập và đăng xuất qua Core, giữ Bearer trong bộ nhớ và dùng Core cho các thao tác cần phiên. Khi đóng ứng dụng, người dùng đăng nhập lại. [Kiến trúc Android](../../../project-overview.md#đăng-ký-xác-thực-email-và-đăng-nhập-trên-android-online)
+
+## Phạm vi APK Android
+
+APK đăng nhập qua Core, giữ phiên trong bộ nhớ và thu hồi phiên khi người dùng đăng xuất. Luồng quay lại thao tác nhận đồ phụ thuộc vào tích hợp UC15. [Màn đăng nhập](../../../../apps/mobile/src/features/auth/AuthScreen.tsx)
+
 ## Mục tiêu, phạm vi và nguồn
 
 Khách và Admin đăng nhập bằng email và mật khẩu. Core cấp phiên theo tài khoản và xác định quyền trên từng thao tác. Trước khi nhận phiên, cả hai đều là người dùng chưa đăng nhập.

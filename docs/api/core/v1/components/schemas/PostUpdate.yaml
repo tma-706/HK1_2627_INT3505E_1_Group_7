@@ -3,13 +3,13 @@ additionalProperties: false
 properties:
   title:
     type: string
-    minLength: 5
+    minLength: 1
     maxLength: 100
     examples:
       - Ví vải màu xanh
   description:
     type: string
-    minLength: 20
+    minLength: 1
     maxLength: 2000
     examples:
       - Ví vải màu xanh được tìm thấy gần thư viện.

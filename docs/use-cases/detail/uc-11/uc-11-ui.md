@@ -1,6 +1,6 @@
 # UC-11 · Giao diện Bảng tin
 
-**Giao diện 0.8 · Chờ duyệt** · [Đặc tả 0.6](uc-11-spec.md) · [Mở bản thử tương tác](ui/index.html)
+**Giao diện 0.10 · Chờ duyệt** · [Đặc tả 0.8](uc-11-spec.md) · [Mở bản thử tương tác](ui/index.html)
 
 Ngày 01/12/2026 người dùng chọn phương án A và xác nhận phạm vi bốn nội dung trên thẻ. Bản 0.8 áp dụng quyết định đó cho Bảng tin của khách và thành viên. Màn Bảng tin và điểm chuyển chi tiết dùng neo theo trạng thái trong khi chờ SCR ID.
 
@@ -16,8 +16,8 @@ Thanh điều hướng giữ thứ tự **Bảng tin · Đăng bài · Thông b�
 Bảng tin một cột dùng thẻ bo góc. Ảnh lớn nằm trên tiêu đề, vùng và thời gian ở dưới. Toàn bộ thẻ có thể chạm hoặc nhấn Enter để mở chi tiết. Mỗi thẻ chỉ hiển thị bốn nội dung sau.
 
 1. **Tiêu đề** từ `title`.
-2. **Ảnh** công khai đã xử lý đầu tiên từ `photos[0].url`. Bỏ phần ảnh nếu mảng rỗng.
-3. **Vùng tìm thấy** theo nhãn khu vực công khai của `areaId`, kể cả mã lịch sử. Dùng “Khu vực cũ” khi mã chưa có nhãn.
+2. **Ảnh** công khai đã xử lý từ toàn bộ mảng `photos`. Mobile hiển thị một ảnh toàn chiều rộng hoặc xếp nhiều ảnh thành lưới theo thứ tự trong mảng. Với hai ảnh, cả hai nằm cạnh nhau trên cùng hàng. Mobile dùng hình thay thế khi thiếu hoặc lỗi ảnh. Khung phương án A minh họa bài một ảnh.
+3. **Vùng tìm thấy** theo tên khu vực công khai của `areaId`, kể cả mã lịch sử. Mobile ghép `publicLocationLabel` đã duyệt với tên khu vực khi có nhãn riêng. Dùng “Khu vực cũ” khi mã chưa có nhãn.
 4. **Thời gian tìm thấy** từ `occurredAt`, trình bày theo giờ và ngày.
 
 Áp dụng cho khách và thành viên trong M3. [SCN-UC11-08](uc-11-spec.md#scn-uc11-08) · [Hợp đồng Bảng tin](../../../api/core/v1/paths/posts.yaml#L1421)
@@ -125,7 +125,7 @@ Bảng tin một cột dùng thẻ bo góc. Ảnh lớn nằm trên tiêu đề,
 
 ![Chuyển sang chi tiết](ui/mo-chi-tiet.png)
 
-**Màn** Điểm chuyển UC-13 · **Bước** A4. Bản thử mở đúng bài đã chọn và hiển thị tiêu đề, ảnh công khai đầu tiên nếu có, khu vực và thời điểm nhặt. Chi tiết ẩn mô tả và thông tin người đăng. Biểu tượng mũi tên ở đầu màn có vùng chạm 48 × 48 và nhãn hỗ trợ “Quay lại bảng tin”. Ứng dụng chuyển `postId` sang UC-13 để đọc lại bài công khai. [SCN-UC11-08](uc-11-spec.md#scn-uc11-08)
+**Màn** Điểm chuyển UC-13 · **Bước** A4. Bản thử mở đúng bài đã chọn và hiển thị tiêu đề, tất cả ảnh công khai nếu có, khu vực và thời điểm nhặt. Chi tiết ẩn mô tả và thông tin người đăng. Biểu tượng mũi tên ở đầu màn có vùng chạm 48 × 48 và nhãn hỗ trợ “Quay lại bảng tin”. Ứng dụng chuyển `postId` sang UC-13 để đọc lại bài công khai. [SCN-UC11-08](uc-11-spec.md#scn-uc11-08)
 
 ## Phạm vi kiểm chứng
 

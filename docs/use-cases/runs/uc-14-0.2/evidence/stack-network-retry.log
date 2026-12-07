@@ -1,0 +1,262 @@
+ Image lf-uc14-object-store-init Building 
+ Image lf-uc14-mock Building 
+ Image lf-uc14-worker Building 
+ Image lf-uc14-core Building 
+ Image lf-uc14-object-store Building 
+#1 [internal] load local bake definitions
+#1 reading from stdin 2.46kB done
+#1 DONE 0.0s
+
+#2 [object-store-init internal] load build definition from Dockerfile
+#2 transferring dockerfile:
+#2 transferring dockerfile: 456B 0.1s done
+#2 DONE 0.6s
+
+#3 [worker internal] load metadata for docker.io/library/node:22-bookworm-slim
+#3 ...
+
+#4 [mock internal] load build definition from Dockerfile
+#4 transferring dockerfile: 617B 0.1s done
+#4 DONE 0.8s
+
+#5 [object-store internal] load build definition from Dockerfile
+#5 transferring dockerfile: 828B 0.1s done
+#5 DONE 0.9s
+
+#3 [core internal] load metadata for docker.io/library/node:22-bookworm-slim
+#3 DONE 0.4s
+
+#6 [mock 1/7] FROM docker.io/library/node:22-bookworm-slim@sha256:be979e5523c76fa4d5ca4ebd3099078f220aa47ec39c48ad5b5df9314debd6eb
+#6 resolve docker.io/library/node:22-bookworm-slim@sha256:be979e5523c76fa4d5ca4ebd3099078f220aa47ec39c48ad5b5df9314debd6eb
+#6 ...
+
+#7 [core internal] load .dockerignore
+#7 transferring context: 58B 0.6s done
+#7 DONE 2.8s
+
+#8 [mock internal] load build context
+#8 transferring context: 9.68kB 0.4s done
+#8 DONE 4.3s
+
+#9 [object-store internal] load metadata for docker.io/library/alpine:3.22
+#9 ...
+
+#6 [core 1/7] FROM docker.io/library/node:22-bookworm-slim@sha256:be979e5523c76fa4d5ca4ebd3099078f220aa47ec39c48ad5b5df9314debd6eb
+#6 ...
+
+#9 [object-store internal] load metadata for docker.io/library/alpine:3.22
+#9 DONE 5.5s
+
+#6 [core 1/7] FROM docker.io/library/node:22-bookworm-slim@sha256:be979e5523c76fa4d5ca4ebd3099078f220aa47ec39c48ad5b5df9314debd6eb
+#6 resolve docker.io/library/node:22-bookworm-slim@sha256:be979e5523c76fa4d5ca4ebd3099078f220aa47ec39c48ad5b5df9314debd6eb 2.4s done
+#6 DONE 5.3s
+
+#10 [object-store-init internal] load build context
+#10 transferring context: 10.89kB 0.3s done
+#10 ...
+
+#11 [object-store internal] load .dockerignore
+#11 transferring context: 2B 0.1s done
+#11 DONE 0.5s
+
+#10 [object-store-init internal] load build context
+#10 DONE 0.9s
+
+#12 [worker build 4/7] RUN npm ci --no-audit --no-fund
+#12 CACHED
+
+#13 [worker 2/7] WORKDIR /app
+#13 CACHED
+
+#14 [worker build 3/7] COPY package*.json ./
+#14 CACHED
+
+#15 [worker build 5/7] COPY tsconfig.json ./
+#15 ...
+
+#14 [core build 3/7] COPY package*.json ./
+#14 CACHED
+
+#12 [core build 4/7] RUN npm ci --no-audit --no-fund
+#12 CACHED
+
+#13 [core 2/7] WORKDIR /app
+#13 CACHED
+
+#15 [core build 5/7] COPY tsconfig.json ./
+#15 CACHED
+
+#16 [mock 6/7] RUN ./node_modules/.bin/redocly lint contract/openapi.yaml     && ./node_modules/.bin/redocly bundle contract/openapi.yaml --output openapi.json
+#16 CACHED
+
+#13 [mock 2/7] WORKDIR /app
+#13 CACHED
+
+#17 [mock 3/7] COPY infra/mock/package.json infra/mock/package-lock.json ./
+#17 CACHED
+
+#18 [mock 4/7] RUN npm ci --no-audit --no-fund
+#18 CACHED
+
+#19 [mock 5/7] COPY docs/api/core/v1/ ./contract/
+#19 CACHED
+
+#20 [object-store-init build 6/7] COPY src/ ./src/
+#20 ...
+
+#21 [mock 7/7] COPY infra/mock/validate-posts.mjs ./
+#21 CACHED
+
+#20 [core build 6/7] COPY src/ ./src/
+#20 ...
+
+#22 [object-store internal] load build context
+#22 transferring context: 30B 0.3s done
+#22 DONE 0.9s
+
+#23 [mock] exporting to image
+#23 exporting layers 0.7s done
+#23 exporting manifest sha256:4335c40a3cbc4d7f021b274517920b85f3ad6caf69e502eada13e47cdf51c13a
+#23 exporting manifest sha256:4335c40a3cbc4d7f021b274517920b85f3ad6caf69e502eada13e47cdf51c13a 0.0s done
+#23 exporting config sha256:a49f4a48ccf93e72cfcc09839bb551a9a97accbac8d501b8970fdb25d269fd77
+#23 exporting config sha256:a49f4a48ccf93e72cfcc09839bb551a9a97accbac8d501b8970fdb25d269fd77 0.1s done
+#23 ...
+
+#24 [object-store download 1/2] FROM docker.io/library/alpine:3.22@sha256:49340b346798875b5592e5d420241f2f9cfba5f47e62ebb1446a1b34734e898f
+#24 resolve docker.io/library/alpine:3.22@sha256:49340b346798875b5592e5d420241f2f9cfba5f47e62ebb1446a1b34734e898f 1.4s done
+#24 DONE 1.5s
+
+#25 [object-store stage-1 2/4] RUN apk add --no-cache su-exec && addgroup -S seaweed && adduser -S -G seaweed seaweed
+#25 CACHED
+
+#26 [object-store download 2/2] RUN set -eu;     case "arm64" in       amd64) checksum=f156c609eeaf9e5fcfeea33fd70411222005f83760aa95893c9d58eff006b45c ;;       arm64) checksum=ced87c09a2a5e87c7c94fd25e36c421670b97fded064026738a69f13ee8c7b96 ;;       *) exit 1 ;;     esac;     wget -qO /tmp/seaweed.tar.gz "https://github.com/seaweedfs/seaweedfs/releases/download/4.55/linux_arm64.tar.gz";     echo "$checksum  /tmp/seaweed.tar.gz" | sha256sum -c -;     tar -xzf /tmp/seaweed.tar.gz -C /tmp weed
+#26 CACHED
+
+#27 [object-store stage-1 3/4] COPY --from=download /tmp/weed /usr/local/bin/weed
+#27 CACHED
+
+#28 [object-store stage-1 4/4] COPY start.sh /usr/local/bin/start-media
+#28 CACHED
+
+#23 [mock] exporting to image
+#23 exporting attestation manifest sha256:fc63fa5c1ca962bae7c2b2c9a44af207a939f8f0bf9d2b7b23701cbfc7ef1ea2 0.2s done
+#23 exporting manifest list sha256:1f2560afe583ada0c87bcdd4a49f78eece0391769662d320dc0eeb7facaf85d7 0.2s done
+#23 naming to docker.io/library/lf-uc14-mock:latest 0.0s done
+#23 unpacking to docker.io/library/lf-uc14-mock:latest 0.3s done
+#23 ...
+
+#20 [worker build 6/7] COPY src/ ./src/
+#20 DONE 3.3s
+
+#29 [object-store] exporting to image
+#29 exporting layers 0.2s done
+#29 exporting manifest sha256:2720a06fb48d11bbe9098f0fa682f30ae7bc92c2eee146cfb5a3c20b11dafe50 0.0s done
+#29 exporting config sha256:e8cf817288470a773da0ecc7697220cd3625516843380ac12564068c64909b42 0.1s done
+#29 ...
+
+#23 [mock] exporting to image
+#23 DONE 3.4s
+
+#30 [worker build 7/7] RUN npm run build && npm prune --omit=dev --no-audit --no-fund
+#30 ...
+
+#29 [object-store] exporting to image
+#29 exporting attestation manifest sha256:2cb3817051abadcacdbf7792e4c0894e923d64afdfba072132a643bb55295ec3 3.6s done
+#29 exporting manifest list sha256:290db8ca75fb796a2fe07aa9a21195aed032a2fdd0b9e1cd16fd302218eb2b21 0.4s done
+#29 naming to docker.io/library/lf-uc14-object-store:latest 0.0s done
+#29 unpacking to docker.io/library/lf-uc14-object-store:latest 0.3s done
+#29 DONE 5.8s
+
+#30 [worker build 7/7] RUN npm run build && npm prune --omit=dev --no-audit --no-fund
+#30 ...
+
+#31 [mock] resolving provenance for metadata file
+#31 DONE 0.1s
+
+#30 [worker build 7/7] RUN npm run build && npm prune --omit=dev --no-audit --no-fund
+#30 ...
+
+#32 [object-store] resolving provenance for metadata file
+#32 DONE 0.1s
+
+#30 [worker build 7/7] RUN npm run build && npm prune --omit=dev --no-audit --no-fund
+#30 7.801 
+#30 7.801 > build
+#30 7.801 > tsc -p tsconfig.json
+#30 7.801 
+#30 33.17 
+#30 33.17 up to date in 2s
+#30 DONE 33.4s
+
+#33 [worker stage-1 3/5] COPY --from=build /app/node_modules ./node_modules/
+#33 CACHED
+
+#34 [object-store-init stage-1 4/5] COPY --from=build /app/dist ./dist/
+#34 DONE 0.1s
+
+#35 [object-store-init stage-1 5/5] COPY package.json ./
+#35 DONE 0.1s
+
+#36 [worker] exporting to image
+#36 exporting layers
+#36 exporting layers 0.3s done
+#36 exporting manifest sha256:a88ee3b9dc6d7a2711d6fe49ece17444924f97dc6180bfbaa47308e208a12323 0.1s done
+#36 exporting config sha256:f22024a231d0a5c3d82b066d437ca113102798fcc2ca0478c0ff3612108f7e31
+#36 exporting config sha256:f22024a231d0a5c3d82b066d437ca113102798fcc2ca0478c0ff3612108f7e31 0.2s done
+#36 exporting attestation manifest sha256:d1afb22f0d58516ad4999a3b3a2b6e5e87a7794d0eddca063a0d6be6be21f0e5 0.1s done
+#36 exporting manifest list sha256:fd2a6df288ca22798726e9de051ee688e40df3c440d991b972deed0fd0a985eb
+#36 exporting manifest list sha256:fd2a6df288ca22798726e9de051ee688e40df3c440d991b972deed0fd0a985eb 0.0s done
+#36 naming to docker.io/library/lf-uc14-worker:latest 0.0s done
+#36 unpacking to docker.io/library/lf-uc14-worker:latest
+#36 unpacking to docker.io/library/lf-uc14-worker:latest 0.3s done
+#36 DONE 1.4s
+
+#37 [core] exporting to image
+#37 exporting layers 0.3s done
+#37 exporting manifest sha256:13a05edde84c6e25ec566193684bce90c095bf6e78d2215e6dea355ec89c0c77 0.1s done
+#37 exporting config sha256:37c33afdc3ab040ec6bb6c78733eefa0c9530c23f0cd0e61ea0dbbb3a69be7dd 0.2s done
+#37 exporting attestation manifest sha256:fffe25f72105c22533e12c185dcbd86d5ff667189a1c5358d824047ccce78a9b 0.1s done
+#37 exporting manifest list sha256:a2dc45c3b8b59f9618d25a8d49581d7f0fd716c8864fcd9ea48ef3d6ad48da31 0.0s done
+#37 naming to docker.io/library/lf-uc14-core:latest 0.0s done
+#37 unpacking to docker.io/library/lf-uc14-core:latest 0.2s done
+#37 DONE 1.3s
+
+#38 [object-store-init] exporting to image
+#38 exporting layers 0.3s done
+#38 exporting manifest sha256:3c652bddd070e0517d948894e2f2ddc898b9b16f2798708f95a64cae0ae2fd28 0.1s done
+#38 exporting config sha256:f6b74ffe9c0176f10a8dc81a60c629404f780d8410fbbe13b2d6a804bcb63698 0.2s done
+#38 exporting attestation manifest sha256:9432889103aa86b84d2d4797e17aa4f3a64efa4def526c9cab5a62777602d443 0.1s done
+#38 exporting manifest list sha256:b764e85fa3a5fd6eae442049fa6f34b4f6bfbef96f1a6a66aef2702f29fc3dea 0.0s done
+#38 naming to docker.io/library/lf-uc14-object-store-init:latest 0.0s done
+#38 unpacking to docker.io/library/lf-uc14-object-store-init:latest 0.3s done
+#38 DONE 1.4s
+
+#39 [core] resolving provenance for metadata file
+#39 DONE 0.4s
+
+#40 [worker] resolving provenance for metadata file
+#40 DONE 0.2s
+
+#41 [object-store-init] resolving provenance for metadata file
+#41 DONE 0.0s
+ Image lf-uc14-worker Built 
+ Image lf-uc14-core Built 
+ Image lf-uc14-mock Built 
+ Image lf-uc14-object-store Built 
+ Image lf-uc14-object-store-init Built 
+ Network lf-uc14_default Creating 
+ Network lf-uc14_media Creating 
+ Volume lf-uc14_object-data Creating 
+ Volume lf-uc14_postgres-data Creating 
+ Volume lf-uc14_postgres-data Creating 
+ Network lf-uc14_default Creating 
+ Volume lf-uc14_object-data Creating 
+ Network lf-uc14_media Creating 
+ Network lf-uc14_default Error Error response from daemon: invalid pool request: Pool overlaps with other one on this address space
+ network:default failed to create network lf-uc14_default: Error response from daemon: invalid pool request: Pool overlaps with other one on this address space 
+ Container lf-uc14-mock-1 Creating 
+ Volume lf-uc14_postgres-data Error error during connect: Post "http://%2FUsers%2Fhahoangloc%2F.docker%2Frun%2Fdocker.sock/v1.55/volumes/create": failed to create network lf-uc14_default: Error response from daemon: invalid pool request: Pool overlaps with other one on this address space
+ Container lf-uc14-mailbox-1 Creating 
+ Volume lf-uc14_object-data Error error during connect: Post "http://%2FUsers%2Fhahoangloc%2F.docker%2Frun%2Fdocker.sock/v1.55/volumes/create": failed to create network lf-uc14_default: Error response from daemon: invalid pool request: Pool overlaps with other one on this address space
+ Network lf-uc14_media Error error during connect: Post "http://%2FUsers%2Fhahoangloc%2F.docker%2Frun%2Fdocker.sock/v1.55/networks/create": failed to create network lf-uc14_default: Error response from daemon: invalid pool request: Pool overlaps with other one on this address space
+failed to create network lf-uc14_default: Error response from daemon: invalid pool request: Pool overlaps with other one on this address space
