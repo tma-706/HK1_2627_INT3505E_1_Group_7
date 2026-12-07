@@ -258,27 +258,87 @@ function SentClaimList({ active, token, sourcePostId, select, onBack, onLogin }:
 function ClaimReviewList({ token, postId, select, onBack }: {
   token: string; postId: string; select: (claim: ClaimSelection) => void; onBack: () => void;
 }) {
+  useHardwareBack(onBack);
+  const [items, setItems] = useState<ClaimSummary[]>([]);
   const [cursor, setCursor] = useState<string | null>(null);
-  const read = useCallback((signal: AbortSignal) => listPostClaims(token, postId, cursor, signal), [token, postId, cursor]);
-  const page = useRead(read);
-  const next = page.value?.nextCursor;
-  function firstPage() {
-    setCursor(null);
-    page.refresh();
+  const [failed, setFailed] = useState<{ cursor: string | null; error: unknown; cursorRejected: boolean }>();
+  const [loading, setLoading] = useState<'first' | 'more' | 'refresh' | null>('first');
+  const request = useRef<AbortController | null>(null);
+
+  const load = useCallback((pageCursor: string | null, mode: 'first' | 'more' | 'refresh') => {
+    if (request.current) return;
+    const controller = new AbortController();
+    request.current = controller;
+    setLoading(mode);
+    void withRequestTimeout(controller, gatewayReadTimeoutMs, signal =>
+      listPostClaims(token, postId, pageCursor, signal),
+    ).then(page => {
+      if (request.current !== controller) return;
+      setItems(previous => {
+        const merged = new Map((pageCursor ? previous : []).map(item => [item.claimId, item]));
+        for (const item of page.items) merged.set(item.claimId, item);
+        return [...merged.values()];
+      });
+      setCursor(page.nextCursor === pageCursor ? null : page.nextCursor);
+      setFailed(undefined);
+    }, error => {
+      if (request.current !== controller) return;
+      const cursorRejected = Boolean(pageCursor && error instanceof ClaimChatError && error.status === 400);
+      if (deniedStatus(error)) {
+        setItems([]);
+        setCursor(null);
+      }
+      setFailed({ cursor: cursorRejected ? null : pageCursor, error, cursorRejected });
+    }).finally(() => {
+      if (request.current !== controller) return;
+      request.current = null;
+      setLoading(null);
+    });
+  }, [postId, token]);
+
+  useLayoutEffect(() => {
+    load(null, 'first');
+    return () => {
+      request.current?.abort();
+      request.current = null;
+    };
+  }, [load]);
+
+  const denied = deniedStatus(failed?.error);
+  function refresh() {
+    if (!denied) load(failed?.cursor ?? null, 'refresh');
   }
-  return <Page title="Yêu cầu nhận đồ" onBack={onBack}
-    action={<Button title="Làm mới" tone="plain" disabled={page.loading} onPress={firstPage} />}>
-    <ReadStatus {...page} fallback="Chưa tải được danh sách yêu cầu." />
-    {!page.loading && page.value?.items.length === 0 && <Text style={styles.muted}>Chưa có yêu cầu nhận đồ.</Text>}
-    {!page.loading && page.value?.items.map(claim => <View key={claim.claimId} style={styles.card}>
-      <Text style={styles.heading}>{statusLabel[claim.status]}</Text>
-      <Text style={styles.muted}>Gửi lúc {displayTime(claim.createdAt)}</Text>
-      <Button title="Xem yêu cầu" onPress={() => select({
-        claimId: claim.claimId, postId: claim.postId, review: true,
-      })} />
-    </View>)}
-    {!page.loading && next && <Button title="Trang tiếp theo" onPress={() => setCursor(next)} />}
-  </Page>;
+
+  return <Screen>
+    <Header title="Yêu cầu nhận đồ" onBack={onBack} />
+    <FlatList data={items} keyExtractor={item => item.claimId} alwaysBounceVertical
+      contentContainerStyle={inboxStyles.content}
+      accessibilityActions={!denied ? [{ name: 'refresh', label: failed ? 'Thử đọc lại' : 'Làm mới danh sách' }] : undefined}
+      onAccessibilityAction={event => { if (event.nativeEvent.actionName === 'refresh') refresh(); }}
+      refreshing={loading === 'refresh'} onRefresh={denied ? undefined : refresh}
+      onEndReachedThreshold={0.5}
+      onEndReached={() => { if (!loading && !failed && cursor) load(cursor, 'more'); }}
+      ListHeaderComponent={failed && <Text accessibilityRole="alert" style={[inboxStyles.status, styles.error]}>
+        {requestError(failed.error, failed.cursorRejected ? 'Danh sách đã thay đổi. Vuốt xuống để làm mới.'
+          : failed.cursor ? 'Chưa tải được yêu cầu cũ. Vuốt xuống để thử lại.'
+          : 'Chưa tải được danh sách yêu cầu. Vuốt xuống để thử lại.')}
+      </Text>}
+      ListEmptyComponent={!loading && !failed ? <Text style={inboxStyles.status}>Chưa có yêu cầu nhận đồ.</Text> : undefined}
+      ListFooterComponent={loading === 'first' || loading === 'more'
+        ? <ActivityIndicator style={inboxStyles.status} color={colors.accent} accessibilityLabel="Đang tải yêu cầu" />
+        : undefined}
+      renderItem={({ item }) => {
+        const status = statusLabel[item.status];
+        const time = displayTime(item.createdAt);
+        return <Pressable accessibilityRole="button" accessibilityLabel={`Mở yêu cầu, ${status}, gửi lúc ${time}`}
+          onPress={() => select({ postId, claimId: item.claimId, review: true })}
+          style={({ pressed }) => [inboxStyles.row, pressed && inboxStyles.pressed]}>
+          <View style={inboxStyles.avatar}><Icon name="item" color={colors.accent} /></View>
+          <Text style={[styles.heading, inboxStyles.title]}>{status}</Text>
+          <View style={inboxStyles.metadata}><Text style={styles.muted}>{time}</Text></View>
+        </Pressable>;
+      }} />
+  </Screen>;
 }
 
 function ClaimDetail({ token, postId, claimId, review, open, onBack, onLogin }: ClaimSelection & {
@@ -287,19 +347,21 @@ function ClaimDetail({ token, postId, claimId, review, open, onBack, onLogin }: 
   const read = useCallback(async (signal: AbortSignal) => {
     const claim = await getClaim(token, postId, claimId, signal);
     const questions = review
-      ? await getVerificationQuestions(token, postId, true, signal).then(result => result.questions).catch(() => [])
+      ? await getVerificationQuestions(token, postId, true, signal).then(result => result.questions).catch(error => {
+        if (signal.aborted || deniedStatus(error)) throw error;
+        return [];
+      })
       : [];
     return { claim, questions };
   }, [token, postId, claimId, review]);
   const data = useRead(read);
   const request = useWrite();
-  const [updated, setUpdated] = useState<typeof data.value>();
   const [notice, setNotice] = useState('');
-  const current = updated ?? data.value;
+  const current = data.value;
   const claim = current?.claim;
 
   function refresh() {
-    setUpdated(undefined);
+    if (data.loading || request.pending) return;
     setNotice('');
     data.refresh();
   }
@@ -313,9 +375,9 @@ function ClaimDetail({ token, postId, claimId, review, open, onBack, onLogin }: 
       { text: approves ? 'Chấp nhận' : 'Từ chối', onPress: () => {
         setNotice('');
         request.write(signal => decideClaim(token, postId, claimId, { decision }, signal), result => {
-          setUpdated({ claim: result, questions: current?.questions ?? [] });
+          data.replace({ claim: result, questions: current?.questions ?? [] });
         }, error => {
-          setUpdated(undefined);
+          data.clear();
           setNotice(requestError(error, 'Chưa xác nhận được kết quả. Hãy kiểm tra trạng thái yêu cầu.'));
           data.refresh();
         });
@@ -324,14 +386,13 @@ function ClaimDetail({ token, postId, claimId, review, open, onBack, onLogin }: 
   }
 
   return <Page title="Chi tiết yêu cầu" onBack={onBack}
-    action={review ? <Button title="Làm mới" tone="plain" disabled={data.loading || request.pending} onPress={refresh} /> : undefined}
-    refresh={review || deniedStatus(data.error) ? undefined
-      : { pending: data.loading, run: () => { if (!data.loading) refresh(); } }}>
-    <ReadStatus {...data} refresh={refresh} retryButton={review}
-      fallback={review ? 'Chưa tải được yêu cầu.' : 'Chưa tải được yêu cầu. Vuốt xuống để thử lại.'} />
+    refresh={deniedStatus(data.error) ? undefined
+      : { pending: data.loading && (!review || Boolean(claim)), disabled: request.pending, run: refresh }}>
+    <ReadStatus {...data} loading={data.loading && (!review || !claim)} refresh={refresh} retryButton={false}
+      fallback="Chưa tải được yêu cầu. Vuốt xuống để thử lại." />
     {!review && deniedStatus(data.error) === 401 && <Button title="Đăng nhập lại" onPress={onLogin} />}
     {!!notice && <Text accessibilityRole="alert" style={styles.error}>{notice}</Text>}
-    {!data.loading && claim && <>
+    {claim && (review || !data.loading) && <>
       <View style={styles.card}>
         <Text style={styles.heading}>{statusLabel[claim.status]}</Text>
         <Text style={styles.muted}>Gửi lúc {displayTime(claim.createdAt, review ? 'short' : 'medium')}</Text>
@@ -341,11 +402,11 @@ function ClaimDetail({ token, postId, claimId, review, open, onBack, onLogin }: 
           ?? `Câu trả lời ${index + 1}`}</Text>
         <Text style={styles.body}>{answer.answer}</Text>
       </View>)}
-      {claim.conversationId && <Button title="Trò chuyện" tone="primary"
+      {claim.conversationId && <Button title="Trò chuyện" tone="primary" disabled={data.loading}
         onPress={() => { if (claim.conversationId) open(claim.conversationId); }} />}
       {review && claim.status === 'pending' && <>
-        <Button title="Chấp nhận" tone="primary" disabled={request.pending} onPress={() => confirm('approve')} />
-        <Button title="Từ chối" disabled={request.pending} onPress={() => confirm('reject')} />
+        <Button title="Chấp nhận" tone="primary" disabled={request.pending || data.loading} onPress={() => confirm('approve')} />
+        <Button title="Từ chối" disabled={request.pending || data.loading} onPress={() => confirm('reject')} />
       </>}
     </>}
   </Page>;
