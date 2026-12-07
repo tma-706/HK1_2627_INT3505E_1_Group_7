@@ -54,7 +54,7 @@ try {
         ...(processDraftImage ? [processDraftImage()] : []), ...(processPush ? [processPush()] : [])]);
       for (const result of outcomes) {
         if (result.status === 'rejected') console.error('Worker could not process a job');
-        else if (result.value !== 'idle') console.info(`Worker job: ${result.value}`);
+        else if (result.value !== undefined && result.value !== 'idle') console.info(`Worker job: ${result.value}`);
       }
       if (outcomes.some(result => result.status === 'rejected')) await delay(1500);
       else if (outcomes.every(result => result.status === 'fulfilled' && result.value === 'idle')) await delay(500);
