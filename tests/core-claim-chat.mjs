@@ -198,6 +198,8 @@ async function run() {
     assert.equal(location, '/api/v1/' + messages + '/' + value.messageId);
     assert.deepEqual((await api(location.slice('/api/v1/'.length), 200, counterpart)).value, value);
     await api(location.slice('/api/v1/'.length), 404, outsider);
+    assert.equal(await sql(`SELECT recipient_id FROM public.push_events
+      WHERE event_id = '${value.messageId}' AND event_type = 'newMessage'`), counterpart.accountId);
   }
   const reportPath = messages + '/' + sendOwner.value.messageId + '/reports';
   await api(reportPath, 404, outsider, 'POST', { reason: 'spam' });
@@ -257,6 +259,10 @@ async function run() {
   const accepted = await api(decisionPath, 200, owner, 'POST', { decision: 'accept' });
   assert.equal(accepted.value.status, 'accepted');
   await api(decisionPath, 409, owner, 'POST', { decision: 'accept' });
+  assert.equal(Number(await sql(`SELECT count(*) FROM public.push_events p
+    JOIN public.post_interaction_events e ON p.event_id::text = e.event_id
+    WHERE e.interaction_id = '${response}' AND e.event_type = 'responseReviewed'
+      AND p.event_type = 'finderResponseAccepted' AND p.recipient_id = '${winner.accountId}'`)), 1);
   const lostChat = 'conversations/' + accepted.value.conversationId;
   assert.equal((await api(lostChat, 200, winner)).value.interactionType, 'finderResponse');
   assert.deepEqual((await api(lostChat + '/verification', 200, winner)).value,

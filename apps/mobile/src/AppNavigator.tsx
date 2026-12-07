@@ -30,6 +30,10 @@ export default function AppNavigator() {
   const [startup, setStartup] = useState<'loading' | 'ready' | 'failed'>('loading');
   const [postId, setPostId] = useState<string>();
   const [claimTarget, setClaimTarget] = useState<ClaimChatTarget>();
+  const conversationOpen = useRef(false);
+  const onConversationVisibilityChange = useCallback((open: boolean) => {
+    conversationOpen.current = open;
+  }, []);
   const uncertainClaims = useRef(new Set<string>());
   const [claimAccess, setClaimAccess] = useState<{ postId: string; token: string; kind: 'owner' | 'claimant' | 'error' }>();
   const [accessAttempt, setAccessAttempt] = useState(0);
@@ -102,7 +106,7 @@ export default function AppNavigator() {
   }, [claimTarget, invalidateSession, screen, session?.expiresAt]);
 
   const token = session?.accessToken;
-  useAndroidPush(pushGateway, token);
+  useAndroidPush(pushGateway, token, conversationOpen);
   useEffect(() => {
     if (screen !== 'detail' || !postId || !token) return;
     setClaimAccess(undefined);
@@ -205,6 +209,7 @@ export default function AppNavigator() {
       const claimKey = JSON.stringify([session.accountId, targetPostId]);
       return <ClaimChatFlow key={JSON.stringify([session.accessToken, claimTarget.screen, targetPostId])}
         session={session} target={claimTarget} initiallyUncertain={uncertainClaims.current.has(claimKey)}
+        onConversationVisibilityChange={onConversationVisibilityChange}
         onUncertainChange={uncertain => {
           if (uncertain) uncertainClaims.current.add(claimKey);
           else uncertainClaims.current.delete(claimKey);

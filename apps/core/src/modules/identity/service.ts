@@ -97,9 +97,10 @@ export function createIdentityService(db: Pool, outboxKey: Buffer, now = () => n
       const owner = (await client.query<Pick<AccountRow, 'account_id'>>(
         'SELECT account_id FROM public.identity_sessions WHERE token_digest = $1', [digest])).rows[0];
       if (!owner) return { status: 'invalidSession' } as const;
+      // Serialize account writes while allowing another transaction to reference this account.
       const account = (await client.query<ProfileAccount>(`
         SELECT account_id, verified_at, role, moderation_until, email_normalized
-        FROM public.identity_accounts WHERE account_id = $1 ${write ? 'FOR UPDATE' : 'FOR SHARE'}`,
+        FROM public.identity_accounts WHERE account_id = $1 ${write ? 'FOR NO KEY UPDATE' : 'FOR SHARE'}`,
       [owner.account_id])).rows[0];
       const session = (await client.query<StoredSession>(`
         SELECT expires_at, revoked_at FROM public.identity_sessions

@@ -74,13 +74,20 @@ export async function decideClaim(context: DraftContext, postId: string, claimId
       SET status = CASE WHEN interaction_id = $2 THEN $3 ELSE 'superseded' END
       WHERE interaction_kind = 'claim' AND post_id = $1 AND status = 'pending'
         AND (interaction_id = $2 OR $4::boolean)
-      RETURNING interaction_id, sender_account_id
+      RETURNING interaction_id, sender_account_id, status
     ), history AS (
       INSERT INTO public.post_interaction_events (event_id, interaction_kind, interaction_id, post_id, event_type, occurred_at)
       SELECT gen_random_uuid()::text, 'claim', interaction_id, $1, 'claimReviewed', $5 FROM decided
+      RETURNING event_id, interaction_id
+    ), activity AS (
+      INSERT INTO public.activity_notification_outbox (event, resource_id, recipient_account_id, created_at)
+      SELECT 'claimDecision', interaction_id, sender_account_id, $5 FROM decided
     )
-    INSERT INTO public.activity_notification_outbox (event, resource_id, recipient_account_id, created_at)
-    SELECT 'claimDecision', interaction_id, sender_account_id, $5 FROM decided`,
+    INSERT INTO public.push_events (event_id, recipient_id, event_type)
+    SELECT history.event_id::uuid, decided.sender_account_id,
+      CASE decided.status WHEN 'approved' THEN 'claimApproved' ELSE 'claimDecision' END
+    FROM history JOIN decided USING (interaction_id)
+    ON CONFLICT DO NOTHING`,
   [postId, claimId, approved ? 'approved' : 'rejected', approved, at]);
 
   if (approved) {

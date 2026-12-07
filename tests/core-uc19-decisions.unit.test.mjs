@@ -22,7 +22,7 @@ const pendingClaim = {
   rows: [{ status: 'pending', has_approval: false }], check: args => assert.deepEqual(args, [foundId, claimId]),
 };
 const writeClaimDecision = {
-  sql: /^WITH decided AS .*SET status = CASE WHEN interaction_id = \$2 THEN \$3 ELSE 'superseded' END WHERE interaction_kind = 'claim' AND post_id = \$1 AND status = 'pending' AND \(interaction_id = \$2 OR \$4::boolean\) RETURNING interaction_id, sender_account_id.*'claimReviewed', \$5 FROM decided.*'claimDecision', interaction_id, sender_account_id, \$5 FROM decided$/,
+  sql: /^WITH decided AS .*SET status = CASE WHEN interaction_id = \$2 THEN \$3 ELSE 'superseded' END WHERE interaction_kind = 'claim' AND post_id = \$1 AND status = 'pending' AND \(interaction_id = \$2 OR \$4::boolean\) RETURNING interaction_id, sender_account_id, status.*'claimReviewed', \$5 FROM decided.*'claimDecision', interaction_id, sender_account_id, \$5 FROM decided.*INSERT INTO public.push_events.*history.event_id::uuid, decided.sender_account_id, CASE decided.status WHEN 'approved' THEN 'claimApproved' ELSE 'claimDecision' END/,
 };
 const lockLost = {
   sql: /FROM public.posts WHERE post_id = \$1 AND type = 'lost' AND author_account_id = \$2 FOR UPDATE$/,
@@ -118,7 +118,7 @@ test('decideFinderResponse opens a conversation only on acceptance and queues th
       },
     };
     const db = scriptedDb(lockLost, responseLookup, acceptedResponse, clock,
-      { sql: /^WITH decided AS .*'superseded'.*'responseReviewed'.*UPDATE public.finder_response_details.*'finderResponseDecision'/,
+      { sql: /^WITH decided AS .*'superseded'.*'responseReviewed'.*UPDATE public.finder_response_details.*'finderResponseDecision'.*INSERT INTO public.push_events.*history.event_id::uuid, decided.sender_account_id, CASE decided.status WHEN 'accepted' THEN 'finderResponseAccepted' ELSE 'finderResponseDecision' END/,
         check: args => assert.deepEqual(args, [lostId, responseId, status, accepted, at]) },
       ...(accepted ? [createConversation] : []),
       { ...responseLookup, rows: [receipt] },

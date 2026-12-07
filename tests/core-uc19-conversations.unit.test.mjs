@@ -156,6 +156,8 @@ test('sendMessage saves Unicode text and queues newMessage for the counterpart',
       check: args => assert.deepEqual(args, [conversationId, at]) },
     { sql: /^INSERT INTO public.activity_notification_outbox.*VALUES \('newMessage'/,
       check: args => assert.deepEqual(args, [saved.messageId, counterpart, at]) },
+    { sql: /^INSERT INTO public.push_events/,
+      check: args => assert.deepEqual(args, [saved.messageId, counterpart, 'newMessage']) },
   );
   assert.deepEqual(await sendMessage(context(db), conversationId, { text }), saved);
   db.assertDone();

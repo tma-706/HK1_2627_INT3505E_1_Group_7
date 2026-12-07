@@ -42,17 +42,24 @@ export async function decideFinderResponse(context: DraftContext, postId: string
       SET status = CASE WHEN interaction_id = $2 THEN $3 ELSE 'superseded' END
       WHERE post_id = $1 AND interaction_kind = 'response' AND status = 'pending'
         AND (interaction_id = $2 OR $4)
-      RETURNING interaction_id, sender_account_id
+      RETURNING interaction_id, sender_account_id, status
     ), history AS (
       INSERT INTO public.post_interaction_events
         (event_id, interaction_kind, interaction_id, post_id, event_type, occurred_at)
       SELECT gen_random_uuid()::text, 'response', interaction_id, $1, 'responseReviewed', $5 FROM decided
+      RETURNING event_id, interaction_id
     ), updated AS (
       UPDATE public.finder_response_details r SET updated_at = $5
       FROM decided WHERE r.response_id = decided.interaction_id
+    ), activity AS (
+      INSERT INTO public.activity_notification_outbox (event, resource_id, recipient_account_id, created_at)
+      SELECT 'finderResponseDecision', interaction_id, sender_account_id, $5 FROM decided
     )
-    INSERT INTO public.activity_notification_outbox (event, resource_id, recipient_account_id, created_at)
-    SELECT 'finderResponseDecision', interaction_id, sender_account_id, $5 FROM decided`,
+    INSERT INTO public.push_events (event_id, recipient_id, event_type)
+    SELECT history.event_id::uuid, decided.sender_account_id,
+      CASE decided.status WHEN 'accepted' THEN 'finderResponseAccepted' ELSE 'finderResponseDecision' END
+    FROM history JOIN decided USING (interaction_id)
+    ON CONFLICT DO NOTHING`,
   [postId, responseId, accepted ? 'accepted' : 'declined', accepted, at]);
   if (accepted) {
     await client.query(`INSERT INTO public.claim_conversations (conversation_id, response_id, post_id, updated_at)

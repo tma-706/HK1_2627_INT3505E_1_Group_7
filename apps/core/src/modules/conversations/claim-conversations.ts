@@ -1,5 +1,6 @@
 import { returnActions } from '../posts/post-returns.js';
 import { randomUUID } from 'node:crypto';
+import { enqueuePush } from '../push/outbox.js';
 import { page, pagePosition } from '../pagination.js';
 import type { DraftContext } from '../posts/draft-http.js';
 import { bodyRecord, DraftError, requiredText } from '../posts/draft-policy.js';
@@ -133,5 +134,6 @@ export async function sendMessage(context: DraftContext, id: string, body: unkno
   await client.query(`
     INSERT INTO public.activity_notification_outbox (event, resource_id, recipient_account_id, created_at)
     VALUES ('newMessage', $1, $2, $3)`, [message.messageId, counterpart, message.sentAt]);
+  await enqueuePush(client, { eventId: message.messageId, recipientId: counterpart, type: 'newMessage' });
   return message;
 }

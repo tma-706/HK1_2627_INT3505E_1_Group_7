@@ -24,7 +24,14 @@ function getInstallation() {
   return installationPromise;
 }
 
-export function useAndroidPush(pushGateway: PushGateway, accessToken?: string) {
+const foregroundTypes = new Set([
+  'developmentTest', 'newClaim', 'claimApproved', 'claimDecision', 'finderResponseAccepted',
+  'finderResponseDecision', 'newMessage', 'returnReminder',
+]);
+
+export function useAndroidPush(
+  pushGateway: PushGateway, accessToken: string | undefined, conversationOpen: { readonly current: boolean },
+) {
   const config = Constants.expoConfig?.extra;
   const projectId = config?.pushEnabled ? config.eas?.projectId as string | undefined : undefined;
 
@@ -33,13 +40,14 @@ export function useAndroidPush(pushGateway: PushGateway, accessToken?: string) {
     Notifications.setNotificationHandler({
       handleNotification: async notification => {
         const type = notification.request.content.data?.type;
-        const show = Boolean(accessToken) && (type === 'developmentTest' || type === 'newClaim');
+        const show = Boolean(accessToken) && typeof type === 'string' && foregroundTypes.has(type)
+          && !(type === 'newMessage' && conversationOpen.current);
         return { shouldShowBanner: show, shouldShowList: show, shouldPlaySound: show, shouldSetBadge: false };
       },
     });
     // Android opens the app through its launcher activity. Notification data never selects a screen.
     return () => Notifications.setNotificationHandler(null);
-  }, [accessToken, projectId]);
+  }, [accessToken, conversationOpen, projectId]);
 
   useEffect(() => {
     if (Platform.OS !== 'android' || !projectId || !accessToken) return;

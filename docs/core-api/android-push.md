@@ -1,4 +1,4 @@
-# Push Android · Nghiệm thu UC15
+# Push Android · Thông báo hoạt động
 
 Khi một thành viên gửi claim thành công, Core ghi `newClaim` cho tác giả bài Found cùng transaction với claim và sự kiện `claimSubmitted`. Worker gửi qua Expo Push Service đến các bản cài đặt Android đang liên kết với tác giả. Payload chỉ có tên ứng dụng, câu **Bạn có một yêu cầu nhận đồ mới.** và loại `newClaim`. Android mở ứng dụng khi người nhận bấm thông báo.
 
@@ -10,7 +10,7 @@ Khi một thành viên gửi claim thành công, Core ghi `newClaim` cho tác gi
 
 ## Cấu hình Core và Worker
 
-Áp dụng migration `020_android_push.sql` qua `db/init-local.sql` trước khi đưa revision lên. Với Docker Compose, đặt `LF_PUSH_MODE=expo` cho Worker. Với Render, dùng kết nối quản trị đã cấu hình cho staging, nhập một mật khẩu dành riêng cho role push rồi chạy:
+Áp dụng các migration đến `022_activity_push.sql` qua `db/init-local.sql` trước khi triển khai Core. Migration `022` mở rộng loại sự kiện và nối lịch nhắc UC10 với hàng đợi push. Bản nâng cấp Render dùng lại lịch gọi `public.deliver_return_reminders()` và quyền của role push hiện có. Với Docker Compose, đặt `LF_PUSH_MODE=expo` cho Worker. Khi thiết lập role push lần đầu trên Render, dùng kết nối quản trị staging và một mật khẩu dành riêng cho role:
 
 ```bash
 read -rsp 'Push worker database password: ' LF_PUSH_WORKER_DB_PASSWORD
@@ -41,14 +41,19 @@ docker compose -f compose.yaml -f compose.core.yaml exec -e LF_ALLOW_DEV_PUSH=1 
 
 `tests/core-push.mjs` kiểm UC15 qua HTTPS Gateway và PostgreSQL thật với adapter Expo giả lập. Chạy trên Compose project cô lập đã build Core, có CA qua `NODE_EXTRA_CA_CERTS`, cấu hình `LF_TEST_GATEWAY_URL`, `PGHOST`, `PGPORT`, `PGUSER`, `PGPASSWORD` và `PGDATABASE` trỏ đến DB thử nghiệm. Giữ `LF_PUSH_MODE=disabled` trong lần kiểm này. Script tự chạy Core Worker với adapter giả lập.
 
+## Thông báo hoạt động
+
+- UC16 gửi kết quả đến từng người gửi claim có trạng thái thay đổi. Claim được chấp nhận dùng `claimApproved`. Claim bị từ chối hoặc hết hiệu lực dùng `claimDecision`.
+- UC18 gửi kết quả đến từng người gửi phản hồi có trạng thái thay đổi. Phản hồi được chấp nhận dùng `finderResponseAccepted`. Các kết quả còn lại dùng `finderResponseDecision`.
+- UC19 gửi `newMessage` cho đối tác. Khi điện thoại đang mở màn trò chuyện, lịch sử tiếp tục làm mới và app ẩn banner tin nhắn. Khi app ở nền, kiểm thông báo trong khay Android.
+- UC10 gửi `returnReminder` cho bên cần xác nhận khi lịch ghi nhắc mới ở mốc 24 hoặc 48 giờ và yêu cầu còn trong thời hạn xác nhận. Mỗi mốc có một sự kiện riêng. Các nhắc đã ghi vào hộp thư trước đó giữ nguyên.
+
+Build lại APK có FCM để kiểm các loại mới khi ứng dụng đang mở. Khi nghiệm thu, kiểm đúng tài khoản nhận, nội dung chung trên khay, hành vi mở app và một lần gọi lặp không tạo thêm sự kiện cho cùng thao tác.
+
 ## Tái sử dụng trong use case khác
 
 Gọi `await enqueuePush(client, { eventId, recipientId, type })` với **cùng client của transaction nghiệp vụ** sau khi kiểm quyền và ghi chuyển trạng thái. Chọn ID bền vững của lần chuyển trạng thái và dùng lại ID khi ghi lặp. UC15 dùng `claimId`. Hàng đợi chống trùng theo `(eventId, recipientId)`. Worker chỉ thấy bản ghi sau commit và kiểm lại phiên cùng liên kết thiết bị ngay trước khi gửi.
 
-- UC16 `decideClaim` → người gửi claim nhận `claimDecision`.
-- UC17 `submitFinderResponse` → tác giả bài Lost nhận `newFinderResponse`.
-- UC18 `decideFinderResponse` → người gửi phản hồi nhận `finderResponseDecision`.
-- UC19 `sendMessage` → đối tác chat nhận `newMessage`. Khi họ đang mở đúng hội thoại, ưu tiên cập nhật màn chat và bỏ banner.
-- UC10 → nhắc bên còn lại tại 24 và 48 giờ nếu yêu cầu còn đang chờ. Chốt gửi ngay khi tạo yêu cầu và gửi cho yêu cầu `superseded` khi triển khai các UC liên quan.
+Khi Core có luồng `submitFinderResponse`, ghi `newFinderResponse` cho tác giả bài Lost cùng giao dịch tạo phản hồi.
 
 Điều hướng từ payload đến claim, phản hồi hoặc chat thuộc bước tích hợp sau. Màn đích phải gọi API để kiểm quyền tài nguyên trước khi hiện dữ liệu.

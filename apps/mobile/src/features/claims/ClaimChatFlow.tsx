@@ -22,15 +22,24 @@ const statusLabel: Record<ClaimSummary['status'], string> = {
   withdrawn: 'Đã rút', expired: 'Hết hạn', superseded: 'Hết hiệu lực',
 };
 
-export default function ClaimChatFlow({ target, session, onBack, onLogin, initiallyUncertain, onUncertainChange }: {
+export default function ClaimChatFlow({
+  target, session, onBack, onLogin, initiallyUncertain, onUncertainChange, onConversationVisibilityChange,
+}: {
   target: ClaimChatTarget; session: LocalSession; onBack: () => void; onLogin: () => void;
   initiallyUncertain: boolean; onUncertainChange: (uncertain: boolean) => void;
+  onConversationVisibilityChange: (open: boolean) => void;
 }) {
   const [inMyClaims, setInMyClaims] = useState(false);
   const [selected, setSelected] = useState<ClaimSelection>();
   const [conversationId, setConversationId] = useState<string>();
   const [notifications, setNotifications] = useState(false);
   const token = session.accessToken;
+  const conversationOpen = Boolean(conversationId);
+  useLayoutEffect(() => {
+    if (!conversationOpen) return;
+    onConversationVisibilityChange(true);
+    return () => onConversationVisibilityChange(false);
+  }, [conversationOpen, onConversationVisibilityChange]);
 
   const conversation = conversationId && <ConversationScreen key={conversationId} conversationId={conversationId}
     session={session} onBack={() => setConversationId(undefined)} />;

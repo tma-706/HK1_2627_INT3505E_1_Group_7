@@ -54,6 +54,14 @@ function unlink(session, installation) {
 
 const sent = [];
 const sentTickets = [];
+const bodies = {
+  developmentTest: 'Thông báo thử từ Campus Lost & Found.',
+  newClaim: 'Bạn có một yêu cầu nhận đồ mới.',
+  claimApproved: 'Yêu cầu nhận đồ của bạn đã được chấp nhận. Bạn có thể trò chuyện với người nhặt.',
+  newMessage: 'Bạn có tin nhắn mới.',
+  returnReminder: 'Bạn có một yêu cầu trao trả đang chờ xác nhận.',
+};
+const sentTypes = [];
 let nextResponse;
 const receipts = new Map();
 const processNext = createPushWorker(workerDb, expoPushProvider('fake-integration-credential', async (url, options) => {
@@ -62,13 +70,13 @@ const processNext = createPushWorker(workerDb, expoPushProvider('fake-integratio
   if (url === 'https://exp.host/--/api/v2/push/send') {
     assert.equal(input.length, 1);
     const [message] = input;
-    assert.ok(['developmentTest', 'newClaim'].includes(message.data.type));
+    assert.ok(Object.hasOwn(bodies, message.data.type));
     assert.deepEqual(Object.keys(message.data), ['type']);
     assert.equal(message.channelId, 'campus-updates');
     assert.equal(message.title, 'Campus Lost & Found');
-    assert.equal(message.body, message.data.type === 'newClaim'
-      ? 'Bạn có một yêu cầu nhận đồ mới.' : 'Thông báo thử từ Campus Lost & Found.');
+    assert.equal(message.body, bodies[message.data.type]);
     sent.push(message.to);
+    sentTypes.push(message.data.type);
     if (nextResponse) {
       const response = nextResponse;
       nextResponse = undefined;
@@ -235,6 +243,51 @@ try {
   await forceDue(claimId);
   assert.equal(await processNext(), 'push delivered');
 
+  const decision = { body: { decision: 'approve' } };
+  const decisionPath = `${claimsPath}/${claimId}/decisions`;
+  await request(decisionPath, 404, { ...decision, accessToken: a.accessToken });
+  const approved = await request(decisionPath, 200, { ...decision, accessToken: b.accessToken });
+  const { conversationId } = await approved.json();
+  await request(decisionPath, 409, { ...decision, accessToken: b.accessToken });
+  assert.equal(await processNext(), 'push receipt');
+  assert.equal(await processNext(), 'idle');
+  assert.equal(sent.at(-1), secondToken);
+  assert.equal(sentTypes.at(-1), 'claimApproved');
+
+  const messagesPath = `conversations/${conversationId}/messages`;
+  await request(messagesPath, 201, { accessToken: a.accessToken, body: { text: 'Nội dung riêng dùng khi kiểm push.' } });
+  assert.equal(await processNext(), 'push receipt');
+  assert.equal(sent.at(-1), authorToken);
+  assert.equal(sentTypes.at(-1), 'newMessage');
+
+  const closure = await request(`posts/${postId}/closures`, 200,
+    { accessToken: b.accessToken, body: { reason: 'returnedViaApp' } });
+  const { returnRequest: { requestId } } = await closure.json();
+  const reminders = async () => (await db.query(`
+    SELECT r.hours, p.event_id, p.recipient_id, p.event_type
+    FROM public.return_reminders r JOIN public.push_events p ON p.event_id::text = r.notification_id
+    WHERE r.request_id = $1 ORDER BY r.hours`, [requestId])).rows;
+  await workerDb.query('SELECT public.deliver_return_reminders()');
+  assert.deepEqual(await reminders(), []);
+  await db.query("UPDATE public.post_returns SET started_at = now() - interval '25 hours' WHERE request_id = $1", [requestId]);
+  await workerDb.query('SELECT public.deliver_return_reminders()');
+  assert.equal(await processNext(), 'push receipt');
+  assert.equal(sent.at(-1), secondToken);
+  assert.equal(sentTypes.at(-1), 'returnReminder');
+  await db.query("UPDATE public.post_returns SET started_at = now() - interval '49 hours' WHERE request_id = $1", [requestId]);
+  await Promise.all([
+    workerDb.query('SELECT public.deliver_return_reminders()'),
+    workerDb.query('SELECT public.deliver_return_reminders()'),
+  ]);
+  assert.equal(await processNext(), 'push receipt');
+  assert.equal(await processNext(), 'idle');
+  assert.equal(sent.at(-1), secondToken);
+  assert.equal(sentTypes.at(-1), 'returnReminder');
+  const scheduled = await reminders();
+  assert.deepEqual(scheduled.map(({ hours, recipient_id, event_type }) => [hours, recipient_id, event_type]),
+    [[24, a.accountId, 'returnReminder'], [48, a.accountId, 'returnReminder']]);
+  assert.notEqual(scheduled[0].event_id, scheduled[1].event_id);
+
   const logoutEvent = await enqueue(b.accountId);
   nextResponse = new Response(null, { status: 503 });
   assert.equal(await processNext(), 'push pending');
@@ -247,8 +300,12 @@ try {
   console.log('Core push integration passed (HTTPS Gateway, PostgreSQL, Core Worker, simulated Expo tickets and receipts)');
 } finally {
   try {
-    await db.query(`DELETE FROM public.activity_notification_outbox WHERE event = 'newClaim' AND resource_id IN
-      (SELECT claim_id FROM public.claim_submissions WHERE post_id = $1)`, [postId]);
+    await db.query('DELETE FROM public.activity_notification_outbox WHERE recipient_account_id = ANY($1::uuid[])', [accounts]);
+    await db.query('DELETE FROM public.return_reminders WHERE post_id = $1', [postId]);
+    await db.query('DELETE FROM public.post_returns WHERE post_id = $1', [postId]);
+    await db.query(`DELETE FROM public.conversation_messages WHERE conversation_id IN
+      (SELECT conversation_id FROM public.claim_conversations WHERE post_id = $1)`, [postId]);
+    await db.query('DELETE FROM public.claim_conversations WHERE post_id = $1', [postId]);
     await db.query('DELETE FROM public.claim_verification_answers WHERE post_id = $1', [postId]);
     await db.query('DELETE FROM public.claim_submissions WHERE post_id = $1', [postId]);
     await db.query('DELETE FROM public.post_interaction_events WHERE post_id = $1', [postId]);

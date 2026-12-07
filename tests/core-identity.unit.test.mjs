@@ -205,7 +205,7 @@ test('changePassword returns invalidSession for invalid tokens and reports the t
   empty.assertDone();
   const db = scriptedDb(begin,
     { sql: /SELECT account_id FROM public.identity_sessions/, rows: [account] },
-    { sql: /FROM public.identity_accounts .*FOR UPDATE/, rows: [account] },
+    { sql: /FROM public.identity_accounts .*FOR NO KEY UPDATE/, rows: [account] },
     { sql: /SELECT expires_at, revoked_at FROM public.identity_sessions/, rows: [{ expires_at: future, revoked_at: null }] },
     { sql: /FROM public.password_change_windows/, rows: [{ locked_until: future }] }, commit);
   assert.deepEqual(await identity(db).changePassword(token, password, 'new password'), { status: 'allowed', value: { kind: 'locked', retryAfter: 60 } });
@@ -453,7 +453,7 @@ test('changePassword validates the current credential, rejects an equivalent rep
     const age = mode === 'invalidSession' ? [at, future] : [at];
     const db = scriptedDb(begin,
       { sql: /SELECT account_id FROM public.identity_sessions/, rows: [account] },
-      { sql: /FROM public.identity_accounts .*FOR UPDATE/, rows: [account] },
+      { sql: /FROM public.identity_accounts .*FOR NO KEY UPDATE/, rows: [account] },
       { sql: /FROM public.identity_sessions .*FOR SHARE/, rows: [{ expires_at: future, revoked_at: null }] },
       { sql: /FROM public.password_change_windows/ },
       { sql: /SELECT password_hash FROM public.identity_accounts/, rows: [{ password_hash: hash }] },

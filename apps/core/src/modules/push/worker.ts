@@ -78,11 +78,17 @@ function requestFailure(error: unknown) {
   return error instanceof PushRequestError ? error : new PushRequestError('ExpoUnavailable', true);
 }
 
-function notificationBody(type: PushEventType) {
-  if (type === 'developmentTest') return 'Thông báo thử từ Campus Lost & Found.';
-  if (type === 'newClaim') return 'Bạn có một yêu cầu nhận đồ mới.';
-  return 'Bạn có cập nhật mới.';
-}
+const notificationBodies: Record<PushEventType, string> = {
+  developmentTest: 'Thông báo thử từ Campus Lost & Found.',
+  newClaim: 'Bạn có một yêu cầu nhận đồ mới.',
+  claimApproved: 'Yêu cầu nhận đồ của bạn đã được chấp nhận. Bạn có thể trò chuyện với người nhặt.',
+  claimDecision: 'Yêu cầu nhận đồ của bạn đã có kết quả.',
+  newFinderResponse: 'Bạn có một phản hồi mới cho bài báo mất.',
+  finderResponseAccepted: 'Phản hồi của bạn đã được chấp nhận. Bạn có thể trò chuyện với người báo mất.',
+  finderResponseDecision: 'Phản hồi cho bài báo mất của bạn đã có kết quả.',
+  newMessage: 'Bạn có tin nhắn mới.',
+  returnReminder: 'Bạn có một yêu cầu trao trả đang chờ xác nhận.',
+};
 
 export function createPushWorker(db: Pool, provider: PushProvider) {
   async function processSend(client: PoolClient, job: Job): Promise<Outcome> {
@@ -97,7 +103,7 @@ export function createPushWorker(db: Pool, provider: PushProvider) {
       ticket = await provider.send({
         to: device.expo_token,
         title: 'Campus Lost & Found',
-        body: notificationBody(job.event_type),
+        body: notificationBodies[job.event_type],
         data: { type: job.event_type },
         channelId: 'campus-updates',
         ttl: 900,
