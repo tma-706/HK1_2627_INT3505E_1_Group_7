@@ -3,10 +3,9 @@ import { Alert, RefreshControl, ScrollView, StyleSheet, Text, TextInput } from '
 import { Button, colors, Header, Screen } from '../../shared/MobileUI';
 import { gateway, gatewayFetch } from '../../api/gateway';
 
-export type ReturnActions = {
-  isAuthor: boolean; canClose: boolean; canStartReturn: boolean; canReopen: boolean;
-  activeReturnRequestId: string | null;
-};
+import type { components } from './my-posts-api.generated';
+
+type ReturnActions = components['schemas']['ReturnActions'];
 
 type ReturnDetails = {
   requestId: string;

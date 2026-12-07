@@ -1,4 +1,4 @@
-import PostReturnScreen, { type ReturnActions } from './PostReturnScreen';
+import PostReturnScreen from './PostReturnScreen';
 import { displayablePhoto } from '../../shared/photo-uri';
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { ActivityIndicator, BackHandler, FlatList, Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
@@ -275,8 +275,8 @@ export default function MyPostsFlow({ token, onBack, onLogin, onQuestionLogin, i
 
   if (returnTarget && detail?.postId === returnTarget && !terminal) return <PostReturnScreen
     key={returnTarget} token={token} postId={returnTarget}
-    initialActions={(detail as MyPost & { returnActions?: ReturnActions }).returnActions}
-    readActions={async signal => ((await getMyPost(token, returnTarget, signal)) as MyPost & { returnActions?: ReturnActions }).returnActions}
+    initialActions={detail.returnActions}
+    readActions={async signal => (await getMyPost(token, returnTarget, signal)).returnActions}
     onLogin={() => { setReturnTarget(undefined); closeAccess(401); }}
     onBack={() => { setReturnTarget(undefined); openDetail(returnTarget); }} />;
 
@@ -359,7 +359,7 @@ export default function MyPostsFlow({ token, onBack, onLogin, onQuestionLogin, i
               <View style={styles.card}>
                 <PostPhoto key={detail.photos?.[0]?.url} photo={detail.photos?.[0]} />
                 <Text accessibilityRole="header" style={styles.heading}>{detail.title}</Text>
-                {(detail as MyPost & { returnActions?: ReturnActions }).returnActions &&
+                {detail.returnActions &&
                   <Action label="Đóng bài và trao trả" onPress={() => setReturnTarget(detail.postId)} />}
                 {detail.occurredUntil && <Text style={styles.text}>
                   {new Date(detail.occurredAt).toLocaleString('vi-VN')} – {new Date(detail.occurredUntil).toLocaleString('vi-VN')}

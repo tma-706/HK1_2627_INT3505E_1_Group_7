@@ -1,4 +1,4 @@
-import PostReturnScreen, { type ReturnActions } from '../posts/PostReturnScreen';
+import PostReturnScreen from '../posts/PostReturnScreen';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, AppState, FlatList, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Button, colors, Header, Screen } from '../../shared/MobileUI';
@@ -151,10 +151,10 @@ export default function ConversationScreen({ conversationId, session, onBack }: 
     setUncertainAfter(undefined);
   }
 
-  const returnActions = (history?.conversation as (Conversation & { returnActions?: ReturnActions }) | undefined)?.returnActions;
+  const returnActions = history?.conversation.returnActions;
   if (showReturn && history && returnActions) return <PostReturnScreen key={conversationId} token={token}
     postId={history.conversation.postId} initialActions={returnActions}
-    readActions={async signal => ((await getConversation(token, conversationId, signal)) as Conversation & { returnActions?: ReturnActions }).returnActions}
+    readActions={async signal => (await getConversation(token, conversationId, signal)).returnActions}
     onLogin={() => { setHistory(undefined); setShowReturn(false); onBack(); }}
     onBack={() => { setShowReturn(false); void read(); }} />;
 
