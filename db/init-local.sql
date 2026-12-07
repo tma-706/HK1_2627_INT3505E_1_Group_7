@@ -236,6 +236,12 @@ GRANT SELECT, UPDATE (disabled_at) ON public.push_devices TO identity_worker;
 GRANT SELECT, UPDATE (expanded_at) ON public.push_events TO identity_worker;
 GRANT SELECT, INSERT, UPDATE ON public.push_deliveries TO identity_worker;
 
+SELECT NOT EXISTS (SELECT FROM public.schema_migrations WHERE version = '021') AS apply_migration \gset
+\if :apply_migration
+    \ir migrations/021_post_returns.sql
+    INSERT INTO public.schema_migrations VALUES ('021');
+\endif
+
 \if :{?seed_public_posts}
 \else
     \set seed_public_posts true

@@ -31,7 +31,7 @@ APK staging dùng HTTPS với Core. [Runbook staging](render-staging.md)
 - UC01–04, UC27 và UC29. Chốt phương thức đăng nhập v1, chuẩn hóa email, chính sách mật khẩu, thời hạn và thu hồi phiên, credential giới hạn cho khiếu nại.
 - UC05–06, UC08–09, UC11–14 và UC21. Áp dụng [GEO v1](geo.md) và kế hoạch tích hợp theo sprint bên dưới. Chốt thông số campus, UX và lưu giữ theo điều kiện rollout của GEO.
 - UC05–09, UC17, UC23–24 và UC29. Chốt hạn upload/xác nhận, định dạng/tối đa cho từng mục đích, điều kiện công bố revision và quyền truy cập bản gốc.
-- UC10 và UC15–19. Chốt cửa sổ quota, thời điểm xử lý tương tác chờ, điều kiện hủy/xác nhận muộn và lỗi khi trạng thái thay đổi giữa hai thao tác. Baseline chat là REST. Đặc tả kênh realtime cần nghiệm thu riêng khi vào phạm vi.
+- UC10 và UC15–19. Chốt cửa sổ quota và thời điểm xử lý tương tác chờ. Với UC10, dừng xác nhận từ mốc 72 giờ, hủy khi hai bên đồng ý trên yêu cầu còn chờ, và dùng luồng Báo cáo cho tranh chấp. Baseline chat là REST. Đặc tả kênh realtime cần nghiệm thu riêng khi vào phạm vi.
 - UC20, UC22, UC26–27 và UC29–30. Chốt điều kiện gửi thông báo, quy tắc báo cáo hợp lệ, quyền audit, lưu bằng chứng và lịch ngày làm việc.
 - UC21 và UC25. Chốt điều kiện tạo, làm mới và loại đề xuất, cách chấm điểm khi thiếu ảnh và trường hợp dùng câu hỏi mẫu.
 
@@ -69,7 +69,7 @@ Tra ngược mỗi operation qua `x-use-cases` trong đặc tả. Một operatio
 | [UC07 · Thiết lập câu hỏi xác minh](../use-cases/detail/uc-07/uc-07-spec.md) | `getMyPostDraft`, `publishPostDraft`, `setDraftVerificationQuestions`, `replacePostVerificationQuestions`, `getPostVerificationQuestions`, `getClaimQuestions`, `submitClaim`, `suggestVerificationQuestions`, `suggestPostVerificationQuestions` |
 | [UC08 · View My Posts](../use-cases/detail/uc-08/uc-08-spec.md) | `listMyPosts`, `getMyPost`, `getMyPostLocation`, `listMyPostInteractionHistory` |
 | UC09 · Edit Post | `getMyPostLocation`, `replacePostVerificationQuestions`, `getPostVerificationQuestions`, `updatePost`, `createPostTextRedactionReview`, `getPostTextRedactionReview`, `setPostManualRedaction`, `getPostOriginalText`, `createPostPhotoUpload`, `confirmUpload`, `getUploadStatus` |
-| UC10 · Close Post | `closePost`, `reopenPost`, `getReturnRequest`, `confirmPostReturn`, `setMyReturnCancellation`, `listMyNotifications`, `listPendingReturnReviews` |
+| UC10 · Close Post | `closePost`, `reopenPost`, `getReturnRequest`, `confirmPostReturn`, `setMyReturnCancellation`, `listMyNotifications`, `reportPost`, `getMyReportReceipt`, `listPendingReturnReviews` |
 | [UC11 · Xem bảng tin](../use-cases/detail/uc-11/uc-11-spec.md) | `listPublicPosts` với `type=found` ở mọi trang và bốn nội dung hiển thị trên thẻ theo [hợp đồng UC11](../api/core/v1-notes.md#uc11--xem-bảng-tin) |
 | [UC12 · Tìm bài báo nhặt](../use-cases/detail/uc-12/uc-12-spec.md) | `listPublicPosts` với `type=found` trên mọi trang, `q` tùy chọn và `from`/`to` lọc theo `occurredAt`. Bộ ba `searchLat`, `searchLng`, `searchRadiusM` lọc theo điểm đại diện của tiểu khu công khai. [Bàn giao UC12](../api/core/v1-notes.md#uc12--tìm-bài-báo-nhặt-công-khai) |
 | [UC13 · View Post Detail](../use-cases/detail/uc-13/uc-13-spec.md) | `getPublicPost`, `getPublicPostPhoto` khi có ảnh, `createPasswordSession` khi chuyển sang UC02. Quyền nhận đồ được kiểm tại các operation UC15. |

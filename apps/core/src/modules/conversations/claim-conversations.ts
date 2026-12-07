@@ -1,3 +1,4 @@
+import { returnActions } from '../posts/post-returns.js';
 import { randomUUID } from 'node:crypto';
 import { page, pagePosition } from '../pagination.js';
 import type { DraftContext } from '../posts/draft-http.js';
@@ -62,7 +63,8 @@ export async function listConversations(context: DraftContext, query: ChatQuery,
 export async function getConversation(context: DraftContext, id: string) {
   const { conversationId, postId, interactionId, interactionType, mode, updatedAt } =
     await participantConversation(context, id, false);
-  return { conversationId, postId, interactionId, interactionType, mode, updatedAt };
+  return { conversationId, postId, interactionId, interactionType, mode, updatedAt,
+    returnActions: await returnActions(context.client, postId, context.accountId) };
 }
 
 export async function getConversationVerification(context: DraftContext, id: string) {

@@ -529,9 +529,11 @@ test('My Posts detail, location and history respect owner scope and paginate vis
     { eventId: 'e2', type: 'claimSubmitted', occurredAt: at },
     { eventId: 'e1', type: 'claimSubmitted', occurredAt: at }, { eventId: null },
   ] };
+  const returnActions = { isAuthor: true, canClose: true, canStartReturn: false, canReopen: false, activeReturnRequestId: null };
   const db = scriptedDb(
     { sql: /p.private_note AS "privateNote".*WHERE p.author_account_id/, rows: [row] },
     { sql: /FROM public.public_post_renditions/ }, { sql: /FROM public.published_post_photos/ },
+    { sql: /FROM public.posts p WHERE p.post_id = \$1$/, rows: [returnActions] },
     { sql: /LEFT JOIN public.published_post_locations/, rows: [{ ...point, radius_m: 10 }] },
     { ...ownership, rows: [] }, ownership, history, ownership, { ...history, rows: [{ eventId: null }] },
     { sql: /FROM public.posts WHERE author_account_id/, error: new Error('Synthetic database outage') },
@@ -541,7 +543,9 @@ test('My Posts detail, location and history respect owner scope and paginate vis
   await registerMyPosts(app, identity(db), 'fixture-secret', origin);
   const base = '/api/v1/me/posts';
   const send = suffix => app.inject({ url: base + suffix, headers: { authorization: 'Bearer ' + token } });
-  assert.equal((await send('/post')).json().newResponseCount, 2);
+  const detail = (await send('/post')).json();
+  assert.equal(detail.newResponseCount, 2);
+  assert.deepEqual(detail.returnActions, returnActions);
   assert.deepEqual((await send('/post/location')).json(), { location: { kind: 'circle', center: point, radiusM: 10 } });
   assert.equal((await send('/foreign/interaction-history')).statusCode, 404);
   const first = (await send('/post/interaction-history?limit=1')).json();

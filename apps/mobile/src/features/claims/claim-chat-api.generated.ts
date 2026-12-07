@@ -75,6 +75,7 @@ export interface components {
              * @example 2026-11-24T05:00:00Z
              */
             updatedAt: string;
+            returnActions?: components["schemas"]["ReturnActions"];
         };
         ConversationPage: {
             items: components["schemas"]["Conversation"][];
@@ -160,6 +161,13 @@ export interface components {
             questionId: string;
             /** @example Khóa kéo của chiếc ví có đặc điểm gì? */
             text: string;
+        };
+        ReturnActions: {
+            isAuthor: boolean;
+            canClose: boolean;
+            canStartReturn: boolean;
+            canReopen: boolean;
+            activeReturnRequestId: string | null;
         };
     };
     responses: never;

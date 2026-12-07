@@ -410,8 +410,9 @@
     summary: Xem thông báo
     description: >-
       Tài khoản đã xác thực email, có phiên hiệu lực. Core kiểm lại chính sách khóa và quyền theo tài nguyên.
-      Chỉ thông báo của tài khoản hiện tại, mới nhất trước rồi ID giảm dần. Trạng thái email và gửi lại thuộc
-      Worker.
+      Chỉ thông báo của tài khoản hiện tại, mới nhất trước rồi ID giảm dần. Với UC10, returnReminder dùng
+      resourceId là ID yêu cầu trao trả. Hệ thống tạo một thông báo cho bên cần xác nhận ở mỗi mốc
+      24 và 48 giờ nếu yêu cầu còn chờ tại mốc đó. Trạng thái email và gửi lại thuộc Worker.
     operationId: listMyNotifications
     x-use-cases:
       - UC20

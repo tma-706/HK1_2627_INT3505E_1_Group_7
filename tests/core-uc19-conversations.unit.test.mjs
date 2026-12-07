@@ -46,12 +46,15 @@ test('listConversations scopes the inbox to participants and pages using the las
 });
 
 test('getConversation exposes the public view and handles invalid or inaccessible IDs', async () => {
+  const returnActions = { isAuthor: true, canClose: false, canStartReturn: false, canReopen: false, activeReturnRequestId: null };
   const db = scriptedDb(
     participantLookup([{ ...participant, mode: 'readOnly' }], { lock: false }),
+    { sql: /FROM public.posts p WHERE p.post_id = \$1$/, rows: [returnActions],
+      check: args => assert.deepEqual(args, [conversation.postId, accountId]) },
     participantLookup([], { lock: false }),
   );
   await assert.rejects(getConversation(context(db), 'chat\0'), { status: 400 });
-  assert.deepEqual(await getConversation(context(db), conversationId), { ...conversation, mode: 'readOnly' });
+  assert.deepEqual(await getConversation(context(db), conversationId), { ...conversation, mode: 'readOnly', returnActions });
   await assert.rejects(getConversation(context(db), conversationId), { status: 404 });
   db.assertDone();
 });

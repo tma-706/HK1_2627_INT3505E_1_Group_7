@@ -1,3 +1,4 @@
+import { returnActions } from './post-returns.js';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { PoolClient } from 'pg';
 import type { IdentityService } from '../identity/service.js';
@@ -108,7 +109,7 @@ export async function registerMyPosts(app: FastifyInstance, identity: IdentitySe
       `, [id, postId]);
       if (!rows[0]) return { status: 404 };
       const photos = await readOwnerPhotos(client, [postId], id, expiresAt, origin, storage);
-      return { value: postDto(rows[0], photos.get(postId)) };
+      return { value: { ...postDto(rows[0], photos.get(postId)), returnActions: await returnActions(client, postId, id) } };
     }));
 
   app.get<{ Params: { postId: string } }>(`${api}/me/posts/:postId/location`, (request, reply) =>

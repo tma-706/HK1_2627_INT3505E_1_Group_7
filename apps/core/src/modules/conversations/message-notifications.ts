@@ -9,12 +9,23 @@ export async function listMyNotifications(context: DraftContext, query: { cursor
   if (!position) throw new DraftError(400);
   const { limit, after, encode } = position;
   const { rows } = await client.query<{ createdAt: Date; notificationId: string }>(`
-    SELECT notification_id AS "notificationId", 'newMessage' AS event, message_id AS "resourceId",
-      created_at AS "createdAt", false AS read
-    FROM public.message_notifications WHERE recipient_account_id = $1
+    SELECT notification_id AS "notificationId", event, resource_id AS "resourceId",
+      created_at AS "createdAt", false AS read, post_id AS "postId"
+    FROM (
+      SELECT notification_id, 'newMessage' AS event, message_id AS resource_id, created_at, NULL::text AS post_id
+      FROM public.message_notifications WHERE recipient_account_id = $1
+      UNION ALL
+      SELECT notification_id, 'returnReminder', request_id, created_at, post_id
+      FROM public.return_reminders WHERE recipient_id = $1
+    ) notifications WHERE true
       AND ($2::timestamptz IS NULL OR (created_at, notification_id) < ($2, $3::text))
     ORDER BY created_at DESC, notification_id DESC LIMIT $4`, [accountId, after?.[0], after?.[1], limit + 1]);
-  return page(rows, limit, row => row, row => encode(row.createdAt, row.notificationId));
+  return page(rows, limit, ({ postId, ...row }: typeof rows[number] & { postId?: string | null }) =>
+    postId ? { ...row, postId } : row, row => encode(row.createdAt, row.notificationId));
+}
+
+export async function deliverReturnReminders(pool: Pool) {
+  await pool.query('SELECT public.deliver_return_reminders()');
 }
 
 export async function deliverMessageNotifications(pool: Pool) {
