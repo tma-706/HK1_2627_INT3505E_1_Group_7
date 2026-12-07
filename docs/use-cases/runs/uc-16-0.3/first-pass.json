@@ -1,0 +1,58 @@
+{
+  "candidate_revision": "35e0553f5107704b38ddfcbc053d35239d72bbce7d384005128e35d1c6649130",
+  "auditor": {
+    "agent": "draft_uc16",
+    "model": "gpt-6.1-terra",
+    "reasoning": "medium"
+  },
+  "checks": {
+    "clients": "passed",
+    "contract": "passed; 100 operations",
+    "qa": "Core built; native test child process spawn EPERM; 179 in a group and the isolated Media case passed in separate Node invocations",
+    "core_http": "Disposable Docker stack building at checkpoint",
+    "android": "ADB has no attached devices; no local SDK emulator or default AVD"
+  },
+  "counts": {
+    "met": 0,
+    "unmet": 1,
+    "not_evaluable": 6
+  },
+  "rows": [
+    {
+      "id": "SR-UC16-01",
+      "status": "not_evaluable",
+      "evidence": "Core routes and domain checks traced. Exact Core HTTP role and conversation results pending."
+    },
+    {
+      "id": "SR-UC16-02",
+      "status": "not_evaluable",
+      "evidence": "Claim projection, no-store and redacted diagnostic path traced. HTTP and log observations pending."
+    },
+    {
+      "id": "SR-UC16-03",
+      "status": "not_evaluable",
+      "evidence": "Signed cursor bound to account and post in claim-decisions.ts. Device list behavior and full HTTP evidence pending."
+    },
+    {
+      "id": "SR-UC16-04",
+      "status": "not_evaluable",
+      "evidence": "Transaction and update paths traced in draft-http.ts and claim-decisions.ts. Runtime concurrency and rollback evidence incomplete."
+    },
+    {
+      "id": "SR-UC16-05",
+      "status": "not_evaluable",
+      "evidence": "Mobile requires explicit confirmation and GET recovery. Evidence for all race orderings and delayed Mobile responses pending."
+    },
+    {
+      "id": "SR-UC16-06",
+      "status": "unmet",
+      "evidence": "ClaimChatFlow.tsx:351–356 catches all errors from the author question GET. A 401, 403 or 404 there leaves the previously successful claim GET data renderable. ClaimChatUI.tsx:32–35 already clears data if the error reaches useRead."
+    },
+    {
+      "id": "SR-UC16-07",
+      "status": "not_evaluable",
+      "evidence": "Minimal per-changed-claim outbox SQL traced in claim-decisions.ts:71–83. End-to-end isolated database evidence pending."
+    }
+  ],
+  "architecture": "Changes use existing Mobile claim feature, API client, and UI controls. No new Mobile imports from Core. Shared hooks retain existing paths for UC15 and UC19. Candidate changes are Mobile only."
+}

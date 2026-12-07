@@ -1,0 +1,5 @@
+# UC‑16 · Sửa lỗi 001
+
+Đánh giá đầu ghi nhận `SR-UC16-06` chưa đạt. Nếu lượt đọc claim thành công nhưng lượt đọc bộ câu hỏi trả lỗi quyền, thao tác dự phòng khi thiếu câu hỏi vẫn giữ phần trả lời trên màn. Đã sửa nhánh tác giả để chuyển lỗi 401, 403, 404 hoặc request bị hủy lên bộ xử lý chung. Bộ xử lý bỏ dữ liệu chi tiết khi lượt đọc bị từ chối. Lỗi câu hỏi tạm thời vẫn dùng nhãn câu trả lời theo thứ tự. [Đánh giá đầu](first-pass.json) · [Mã Mobile](../../../../apps/mobile/claims/ClaimChatFlow.tsx:351) · [Bộ xử lý lượt đọc](../../../../apps/mobile/claims/ClaimChatUI.tsx:19)
+
+Đánh giá lại bởi GPT‑6.1 Terra, mức medium, trên ứng viên `35f6e927e3bcc4b57f226eb4972405afebe6a02aee88bd2e0837d7fd4830fd23`. Hash hai file Mobile khớp bản ghi ứng viên. Đã xác nhận sửa lỗi tại mã nguồn và giữ nhánh đọc của người gửi. `npm run check:clients` thành công sau sửa. Kết luận SR‑UC16‑06 đầy đủ còn cần kiểm phản hồi trễ và thao tác trên Android. Quyền và bản chiếu ở SR‑UC16‑01/02 cũng cần bằng chứng tại biên tương ứng. [Ứng viên](candidate-source.json)
