@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react';
-import { ActivityIndicator, BackHandler, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { ActivityIndicator, BackHandler, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Button, colors, Header, Icon, Screen } from '../../shared/MobileUI';
 import { PostPhoto } from './FoundPostCard';
 import type { PublicPost } from '@lost-found/public-feed';
@@ -7,6 +7,7 @@ import { gatewayReadTimeoutMs } from '../../api/gateway';
 import { loadPost } from './post-detail-api';
 import { readWithTimeout } from './post-detail-requests';
 import { displayLocation, foundTimeLabel } from './feed-post';
+import { sharePublicPost } from './post-share';
 
 type Result = { kind: 'loading' | 'missing' | 'error' } | { kind: 'ready'; post: PublicPost };
 
@@ -48,7 +49,32 @@ export default function PostDetail({ postId, token, backLabel = 'Quay lại bả
 }) {
   const [result, setResult] = useState<Result>({ kind: 'loading' });
   const [attempt, setAttempt] = useState(0);
+  const [shareState, setShareState] = useState<'loading' | 'error'>();
+  const cancelShare = useRef<() => void>(undefined);
   const post = result.kind === 'ready' ? result.post : undefined;
+
+  useLayoutEffect(() => () => {
+    cancelShare.current?.();
+    cancelShare.current = undefined;
+  }, [postId]);
+
+  function share() {
+    if (!post || post.postId !== postId || cancelShare.current) return;
+    setShareState('loading');
+    cancelShare.current = readWithTimeout(
+      signal => sharePublicPost(postId, signal),
+      outcome => {
+        cancelShare.current = undefined;
+        setShareState(undefined);
+        if (outcome === 'missing') setResult({ kind: 'missing' });
+      },
+      () => {
+        cancelShare.current = undefined;
+        setShareState('error');
+      },
+      gatewayReadTimeoutMs,
+    );
+  }
 
   useEffect(() => readWithTimeout(
     signal => loadPost(postId, token, signal),
@@ -67,8 +93,12 @@ export default function PostDetail({ postId, token, backLabel = 'Quay lại bả
 
   return (
     <Screen>
-      <Header title="Chi tiết bài" onBack={onBack} backLabel={backLabel} />
+      <Header title="Chi tiết bài" onBack={onBack} backLabel={backLabel}
+        action={post && Platform.OS === 'android' && <Button title="Chia sẻ" compact onPress={share}
+          disabled={shareState === 'loading'} />} />
       <ScrollView contentContainerStyle={styles.content}>
+        {shareState === 'loading' && <Text accessibilityLiveRegion="polite" style={styles.body}>Đang chuẩn bị chia sẻ…</Text>}
+        {shareState === 'error' && <Text accessibilityRole="alert" style={styles.body}>Chưa chia sẻ được bài. Hãy thử lại.</Text>}
         {result.kind === 'loading' && <ActivityIndicator color={colors.accent} accessibilityLabel="Đang tải chi tiết bài" />}
         {result.kind === 'missing' && <Text accessibilityRole="alert" style={styles.body}>Bài không còn khả dụng.</Text>}
         {result.kind === 'error' && <>

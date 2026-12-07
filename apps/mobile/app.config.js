@@ -30,6 +30,7 @@ module.exports = {
     ['@maplibre/maplibre-react-native', { android: { nativeVersion: '13.8.0' } }],
     './native/with-campus-map.cjs',
     './native/with-staging-session.cjs',
+    './native/with-post-share.cjs',
     ...(pushProject ? [['expo-notifications', { defaultChannel: 'campus-updates' }]] : []),
     ['expo-image-picker', {
       photosPermission: 'Cho phép chọn ảnh đại diện từ thư viện.',

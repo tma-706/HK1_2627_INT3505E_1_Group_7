@@ -140,15 +140,15 @@ export default function Feed({
   return (
     <Screen>
       <View style={styles.header}>
-        <View style={styles.headerRow}>
-          <View style={styles.wordmark}>
+        <View style={[styles.headerRow, !signedIn && styles.guestHeaderRow]}>
+          <View style={[styles.wordmark, !signedIn && styles.guestWordmark]}>
             <View style={styles.brandMark}><Icon name="item" color={colors.paper} size={22} /></View>
-            <Text style={styles.brand}>Lost &amp; Found</Text>
+            <Text style={[styles.brand, !signedIn && styles.guestBrand]}>Lost &amp; Found</Text>
           </View>
-          <View style={styles.headerActions}>
+          <View style={[styles.headerActions, !signedIn && styles.guestActions]}>
             {signedIn ? openAdmin && <Button title="Quản trị" tone="plain" onPress={openAdmin} disabled={pending} /> : <>
-              {openRegistration && <Button title="Đăng ký" tone="plain" onPress={openRegistration} />}
-              <Button title="Đăng nhập" onPress={openLogin} />
+              {openRegistration && <Button title="Đăng ký" tone="plain" compact onPress={openRegistration} />}
+              <Button title="Đăng nhập" compact onPress={openLogin} />
             </>}
           </View>
         </View>
@@ -196,10 +196,14 @@ export default function Feed({
 const styles = StyleSheet.create({
   header: { paddingHorizontal: 18, paddingTop: 7, gap: 13 },
   headerRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8, minHeight: 46 },
+  guestHeaderRow: { flexWrap: 'nowrap', gap: 6 },
   wordmark: { flexDirection: 'row', alignItems: 'center', gap: 9 },
+  guestWordmark: { flex: 1, gap: 6 },
   brandMark: { backgroundColor: colors.accent, width: 34, height: 34, borderRadius: 11, alignItems: 'center', justifyContent: 'center' },
   headerActions: { flexDirection: 'row', flexWrap: 'wrap', gap: 2 },
+  guestActions: { flexWrap: 'nowrap', flexShrink: 1 },
   brand: { color: colors.ink, fontSize: 19, fontWeight: '800', letterSpacing: -0.65 },
+  guestBrand: { flexShrink: 1, fontSize: 17 },
   search: { backgroundColor: colors.dark, minHeight: 66, borderRadius: 21, padding: 11, gap: 12,
     flexDirection: 'row', alignItems: 'center' },
   searchPressed: { opacity: 0.82 },
