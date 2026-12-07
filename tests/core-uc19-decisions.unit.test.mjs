@@ -21,6 +21,9 @@ const pendingClaim = {
   sql: /SELECT i.status, EXISTS .*i.author_readable$/,
   rows: [{ status: 'pending', has_approval: false }], check: args => assert.deepEqual(args, [foundId, claimId]),
 };
+const writeClaimDecision = {
+  sql: /^WITH decided AS .*SET status = CASE WHEN interaction_id = \$2 THEN \$3 ELSE 'superseded' END WHERE interaction_kind = 'claim' AND post_id = \$1 AND status = 'pending' AND \(interaction_id = \$2 OR \$4::boolean\) RETURNING interaction_id, sender_account_id.*'claimReviewed', \$5 FROM decided.*'claimDecision', interaction_id, sender_account_id, \$5 FROM decided$/,
+};
 const lockLost = {
   sql: /FROM public.posts WHERE post_id = \$1 AND type = 'lost' AND author_account_id = \$2 FOR UPDATE$/,
   rows: [{ status: 'open' }], check: args => assert.deepEqual(args, [lostId, accountId]),
@@ -49,7 +52,7 @@ test('decideClaim opens a conversation only on approval and queues the decision 
       },
     };
     const db = scriptedDb(lockFound, pendingClaim, clock,
-      { sql: /^WITH decided AS .*'superseded'.*'claimReviewed'.*'claimDecision'/,
+      { ...writeClaimDecision,
         check: args => assert.deepEqual(args, [foundId, claimId, status, approved, at]) },
       ...(approved ? [createConversation] : []),
       { sql: /chat.claim_id = c.claim_id AND i.status = 'approved'/, rows: [receipt],
@@ -82,6 +85,24 @@ test('decideClaim rejects invalid input, invisible claims and conflicts before a
       { status: 409, code: 'CLAIM_DECISION_CONFLICT' });
     db.assertDone();
   }
+});
+
+test('decideClaim stops at the author lock when called by the claimant', async () => {
+  const claimant = 'claimant';
+  const db = scriptedDb({ ...lockFound, rows: [], check: args => assert.deepEqual(args, [foundId, claimant]) });
+  await assert.rejects(decideClaim({ ...context(db), accountId: claimant }, foundId, claimId, { decision: 'approve' }),
+    { status: 404 });
+  db.assertDone();
+});
+
+test('decideClaim surfaces a failed write before creating a conversation or reading a receipt', async () => {
+  const error = new Error('decision write failed');
+  const db = scriptedDb(lockFound, pendingClaim, clock, {
+    ...writeClaimDecision, error,
+    check: args => assert.deepEqual(args, [foundId, claimId, 'approved', true, at]),
+  });
+  await assert.rejects(decideClaim(context(db), foundId, claimId, { decision: 'approve' }), actual => actual === error);
+  db.assertDone();
 });
 
 test('decideFinderResponse opens a conversation only on acceptance and queues the decision event', async () => {
@@ -160,5 +181,44 @@ test('claim lists validate scope and paginate without exposing the internal sort
   const mine = await listMyClaims(context(db), { ...query, role: 'received' }, secret);
   assert.deepEqual(mine.items, [{ ...summary, role: 'received' }]);
   assert.ok(mine.nextCursor);
+  db.assertDone();
+});
+
+test('listPostClaims accepts an empty closed-post history and rejects a cursor issued for another post', async () => {
+  const otherPostId = 'another-found-post';
+  const authorRead = {
+    sql: /type = 'found' AND author_account_id = \$2 FOR SHARE$/,
+    rows: [{ status: 'closed' }],
+  };
+  const summary = { claimId, postId: foundId, status: 'rejected', createdAt: at, updatedAt: at };
+  const cursorAt = '2026-12-04T03:00:00.123000Z';
+  const rows = [{ ...summary, cursorAt }, { ...summary, claimId: 'claim-0', cursorAt }];
+  const sql = /WHERE c.post_id = \$1 AND i.author_readable.*ORDER BY c.created_at DESC, c.claim_id DESC/;
+  const db = scriptedDb(
+    { ...authorRead, check: args => assert.deepEqual(args, [foundId, accountId]) },
+    { sql, rows, check: args => assert.deepEqual(args, [foundId, undefined, undefined, 2]) },
+    { ...authorRead, check: args => assert.deepEqual(args, [otherPostId, accountId]) },
+    { ...authorRead, check: args => assert.deepEqual(args, [otherPostId, accountId]) },
+    { sql, check: args => assert.deepEqual(args, [otherPostId, undefined, undefined, 21]) },
+  );
+  const first = await listPostClaims(context(db), foundId, { limit: '1' }, secret);
+  assert.deepEqual(first.items, [summary]);
+  assert.ok(first.nextCursor);
+  await assert.rejects(listPostClaims(context(db), otherPostId, { limit: '1', cursor: first.nextCursor }, secret),
+    { status: 400 });
+  assert.deepEqual(await listPostClaims(context(db), otherPostId, {}, secret), { items: [], nextCursor: null });
+  db.assertDone();
+});
+
+test('listMyClaims without a role filter returns sent and received summaries for the same account', async () => {
+  const sent = { claimId, postId: foundId, status: 'approved', createdAt: at, updatedAt: at, role: 'sent' };
+  const received = { ...sent, claimId: 'claim-0', postId: 'another-found-post', status: 'superseded', role: 'received' };
+  const cursorAt = '2026-12-04T03:00:00.123000Z';
+  const db = scriptedDb({
+    sql: /i.sender_account_id = \$1 AND \(\$2::text IS NULL OR \$2 = 'sent'\)\) OR \(p.author_account_id = \$1 AND i.author_readable AND \(\$2::text IS NULL OR \$2 = 'received'\)\)/,
+    rows: [sent, received].map(row => ({ ...row, cursorAt })),
+    check: args => assert.deepEqual(args, [accountId, undefined, undefined, undefined, 21]),
+  });
+  assert.deepEqual(await listMyClaims(context(db), {}, secret), { items: [sent, received], nextCursor: null });
   db.assertDone();
 });
