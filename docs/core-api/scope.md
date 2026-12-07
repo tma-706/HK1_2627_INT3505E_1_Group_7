@@ -75,7 +75,7 @@ Tra ngược mỗi operation qua `x-use-cases` trong đặc tả. Một operatio
 | [UC13 · View Post Detail](../use-cases/detail/uc-13/uc-13-spec.md) | `getPublicPost`, `getPublicPostPhoto` khi có ảnh, `createPasswordSession` khi chuyển sang UC02. Quyền nhận đồ được kiểm tại các operation UC15. |
 | [UC14 · Chia sẻ bài đăng](../use-cases/detail/uc-14/uc-14-story.md) | `getPublicPost` để lấy `shareUrl` và kiểm lại điều kiện công khai khi mở, `getPublicPostPhoto` nếu đích hiển thị ảnh. [Bàn giao UC14](../api/core/v1-notes.md#uc14--chia-sẻ-bài-đăng) |
 | [UC15 · Gửi yêu cầu nhận đồ](../use-cases/detail/uc-15/uc-15-spec.md) | `getClaimQuestions`, `submitClaim`, `listMyClaims`, `getClaim`. Hợp đồng vòng đời còn có `withdrawClaim` và `resubmitClaimAnswers`. |
-| UC16 · Review Claim | `listPostClaims`, `listMyClaims`, `getClaim`, `decideClaim` |
+| [UC16 · Duyệt yêu cầu nhận đồ](../use-cases/detail/uc-16/uc-16-spec.md) | `listPostClaims`, `listMyClaims`, `getClaim`, `decideClaim` |
 | UC17 · Respond to Lost Post | `submitFinderResponse`, `listMyFinderResponses`, `getFinderResponse`, `updateFinderResponse`, `withdrawFinderResponse`, `createAuxiliaryUpload`, `confirmUpload`, `getUploadStatus`. Luồng cấp quyền để gửi phản hồi mới cho bài Lost riêng tư chờ quyết định. |
 | UC18 · Review Finder Response | `listFinderResponses`, `getFinderResponse`, `decideFinderResponse` |
 | UC19 · Chat with Counterpart | `decideClaim`, `decideFinderResponse`, `listConversations`, `getConversation`, `listMessages`, `sendMessage`, `getMessage`, `reportMessage`, `getMyReportReceipt` |

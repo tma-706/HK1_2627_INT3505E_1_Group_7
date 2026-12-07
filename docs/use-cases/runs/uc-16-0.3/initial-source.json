@@ -1,0 +1,30 @@
+{
+  "base_commit": "8b6f26c716234b82f256812629a1acee82f781c5",
+  "candidate_revision": "35e0553f5107704b38ddfcbc053d35239d72bbce7d384005128e35d1c6649130",
+  "revision_kind": "SHA-256 of Mobile working patch",
+  "patch": "docs/use-cases/runs/uc-16-0.3/initial-source.patch",
+  "date": "2026-12-07",
+  "files": [
+    {
+      "path": "apps/mobile/claims/ClaimChatFlow.tsx",
+      "sha256": "d7b98f09a3b22e6451d4a581e8b05f332ef43ac9fed320655ca9374395219ee5"
+    },
+    {
+      "path": "apps/mobile/claims/ClaimChatUI.tsx",
+      "sha256": "2c11e208f8bf724efe92666c3e40afe60c1c29b2a6f90c5fdf14a1ee6310af8c"
+    },
+    {
+      "path": "apps/core/src/api.ts",
+      "sha256": "6e8c3e1936750c0e480c539052ac6751470819a87ead1b5223af2958062fbb7a"
+    },
+    {
+      "path": "apps/core/src/modules/identity/verification-runner.ts",
+      "sha256": "d9e55fc6d7591f85cb3de3e7c42fbdca5f3ae498aaa13af6b4c8229fd0ed104a"
+    },
+    {
+      "path": "render.yaml",
+      "sha256": "4e86bc5d7b6311feb1311d2e578e71e4d3ab2d9726b7d293c1da7a4bd184ff75"
+    }
+  ],
+  "note": "Core API and Identity worker and Render diffs predate UC16. UC16 edits both Mobile files."
+}
