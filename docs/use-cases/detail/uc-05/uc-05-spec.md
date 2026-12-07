@@ -86,7 +86,7 @@ Schema `PostDraftCreate` nhận nháp Lost thiếu `categoryId`. Core dùng mã 
 <a name="scn-uc05-13"></a>
 ### SCN-UC05-13 · Khoảng giờ và dữ liệu cũ
 
-Chọn ngày giờ đầu và cuối, thử mốc cuối sớm hơn, bằng và muộn hơn mốc đầu. Mobile cần lỗi tại mốc cuối và giữ phần đã nhập. Core trả `400 INVALID_DATE_RANGE` khi cặp mốc đảo, nhận hai mốc bằng nhau và giữ tương thích với request chỉ có `occurredAt`. Với nháp cũ, Mobile hiện điền mốc cuối bằng mốc đầu khi mở lại. Đọc bản xem trước và chi tiết chính chủ để kiểm mốc đầu/cuối. [Luồng Mobile](../../../../apps/mobile/LostPostFlow.tsx) · [Schema tạo nháp](../../../api/core/v1/components/schemas/PostDraftCreate.yaml)
+Chọn ngày giờ đầu và cuối, thử mốc cuối sớm hơn, bằng và muộn hơn mốc đầu. Mobile cần lỗi tại mốc cuối và giữ phần đã nhập. Core trả `400 INVALID_DATE_RANGE` khi cặp mốc đảo, nhận hai mốc bằng nhau và giữ tương thích với request chỉ có `occurredAt`. Với nháp cũ, Mobile hiện điền mốc cuối bằng mốc đầu khi mở lại. Đọc bản xem trước và chi tiết chính chủ để kiểm mốc đầu/cuối. [Luồng Mobile](../../../../apps/mobile/src/features/posts/LostPostFlow.tsx) · [Schema tạo nháp](../../../api/core/v1/components/schemas/PostDraftCreate.yaml)
 
 ## Điểm chờ duyệt và tình trạng bằng chứng
 

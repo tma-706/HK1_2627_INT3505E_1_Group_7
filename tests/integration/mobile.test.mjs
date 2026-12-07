@@ -37,9 +37,9 @@ const hooks = registerHooks({
     return nextLoad(url, context);
   },
 });
-const [identity, drafts, profile, images, photoUri, native, expoForm, expoEncoder] =
+const [gateway, drafts, profile, images, photoUri, draftPhotos, native, expoForm, expoEncoder] =
   await Promise.all([
-    ...['identity-api.ts', 'found-post-api.ts', 'profile-api.ts', 'image-upload.ts', 'photo-uri.ts']
+    ...['src/api/gateway.ts', 'src/features/posts/post-draft-api.ts', 'src/features/profile/profile-api.ts', 'src/api/image-upload.ts', 'src/shared/photo-uri.ts', 'src/features/posts/attach-draft-photos.ts']
       .map(path => new URL(path, mobile).href),
     fixture, expoFormData, expoMultipart,
   ].map(url => import(url))).finally(() => hooks.deregister());
@@ -65,7 +65,7 @@ test('Android staging · tải ảnh bài và avatar theo grant, kể cả khi m
   const token = 'synthetic-staging-session';
   const signal = new AbortController().signal;
   const grants = new Map();
-  const staged = { photoUploadIds: [] };
+  const staged = { draftId: 'found-test', photoUploadIds: [] };
   let avatarUrl = null;
   const publications = new Map();
   const originalFormData = globalThis.FormData;
@@ -75,7 +75,7 @@ test('Android staging · tải ảnh bài và avatar theo grant, kể cả khi m
     native.clearPickedFiles();
     rmSync(folder, { recursive: true, force: true });
   });
-  identity.configureGateway(apiOrigin);
+  gateway.configureGateway(apiOrigin);
   t.mock.method(globalThis, 'fetch', async (url, options) => {
     assert.equal(options.signal, signal);
     if (url === target) {
@@ -179,14 +179,20 @@ test('Android staging · tải ảnh bài và avatar theo grant, kể cả khi m
   assert.notEqual(grants.get('renew-test-1').key, expired.key);
   assert.equal(grants.get('renew-test-2').key, expired.key);
 
-  const found1 = await api.uploadPhoto('found-test', images.selectPhoto(uri));
-  assert.equal(found1.status, 'processing');
-  await api.update('found-test', { photoUploadIds: [found1.uploadId] });
+  const found1 = images.selectPhoto(uri);
   const found2 = images.selectPhoto(pathToFileURL(webpFile).href);
-  await assert.rejects(api.uploadPhoto('found-test', found2), { status: 0, field: 'photos' });
-  assert.deepEqual((await api.draft('found-test')).photoUploadIds, [found1.uploadId]);
-  assert.equal((await api.uploadPhoto('found-test', found2)).status, 'processing');
-  await api.update('found-test', { photoUploadIds: [found1.uploadId, 'found-test-2'] });
+  const attached = [];
+  const pending = [found1, found2];
+  const attach = async () => draftPhotos.attachDraftPhotos(api, signal, await api.draft('found-test'),
+    pending, () => {}, photo => attached.push(photo));
+  await assert.rejects(attach(), { status: 0, field: 'photos' });
+  assert.deepEqual(attached, [found1]);
+  assert.deepEqual((await api.draft('found-test')).photoUploadIds, ['found-test-1']);
+  attached.length = 0;
+  await attach();
+  assert.deepEqual(attached, [found1, found2]);
+  assert.deepEqual(staged.photoUploadIds, ['found-test-1', 'found-test-2']);
+  assert.equal(grants.get('found-test-1').sent, 1);
   assert.equal(grants.get('found-test-2').sent, 2);
   assert.equal(grants.get('found-test-2').key, found2.key);
   assert.deepEqual(await Promise.all(staged.photoUploadIds.map(id => api.photo(id))).then(items => items.map(item => item.status)),

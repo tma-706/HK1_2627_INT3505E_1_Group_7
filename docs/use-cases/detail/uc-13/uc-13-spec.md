@@ -31,7 +31,7 @@ Nguồn kỹ thuật là Core REST v1, phiên bản 1.0.0, OpenAPI 3.1.0, gồm 
 
 ## Bàn giao triển khai
 
-- **Mobile.** Dùng cùng phản hồi chi tiết cho hai điểm vào và giữ ngữ cảnh điều hướng. Hiện lỗi và trạng thái tải trong vùng nội dung, có nhãn quay lại cho trình đọc màn hình. Giữ câu hỏi đã được cấp trong UC15 sau khi Core cho phép. [Giao diện 0.5](uc-13-ui.md) · [PostDetail hiện hành](../../../../apps/mobile/PostDetail.tsx)
+- **Mobile.** Dùng cùng phản hồi chi tiết cho hai điểm vào và giữ ngữ cảnh điều hướng. Hiện lỗi và trạng thái tải trong vùng nội dung, có nhãn quay lại cho trình đọc màn hình. Giữ câu hỏi đã được cấp trong UC15 sau khi Core cho phép. [Giao diện 0.5](uc-13-ui.md) · [PostDetail hiện hành](../../../../apps/mobile/src/features/feed/PostDetail.tsx)
 - **Core và media.** `getPublicPost` trả [PublicPost](../../../api/core/v1/components/schemas/PublicPost.yaml) với ví dụ gồm URL ảnh. Ảnh qua `getPublicPostPhoto` kiểm cặp bài, ảnh và revision công khai hiện hành. Các lượt đọc công khai dùng `no-store`. [Bài đăng và ví dụ](../../../api/core/v1/paths/posts.yaml#L1031) · [Ảnh và avatar](../../../api/core/v1/paths/media.yaml)
 - **Phiên và quyền thao tác.** `createPasswordSession` quản lý bước xác thực. `getClaimQuestions` và `submitClaim` áp dụng CoreSession và chính sách theo tài nguyên. Đọc chi tiết là đồng bộ. Ảnh đã xử lý là đầu vào từ các UC đăng/sửa, và mở chi tiết không khởi tạo công việc Worker hoặc Matching. [Phiên UC02](../../../api/core/v1/paths/accounts.yaml#L187) · [Operation UC15](../../../api/core/v1/paths/interactions.yaml)
 

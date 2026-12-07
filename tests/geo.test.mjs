@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { isInCampus, sampleCampusGeo as campus, validatePostLocation, validateSearchCircle, xuanThuyDemoSearchPoints } from '../packages/post-rules/campus-geo.ts';
-import { findCameraTarget } from '../apps/mobile/geo/location-effects.ts';
-import { campusMapGeometry, circleRing, toLngLat } from '../apps/mobile/geo/map-geometry.ts';
+import { findCameraTarget } from '../apps/mobile/src/geo/location-effects.ts';
+import { campusMapGeometry, circleRing, toLngLat } from '../apps/mobile/src/geo/map-geometry.ts';
 
 const inside = { latitude: 21.037, longitude: 105.782 };
 const outside = { latitude: 21.03499, longitude: 105.782 };

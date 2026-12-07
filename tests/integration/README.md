@@ -1,6 +1,6 @@
 # Integration test Sprint 1 theo UC
 
-Baseline của bộ test là `030bb7781cb1a0a4522e9bb794d04c7ad5317f0a` trên `origin/staging/sprint-1`. Dùng [UC chi tiết](../../docs/use-cases/detail/), [OpenAPI v1](../../docs/api/core/v1/openapi.yaml) và [ánh xạ UC](../../docs/core-api/scope.md) để theo dõi phạm vi. Hai đặc tả UC13 và UC14 chưa có trong thư mục chi tiết trên staging ở SHA này. Bản tham chiếu nằm trên `origin/acceptance/sprint-1` và trong đầu vào đã lưu của các lần chạy UC13/UC14. UI Android gọi [Core API](../../apps/core/src/api.ts) qua [client HTTPS](../../apps/mobile/identity-api.ts).
+Baseline của bộ test là `030bb7781cb1a0a4522e9bb794d04c7ad5317f0a` trên `origin/staging/sprint-1`. Dùng [UC chi tiết](../../docs/use-cases/detail/), [OpenAPI v1](../../docs/api/core/v1/openapi.yaml) và [ánh xạ UC](../../docs/core-api/scope.md) để theo dõi phạm vi. Hai đặc tả UC13 và UC14 chưa có trong thư mục chi tiết trên staging ở SHA này. Bản tham chiếu nằm trên `origin/acceptance/sprint-1` và trong đầu vào đã lưu của các lần chạy UC13/UC14. UI Android gọi [Core API](../../apps/core/src/api.ts) qua [client HTTPS](../../apps/mobile/src/api/gateway.ts).
 
 ## Chạy Core
 
@@ -48,7 +48,7 @@ node --test tests/uc-13-mobile.test.mjs tests/uc-15-mobile.test.mjs
 - **UC05/06.** Chốt tối thiểu một ký tự cho tiêu đề và mô tả. Bài Found phải có ít nhất một ảnh `ready` khi xuất bản. Sprint 1 xử lý ảnh tự động và giữ đường che văn bản thủ công. Newman kiểm `422 PHOTO_REQUIRED` và chạy đến khi B tìm và mở được đúng bài A vừa xuất bản. [Draft policy](../../apps/core/src/modules/posts/draft-policy.ts) · [Publish](../../apps/core/src/modules/posts/publish-post.ts) · [UploadStatus](../../docs/api/core/v1/components/schemas/UploadStatus.yaml)
 - **UC07.** Chốt 1–200 ký tự mỗi câu. Newman kiểm hai biên, từ chối mảng rỗng, bốn câu và câu 201 ký tự. Sau claim đầu, thay câu hỏi trả 409. [Verification question schema](../../docs/api/core/v1/components/schemas/VerificationQuestionWrite.yaml) · [Core routes](../../apps/core/src/modules/posts/verification-routes.ts)
 - **UC11.** Bảng tin chỉ có Found đang mở và hiển thị. Newman kiểm ở cả trang đầu và trang tiếp theo với dữ liệu Lost và Found ở năm trạng thái không công khai. [Public feed](../../apps/core/src/modules/posts/feed.ts)
-- **UC13.** Android hiển thị tiêu đề, ảnh, địa điểm và thời điểm nhặt. DTO công khai Core còn có mô tả, trạng thái và tác giả công khai. [PostDetail](../../apps/mobile/PostDetail.tsx) · [PublicPost](../../docs/api/core/v1/components/schemas/PublicPost.yaml)
+- **UC13.** Android hiển thị tiêu đề, ảnh, địa điểm và thời điểm nhặt. DTO công khai Core còn có mô tả, trạng thái và tác giả công khai. [PostDetail](../../apps/mobile/src/features/feed/PostDetail.tsx) · [PublicPost](../../docs/api/core/v1/components/schemas/PublicPost.yaml)
 - **UC14.** Core tạo liên kết web. [Core share route](../../apps/core/src/modules/posts/public-share.ts)
 
 ## Pipeline Staging

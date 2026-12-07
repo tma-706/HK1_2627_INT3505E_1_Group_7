@@ -21,7 +21,7 @@ Giúp người dùng tìm, đăng và nhận lại đồ với ít thao tác nh�
 | Hồ sơ và Bài của tôi | Dùng thành phần điều hướng và nút chung. Tách Bài mất và Bài nhặt bằng tab có nhãn. Hiện vị trí và lịch sử riêng ở chi tiết theo quyền. |
 | Đang tải, rỗng, lỗi và xác nhận | Giữ bố cục ổn định. Đặt phản hồi cạnh vùng đang xử lý, giữ kết quả trước đó khi tải thêm thất bại và cho thử lại ngay tại chỗ. Hộp xác nhận ghi rõ hậu quả của thao tác. |
 
-Lấy `Screen`, `Header` và `Button` làm điểm tham chiếu triển khai. Header Mobile dùng lề ngang 18, tiêu đề 20/800 và nút quay lại 48 × 48. Nút dùng chiều cao tối thiểu 50 và bo góc 18, chữ 15/700, có ba mức chính, phụ và dạng chữ. Dùng phông hệ thống hỗ trợ tiếng Việt, cho phép xuống dòng, tôn trọng vùng an toàn và cho cuộn khi bàn phím mở. [Thành phần Mobile](../../apps/mobile/MobileUI.tsx)
+Lấy `Screen`, `Header` và `Button` làm điểm tham chiếu triển khai. Header Mobile dùng lề ngang 18, tiêu đề 20/800 và nút quay lại 48 × 48. Nút dùng chiều cao tối thiểu 50 và bo góc 18, chữ 15/700, có ba mức chính, phụ và dạng chữ. Dùng phông hệ thống hỗ trợ tiếng Việt, cho phép xuống dòng, tôn trọng vùng an toàn và cho cuộn khi bàn phím mở. [Thành phần Mobile](../../apps/mobile/src/shared/MobileUI.tsx)
 
 ## Màu theo vai trò
 
@@ -31,7 +31,7 @@ Lấy `Screen`, `Header` và `Button` làm điểm tham chiếu triển khai. He
 | Bề mặt | Nền `#FBF8F7`, thẻ trắng `#FFFFFF`, viền `#E9DFE5`, vùng dịu `#F4EBEF`. |
 | Văn bản | Chữ chính `#291E2C`, chữ phụ `#695C68`. |
 | Phản hồi | Lỗi dùng `#A33245` kèm nhãn cụ thể. Đang chờ và bị khóa có trạng thái bằng chữ hoặc nhãn hỗ trợ. |
-| Bản đồ | Bản Google hiện dùng xanh `#1E4BDD` cho viền campus và vùng chọn. Duyệt màu bản đồ trên nền thật và nền giả lập để giữ khả năng phân biệt biên campus, tâm và vòng tròn. |
+| Bản đồ | Android dùng MapLibre với nền OpenFreeMap đóng gói trong APK. Kiểm độ phân biệt của viền campus, tâm và vòng tròn khi thu phóng. [GEO v1](../core-api/geo.md#bản-đồ-và-vận-hành) |
 
 ## Kiểm tra trải nghiệm
 

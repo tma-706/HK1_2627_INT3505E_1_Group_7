@@ -1,9 +1,20 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { registerHooks } from 'node:module';
 import { setImmediate as settle } from 'node:timers/promises';
-import { displayLocation, foundTimeLabel } from '../apps/mobile/feed-post.ts';
-import { configureGateway, gateway, gatewayFetch, loadPost, login } from '../apps/mobile/identity-api.ts';
-import { readWithTimeout } from '../apps/mobile/post-detail-requests.ts';
+import { displayLocation, foundTimeLabel } from '../apps/mobile/src/features/feed/feed-post.ts';
+import { configureGateway, gateway, gatewayFetch } from '../apps/mobile/src/api/gateway.ts';
+import { readWithTimeout } from '../apps/mobile/src/features/feed/post-detail-requests.ts';
+
+const mobile = new URL('../apps/mobile/src/', import.meta.url);
+const hooks = registerHooks({ resolve(specifier, context, next) {
+  return next(context.parentURL?.startsWith(mobile.href) && specifier === '../../api/gateway'
+    ? specifier + '.ts' : specifier, context);
+} });
+const [{ loadPost }, { login }] = await Promise.all([
+  import(new URL('features/feed/post-detail-api.ts', mobile)),
+  import(new URL('features/auth/identity-api.ts', mobile)),
+]).finally(() => hooks.deregister());
 
 const postId = 'found/wallet #1';
 const token = 'm'.repeat(43);

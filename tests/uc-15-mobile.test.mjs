@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict';
 import { registerHooks } from 'node:module';
 import { test } from 'node:test';
-import { configureGateway } from '../apps/mobile/identity-api.ts';
+import { configureGateway } from '../apps/mobile/src/api/gateway.ts';
 
-const claimApi = new URL('../apps/mobile/claim-chat-api.ts', import.meta.url).href;
+const claimApi = new URL('../apps/mobile/src/features/claims/claim-chat-api.ts', import.meta.url).href;
 const metroImports = registerHooks({ resolve(specifier, context, next) {
-  return next(context.parentURL === claimApi && specifier === './identity-api' ? './identity-api.ts' : specifier, context);
+  return next(context.parentURL === claimApi && specifier === '../../api/gateway' ? '../../api/gateway.ts' : specifier, context);
 } });
 const { getClaim, getVerificationQuestions, listMyClaims, submitClaim } = await import(claimApi);
 metroImports.deregister();

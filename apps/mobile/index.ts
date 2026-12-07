@@ -1,6 +1,6 @@
 import { registerRootComponent } from 'expo';
-import App from './App';
-import { configureGateway } from './identity-api';
+import App from './src/App';
+import { configureGateway } from './src/api/gateway';
 
 configureGateway(process.env.EXPO_PUBLIC_GATEWAY_URL);
 

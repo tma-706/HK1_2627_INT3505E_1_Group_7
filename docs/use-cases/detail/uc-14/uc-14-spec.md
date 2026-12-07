@@ -35,7 +35,7 @@ TC1–TC4 tương ứng bốn tiêu chí chấp nhận theo thứ tự trong Sto
 
 ## Bàn giao triển khai
 
-- **Mobile và kênh ngoài.** Dùng lại điều hướng UC13. Hành động chia sẻ công khai không cần UC02 hoặc UC15. Gửi duy nhất URL do Core trả. Ứng dụng kênh sở hữu danh sách người nhận và xác nhận gửi thực tế. [Giao diện 0.2](uc-14-ui.md) · [Chi tiết Mobile hiện hành](../../../../apps/mobile/PostDetail.tsx)
+- **Mobile và kênh ngoài.** Dùng lại điều hướng UC13. Hành động chia sẻ công khai không cần UC02 hoặc UC15. Gửi duy nhất URL do Core trả. Ứng dụng kênh sở hữu danh sách người nhận và xác nhận gửi thực tế. [Giao diện 0.2](uc-14-ui.md) · [Chi tiết Mobile hiện hành](../../../../apps/mobile/src/features/feed/PostDetail.tsx)
 - **Core và media.** `GET /api/v1/posts/{postId}` và `GET /api/v1/posts/{postId}/photos/{imageId}` là hai lượt đọc đồng bộ theo tài nguyên. Core sở hữu kiểm tra công khai và revision ảnh. Phản hồi `200` và `404` của hai operation dùng `no-store`. Luồng mở và chia sẻ giữ nguyên bài, đồng thời dùng ảnh đã xử lý từ khâu công bố. [Chi tiết và ví dụ](../../../api/core/v1/paths/posts.yaml#L1037) · [PublicPost](../../../api/core/v1/components/schemas/PublicPost.yaml#L97) · [Cổng đọc ảnh](../../../api/core/v1/paths/media.yaml#L25)
 - **Bề mặt đích và gateway.** Core hiện phát URL dẫn tới JSON công khai. Đích sản phẩm cần quyết định đường dẫn, web hoặc app, cách mở URL đã gửi và cách xử lý xem trước của kênh ngoài nếu có. Đích áp dụng cùng phạm vi công khai ngay cả khi người nhận đã đăng nhập. [Bàn giao hợp đồng](../../../api/core/v1-notes.md#uc14--chia-sẻ-bài-đăng)
 
