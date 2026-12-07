@@ -73,6 +73,87 @@ async function submit(post, session) {
   return claim;
 }
 
+async function checkReturns(owner, counterpart, reviewer) {
+  const postIds = [randomUUID(), randomUUID()];
+  for (const postId of postIds) {
+    const claimId = randomUUID();
+    await sql(`BEGIN;
+      INSERT INTO public.posts (post_id, type, title, description, category_id, area_id,
+        occurred_at, published_at, status, visibility, author_display_name, author_account_id, share_url, custody)
+      VALUES ('${postId}', 'found', 'Ví thử trao trả', 'Bài thử nghiệm trao trả.', 'accessories', 'vnu-xuan-thuy',
+        now(), now(), 'open', 'visible', 'Tác giả thử nghiệm', '${owner.accountId}', '/posts/${postId}', 'heldByFinder');
+      INSERT INTO public.post_interactions (interaction_kind, interaction_id, post_id, post_type,
+        sender_account_id, status, author_readable)
+      VALUES ('claim', '${claimId}', '${postId}', 'found', '${counterpart.accountId}', 'approved', true);
+      COMMIT;`);
+  }
+
+  const start = async postId => {
+    const base = 'posts/' + postId;
+    const started = await api(base + '/closures', 200, owner, 'POST', { reason: 'returnedViaApp' });
+    assert.equal(started.value.status, 'pendingReturnConfirmation');
+    const { requestId } = started.value.returnRequest;
+    assert.match(requestId, /^[a-f0-9-]{36}$/);
+    return { postId, requestId, path: base + '/return-requests/' + requestId, confirm: base + '/return-confirmations' };
+  };
+  const boundary = await start(postIds[0]);
+  await sql(`UPDATE public.post_returns SET started_at = clock_timestamp() - interval '48 hours'
+    WHERE request_id = '${boundary.requestId}'`);
+  const remindersFor = async session => (await api('me/notifications', 200, session)).value.items
+    .filter(item => item.event === 'returnReminder' && item.resourceId === boundary.requestId);
+  let reminders = [];
+  for (let attempt = 0; attempt < 20 && reminders.length < 2; attempt++) {
+    reminders = await remindersFor(counterpart);
+    if (reminders.length < 2) await new Promise(resolve => setTimeout(resolve, 500));
+  }
+  assert.equal(reminders.length, 2);
+  assert.ok(reminders.every(item => item.postId === boundary.postId));
+  assert.deepEqual(await remindersFor(owner), []);
+  await sql('SET ROLE identity_worker; SELECT public.deliver_return_reminders(); RESET ROLE;');
+  assert.deepEqual(await remindersFor(counterpart), reminders);
+
+  await sql(`UPDATE public.post_returns SET started_at = clock_timestamp() - interval '71 hours 59 minutes'
+    WHERE request_id = '${boundary.requestId}'`);
+  assert.equal((await api(boundary.path, 200, counterpart)).value.canConfirm, true);
+  await sql(`UPDATE public.post_returns SET started_at = clock_timestamp() - interval '72 hours'
+    WHERE request_id = '${boundary.requestId}'`);
+  assert.equal((await api(boundary.confirm, 409, counterpart, 'POST', { requestId: boundary.requestId })).value.code,
+    'RETURN_CONFIRMATION_CONFLICT');
+  const expired = (await api(boundary.path, 200, counterpart)).value;
+  assert.equal(expired.status, 'pending');
+  assert.equal(expired.confirmationExpired, true);
+
+  await sql(`BEGIN;
+    UPDATE public.identity_accounts SET role = 'admin' WHERE account_id = '${reviewer.accountId}';
+    INSERT INTO public.return_review_readers (account_id) VALUES ('${reviewer.accountId}');
+    UPDATE public.post_returns SET started_at = clock_timestamp() - interval '167 hours 59 minutes'
+    WHERE request_id = '${boundary.requestId}';
+    COMMIT;`);
+  const inQueue = async () => (await api('admin/return-reviews', 200, reviewer)).value.items
+    .some(item => item.requestId === boundary.requestId);
+  assert.equal(await inQueue(), false);
+  await sql(`UPDATE public.post_returns SET started_at = clock_timestamp() - interval '168 hours'
+    WHERE request_id = '${boundary.requestId}'`);
+  assert.equal(await inQueue(), true);
+
+  const race = await start(postIds[1]);
+  const cancellation = race.path + '/my-cancellation';
+  const firstConsent = await api(cancellation, 200, owner, 'PUT', { agreed: true });
+  assert.equal(firstConsent.value.status, 'pendingReturnConfirmation');
+  const outcomes = await Promise.all([
+    request(race.confirm, counterpart, 'POST', { requestId: race.requestId }),
+    request(cancellation, counterpart, 'PUT', { agreed: true }),
+  ]);
+  assert.deepEqual(outcomes.map(result => result.status).sort(), [200, 409]);
+  const returned = outcomes[0].status === 200;
+  const expectedPost = returned ? 'returned' : 'open';
+  assert.equal((await api(race.path, 200, counterpart)).value.status, returned ? 'confirmed' : 'cancelled');
+  const finalPost = (await api('me/posts/' + race.postId, 200, owner)).value;
+  assert.equal(finalPost.status, expectedPost);
+  assert.equal(finalPost.returnActions.activeReturnRequestId, null);
+  console.log('UC10 Worker reminders, deadlines, and confirm-versus-cancel transaction passed.');
+}
+
 async function run() {
   assert.equal(await sql("SELECT version FROM public.schema_migrations WHERE version = '018'"), '018');
   const ownerAccount = makeAccount();
@@ -167,6 +248,14 @@ async function run() {
   assert.equal(rejection.status, 'rejected');
   assert.equal(rejection.conversationId, null);
   assert.equal((await decide(rejectedClaim, 'approve')).status, 409);
+  const expectedRecipients = [
+    [firstClaim.claimId, first.accountId], [secondClaim.claimId, second.accountId], [rejectedClaim.claimId, outsider.accountId],
+  ];
+  const claimIds = expectedRecipients.map(([claimId]) => escapeLiteral(claimId)).join(',');
+  const decisionRecipients = await sql(`SELECT jsonb_agg(jsonb_build_array(resource_id, recipient_account_id))
+    FROM public.activity_notification_outbox WHERE event = 'claimDecision' AND resource_id IN (${claimIds})`);
+  const actualRecipients = typeof decisionRecipients === 'string' ? JSON.parse(decisionRecipients) : decisionRecipients;
+  assert.deepEqual(actualRecipients.sort(), expectedRecipients.sort());
 
   const chat = 'conversations/' + approved.conversationId;
   const messages = chat + '/messages';
@@ -275,6 +364,7 @@ async function run() {
     const { value } = await api(lostChat + '/messages', 201, owner, 'POST', { text });
     assert.equal(value.text, text);
   }
+  await checkReturns(owner, first, outsider);
   console.log('UC19 verification, report receipts, accepted Lost response, Unicode limits and Worker delivery checks passed.');
   console.log('UC15, UC16, UC19 Found claim decision, membership, persistence, cursor and closure checks passed.');
 }

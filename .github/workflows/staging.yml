@@ -2,9 +2,9 @@ name: Staging
 
 on:
   pull_request:
-    branches: [staging/sprint-1]
+    branches: [staging/sprint-2]
   push:
-    branches: [staging/sprint-1]
+    branches: [staging/sprint-2]
   workflow_dispatch:
     inputs:
       classroom_controls:
@@ -16,7 +16,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: staging${{ github.event_name == 'pull_request' && format('-pr-{0}', github.event.pull_request.number) || '' }}
+  group: staging-sprint-2${{ github.event_name == 'pull_request' && format('-pr-{0}', github.event.pull_request.number) || '' }}
   cancel-in-progress: false
 
 jobs:
@@ -40,6 +40,13 @@ jobs:
       - run: npm ci --prefix apps/core --no-audit --no-fund
       - run: npm run check:clients
       - run: npm run test:qa:fast
+      - run: npm run test:coverage:uc10
+      - run: npm run test:coverage:uc16
+      - name: Run the UC-10 PostgreSQL acceptance suite
+        run: |
+          npm install --prefix "$RUNNER_TEMP/uc10-pglite" --no-audit --no-fund --ignore-scripts @electric-sql/pglite@0.5.10
+          UC10_PGLITE_MODULE="$RUNNER_TEMP/uc10-pglite/node_modules/@electric-sql/pglite/dist/index.js" \
+            node docs/use-cases/runs/uc-10-0.2/check-embedded-postgres.mjs
       - run: node --test tests/performance/core-api-sprint-1/run.test.mjs
       - run: node tests/performance/core-api-sprint-1/run.mjs --check-config
 
@@ -115,6 +122,8 @@ jobs:
         run: |
           npm ci --no-audit --no-fund
           npm ci --prefix infra/mock --no-audit --no-fund
+          npm ci --prefix apps/core --no-audit --no-fund
+          npm run build --prefix apps/core
       - name: Check the OpenAPI spec
         id: contract
         run: npm run test:contract -- --spec-only
@@ -148,6 +157,8 @@ jobs:
           mkdir -p "$INTEGRATION_EVIDENCE"
           contract_status=0
           newman_status=0
+          claim_return_status=0
+          migration_status=0
           npm run test:contract > "$RUNNER_TEMP/staging-contract.txt" 2>&1 || contract_status=$?
           awk '
             /^(VERIFIED|UNIMPLEMENTED) [A-Za-z][A-Za-z0-9]*$/ { print }
@@ -155,7 +166,10 @@ jobs:
             /^FAIL [A-Za-z][A-Za-z0-9]* [1-5][0-9][0-9]:/ { print $1, $2, $3 }
           ' "$RUNNER_TEMP/staging-contract.txt" > "$INTEGRATION_EVIDENCE/contract-summary.txt"
           npm run test:integration:core >/dev/null 2>&1 || newman_status=$?
-          printf 'check\texit\ncontract\t%s\nnewman\t%s\n' "$contract_status" "$newman_status" \
+          node tests/core-claim-chat.mjs || claim_return_status=$?
+          bash tests/staging/check-post-return-migration.sh || migration_status=$?
+          printf 'check\texit\ncontract\t%s\nnewman\t%s\nclaim-and-return\t%s\nmigration-020\t%s\n' \
+            "$contract_status" "$newman_status" "$claim_return_status" "$migration_status" \
             > "$INTEGRATION_EVIDENCE/checks.tsv"
           if [[ -s "$LF_UC_REPORT_DIR/newman-summary.json" && -s "$LF_UC_REPORT_DIR/newman-summary.md" ]]; then
             jq 'if has("failure") then .failure = "Newman execution failed" else . end' \
@@ -163,7 +177,7 @@ jobs:
             cp "$LF_UC_REPORT_DIR/newman-summary.md" "$INTEGRATION_EVIDENCE/newman-summary.md"
             cat "$INTEGRATION_EVIDENCE/newman-summary.md" >> "$GITHUB_STEP_SUMMARY"
           fi
-          [[ "$contract_status" == 0 && "$newman_status" == 0 ]]
+          [[ "$contract_status" == 0 && "$newman_status" == 0 && "$claim_return_status" == 0 && "$migration_status" == 0 ]]
       - name: Remove the disposable stack
         id: cleanup
         if: ${{ always() && env.LF_IDENTITY_OUTBOX_KEY != '' }}
@@ -314,13 +328,17 @@ jobs:
           retention-days: 14
 
   android:
-    name: Mobile / Android emulator offline
+    name: Mobile / Android emulator over HTTPS
     needs: [initial, spectral, semgrep]
     runs-on: ubuntu-24.04
-    timeout-minutes: 40
+    timeout-minutes: 65
     env:
       EXPO_NO_DOTENV: '1'
+      EXPO_PUBLIC_TRANSPORT: https
+      EXPO_PUBLIC_GATEWAY_URL: ${{ vars.STAGING_CORE_HTTPS_ORIGIN || 'https://campus-lost-found-staging-lelr.onrender.com' }}
       STAGING_ARTIFACTS: ${{ github.workspace }}/staging-android-evidence
+      COMPOSE_FILE: compose.yaml:compose.core.yaml
+      COMPOSE_PROJECT_NAME: lf-android-uc-${{ github.run_id }}-${{ github.run_attempt }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -348,9 +366,9 @@ jobs:
           test -r /dev/kvm && test -w /dev/kvm
       - run: npm ci --no-audit --no-fund
       - run: npm run check:clients
-      - name: Run Mobile SQLite integration scenarios
+      - name: Run Mobile SQLite and HTTPS integration scenarios
         run: npm run test:integration:mobile
-      - name: Build the offline APK for the emulator
+      - name: Build the online APK for the emulator
         working-directory: apps/mobile
         run: |
           npx --no-install expo prebuild --clean --platform android --no-install
@@ -361,7 +379,18 @@ jobs:
           ./gradlew --stop
           mkdir -p "$STAGING_ARTIFACTS"
           cp app/build/outputs/apk/release/app-release.apk "$STAGING_ARTIFACTS/campus-lost-found-staging-x86_64.apk"
-      - name: Launch the APK and verify the seeded feed offline
+      - name: Start an isolated Core, Worker and gateway for Android acceptance
+        timeout-minutes: 12
+        run: |
+          export LF_IDENTITY_OUTBOX_KEY=$(openssl rand -hex 32)
+          echo "::add-mask::$LF_IDENTITY_OUTBOX_KEY"
+          printf 'LF_IDENTITY_OUTBOX_KEY=%s\n' "$LF_IDENTITY_OUTBOX_KEY" >> "$GITHUB_ENV"
+          sh infra/nginx/generate-local-tls.sh
+          docker compose up -d --build --wait --wait-timeout 180 core worker media-edge
+          docker compose up -d --no-deps --wait --wait-timeout 90 nginx
+      - name: Build the disposable Android acceptance APK
+        run: bash tests/staging/build-android-uc.sh
+      - name: Verify the staging feed and run UC-10 / UC-16 on Android
         uses: ReactiveCircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
         with:
           api-level: 35
@@ -371,7 +400,14 @@ jobs:
           cores: 2
           ram-size: 4096M
           emulator-options: -no-window -gpu swiftshader -no-snapshot -no-audio -no-boot-anim -camera-back none
-          script: bash tests/staging/android-smoke.sh
+          script: >-
+            bash -c 'smoke=0; acceptance=0;
+            bash tests/staging/android-smoke.sh || smoke=$?;
+            bash tests/staging/run-android-uc.sh || acceptance=$?;
+            test "$smoke" -eq 0 && test "$acceptance" -eq 0'
+      - name: Remove the Android acceptance stack
+        if: ${{ always() && env.LF_IDENTITY_OUTBOX_KEY != '' }}
+        run: docker compose down --volumes --remove-orphans
       - name: Require the APK and emulator evidence
         run: |
           test -s "$STAGING_ARTIFACTS/campus-lost-found-staging-x86_64.apk"
@@ -392,7 +428,7 @@ jobs:
   deployment:
     name: Record the verified staging deployment
     needs: [initial, spectral, semgrep, core, security, performance, android]
-    if: ${{ success() && github.ref == 'refs/heads/staging/sprint-1' }}
+    if: ${{ success() && github.ref == 'refs/heads/staging/sprint-2' }}
     runs-on: ubuntu-24.04
     environment:
       name: staging
@@ -402,6 +438,6 @@ jobs:
           {
             echo '### Staging verified'
             printf 'Verified commit: %s\n\n' "$GITHUB_SHA"
-            echo 'Initial checks, Core/Worker integration, staging security policy, Core performance regression and Android offline smoke passed.'
+            echo 'Initial checks, Core/Worker integration, staging security policy, Core performance regression and Android HTTPS smoke passed.'
             echo 'The reports and Android APK are attached to this workflow run.'
           } >> "$GITHUB_STEP_SUMMARY"
