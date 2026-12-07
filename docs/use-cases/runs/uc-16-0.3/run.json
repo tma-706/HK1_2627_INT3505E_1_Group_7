@@ -1,0 +1,327 @@
+{
+  "run_id": "uc-16-0.3",
+  "use_case": "UC-16",
+  "mode": "product",
+  "status": "blocked",
+  "checkpoint": "candidate_core_verified_android_runtime_pending",
+  "destination": {
+    "branch": "codex/staging-android-verification-radius",
+    "base_commit": "8b6f26c716234b82f256812629a1acee82f781c5",
+    "worktree": "current_checkout",
+    "environments": [
+      "Mobile Android HTTPS",
+      "disposable local Core HTTPS + PostgreSQL"
+    ],
+    "source_generation_authorized": true,
+    "local_changes": "UC16 spec, UI and API documents are working versions. Existing Core email-worker edits are unrelated."
+  },
+  "scope": {
+    "uc_version": "0.3",
+    "ui_version": "0.2",
+    "core_rest_version": "1.0.0",
+    "openapi_version": "3.1.0",
+    "candidate_source": "Mobile author claim-review flow and focused regression evidence",
+    "scenarios": [
+      "SCN-UC16-01",
+      "SCN-UC16-02",
+      "SCN-UC16-03",
+      "SCN-UC16-04",
+      "SCN-UC16-05",
+      "SCN-UC16-06"
+    ],
+    "scenario_05_boundary": "Author receipt, sender authorized status read, and transactional claimDecision outbox. Delivery and display are UC20.",
+    "operations": [
+      "listPostClaims",
+      "getClaim",
+      "getPostVerificationQuestions",
+      "decideClaim",
+      "listMyClaims",
+      "submitClaim",
+      "getConversation"
+    ],
+    "proposed_schema_change": false,
+    "proposed_migration": false
+  },
+  "decisions": {
+    "concurrency": "Apply every decision still valid under the post lock; at most one approval per post.",
+    "recipient": "Author sees the decision response; changed claim senders are the UC20 recipients.",
+    "mobile_ui": "Use pull-to-refresh/retry and message-style rows that append older pages on scroll."
+  },
+  "sources": [
+    {
+      "path": "AGENTS.md",
+      "sha256": "efbb79c5c7ba8d46942fc29de797cc7899c26a1cfcb43f4ce05b9118d08ca0f4"
+    },
+    {
+      "path": ".agents/lost-and-found-context.md",
+      "sha256": "167f5a47339d5b984eede6a5d234737cec19ce734dbd9133d68a3eea65a8e1dc"
+    },
+    {
+      "path": ".agents/skills/run-secure-aidlc/SKILL.md",
+      "sha256": "e6b16d93cbe053227308283de41d3d66f535aa0b9c29ab0632bc6d45b892cad6"
+    },
+    {
+      "path": ".agents/skills/run-secure-aidlc/references/workflow.md",
+      "sha256": "7f0f822853f5737e602e0741bd31e4ea9d8e285d32db5d819b75c8ac3765cbc3"
+    },
+    {
+      "path": ".agents/skills/run-secure-aidlc/references/project-context.md",
+      "sha256": "ed6f9233cfed0ee6f9f454f727ec370f0e48f4e3346f2d3e48f37728f2a0f333"
+    },
+    {
+      "path": "docs/use-cases/detail/uc-16/uc-16-spec.md",
+      "sha256": "9d1297fa0736f74690bf6735c3fbe02040ccbcdd83e10f717ea975182e88b54a"
+    },
+    {
+      "path": "docs/use-cases/detail/uc-16/uc-16-ui.md",
+      "sha256": "ffdc904fe4deec5f0acf191099b4ae7a701cab279b58e8e97c13fb4aed0fc2ff"
+    },
+    {
+      "path": "docs/use-cases/runs/uc-16-0.3/verification.md",
+      "sha256": "8895b56ec01015a16892703ef7e1de10258057037d86fd47f92d7ae7f1f8e261"
+    },
+    {
+      "path": "docs/use-cases/detail/uc-19/uc-19-ui.md",
+      "sha256": "c048e34361f83e3237cbf0636341df93a7e9821a1f22a23e50adcda6822758df"
+    },
+    {
+      "path": "docs/design/ui-guidelines.md",
+      "sha256": "af41ecd6e835f7618b482fae13367775ddf76f1d4a320b7b42ed7aae0a8e72e0"
+    },
+    {
+      "path": "docs/api/core/v1/openapi.yaml",
+      "sha256": "b15adcecb55bc013516b373e181f237c7a56e3c5dd213e3efae5aa82f7fffd9c"
+    },
+    {
+      "path": "docs/api/core/v1/paths/interactions.yaml",
+      "sha256": "7790f4925dd57c58e5dee7032f9a9ec02f544cdb73099bb47532efe0caf3a368"
+    },
+    {
+      "path": "docs/api/core/v1/paths/posts.yaml",
+      "sha256": "73a20b46db8c0ddc879eeede420081a3401f18c539c4e1a4cafcece41a78958f"
+    },
+    {
+      "path": "docs/api/core/v1/paths/communication.yaml",
+      "sha256": "49df259d53ee264c6b3b880d7dec618922b56433869039d6bbba2d5a571da08b"
+    },
+    {
+      "path": "docs/api/core/v1-notes.md",
+      "sha256": "fb9093a897d531becab4830cadb177afa3cb914306955705589841e692e88116"
+    },
+    {
+      "path": "docs/core-api/scope.md",
+      "sha256": "5fb363d23108391eaeeb83f4df514530c1645eaff8a47a822b4a3c1d42c9dc4b"
+    },
+    {
+      "path": "docs/core-api/domain-rules.md",
+      "sha256": "cac69dd5df1fedbaa0b7bc2a1d785bb03d628be22eb1d16a4421488c6e0160fe"
+    },
+    {
+      "path": "docs/core-api/data-model.md",
+      "sha256": "45ca6d76a57f664bacb650df1923696773d4fa98b6f433e5575966ad71b1e5a4"
+    },
+    {
+      "path": "docs/core-api/integration-contracts.md",
+      "sha256": "052c02fc0eddd4f7a5ee3e18a3cc8775b1128e1f2c029a851b0a491b8763662d"
+    },
+    {
+      "path": "docs/core-api/acceptance-tests.md",
+      "sha256": "aeaeac60f2ddf668887c71c29ed1f397bb7b9a3bf0fdddae7e1d1d99d8c3e0aa"
+    },
+    {
+      "path": "docs/project-overview.md",
+      "sha256": "b20f5fb301c093d08d85a67f0b3eb6a0f288cc6534d0bfb94db597a88b3bef3a"
+    },
+    {
+      "path": "docs/testing-and-delivery.md",
+      "sha256": "a945494cc7a3908218b4216e6e5db7402acef9dcbfff295c29447e9027ed6104"
+    },
+    {
+      "path": "docs/api/core/v1/components/schemas/ClaimPage.yaml",
+      "sha256": "4a5dc9b6b3e708bbfd124b1fe76eb89657b2954030b99603814e3d41aa35a3cb"
+    },
+    {
+      "path": "docs/api/core/v1/components/schemas/ClaimSummary.yaml",
+      "sha256": "6043511d42fed768baffe160417609b5f96ce51adf22868734c7d0ee0f7b4f0a"
+    },
+    {
+      "path": "docs/api/core/v1/components/schemas/MyClaimPage.yaml",
+      "sha256": "0c57849d3e9d68992533f303d1c76a767c8a4b8f0e46b300912bb7a085a81a7e"
+    },
+    {
+      "path": "docs/api/core/v1/components/schemas/Claim.yaml",
+      "sha256": "68836e2800d69ef1f40875b10e68ac9aa1356540c6c5697abc3dc446908cc0b4"
+    },
+    {
+      "path": "docs/api/core/v1/components/schemas/ClaimAnswer.yaml",
+      "sha256": "d3d04524d12a9a16844d12edf992a71e92add17c365a4c706091cf29b5f4a243"
+    },
+    {
+      "path": "docs/api/core/v1/components/schemas/ClaimDecision.yaml",
+      "sha256": "efc6ae01465dba24c3b46113057af56b0803f098da327facec84849c0f0fc574"
+    },
+    {
+      "path": "docs/api/core/v1/components/schemas/VerificationQuestions.yaml",
+      "sha256": "d33b6ca2c42853650cb6b9a3b4acd2613cacc33c89af7c48c143124e45272112"
+    },
+    {
+      "path": "docs/api/core/v1/components/schemas/Problem.yaml",
+      "sha256": "8adfb8d70660e7bdbd3d9b049aca2f213cd86b247f68d5abed0a36248af5bdac"
+    },
+    {
+      "path": "docs/api/core/v1/components/schemas/Conversation.yaml",
+      "sha256": "30a1d336c39668ba43282cda8b5119b063c2f8b86d3a67ea890465cc248986dc"
+    },
+    {
+      "path": "docs/api/core/v1/components/parameters/Cursor.yaml",
+      "sha256": "d27605965c14c5491f66bdf48b3d1123f5bb4f1a7a1b83d6e4e1acc508355edb"
+    },
+    {
+      "path": "docs/api/core/v1/components/parameters/Limit.yaml",
+      "sha256": "a63ea413eb4ed46a6509861b8bd68d096a42b9c71f0add386504fb474e7703a5"
+    },
+    {
+      "path": "docs/api/core/v1/components/responses.yaml",
+      "sha256": "4073e90e1e476a96c051604b0ed7d312071f82963cdd4961b89d26cc88f12e5e"
+    },
+    {
+      "path": "docs/api/core/v1/components/security-schemes.yaml",
+      "sha256": "133e55114b0f9d36afe97ac9616a010a7f700ed081576a28306200569b6fd027"
+    },
+    {
+      "path": "docs/api/core/v1/components/schemas/MyClaim.yaml",
+      "sha256": "1b77a1061e2f3b16ca7e3d08e731f6f7e69bec9d58d08ed02c069b08c95db3b7"
+    },
+    {
+      "path": "docs/api/core/v1/components/schemas/VerificationQuestion.yaml",
+      "sha256": "71e721abd8cb7b8d7b5e104f0a7dfc2d226cac0d4db0271315857d06016efd2c"
+    }
+  ],
+  "proposed_security_scope": [
+    {
+      "sec_id": "SEC-UC16-01",
+      "prompt_e_sr": "SR-UC16-01",
+      "criterion": "session_resource_authorization",
+      "scenarios": [
+        "SCN-UC16-01",
+        "SCN-UC16-03"
+      ]
+    },
+    {
+      "sec_id": "SEC-UC16-02",
+      "prompt_e_sr": "SR-UC16-02",
+      "criterion": "private_projection_cache_and_logging",
+      "scenarios": [
+        "SCN-UC16-03"
+      ]
+    },
+    {
+      "sec_id": "SEC-UC16-03",
+      "prompt_e_sr": "SR-UC16-03",
+      "criterion": "cursor_scope_and_page_consistency",
+      "scenarios": [
+        "SCN-UC16-03",
+        "SCN-UC16-06"
+      ]
+    },
+    {
+      "sec_id": "SEC-UC16-04",
+      "prompt_e_sr": "SR-UC16-04",
+      "criterion": "atomic_decision_and_chat_entitlement",
+      "scenarios": [
+        "SCN-UC16-01",
+        "SCN-UC16-02",
+        "SCN-UC16-04"
+      ]
+    },
+    {
+      "sec_id": "SEC-UC16-05",
+      "prompt_e_sr": "SR-UC16-05",
+      "criterion": "concurrency_and_reconciliation",
+      "scenarios": [
+        "SCN-UC16-04"
+      ]
+    },
+    {
+      "sec_id": "SEC-UC16-06",
+      "prompt_e_sr": "SR-UC16-06",
+      "criterion": "mobile_request_context_isolation",
+      "scenarios": [
+        "SCN-UC16-03",
+        "SCN-UC16-04",
+        "SCN-UC16-06"
+      ]
+    },
+    {
+      "sec_id": "SEC-UC16-07",
+      "prompt_e_sr": "SR-UC16-07",
+      "criterion": "outbox_recipient_and_payload",
+      "scenarios": [
+        "SCN-UC16-05"
+      ]
+    }
+  ],
+  "approval_bundle": {
+    "path": "docs/use-cases/runs/uc-16-0.3/approval.md",
+    "version": "0.1",
+    "sha256": "3e95b9e6c60e663133b299fc2e8bb191bb3f5d621c71c392f32abccea8918405",
+    "approval": {
+      "decision": "approved",
+      "by": "requester",
+      "date": "2026-12-07",
+      "reference": "Chat reply: approve",
+      "bundle_sha256": "3e95b9e6c60e663133b299fc2e8bb191bb3f5d621c71c392f32abccea8918405"
+    }
+  },
+  "model_assignments": {
+    "draft": {
+      "agent": "draft_uc16",
+      "model": "gpt-6.1-terra",
+      "reasoning": "medium"
+    },
+    "draft_review": {
+      "role": "orchestrator"
+    },
+    "first_pass_audit": {
+      "agent": "draft_uc16",
+      "model": "gpt-6.1-terra",
+      "reasoning": "medium"
+    },
+    "final_audit": {
+      "agent": "draft_uc16",
+      "model": "gpt-6.1-terra",
+      "reasoning": "medium"
+    }
+  },
+  "design_verification": "docs/use-cases/runs/uc-16-0.3/verification.md",
+  "runtime_prerequisites": {
+    "docker_cli": "located",
+    "android_adb": "located in local Android SDK",
+    "docker_engine": "connected; disposable stack cleaned",
+    "android_device_or_emulator": "ADB returned no devices and default SDK lacked an emulator and AVD",
+    "https_gateway": "isolated loopback HTTPS and PostgreSQL passed core-claim-chat; media-free test profile"
+  },
+  "attempt_count": 1,
+  "repairs": [
+    {
+      "id": "repair-001",
+      "status": "source_correction_verified",
+      "sr": [
+        "SR-UC16-06",
+        "SR-UC16-01",
+        "SR-UC16-02"
+      ],
+      "revision_before": "35e0553f5107704b38ddfcbc053d35239d72bbce7d384005128e35d1c6649130",
+      "evidence": "docs/use-cases/runs/uc-16-0.3/first-pass.json",
+      "intent": "Forward 401/403/404 and abort from question read, preserving labeled fallback for other read failures.",
+      "revision_after": "35f6e927e3bcc4b57f226eb4972405afebe6a02aee88bd2e0837d7fd4830fd23",
+      "focused_reaudit": "docs/use-cases/runs/uc-16-0.3/repair-001.md"
+    }
+  ],
+  "first_pass_security": "docs/use-cases/runs/uc-16-0.3/first-pass.json",
+  "final_assessment": "docs/use-cases/runs/uc-16-0.3/candidate-assessment.json",
+  "next_action": "Attach an Android device with ADB or provide an emulator to verify gestures, delayed responses and TalkBack. Fill the remaining SR evidence gaps from candidate-assessment.json before completion.",
+  "initial_source": "docs/use-cases/runs/uc-16-0.3/initial-source.json",
+  "candidate_source": "docs/use-cases/runs/uc-16-0.3/candidate-source.json",
+  "runtime": "docs/use-cases/runs/uc-16-0.3/runtime.md"
+}

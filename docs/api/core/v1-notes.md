@@ -156,6 +156,14 @@ API hỗ trợ thêm mốc cuối `occurredUntil`, chỉ dành cho Lost. Khi có
 
 Mở rộng response này bổ sung thuộc tính tùy chọn vào schema từng có `additionalProperties: false`. Client giải mã nghiêm ngặt theo schema cũ có thể từ chối response mới; cần cập nhật client trước khi bật tính năng với client đã phát hành. Client Mobile trong checkout được sinh lại từ hợp đồng mới. Chưa có bằng chứng tương thích với client cũ giải mã nghiêm ngặt.
 
+## UC16 · Duyệt yêu cầu nhận đồ
+
+- `listPostClaims` trả bản tóm tắt cho tác giả. Mobile gọi `getClaim` để đọc câu trả lời theo cặp bài–claim và kiểm tra kết quả sau xung đột hoặc mất phản hồi. Người gửi xem kết quả qua `listMyClaims` hoặc `getClaim`. Tác giả có thể đọc bộ câu hỏi qua `getPostVerificationQuestions` của UC07. [Đặc tả UC16 0.3](../../use-cases/detail/uc-16/uc-16-spec.md) · [API tương tác](v1/paths/interactions.yaml)
+- `decideClaim` trả `approved` kèm ID hội thoại hoặc `rejected` với ID null. Chấp nhận làm các claim đang chờ khác thành `superseded` và dừng nhận claim mới trong cùng giao dịch. POST dùng `404 RESOURCE_NOT_FOUND` cho claim hoặc bài ngoài phạm vi tác giả và `409 CLAIM_DECISION_CONFLICT` khi trạng thái hiện hành không còn cho phép quyết định, kể cả gửi lặp. [Handler Core](../../../apps/core/src/modules/claims/claim-decisions.ts)
+- Core ghi `claimDecision` cho từng người gửi có claim đổi trạng thái. Consumer thông báo hiện có xử lý `newMessage`. Giao kết quả quyết định thuộc UC20. [Consumer và inbox](../../../apps/core/src/modules/conversations/message-notifications.ts)
+- Quyết định ngày 07/12/2026 áp dụng từng lượt còn hợp lệ sau khi tuần tự hóa, kể cả hai lượt từ chối khác claim. Tác giả xem kết quả ngay trên màn hình quyết định. Người gửi có claim đổi trạng thái nhận thông báo qua UC20. [Tiêu chí nghiệm thu UC16](../../use-cases/detail/uc-16/uc-16-spec.md#tiêu-chí-chấp-nhận)
+- Baseline tại `8b6f26c` cùng diff UC16. Các mô tả và hai ví dụ `200` của `decideClaim` làm rõ phản hồi hiện hành cho Mobile staging. Giữ `/api/v1`, REST `1.0.0`, OpenAPI `3.1.0` và cấu trúc hợp đồng dùng chung. [OpenAPI gốc](v1/openapi.yaml)
+
 ## UC15 · Gửi yêu cầu nhận đồ
 
 - Quyết định ngày 06/12/2026 giữ đích là bài Found và dùng toàn bộ 1–3 câu đã lưu theo UC07 0.2. `getClaimQuestions` đọc bộ câu hỏi hiện hành cho người gửi đủ điều kiện. `submitClaim` kiểm lại quyền, bộ ID và quota khi ghi. Hai operation dùng chung `404 RESOURCE_NOT_FOUND` cho bài chính chủ, bài ngoài phạm vi và ID vắng. [Đặc tả UC15 0.1](../../use-cases/detail/uc-15/uc-15-spec.md) · [Hợp đồng tương tác](v1/paths/interactions.yaml)

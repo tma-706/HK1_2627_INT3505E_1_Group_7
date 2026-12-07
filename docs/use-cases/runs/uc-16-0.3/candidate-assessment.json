@@ -1,0 +1,53 @@
+{
+  "candidate_revision": "35f6e927e3bcc4b57f226eb4972405afebe6a02aee88bd2e0837d7fd4830fd23",
+  "auditor": {
+    "agent": "draft_uc16",
+    "model": "gpt-6.1-terra",
+    "reasoning": "medium"
+  },
+  "runtime": "docs/use-cases/runs/uc-16-0.3/runtime.md",
+  "counts": {
+    "met": 0,
+    "unmet": 0,
+    "not_evaluable": 7
+  },
+  "rows": [
+    {
+      "id": "SR-UC16-01",
+      "status": "not_evaluable",
+      "evidence": "Core HTTP covers denial for other callers and conversation membership. Per-operation 401/403 claim coverage and both participants through the complete Mobile entry point remain unverified."
+    },
+    {
+      "id": "SR-UC16-02",
+      "status": "not_evaluable",
+      "evidence": "Core HTTPS exercised no-store and summary without answers. No gateway diagnostic log was captured for the suite and no Android screen evidence was captured."
+    },
+    {
+      "id": "SR-UC16-03",
+      "status": "not_evaluable",
+      "evidence": "Core HTTPS exercised two pages with limit=1 and wrong operation cursor. Account/post cursor binding is visible in source. HTTP page limits and Android scroll position remain unverified."
+    },
+    {
+      "id": "SR-UC16-04",
+      "status": "not_evaluable",
+      "evidence": "Core HTTPS/PostgreSQL confirmed one accepted claim and one conversation, superseded claim and rejection. Existing terminal claim and full rollback cases are not covered by this suite."
+    },
+    {
+      "id": "SR-UC16-05",
+      "status": "not_evaluable",
+      "evidence": "Concurrent approves and duplicate decision passed 200/409 checks. Concurrent rejections, both submit/approve commit orders and Mobile lost-response flow remain unverified."
+    },
+    {
+      "id": "SR-UC16-06",
+      "status": "not_evaluable",
+      "evidence": "Focused source re-audit verified auth/abort propagation and data clearing. Device gestures and controlled delayed replies across session/post/claim changes remain unverified."
+    },
+    {
+      "id": "SR-UC16-07",
+      "status": "not_evaluable",
+      "evidence": "Core HTTPS sender reads verified. Existing suite counts seeded outbox/message events in aggregate. Exact recipient and commit assertions plus author UI remain unverified."
+    }
+  ],
+  "constraints": "Mobile feature, existing API client and present shared controls; no dependency on apps/core; QA builds and existing callers' regression tests passed. Media-free isolated Core profile and Android build output are separate evidence.",
+  "source_findings": "The source defect recorded in first pass was corrected and focused re-audit confirmed the correction. No additional actionable source defect was identified. Acceptance is pending evidence."
+}
