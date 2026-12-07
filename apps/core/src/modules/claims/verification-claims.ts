@@ -3,6 +3,7 @@ import type { PoolClient } from 'pg';
 import type { DraftContext } from '../posts/draft-http.js';
 import { bodyRecord, DraftError, requiredText } from '../posts/draft-policy.js';
 import { foundPost, publishedQuestions } from '../posts/published-questions.js';
+import { enqueuePush } from '../push/outbox.js';
 
 const windowMs = 30 * 24 * 60 * 60 * 1000;
 type Answer = { questionId: string; answer: string };
@@ -15,13 +16,14 @@ export const submittedClaims = `public.claim_submissions c JOIN public.post_inte
   ON (i.interaction_kind, i.interaction_id, i.post_id) = ('claim', c.claim_id, c.post_id)`;
 
 async function requireClaimEligibility(context: DraftContext, postId: string, write: boolean) {
-  await foundPost(context, postId, 'claimant', write ? 'write' : 'share');
+  const post = await foundPost(context, postId, 'claimant', write ? 'write' : 'share');
   const { rows } = await context.client.query(`
     SELECT 1 FROM public.post_interactions
     WHERE post_id = $1 AND interaction_kind = 'claim'
       AND (status = 'approved' OR (status = 'pending' AND sender_account_id = $2)) LIMIT 1`,
   [postId, context.accountId]);
   if (rows.length) throw new DraftError(409, undefined, 'ACTIVE_CLAIM_OR_POST_UNAVAILABLE');
+  return post;
 }
 
 export async function claimQuestions(context: DraftContext, postId: string) {
@@ -63,7 +65,8 @@ async function claimQuotaWait({ client, accountId }: DraftContext, postId: strin
 
 export async function submitVerificationClaim(context: DraftContext, postId: string, body: unknown) {
   const { client, accountId } = context;
-  await requireClaimEligibility(context, postId, true);
+  const { author_account_id: recipientId } = await requireClaimEligibility(context, postId, true);
+  if (!recipientId) throw new DraftError(404);
   const answers = claimAnswers(body);
   const questions = await publishedQuestions(client, postId);
   const submitted = new Map(answers.map(answer => [answer.questionId, answer.answer]));
@@ -91,6 +94,7 @@ export async function submitVerificationClaim(context: DraftContext, postId: str
   await client.query(`
     INSERT INTO public.activity_notification_outbox (event, resource_id, recipient_account_id, created_at)
     SELECT 'newClaim', $1, author_account_id, $3 FROM public.posts WHERE post_id = $2`, [claimId, postId, at]);
+  await enqueuePush(client, { eventId: claimId, recipientId, type: 'newClaim' });
   await client.query(`UPDATE public.posts SET first_claim_at = $2
     WHERE post_id = $1 AND first_claim_at IS NULL`, [postId, at]);
   return claimView(client, { claimId, postId, status: 'pending', createdAt: at, updatedAt: at });

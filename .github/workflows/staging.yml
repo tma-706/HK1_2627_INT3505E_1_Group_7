@@ -353,7 +353,18 @@ jobs:
         run: npm run test:integration:mobile
       - name: Build the online APK for the emulator
         working-directory: apps/mobile
+        env:
+          LF_EXPO_PROJECT_ID: ${{ vars.STAGING_EXPO_PROJECT_ID }}
+          STAGING_GOOGLE_SERVICES_JSON: ${{ secrets.STAGING_GOOGLE_SERVICES_JSON }}
         run: |
+          if [ -n "${STAGING_GOOGLE_SERVICES_JSON:-}" ]; then
+            umask 077
+            export LF_ANDROID_GOOGLE_SERVICES_FILE="$RUNNER_TEMP/google-services.json"
+            printf '%s' "$STAGING_GOOGLE_SERVICES_JSON" > "$LF_ANDROID_GOOGLE_SERVICES_FILE"
+            unset STAGING_GOOGLE_SERVICES_JSON
+            trap 'rm -f "$LF_ANDROID_GOOGLE_SERVICES_FILE" "$GITHUB_WORKSPACE/apps/mobile/android/app/google-services.json"' EXIT
+            umask 022
+          fi
           npx --no-install expo prebuild --clean --platform android --no-install
           cd android
           ./gradlew :app:assembleRelease --build-cache --max-workers=2 \

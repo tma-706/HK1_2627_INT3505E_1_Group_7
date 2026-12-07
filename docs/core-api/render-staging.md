@@ -28,7 +28,7 @@ psql -X --file infra/render/restrict-data-api.sql
 psql -X -c 'SELECT version FROM public.schema_migrations ORDER BY version;'
 ```
 
-Checkout này áp dụng migration 001–019. Lần chạy thứ hai giữ nguyên danh sách, dữ liệu và áp lại grant cùng các mật khẩu đã nhập. Kiểm tra quyền bằng hai phiên riêng. `\conninfo` cho thấy hostname, cổng và TLS. Lệnh `test` xác nhận role PostgreSQL của từng kết nối. Reader đọc được cột bảng tin và không có cột đọc tài khoản. Identity đọc được bảng tài khoản và phiên.
+Checkout này áp dụng migration 001–020. Lần chạy thứ hai giữ nguyên danh sách, dữ liệu và áp lại grant cùng các mật khẩu đã nhập. Kiểm tra quyền bằng hai phiên riêng. `\conninfo` cho thấy hostname, cổng và TLS. Lệnh `test` xác nhận role PostgreSQL của từng kết nối. Reader đọc được cột bảng tin và không có cột đọc tài khoản. Identity đọc được bảng tài khoản và phiên.
 
 ```bash
 (
@@ -113,6 +113,10 @@ unset LF_EMAIL_WORKER_DB_PASSWORD
 Trong Environment của Web Service, đặt **LF_EMAIL_WORKER_DB_USER** thành **core_email_worker.<project-ref>**, nhập **LF_EMAIL_WORKER_DB_PASSWORD** và **LF_RESEND_API_KEY** dưới dạng bí mật, rồi đặt **LF_RESEND_FROM_EMAIL** thành địa chỉ gửi thuộc tên miền đã xác minh trên Resend. Đặt **LF_EMAIL_WORKER_ENABLED=1** sau khi đủ cấu hình và triển khai revision có Worker.
 
 Mở **Logs** để kiểm dòng **Verification email worker started**. Đăng ký bằng một hộp thư kiểm thử có thể đọc, kiểm Worker ghi **sent**, kiểm thư đến và dùng liên kết để xác thực. Nếu yêu cầu cũ đã hết hạn, dùng chức năng gửi lại. Chế độ S3 tự host dùng [runbook VPS](cloud-deployment.md).
+
+### Push Android cho UC15
+
+Xem cấu hình FCM v1, role Worker trên Render và kịch bản nghiệm thu trên hai thiết bị. [Push Android](android-push.md)
 
 ## 3. Chuẩn bị và đọc thử mẫu
 

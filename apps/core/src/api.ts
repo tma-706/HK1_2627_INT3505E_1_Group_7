@@ -17,6 +17,9 @@ import { registerDraftUploads, draftPhotoHandlers } from './modules/posts/draft-
 import { registerPublicPostPhotos } from './modules/posts/post-photos.js';
 import { registerAvatarUploads, registerPublicAvatars } from './modules/profile/media.js';
 import { registerProfile } from './modules/profile/routes.js';
+import { registerPushDevices } from './modules/push/routes.js';
+import { configurePushProvider } from './modules/push/expo.js';
+import { startPushWorker } from './modules/push/runner.js';
 import { registerClaimConversationRoutes } from './modules/claims/claim-conversation-routes.js';
 
 const cursorSecret = process.env.LF_CURSOR_SECRET;
@@ -116,6 +119,32 @@ if (emailWorkerDb && outboxKey) {
   });
 }
 
+const pushProvider = configurePushProvider();
+const pushWorkerUser = process.env.LF_PUSH_WORKER_DB_USER;
+const pushWorkerPassword = process.env.LF_PUSH_WORKER_DB_PASSWORD;
+if (pushProvider && (!identityDb || !pushWorkerUser || !pushWorkerPassword ||
+  [identityUser ?? 'core_identity', process.env.PGUSER, imageWorkerUser, emailWorkerUser].includes(pushWorkerUser))) {
+  throw new Error('The push worker requires Identity and distinct PostgreSQL credentials');
+}
+const pushWorkerDb = pushProvider && new pg.Pool({
+  ...poolConfig(2300, 2500),
+  user: pushWorkerUser, password: pushWorkerPassword, max: 1,
+});
+if (pushWorkerDb && pushProvider) {
+  let worker: ReturnType<typeof startPushWorker> | undefined;
+  pushWorkerDb.on('error', () => app.log.error('Idle push worker PostgreSQL connection failed'));
+  app.addHook('onReady', async () => {
+    worker = startPushWorker(pushWorkerDb, pushProvider, app.log);
+  });
+  app.addHook('onClose', async () => {
+    try {
+      await worker?.stop();
+    } finally {
+      await pushWorkerDb.end();
+    }
+  });
+}
+
 if (identityDb && identity) {
   const identityCleanup = setInterval(() => {
     void identity.prunePasswordSessions().catch(() => app.log.error('Identity session cleanup did not complete'));
@@ -126,6 +155,7 @@ if (identityDb && identity) {
     await identityDb.end();
   });
   app.register(scope => registerIdentityRoutes(scope, identity));
+  app.register(scope => registerPushDevices(scope, identity));
   app.register(scope => registerProfile(scope, identity, origin.origin, cursorSecret));
   app.register(scope => registerMyPosts(scope, identity, cursorSecret, origin.origin, media));
   app.register(scope => registerPostDrafts(scope, identity, origin.origin, media));
@@ -159,10 +189,11 @@ app.get('/ready', async (_request, reply) => {
     await Promise.all([
       db.query('SELECT 1 FROM public.posts LIMIT 1'),
       identityDb?.query(`SELECT EXISTS (SELECT FROM public.identity_sessions),
-        EXISTS (SELECT FROM public.claim_conversations)`),
+        EXISTS (SELECT FROM public.claim_conversations), EXISTS (SELECT FROM public.push_devices)`),
       mediaDb ? mediaDb.query('SELECT 1 FROM public.media_uploads LIMIT 1') : undefined,
       media?.ready(),
       emailWorkerDb?.query('SELECT event_id FROM public.identity_email_jobs LIMIT 0'),
+      pushWorkerDb?.query('SELECT 1 FROM public.push_deliveries LIMIT 0'),
       imageWorkerDb?.query(`SELECT EXISTS (SELECT cleaned_at FROM public.profile_uploads),
         EXISTS (SELECT cleaned_at FROM public.draft_photo_uploads)`),
     ]);

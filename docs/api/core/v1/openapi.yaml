@@ -119,6 +119,8 @@ paths:
     $ref: ./paths/communication.yaml#/~1conversations~1{conversationId}~1messages~1{messageId}
   /conversations/{conversationId}/messages/{messageId}/reports:
     $ref: ./paths/communication.yaml#/~1conversations~1{conversationId}~1messages~1{messageId}~1reports
+  /me/push-devices/current:
+    $ref: ./paths/push.yaml#/~1me~1push-devices~1current
   /me/notifications:
     $ref: ./paths/communication.yaml#/~1me~1notifications
   /me/notifications/{notificationId}/read-state:

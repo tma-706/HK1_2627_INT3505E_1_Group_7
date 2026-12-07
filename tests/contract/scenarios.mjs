@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { createHash, randomUUID } from 'node:crypto';
+import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { setTimeout as delay } from 'node:timers/promises';
 
 const password = 'contract-fixture-password-123';
@@ -77,6 +77,12 @@ export async function runScenarios(call, { mailbox, media, project }) {
   await call('getCurrentSession', 200, { token });
   await call('getCurrentSession', 401);
   await call('getMyProfile', 200, { token });
+  const pushHeaders = { 'Push-Installation': randomBytes(32).toString('hex') };
+  const pushBody = { expoPushToken: 'ExpoPushToken[' + randomUUID() + ']' };
+  await call('registerPushDevice', 401, { headers: pushHeaders, body: pushBody });
+  await call('registerPushDevice', 400, { token, headers: pushHeaders, body: { expoPushToken: 'invalid' } });
+  await call('registerPushDevice', 204, { token, headers: pushHeaders, body: pushBody });
+  await call('unlinkPushDevice', 204, { token, headers: pushHeaders });
 
   const avatarUploadId = await upload(call, media, 'createAuxiliaryUpload', token, {}, 'avatar');
   const profile = await call('updateMyProfile', 200, { token, body: { displayName: 'Tài khoản kiểm thử', avatarUploadId } });

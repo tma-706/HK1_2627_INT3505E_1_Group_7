@@ -1,0 +1,63 @@
+/me/push-devices/current:
+  parameters:
+    - name: Push-Installation
+      in: header
+      required: true
+      description: Bí mật cài đặt Android ngẫu nhiên 256 bit, mã hóa hex và giữ trong bộ nhớ an toàn.
+      schema:
+        type: string
+        pattern: '^[a-f0-9]{64}$'
+  put:
+    tags: [Chat và thông báo]
+    operationId: registerPushDevice
+    summary: Đăng ký push cho bản cài đặt Android hiện tại
+    description: >-
+      Gắn một token Expo với tài khoản và phiên hiện tại. Khi token đổi hoặc đăng nhập bằng phiên mới hơn
+      trên cùng bản cài đặt, Core thay liên kết cũ. Mỗi tài khoản có thể có nhiều bản cài đặt.
+    security:
+      - CoreSession: []
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            additionalProperties: false
+            required: [expoPushToken]
+            properties:
+              expoPushToken:
+                type: string
+                pattern: '^(ExponentPushToken|ExpoPushToken)\[[A-Za-z0-9_-]{1,200}\]$'
+    responses:
+      '204':
+        description: Đã đăng ký. Tác vụ lặp cùng phiên và token giữ nguyên liên kết.
+      '400':
+        $ref: ../components/responses.yaml#/invalidRequest
+      '401':
+        $ref: ../components/responses.yaml#/unauthorized
+      '403':
+        $ref: ../components/responses.yaml#/forbidden
+      '409':
+        $ref: ../components/responses.yaml#/conflict
+      '503':
+        $ref: ../components/responses.yaml#/unavailable
+  delete:
+    tags: [Chat và thông báo]
+    operationId: unlinkPushDevice
+    summary: Hủy đăng ký push của phiên và bản cài đặt hiện tại
+    description: >-
+      Chỉ hủy liên kết thuộc đúng phiên CoreSession và bản cài đặt của người gọi.
+      Trả cùng kết quả nếu đã hủy hoặc phiên hiện tại không có liên kết với bản cài đặt đã gửi.
+    security:
+      - CoreSession: []
+    responses:
+      '204':
+        description: Hoàn tất.
+      '400':
+        $ref: ../components/responses.yaml#/invalidRequest
+      '401':
+        $ref: ../components/responses.yaml#/unauthorized
+      '403':
+        $ref: ../components/responses.yaml#/forbidden
+      '503':
+        $ref: ../components/responses.yaml#/unavailable

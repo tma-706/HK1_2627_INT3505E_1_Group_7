@@ -13,3 +13,6 @@
 /apps/mobile/.expo/
 /apps/mobile/android/
 /apps/mobile/ios/
+
+/google-services.json
+/apps/mobile/google-services.json

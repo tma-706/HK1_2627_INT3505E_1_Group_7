@@ -223,6 +223,19 @@ SELECT NOT EXISTS (SELECT FROM public.schema_migrations WHERE version = '019') A
     INSERT INTO public.schema_migrations VALUES ('019');
 \endif
 
+SELECT NOT EXISTS (SELECT FROM public.schema_migrations WHERE version = '020') AS apply_migration \gset
+\if :apply_migration
+    \ir migrations/020_android_push.sql
+    INSERT INTO public.schema_migrations VALUES ('020');
+\endif
+
+GRANT SELECT, INSERT, UPDATE, DELETE ON public.push_devices TO core_identity;
+GRANT INSERT ON public.push_events TO core_identity;
+GRANT SELECT (token_digest, revoked_at, expires_at) ON public.identity_sessions TO identity_worker;
+GRANT SELECT, UPDATE (disabled_at) ON public.push_devices TO identity_worker;
+GRANT SELECT, UPDATE (expanded_at) ON public.push_events TO identity_worker;
+GRANT SELECT, INSERT, UPDATE ON public.push_deliveries TO identity_worker;
+
 \if :{?seed_public_posts}
 \else
     \set seed_public_posts true

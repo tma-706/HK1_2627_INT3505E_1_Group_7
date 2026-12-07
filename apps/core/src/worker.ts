@@ -7,6 +7,8 @@ import { createMediaStorage } from './modules/media/storage.js';
 import { createAvatarCleanup, createAvatarWorker, createPasswordChangeMailer } from './modules/profile/worker.js';
 import { deliverMessageNotifications } from './modules/conversations/message-notifications.js';
 import { createDraftImageWorker } from './modules/posts/draft-image-worker.js';
+import { configurePushProvider } from './modules/push/expo.js';
+import { createPushWorker } from './modules/push/worker.js';
 
 const key = loadOutboxKey(process.env.LF_IDENTITY_OUTBOX_KEY);
 const resendApiKey = process.env.LF_RESEND_API_KEY;
@@ -38,6 +40,8 @@ const processAvatar = avatarStorage && createAvatarWorker(db, avatarStorage);
 const processDraftImage = avatarStorage && createDraftImageWorker(db, avatarStorage);
 const cleanupAvatar = avatarStorage && createAvatarCleanup(db, avatarStorage, Number(process.env.LF_AVATAR_RETENTION_HOURS ?? 24));
 const processChangeMail = createPasswordChangeMailer(db, mailUrl);
+const pushProvider = configurePushProvider();
+const processPush = pushProvider && createPushWorker(db, pushProvider);
 let stopping = false;
 process.once('SIGINT', () => { stopping = true; });
 process.once('SIGTERM', () => { stopping = true; });
@@ -47,7 +51,7 @@ try {
     try {
       const outcomes = await Promise.allSettled([verificationWorker.processNext(), resetWorker.processNext(),
         processChangeMail(), deliverMessageNotifications(db), ...(processAvatar ? [processAvatar()] : []), ...(cleanupAvatar ? [cleanupAvatar()] : []),
-        ...(processDraftImage ? [processDraftImage()] : [])]);
+        ...(processDraftImage ? [processDraftImage()] : []), ...(processPush ? [processPush()] : [])]);
       for (const result of outcomes) {
         if (result.status === 'rejected') console.error('Worker could not process a job');
         else if (result.value !== 'idle') console.info(`Worker job: ${result.value}`);

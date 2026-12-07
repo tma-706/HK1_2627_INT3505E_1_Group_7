@@ -13,6 +13,7 @@ const at = new Date('2026-12-04T03:00:00Z');
 const quotaCutoff = new Date('2026-11-04T03:00:00Z');
 const postId = 'found-post';
 const claimant = 'member-1';
+const author = 'member-2';
 const questions = [{ questionId: 'q1', text: 'Mặt sau có dấu gì?' }];
 const answer = { questionId: 'q1', answer: 'Có một vết xước' };
 const threeQuestions = [...questions,
@@ -21,7 +22,7 @@ const threeAnswers = [answer,
   { questionId: 'q2', answer: 'Xanh dương' }, { questionId: 'q3', answer: 'Một nhãn vải' }];
 const eligible = [
   { sql: /SELECT .* FROM public.posts .*type = 'found' AND author_account_id <> \$2 AND visibility = 'visible' FOR (SHARE|UPDATE)$/,
-    rows: [{ status: 'open' }],
+    rows: [{ status: 'open', author_account_id: author }],
     check: args => assert.deepEqual(args, [postId, claimant]) },
   { sql: /SELECT 1 FROM public.post_interactions.*status = 'approved' OR \(status = 'pending' AND sender_account_id = \$2\)/,
     check: args => assert.deepEqual(args, [postId, claimant]) },
@@ -141,6 +142,7 @@ test('submitVerificationClaim persists three answers and returns them in the sto
       check: args => assert.deepEqual(args.slice(1), [claimId, postId, at]) },
     { sql: /INSERT INTO public.activity_notification_outbox.*SELECT 'newClaim', \$1, author_account_id, \$3 FROM public.posts WHERE post_id = \$2$/,
       check: args => assert.deepEqual(args, [claimId, postId, at]) },
+    { sql: /INSERT INTO public.push_events/, check: args => assert.deepEqual(args, [claimId, author, 'newClaim']) },
     { sql: /UPDATE public.posts .*first_claim_at IS NULL/, check: args => assert.deepEqual(args, [postId, at]) },
     { sql: /FROM public.claim_verification_answers.*ORDER BY q.position$/, rows: threeAnswers,
       check: args => assert.deepEqual(args, [claimId, postId]) },
@@ -227,6 +229,7 @@ test('claim submission route publishes a receipt location after the claim is sav
     { sql: /INSERT INTO public.post_interactions/, check: ([value]) => { id = value; } },
     { sql: /INSERT INTO public.claim_submissions/ }, { sql: /INSERT INTO public.claim_verification_answers/ },
     { sql: /INSERT INTO public.post_interaction_events/ }, { sql: /INSERT INTO public.activity_notification_outbox/ },
+    { sql: /INSERT INTO public.push_events/ },
     { sql: /UPDATE public.posts .*first_claim_at IS NULL/ },
     { sql: /FROM public.claim_verification_answers/, rows: [answer] });
   const app = Fastify();

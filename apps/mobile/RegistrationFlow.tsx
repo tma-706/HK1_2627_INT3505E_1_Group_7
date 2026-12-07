@@ -4,7 +4,7 @@ import {
 } from 'react-native';
 import { Button, colors, Header, Icon, Screen as MobileScreen } from './MobileUI';
 import {
-  emailVerificationToken, gatewayReadTimeoutMs, login, register, requestVerificationEmail, revoke,
+  emailVerificationToken, gateway, gatewayFetch, gatewayReadTimeoutMs, login, register, requestVerificationEmail, revoke,
   verifyAccountEmail, type LocalSession,
 } from './identity-api';
 import { clearStagingSession, restoreStagingSession, saveStagingSession } from './staging-session';
@@ -17,6 +17,9 @@ import MyPostsFlow from './MyPostsFlow';
 import FoundPostFlow from './FoundPostFlow';
 import FoundPostSearch from './FoundPostSearch';
 import LostPostFlow from './LostPostFlow';
+import { useAndroidPush } from './src/features/push/useAndroidPush';
+
+const pushGateway = { gateway, gatewayFetch };
 
 type Screen = 'search' | 'feed' | 'register' | 'verified' | 'login' | 'detail' | 'admin' | 'profile' | 'myPosts'
   | 'checkEmail' | 'verifyEmail' | 'resendEmail' | 'postMenu' | 'foundPost' | 'lostPost' | 'claimChat';
@@ -209,6 +212,7 @@ export default function RegistrationFlow({ feed }: { feed: (actions: FeedActions
   }, [claimTarget, invalidateSession, screen, session?.expiresAt]);
 
   const token = session?.accessToken;
+  useAndroidPush(pushGateway, token);
   useEffect(() => {
     if (screen !== 'detail' || !postId || !token) return;
     setClaimAccess(undefined);
