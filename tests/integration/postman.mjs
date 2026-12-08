@@ -65,3 +65,34 @@ export function emailLink(email, subject, result, lifetime) {
     save(result, 'token[1]'),
   ));
 }
+
+// Dispatch all requests before testing their responses in the containing Newman item.
+export function parallel(requests) {
+  return check(
+    'const requests = ' + JSON.stringify(requests) + ';',
+    'const expand = value => pm.variables.replaceIn(value);',
+    'const replies = [];',
+    'requests.forEach(({ path, method, token, body }, index) => {',
+    '  pm.sendRequest({',
+    '    url: expand("{{gateway}}/api/v1/" + path), method,',
+    '    header: { ...(token && { Authorization: "Bearer " + pm.variables.get(token) }), "Content-Type": "application/json" },',
+    '    ...(body !== undefined && { body: { mode: "raw", raw: expand(JSON.stringify(body)) } }),',
+    '  }, (error, response) => {',
+    '    if (error) throw error;',
+    '    replies[index] = { status: response.code, location: response.headers.get("Location"),',
+    '      cache: response.headers.get("Cache-Control"), retry: response.headers.get("Retry-After"),',
+    '      data: response.code === 204 ? null : response.json() };',
+    '    pm.variables.set("parallelReplies", JSON.stringify(replies));',
+    '  });',
+    '});',
+  );
+}
+
+export function parallelCheck(statuses, ...checks) {
+  return check(
+    'const replies = JSON.parse(pm.variables.get("parallelReplies"));',
+    eq('replies.map(reply => reply.status).sort((a, b) => a - b)', statuses),
+    'replies.forEach(reply => pm.expect(reply.cache).to.eql("no-store"));',
+    ...checks,
+  );
+}

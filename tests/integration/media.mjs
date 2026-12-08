@@ -3,7 +3,7 @@ import { bodyCheck, check, eq, get, read, request, save, variable } from './post
 const fields = ['Content-Type', 'x-amz-meta-sha256', 'bucket', 'X-Amz-Algorithm',
   'X-Amz-Credential', 'X-Amz-Date', 'key', 'Policy', 'X-Amz-Signature'];
 
-export function media(scope, path, descriptor) {
+export function media(scope, path, descriptor, fixture = 'tests/integration/photo.jpg') {
   const grantKey = scope + 'Grant';
   const grant = get(grantKey);
   const id = variable(scope + 'Upload');
@@ -19,7 +19,7 @@ export function media(scope, path, descriptor) {
   });
   upload.request.body = { mode: 'formdata', formdata: [
     ...fields.map(key => ({ key, type: 'text', value: variable(scope + key) })),
-    { key: 'file', type: 'file', src: 'tests/integration/photo.jpg', contentType: 'image/jpeg' },
+    { key: 'file', type: 'file', src: fixture, contentType: 'image/jpeg' },
   ] };
   const confirm = (name, status) => request(name, 'POST', uploadPath + '/confirmations', status, {
     token: 'memberA', body: { objectVersion: variable(scope + 'Version') },

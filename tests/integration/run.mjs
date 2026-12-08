@@ -1,41 +1,28 @@
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, readdir, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
+import assert from 'node:assert/strict';
 import newman from 'newman';
-import { feed, seedFeed } from './feed.mjs';
-import { admin, avatar, identity, securityMail } from './identity.mjs';
-import { seedIdentity, verifyPublicationOutbox } from './fixtures.mjs';
-import { posts } from './posts.mjs';
-import { coverage } from './scope.mjs';
+import { coverage, outsideCoreScope } from './scope.mjs';
 
-const photo = await readFile(new URL('./photo.jpg', import.meta.url));
-const descriptor = { contentType: 'image/jpeg', sizeBytes: photo.length, sha256: createHash('sha256').update(photo).digest('hex') };
-const groups = { ...identity, ...posts(descriptor), ...feed, UC20: securityMail, UC27: admin };
-groups.UC04['Đổi ảnh đại diện và đọc lại bản công khai'] = avatar(descriptor);
-const ucIds = Array.from({ length: 30 }, (_, index) => 'UC' + String(index + 1).padStart(2, '0'));
-const results = [];
-const outbox = { name: 'Hai bài vừa đăng ghi một sự kiện outbox cho mỗi revision', status: 'skip', requiredForStaging: true, layer: 'PostgreSQL' };
-const requestIds = new Map();
-
-const collection = {
-  info: { name: 'Campus Lost & Found · Integration theo UC', schema: 'https://schema.getpostman.com/json/collection/v2.1.0/collection.json' },
-  item: ucIds.filter(uc => groups[uc]).map(uc => ({
-    name: uc,
-    item: Object.entries(groups[uc]).map(([name, steps]) => {
-      const result = { uc, name, expected: steps.length, passed: 0, errors: [] };
-      results.push(result);
-      return { name, item: steps.map(step => {
-        const id = randomUUID();
-        requestIds.set(id, result);
-        return { ...step, id };
-      }) };
-    }),
-  })),
-};
-
+const root = new URL('./', import.meta.url);
+const ucIds = (await readdir(root, { withFileTypes: true }))
+  .filter(entry => entry.isDirectory() && /^uc-\d\d$/.test(entry.name))
+  .map(entry => entry.name.replace('uc-', 'UC'))
+  .sort();
+assert.deepEqual(ucIds, Object.keys(coverage), 'Each UC directory needs one coverage entry');
+const productScope = await readFile(new URL('../../docs/core-api/scope.md', root), 'utf8');
+const activeUseCases = [...productScope.matchAll(/^\| \[?(UC\d{2}) ·/gm)].map(match => match[1]).sort();
+assert.deepEqual(ucIds, activeUseCases, 'Each active use case in the product scope needs an integration suite');
+const selected = process.argv.slice(2);
+if (selected.length === 1 && selected[0] === '--list') {
+  console.log(ucIds.join('\n'));
+  process.exit(0);
+}
+for (const id of selected) assert.ok(ucIds.includes(id), 'Unknown integration use case: ' + id);
+const ids = selected.length ? ucIds.filter(id => selected.includes(id)) : ucIds;
 const reportDir = resolve(process.env.LF_UC_REPORT_DIR ?? '.local/uc-integration');
 await mkdir(reportDir, { recursive: true });
-await writeFile(resolve(reportDir, 'collection.json'), JSON.stringify(collection, null, 2) + '\n');
 
 function localOrigin(name, fallback, scheme) {
   const value = new URL(process.env[name] ?? fallback);
@@ -46,82 +33,135 @@ function localOrigin(name, fallback, scheme) {
   return value.origin;
 }
 
-let failure;
-try {
-  const gateway = localOrigin('LF_TEST_GATEWAY_URL', 'https://127.0.0.1:8443', 'https:');
-  const mailbox = localOrigin('LF_TEST_MAILBOX_URL', 'http://127.0.0.1:8025', 'http:');
-  const mediaOrigin = localOrigin('LF_TEST_MEDIA_URL', 'https://127.0.0.1:8444', 'https:');
-  if (!process.env.COMPOSE_PROJECT_NAME || !process.env.COMPOSE_FILE) throw new Error('Set the isolated Compose project and files');
-  const ca = resolve(process.env.NODE_EXTRA_CA_CERTS ?? '.local/tls/gateway-ca.crt');
-  await readFile(ca);
+const gateway = localOrigin('LF_TEST_GATEWAY_URL', 'https://127.0.0.1:8443', 'https:');
+const mailbox = localOrigin('LF_TEST_MAILBOX_URL', 'http://127.0.0.1:8025', 'http:');
+const mediaOrigin = localOrigin('LF_TEST_MEDIA_URL', 'https://127.0.0.1:8444', 'https:');
+assert.ok(process.env.COMPOSE_PROJECT_NAME && process.env.COMPOSE_FILE, 'Set the isolated Compose project and files');
+const ca = resolve(process.env.NODE_EXTRA_CA_CERTS ?? '.local/tls/gateway-ca.crt');
+await readFile(ca);
+async function describePhoto(name) {
+  const photo = await readFile(new URL(name, root));
+  return { contentType: 'image/jpeg', sizeBytes: photo.length, sha256: createHash('sha256').update(photo).digest('hex') };
+}
+const [descriptor, secondPhotoDescriptor] = await Promise.all([
+  describePhoto('./photo.jpg'), describePhoto('./photo-second.jpg'),
+]);
+const collection = {
+  info: { name: 'Campus Lost & Found · Integration theo UC', schema: 'https://schema.getpostman.com/json/collection/v2.1.0/collection.json' },
+  item: [],
+};
 
+function fixtureValues(suite) {
   const run = 'uc-' + randomBytes(12).toString('hex');
-  seedFeed(run);
   const email = suffix => run + '-' + suffix + '@example.test';
   const password = 'Synthetic!' + randomBytes(16).toString('hex');
-  const identityFixtures = seedIdentity(run, password);
+  return {
+    gateway, mailbox, mediaOrigin, run,
+    searchWord: run.replace(/\d/g, digit => 'ghijklmnop'[Number(digit)]), missingId: randomUUID(), occurredAt: new Date().toISOString(),
+    password, emailAQuery: encodeURIComponent(email('a')),
+    newPassword: 'NewSynthetic!' + randomBytes(16).toString('hex'),
+    emailA: email('a'), emailAUpper: email('a').toUpperCase(), emailB: email('b'), emailBUpper: email('b').toUpperCase(), emailC: email('c'), emailCUpper: email('c').toUpperCase(),
+    emailLock: email('lock'), emailReset: email('reset'), privateEmail: email('private'),
+    feedArea: 'feed-' + run, emptyArea: 'empty-' + run, keywordUpper: ('keyword-' + run).toUpperCase(), hiddenPost: run + '-hidden',
+    ...suite.seed?.(run, password),
+  };
+}
+
+async function runRequests(uc, suite) {
+  const scenarios = typeof suite.cases === 'function' ? suite.cases(descriptor, secondPhotoDescriptor) : suite.cases;
+  assert.ok(scenarios && Object.keys(scenarios).length > 0, uc + ' has no Newman scenario');
+  const cases = suite.setup ? { 'Chuẩn bị dữ liệu': suite.setup(descriptor), ...scenarios } : scenarios;
+  assert.ok(Object.values(cases).every(steps => Array.isArray(steps) && steps.length > 0), uc + ' contains an empty scenario');
+  const namedSteps = new Map();
+  const folder = {
+    name: uc,
+    item: Object.entries(cases).map(([scenario, steps]) => ({
+      name: scenario,
+      item: steps.map(step => {
+        const id = randomUUID();
+        namedSteps.set(id, { scenario, step: step.name });
+        return { ...step, id };
+      }),
+    })),
+  };
+  collection.item.push(folder);
+  const values = fixtureValues(suite);
   const environment = {
-    name: 'Disposable local Sprint 1',
-    values: Object.entries({
-      gateway, mailbox, mediaOrigin, run, searchWord: run.replace(/\d/g, digit => 'ghijklmnop'[Number(digit)]), missingId: randomUUID(), occurredAt: new Date().toISOString(),
-      ...identityFixtures, password, emailAQuery: encodeURIComponent(email('a')),
-      newPassword: 'NewSynthetic!' + randomBytes(16).toString('hex'),
-      emailA: email('a'), emailAUpper: email('a').toUpperCase(), emailB: email('b'),
-      emailLock: email('lock'), emailReset: email('reset'), privateEmail: email('private'),
-      feedArea: 'feed-' + run, emptyArea: 'empty-' + run, keywordUpper: ('keyword-' + run).toUpperCase(), hiddenPost: run + '-hidden',
-    }).map(([key, value]) => ({ key, value, enabled: true })),
+    name: uc,
+    values: Object.entries(values).map(([key, value]) => ({ key, value, enabled: true })),
   };
   const summary = await new Promise((finish, reject) => {
     newman.run({
-      collection, environment, sslExtraCaCerts: ca, ignoreRedirects: true, insecureFileRead: false,
-      timeout: 240_000, timeoutRequest: 10_000, timeoutScript: 25_000, reporters: [],
+      collection: { info: collection.info, item: [folder] },
+      environment, sslExtraCaCerts: ca, ignoreRedirects: true, insecureFileRead: false,
+      timeout: 240_000, timeoutRequest: 10_000, timeoutScript: 25_000, reporters: [], bail: ['failure'],
     }, (error, summary) => error ? reject(error) : finish(summary));
   });
-  const failedItems = new Set(summary.run.failures.map(entry => entry.source?.id));
-  // Newman records sandbox requests against the current item too. Count the final main request once.
-  const mainExecutions = new Map(summary.run.executions.map(execution => [execution.item.id, execution]));
-  for (const execution of mainExecutions.values()) {
-    const result = requestIds.get(execution.item.id);
-    if (!result) continue;
-    if (execution.response && execution.assertions?.length === 1 &&
-        execution.assertions.every(assertion => !assertion.error && !assertion.skipped) && !failedItems.has(execution.item.id)) {
-      result.passed++;
+  const failures = new Map(summary.run.failures.map(entry => [entry.source?.id, entry.at]));
+  // Newman records sandbox requests under the parent ID. The last execution is the main request.
+  const executions = new Map(summary.run.executions.map(entry => [entry.item.id, entry]));
+  const errors = [];
+  const scenariosRun = new Map(Object.entries(cases).map(([name, steps]) => [name,
+    { name, passed: 0, failed: 0, skipped: 0, expected: steps.length }]));
+  let passed = 0;
+  let skipped = 0;
+  for (const [id, step] of namedSteps) {
+    const execution = executions.get(id);
+    const assertions = execution?.assertions ?? [];
+    const scenario = scenariosRun.get(step.scenario);
+    if (execution?.response && assertions.length > 0 &&
+        assertions.every(assertion => !assertion.error && !assertion.skipped) && !failures.has(id)) {
+      passed++;
+      scenario.passed++;
+    } else if (!execution && !failures.has(id)) {
+      skipped++;
+      scenario.skipped++;
     } else {
-      result.errors.push({
-        step: execution.item.name, http: execution.response?.code ?? null,
-        phase: summary.run.failures.find(entry => entry.source?.id === execution.item.id)?.at ?? 'missing assertion',
-      });
+      scenario.failed++;
+      errors.push({ ...step, http: execution?.response?.code ?? null,
+        phase: failures.get(id) ?? 'request or assertion not completed' });
     }
   }
-  outbox.status = verifyPublicationOutbox(email('a')) ? 'pass' : 'fail';
-  if (summary.run.failures.some(entry => !requestIds.has(entry.source?.id))) failure = 'Newman reported a run-level error';
-} catch (error) {
-  failure = error.message.split('\n')[0];
+  if ([...failures.keys()].some(id => !namedSteps.has(id))) errors.push({ phase: 'Newman run-level error' });
+  if (!errors.length && passed !== namedSteps.size) errors.push({ phase: 'Newman did not complete all requests' });
+  return { requests: { passed, skipped, expected: namedSteps.size }, errors,
+    scenarios: [...scenariosRun.values()].map(scenario => ({ ...scenario,
+      status: scenario.failed ? 'fail' : scenario.skipped ? 'skipped' : 'pass',
+    })) };
 }
 
-const byUc = Object.fromEntries(ucIds.map(uc => {
-  const cases = [
-    ...results.filter(result => result.uc === uc).map(({ name, expected, passed, errors }) => ({
-      name, requiredForStaging: true, status: errors.length ? 'fail' : passed === expected ? 'pass' : 'skip',
-      layer: 'Newman', requests: { passed, expected }, ...(errors.length && { errors }),
-    })),
-    ...(uc === 'UC21' ? [outbox] : []),
-    ...coverage[uc].gaps.map(name => ({ name, status: 'skip', requiredForStaging: false })),
-  ];
-  const count = Object.fromEntries(['pass', 'fail', 'skip'].map(status => [status, cases.filter(item => item.status === status).length]));
-  return [uc, { coverage: coverage[uc].layer, complete: cases.length > 0 && count.fail === 0 && count.skip === 0, ...count, cases }];
-}));
-
-const report = { ...(failure && { failure }), byUc };
-await writeFile(resolve(reportDir, 'newman-summary.json'), JSON.stringify(report, null, 2) + '\n');
-const lines = ['## Tích hợp Core qua HTTPS', '', '| UC | Đạt | Lỗi | Bỏ qua |', '| --- | ---: | ---: | ---: |',
-  ...Object.entries(byUc).map(([uc, data]) => '| ' + [uc, data.pass, data.fail, data.skip].join(' | ') + ' |')];
-await writeFile(resolve(reportDir, 'newman-summary.md'), lines.join('\n') + '\n');
-for (const [uc, data] of Object.entries(byUc)) {
-  console.log(uc + ' pass=' + data.pass + ' fail=' + data.fail + ' skip=' + data.skip);
-  for (const item of data.cases) for (const error of item.errors ?? []) console.error('  ' + error.step + ' (HTTP ' + (error.http ?? '—') + ', ' + error.phase + ')');
+const byUc = {};
+for (const uc of ids) {
+  const result = { name: coverage[uc].name, coverage: coverage[uc].layer, gaps: coverage[uc].coreGaps ?? [] };
+  try {
+    const suite = await import(new URL('uc-' + uc.slice(2) + '/core.test.mjs', root));
+    const { requests, scenarios, errors } = await runRequests(uc, suite);
+    result.requests = requests;
+    result.scenarios = scenarios;
+    result.status = errors.length ? 'fail' : 'pass';
+    if (errors.length) result.errors = errors;
+  } catch (error) {
+    result.status = 'fail';
+    result.errors = [{ phase: 'Integration execution', step: error.message.split('\n')[0] }];
+    console.error(uc, error);
+  }
+  byUc[uc] = result;
+  console.log(uc, result.status, result.name, result.requests ? `(${result.requests.passed}/${result.requests.expected} requests)` : '');
+  for (const error of result.errors ?? []) console.error('  ', error.scenario ?? '', error.step ?? '', error.http ?? '', error.phase);
 }
-if (failure) console.error(failure);
-if (failure || Object.values(byUc).some(data => data.cases.some(item => item.requiredForStaging && item.status !== 'pass'))) {
-  process.exitCode = 1;
-}
+const lines = ['## Tích hợp Core qua HTTPS theo UC', '',
+  ...Object.entries(byUc).flatMap(([uc, data]) => [
+    `- ${uc} · ${data.status} · ${data.name}`,
+    ...(data.scenarios ?? []).map(scenario => `  - ${scenario.status} · ${scenario.name}`),
+    ...(data.errors ?? []).map(error => '  - Lỗi · ' + [error.scenario, error.step, error.http, error.phase].filter(Boolean).join(' · ')),
+    ...(data.gaps ?? []).map(gap => `  - Còn thiếu · ${gap}`),
+  ]),
+  ...(!selected.length ? ['', '### UC ngoài phạm vi Newman hiện tại', '',
+    ...Object.entries(outsideCoreScope).map(([uc, reason]) => `- ${uc} · ${reason}`)] : []),
+];
+await Promise.all([
+  writeFile(resolve(reportDir, 'collection.json'), JSON.stringify(collection, null, 2) + '\n'),
+  writeFile(resolve(reportDir, 'newman-summary.json'), JSON.stringify({ byUc, ...(!selected.length && { outsideCoreScope }) }, null, 2) + '\n'),
+  writeFile(resolve(reportDir, 'newman-summary.md'), lines.join('\n') + '\n'),
+]);
+if (Object.values(byUc).some(result => result.status !== 'pass')) process.exitCode = 1;

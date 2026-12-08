@@ -1,10 +1,15 @@
-# Integration test Sprint 1 theo UC
+# Kiểm thử tích hợp theo use case
 
-Baseline của bộ test là `030bb7781cb1a0a4522e9bb794d04c7ad5317f0a` trên `origin/staging/sprint-1`. Dùng [UC chi tiết](../../docs/use-cases/detail/), [OpenAPI v1](../../docs/api/core/v1/openapi.yaml) và [ánh xạ UC](../../docs/core-api/scope.md) để theo dõi phạm vi. Hai đặc tả UC13 và UC14 chưa có trong thư mục chi tiết trên staging ở SHA này. Bản tham chiếu nằm trên `origin/acceptance/sprint-1` và trong đầu vào đã lưu của các lần chạy UC13/UC14. Bản staged đăng ký route tại [Core API](../../apps/core/src/api.ts) và kết nối UI Android với [adapter offline](../../apps/mobile/offline/api.ts) từ [App.tsx](../../apps/mobile/App.tsx).
+Runner Newman đối chiếu danh sách UC với [phạm vi triển khai](../../docs/core-api/scope.md). Mỗi UC trong phạm vi Core có một thư mục `uc-NN/` và ít nhất một kịch bản Newman qua HTTPS. Thư mục có thêm `mobile.test.mjs` khi UC đi qua adapter SQLite của APK offline.
+
+- **`uc-NN/core.test.mjs`** là điểm kiểm Core qua HTTPS. Mỗi UC tạo dữ liệu tổng hợp riêng, kiểm hành vi qua route công khai và có thể chạy một mình. Bên trong có thể có nhiều bước để kiểm cả luồng chính, trường hợp lỗi và quyền theo vai trò.
+- **`uc-NN/mobile.test.mjs`** có một test Node với SQLite trong bộ nhớ và bridge Expo thay thế. Mỗi file tự dựng tài khoản và bài cần dùng. Khi chuyển tài khoản, test đăng nhập lại vì APK offline chỉ giữ một phiên hoạt động.
+- **`shared/`** chứa fixture và bước HTTP dùng chung. Kịch bản Core dùng `cases`, có thể khai báo `setup` cho các request chuẩn bị hoặc `seed` cho dữ liệu ban đầu. Newman thực thi các request và assertion qua HTTPS. Các script chẩn đoán độc lập và kiểm migration không được gọi từ runner.
+- **Thiết bị Android** chạy ở [E2E](../e2e/android/support/) và job Android của [staging CI](../../.github/workflows/staging.yml). Các test SQLite kiểm adapter và dữ liệu, còn kịch bản thiết bị kiểm điểm vào, điều hướng và thao tác trên màn.
 
 ## Chạy Core
 
-Chạy từ gốc checkout sạch hoặc worktree riêng. Dùng Compose project và cổng riêng nếu các cổng mặc định đang bận. Mỗi lần chạy tạo tài khoản tổng hợp dưới `example.test` và một nhóm dữ liệu thử riêng. Sau khi ghi báo cáo, dọn volumes của chính project này.
+Dùng bộ Compose dành riêng cho kiểm thử. Những ca có đồng hồ, quyền Admin, phản hồi Lost có sẵn và trạng thái hiếm dùng dữ liệu tổng hợp trong PostgreSQL. Dữ liệu còn lại đi qua Core, Worker, kho ảnh và Mailpit như trong stack tích hợp.
 
 ```sh
 npm ci --no-audit --no-fund
@@ -15,44 +20,35 @@ export NODE_EXTRA_CA_CERTS="$PWD/.local/tls/gateway-ca.crt"
 sh infra/nginx/generate-local-tls.sh
 docker compose up -d --build --wait --wait-timeout 180 core worker media-edge
 docker compose up -d --no-deps --wait --wait-timeout 90 nginx
-curl --disable --noproxy '*' --fail --silent --show-error \
-  --cacert "$NODE_EXTRA_CA_CERTS" 'https://127.0.0.1:8443/api/v1/posts?limit=1'
 npm run test:integration:core
-docker compose down --volumes --remove-orphans
 ```
 
-Nếu đổi cổng Compose, đặt `LF_TEST_GATEWAY_URL`, `LF_TEST_MEDIA_URL` và `LF_TEST_MAILBOX_URL` cho khớp. Core và kho ảnh đi qua HTTPS có CA riêng. Mailpit dùng HTTP loopback để đọc thư thử. Tài khoản quản trị, token đã hết hạn và các trạng thái bảng tin cần thiết được tạo trong PostgreSQL thử nghiệm. Bài Lost, bài Found, câu hỏi trên nháp và trên bài đã đăng, ảnh và claim dùng HTTP qua điểm vào bình thường. Kiểm tra outbox đọc revision của đúng hai bài vừa xuất bản.
+Liệt kê UC hoặc chạy riêng một nhóm mà không chạy các UC khác trước đó.
 
-`.local/uc-integration` chứa collection Postman có thư mục UC, báo cáo JSON có tên ca và kết quả, cùng tóm tắt Markdown. Có thể thay thư mục bằng `LF_UC_REPORT_DIR`. Báo cáo giữ tên bước, trạng thái HTTP và pha lỗi. Dữ liệu môi trường Newman, phiên, token trong mail và grant ảnh không được ghi vào artifact.
+```sh
+npm run test:integration:core -- --list
+npm run test:integration:core -- UC10 UC18 UC20
+```
+
+Nếu đổi cổng Compose, đặt `LF_TEST_GATEWAY_URL`, `LF_TEST_MEDIA_URL` và `LF_TEST_MAILBOX_URL` tương ứng. Báo cáo nằm ở `.local/uc-integration` hoặc `LF_UC_REPORT_DIR`. Hai tệp `newman-summary.json` và `newman-summary.md` ghi kết quả từng UC và từng kịch bản, gồm các bước Newman đạt, lỗi và chưa chạy do một bước trước đó lỗi. Lượt chạy toàn bộ ghi thêm các UC ngoài phạm vi hiện tại. `collection.json` chứa các kịch bản Newman, dùng biến môi trường cho dữ liệu chạy. Khi cần dọn, dùng `docker compose down --volumes --remove-orphans` trên chính project thử nghiệm.
 
 ## Chạy Mobile
 
 ```sh
 npm run test:integration:mobile
-node --test tests/unit/mobile/post-detail.test.mjs tests/unit/mobile/offline-post-share.test.mjs
+node --test tests/integration/uc-14/mobile.test.mjs
 ```
 
-`mobile.test.mjs` gọi cùng `registerLocalGateway` và `offlineFetch` như ứng dụng, trên SQLite trong bộ nhớ. Bridge Expo được thay trong test. Fixture ảnh đã xử lý dùng để kiểm bài Found, quyền riêng và giao tiếp với bộ chuyển tiếp chia sẻ. Cần APK/emulator để xác minh trình chọn ảnh, GPS, điều hướng và thử lại trên màn và bảng chia sẻ hệ điều hành.
+## Tiêu chí kết quả
 
-## Cách tính kết quả
+Một UC đạt khi mọi request và assertion Newman đã khai báo đều đạt. SQL chỉ chuẩn bị trạng thái đầu vào. Kiểm kết quả qua API và các dịch vụ tích hợp như Mailpit hoặc kho ảnh. Lỗi ở một UC vẫn cho phép runner chạy các UC còn lại. CI kiểm chứng migration 020 trong một bước riêng. [Danh mục phạm vi](scope.mjs) ghi các luồng cần kiểm thêm trên thiết bị hoặc môi trường khác.
 
-- Một kịch bản staging chỉ pass khi tất cả request và assertion của nó pass. Runner trả mã khác 0 nếu bất kỳ kịch bản bắt buộc của staging fail hoặc không chạy. Kiểm tra outbox PostgreSQL cũng được tính vào điều kiện staging.
-- [Danh mục phạm vi](scope.mjs) ghi các phần chưa có triển khai hoặc chưa được tự động hóa. JSON ghi chúng ở trạng thái skip. Một UC chỉ đủ nghiệm thu khi mọi ca bắt buộc, gồm các lớp áp dụng cho UC, đều pass. Kết quả của bộ staging cấp bằng chứng cho phạm vi đã chạy.
-- CI tải artifact sau Newman, kể cả khi Newman trả lỗi. Bước dọn Compose chạy sau khi tải báo cáo.
 
-## Đối chiếu story với baseline
+## Truy vết luồng và nhánh
 
-- **UC01.** Thư xác thực ghi 15 phút. Đăng ký trùng trả cùng dạng biên nhận chung. Các ca Newman kiểm đăng ký trùng, đóng quyền trước xác thực, liên kết hết hạn và liên kết dùng lại. [Identity service](../../apps/core/src/modules/identity/service.ts) · [Email job](../../apps/core/src/modules/identity/email-jobs.ts) · [OpenAPI Accounts](../../docs/api/core/v1/paths/accounts.yaml)
-- **UC03.** Lượt yêu cầu đầu nằm ngoài quota ba lượt gửi lại trong cửa sổ 15 phút. Newman kiểm lượt gửi lại thứ tư nhận 429 và kiểm token hết hạn. [Password reset spec](../../docs/use-cases/detail/uc-03/uc-03-spec.md)
-- **UC04.** Chốt tên hiển thị 1–50 ký tự. Newman và test SQLite lưu rồi đọc lại tên dài một ký tự. Android lưu hồ sơ bằng adapter cục bộ. [Core profile routes](../../apps/core/src/modules/profile/routes.ts) · [ProfileUpdate](../../docs/api/core/v1/components/schemas/ProfileUpdate.yaml)
-- **UC05/06.** Chốt tối thiểu một ký tự cho tiêu đề và mô tả. Bài Found phải có ít nhất một ảnh `ready` khi xuất bản. Sprint 1 xử lý ảnh tự động và giữ đường che văn bản thủ công. Newman kiểm `422 PHOTO_REQUIRED` và chạy đến khi B tìm và mở được đúng bài A vừa xuất bản. [Draft policy](../../apps/core/src/modules/posts/draft-policy.ts) · [Publish](../../apps/core/src/modules/posts/publish-post.ts) · [UploadStatus](../../docs/api/core/v1/components/schemas/UploadStatus.yaml)
-- **UC07.** Chốt 1–200 ký tự mỗi câu. Newman kiểm hai biên, từ chối mảng rỗng, bốn câu và câu 201 ký tự. Sau claim đầu, thay câu hỏi trả 409. [Verification question schema](../../docs/api/core/v1/components/schemas/VerificationQuestionWrite.yaml) · [Core routes](../../apps/core/src/modules/posts/verification-routes.ts)
-- **UC11.** Bảng tin chỉ có Found đang mở và hiển thị. Newman kiểm ở cả trang đầu và trang tiếp theo với dữ liệu Lost và Found ở năm trạng thái không công khai. [Public feed](../../apps/core/src/modules/posts/feed.ts)
-- **UC13.** Android hiển thị tiêu đề, ảnh, địa điểm và thời điểm nhặt. DTO công khai Core còn có mô tả, trạng thái và tác giả công khai. [PostDetail](../../apps/mobile/PostDetail.tsx) · [PublicPost](../../docs/api/core/v1/components/schemas/PublicPost.yaml)
-- **UC14.** Core tạo liên kết web, Android offline chuyển ảnh hoặc ảnh tổng hợp qua giao diện hệ điều hành. [Core share route](../../apps/core/src/modules/posts/public-share.ts) · [Android share](../../apps/mobile/offline/share-post.ts)
+Đọc đặc tả hoặc sơ đồ trong `docs/use-cases/detail/uc-NN/` cùng module test của UC. Giữ mỗi UC là một kết quả báo cáo. Thêm ca bên trong file của UC với tên mô tả điều kiện, thao tác và kết quả. Nếu đặc tả đã cấp mã SCN, ghi mã đó trong tên ca khi có thể. Với mỗi tiêu chí, kiểm giá trị trả về và trạng thái sau thao tác. Với thao tác ghi, kiểm cả kết quả khi lặp hoặc cạnh tranh nếu đặc tả có nhánh tương ứng.
 
-## Pipeline Staging
-
-[Staging](../../.github/workflows/staging.yml) kiểm một SHA trong mỗi lượt chạy. Sau QA nhanh, Spectral và Semgrep, job Core dựng stack và chạy contract cùng Newman qua HTTPS. Khi tích hợp đạt, Passive ZAP và bộ performance Core regression chạy song song, mỗi job có runner và volume Compose riêng. Android kiểm tích hợp SQLite trước khi build và chạy APK offline. GitHub ghi nhận môi trường staging trên `staging/sprint-1` khi toàn bộ job bắt buộc thành công.
-
-Các case `synthetic-fail` và `synthetic-invalid` xuất artifact riêng khi push lên staging hoặc bật `classroom_controls` ở lượt chạy thủ công. Báo cáo ZAP sản phẩm lưu kết quả theo SHA, ID luật, mức độ và số lượt cảnh báo. Staging cần chính sách cảnh báo do nhóm duyệt. Đặt `STAGING_ZAP_BLOCK_AT` thành `info`, `low`, `medium`, `high` hoặc `report-only` theo quyết định. Khi thiếu chính sách hợp lệ, job ZAP báo `policy_pending` sau khi thu được bằng chứng hợp lệ.
+- **UC01–04** kiểm HTTP, PostgreSQL và thư. UC01/03 kiểm thư thực sự đến Mailpit, token đúng mục đích và chỉ dùng được một lần. Khi nghiệm thu Mobile, dùng APK cho điểm vào và điều hướng xác thực. UC03 hiện có REST và Worker, phần biểu mẫu Mobile thuộc thiết kế.
+- **UC05–08, UC11–14, UC23, UC25** chạy Core và SQLite ở những nơi có adapter. Ca Core gồm dữ liệu thiếu hoặc sai, quyền theo tài nguyên, trạng thái thay đổi giữa các trang, revision bản che và bản công khai. Kiểm Android riêng cho GPS, trình chọn ảnh, hệ thống chia sẻ và phục hồi màn hình.
+- **UC10, UC15–16, UC18–20, UC27** chạy Core thật với nhiều vai trò và dữ liệu tổng hợp. Mốc thời gian và phản hồi Lost có sẵn được tạo từ fixture. Android E2E đi qua chi tiết bài, đăng nhập, đọc câu hỏi, đối chiếu claim sau lỗi phản hồi, duyệt claim, hoàn tất trao trả và mở nhắc. Phần tra cứu của UC27 hiện có API.
+- Một ca chỉ được tính đạt ở lớp chạy thực tế. Giới hạn backend được ghi trong `coreGaps` và hiện trong báo cáo Newman. Các khoảng trống thiết bị nằm trong `gaps` của danh mục phạm vi. Gửi liên kết từ APK HTTPS, quản trị trên APK và đánh dấu thông báo đã đọc còn thuộc thiết kế. Các phép đo p95 theo kịch bản chạy trong [bộ hiệu năng](../performance/) với thiết bị và tải được ghi riêng.
