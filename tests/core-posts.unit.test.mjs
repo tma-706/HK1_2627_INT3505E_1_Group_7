@@ -203,24 +203,37 @@ test('readPublishedPostLocation reads owner-scoped point, circle and legacy null
   }
 });
 
-test('readPublicPhotos preserves image order and readOwnerPhotos signs only owner-scoped Lost renditions', async () => {
-  const select = { sql: /FROM public.public_post_renditions.*ORDER BY post_id, position/,
-    rows: [{ post_id: 'found', image_id: 'a b' }, { post_id: 'found', image_id: 'c' }] };
-  const db = scriptedDb(select, select,
-    { sql: /WHERE post.author_account_id = \$1 AND post.type = 'lost'/,
-      check: args => assert.deepEqual(args, [accountId, ['found', 'lost']]),
-      rows: [{ post_id: 'lost', image_id: 'private', rendition_key: 'private-key' }] });
-  const publicPhotos = await readPublicPhotos(db, ['found'], origin);
+test('Owner photos retain ordering and sign Lost and non-public Found renditions', async () => {
+  const postIds = ['found', 'returned-found', 'lost'];
+  const db = scriptedDb(
+    { sql: /FROM public.public_post_renditions.*ORDER BY post_id, position/,
+      rows: [{ post_id: 'found', image_id: 'a b' }, { post_id: 'found', image_id: 'c' }] },
+    { sql: /FROM public.published_post_photos.*LEFT JOIN public.public_post_renditions.*WHERE post.author_account_id = \$1 AND photo.post_id = ANY.*ORDER BY photo.post_id, photo.position/,
+      check: args => assert.deepEqual(args, [accountId, postIds]),
+      rows: [
+        { post_id: 'found', image_id: 'a b', is_public: true },
+        { post_id: 'found', image_id: 'c', is_public: true },
+        { post_id: 'lost', image_id: 'private', rendition_key: 'lost.webp', is_public: false },
+        { post_id: 'returned-found', image_id: 'second', rendition_key: 'returned-second.webp', is_public: false },
+        { post_id: 'returned-found', image_id: 'first', rendition_key: 'returned-first.webp', is_public: false },
+      ] });
+  const publicPhotos = await readPublicPhotos(db, postIds, origin);
   assert.deepEqual(publicPhotos.get('found').map(photo => photo.url),
     [origin + '/api/v1/posts/found/photos/a%20b', origin + '/api/v1/posts/found/photos/c']);
-  const owner = await readOwnerPhotos(db, ['found', 'lost'], accountId, expiresAt, origin, {
-    signPostPreview: async (...args) => {
-      assert.deepEqual(args, ['private-key', 'image/webp', expiresAt]);
-      return origin + '/signed';
+  assert.equal(publicPhotos.has('returned-found'), false);
+  const owner = await readOwnerPhotos(db, postIds, accountId, expiresAt, origin, {
+    signPostPreview: async (key, type, expires) => {
+      assert.equal(type, 'image/webp');
+      assert.equal(expires, expiresAt);
+      return origin + '/_media/preview?token=' + key;
     },
   });
   assert.deepEqual(owner.get('found'), publicPhotos.get('found'));
-  assert.deepEqual(owner.get('lost'), [{ imageId: 'private', url: origin + '/signed' }]);
+  assert.deepEqual(owner.get('lost'), [{ imageId: 'private', url: origin + '/_media/preview?token=lost.webp' }]);
+  assert.deepEqual(owner.get('returned-found'), [
+    { imageId: 'second', url: origin + '/_media/preview?token=returned-second.webp' },
+    { imageId: 'first', url: origin + '/_media/preview?token=returned-first.webp' },
+  ]);
   db.assertDone();
 });
 
@@ -259,7 +272,6 @@ test('My Posts pagination rejects invalid limits, preserves owner projection and
   const second = { ...row, postId: 'second' };
   const db = scriptedDb(
     { sql: /FROM public.posts WHERE author_account_id/, rows: [row, second] },
-    { sql: /FROM public.public_post_renditions/ },
     { sql: /FROM public.published_post_photos/ },
     { sql: /FROM public.posts WHERE author_account_id/, rows: [] },
   );
@@ -532,7 +544,7 @@ test('My Posts detail, location and history respect owner scope and paginate vis
   const returnActions = { isAuthor: true, canClose: true, canStartReturn: false, canReopen: false, activeReturnRequestId: null };
   const db = scriptedDb(
     { sql: /p.private_note AS "privateNote".*WHERE p.author_account_id/, rows: [row] },
-    { sql: /FROM public.public_post_renditions/ }, { sql: /FROM public.published_post_photos/ },
+    { sql: /FROM public.published_post_photos/ },
     { sql: /FROM public.posts p LEFT JOIN public.post_returns.*WHERE p.post_id = \$1/, rows: [returnActions] },
     { sql: /LEFT JOIN public.published_post_locations/, rows: [{ ...point, radius_m: 10 }] },
     { ...ownership, rows: [] }, ownership, history, ownership, { ...history, rows: [{ eventId: null }] },
@@ -554,6 +566,43 @@ test('My Posts detail, location and history respect owner scope and paginate vis
   const next = await send('/post/interaction-history?limit=1&cursor=' + encodeURIComponent(first.nextCursor));
   assert.deepEqual(next.json(), { items: [], nextCursor: null });
   assert.equal((await send('')).statusCode, 503);
+  db.assertDone();
+});
+
+test('My Posts keeps a returned Found photo private and available to its author', async t => {
+  const row = { postId: 'returned', type: 'found', status: 'returned', visibility: 'visible', pendingCount: 0 };
+  const returnedPhoto = { post_id: row.postId, image_id: imageId, rendition_key: 'renditions/returned.webp', is_public: false };
+  const db = scriptedDb(
+    { sql: /FROM public.posts WHERE author_account_id/, rows: [row] },
+    { sql: /FROM public.published_post_photos.*WHERE post.author_account_id/, rows: [returnedPhoto] },
+    { sql: /p.private_note AS "privateNote".*WHERE p.author_account_id/, rows: [row] },
+    { sql: /FROM public.published_post_photos.*WHERE post.author_account_id/, rows: [returnedPhoto] },
+    { sql: /FROM public.posts p LEFT JOIN public.post_returns.*WHERE p.post_id = \$1/, rows: [{ isAuthor: true }] },
+    { sql: /p.private_note AS "privateNote".*WHERE p.author_account_id/, rows: [] },
+    { sql: /FROM public.public_post_renditions WHERE post_id/, rows: [] },
+  );
+  const storage = {
+    signPostPreview: async (key, type, expires) => {
+      assert.deepEqual([key, type, expires], [returnedPhoto.rendition_key, 'image/webp', expiresAt]);
+      return origin + '/_media/preview?token=test';
+    },
+  };
+  const app = Fastify();
+  t.after(() => app.close());
+  await registerMyPosts(app, identity(db), 'fixture-secret', origin, storage);
+  registerPublicPostPhotos(app, db, storage);
+  const getOwner = suffix => app.inject({ url: '/api/v1/me/posts' + suffix, headers: { authorization: 'Bearer ' + token } });
+  const list = await getOwner('?type=found');
+  const detail = await getOwner('/returned');
+  assert.equal(list.statusCode, 200);
+  assert.equal(detail.statusCode, 200);
+  const photos = [{ imageId, url: origin + '/_media/preview?token=test' }];
+  assert.deepEqual(list.json().items[0].photos, photos);
+  assert.deepEqual(detail.json().photos, photos);
+  assert.equal(detail.headers['cache-control'], 'no-store');
+  assert.equal((await getOwner('/other-owned-post')).statusCode, 404);
+  const publicPhoto = await app.inject({ url: '/api/v1/posts/returned/photos/' + imageId });
+  assert.equal(publicPhoto.statusCode, 404);
   db.assertDone();
 });
 

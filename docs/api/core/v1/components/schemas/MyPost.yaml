@@ -79,8 +79,8 @@ properties:
   photos:
     type: array
     description: >-
-      URL ảnh Lost là quyền đọc ngắn hạn chỉ cấp cho tác giả sau khi kiểm CoreSession và quyền trên bài.
-      Ảnh Lost luôn nằm trong kho riêng tư, kể cả sau khi xác nhận đăng.
+      Ảnh đã xử lý theo thứ tự của bài. Core cấp URL ngắn hạn cho ảnh Lost và ảnh Found
+      không còn công khai sau khi kiểm CoreSession và quyền tác giả.
     items:
       $ref: ./PublicPhoto.yaml
     maxItems: 5

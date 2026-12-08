@@ -31,17 +31,23 @@ export async function readPublicPhotos(db: Pool | PoolClient, postIds: string[],
 
 export async function readOwnerPhotos(client: PoolClient, postIds: string[], accountId: string, expiresAt: Date,
   origin: string, storage?: PostStorage) {
-  const photos = await readPublicPhotos(client, postIds, origin);
+  const photos = new Map<string, ReturnType<typeof postPhoto>[]>();
   if (!postIds.length) return photos;
-  const { rows } = await client.query<{ post_id: string; image_id: string; rendition_key: string }>(`
-    SELECT photo.post_id, photo.image_id, photo.rendition_key
+  const { rows } = await client.query<{
+    post_id: string; image_id: string; rendition_key: string; is_public: boolean;
+  }>(`
+    SELECT photo.post_id, photo.image_id, photo.rendition_key, public_photo.image_id IS NOT NULL AS is_public
     FROM public.published_post_photos photo JOIN public.posts post USING (post_id)
-    WHERE post.author_account_id = $1 AND post.type = 'lost' AND photo.post_id = ANY($2::text[])
+    LEFT JOIN public.public_post_renditions public_photo
+      ON public_photo.post_id = photo.post_id AND public_photo.image_id = photo.image_id
+    WHERE post.author_account_id = $1 AND photo.post_id = ANY($2::text[])
     ORDER BY photo.post_id, photo.position`, [accountId, postIds]);
-  const signed = await Promise.all(rows.map(photo => privatePostPhoto(storage, photo.image_id, photo.rendition_key, expiresAt)));
+  const renditions = await Promise.all(rows.map(photo => photo.is_public
+    ? postPhoto(origin, photo.post_id, photo.image_id)
+    : privatePostPhoto(storage, photo.image_id, photo.rendition_key, expiresAt)));
   for (const [index, photo] of rows.entries()) {
     const list = photos.get(photo.post_id) ?? [];
-    list.push(signed[index]);
+    list.push(renditions[index]);
     photos.set(photo.post_id, list);
   }
   return photos;
