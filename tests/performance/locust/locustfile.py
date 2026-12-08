@@ -1,0 +1,348 @@
+"""Locust tasks and the single-process, measured-window staging runner."""
+
+import argparse
+import hashlib
+import json
+import os
+import platform
+import subprocess
+from collections import Counter
+from importlib.metadata import version
+from pathlib import Path
+from time import monotonic, time
+
+from locust import HttpUser, tag, task
+from locust.env import Environment
+from locust.exception import StopUser
+from gevent import sleep
+from gevent.event import Event
+
+from claim_return import FLOW_NAME, Pair
+from common import Actor, GATEWAY, MAILBOX, MEDIA, FlowError, failure_reason, measure, pace, require
+from discovery import discovery, owner_pages
+from identity_publication import account_lifecycle, publication, publisher_login
+from reporting import export
+
+SUITE = Path(__file__).resolve().parent
+ROOT = SUITE.parents[2]
+
+
+class State:
+    def __init__(self, roles, fixture, smoke, update_profile):
+        self.roles = roles
+        self.fixture = fixture
+        self.smoke = smoke
+        self.update_profile = update_profile
+        self.release = Event()
+        self.ready = Counter({role: 0 for role in roles})
+        self.allocated = Counter()
+        self.pairs = [Pair(pair, smoke=smoke) for pair in fixture.get("pairs", [])]
+        self.started = monotonic()
+        self.phase = "ramp"
+        self.measurement_start = None
+        self.samples = []
+        self.concurrency = []
+
+    def record(self, request_type, name, response_time, exception, start_time=None, context=None, **_):
+        if self.phase == "measurement" and start_time and start_time < self.measurement_start:
+            return
+        default_surface = "api" if request_type in {"GET", "PUT", "POST", "PATCH", "DELETE", "HEAD"} else ""
+        self.samples.append({
+            "phase": self.phase, "surface": (context or {}).get("surface", default_surface),
+            "type": request_type, "name": name, "duration_ms": round(response_time, 3),
+            "failure": str(exception) if isinstance(exception, FlowError) else (
+                type(exception).__name__ if exception else ""),
+        })
+
+    def snapshot(self):
+        self.concurrency.append({
+            "phase": self.phase, "seconds_from_ramp": round(monotonic() - self.started, 3),
+            "total": sum(self.ready.values()), **self.ready,
+        })
+
+
+class FlowUser(HttpUser):
+    abstract = True
+    host = GATEWAY
+
+    def on_start(self):
+        self.run = self.environment.flow_state
+        self.actor = Actor(self.client, self.environment.events.request)
+        self.index = self.run.allocated[self.role]
+        self.run.allocated[self.role] += 1
+        self.iteration = 0
+        self.ready = False
+        try:
+            with measure(self.actor, self.role + ".ready", "SETUP"):
+                self.prepare()
+        except Exception as exc:
+            print(self.role + " readiness failed: " + failure_reason(exc), flush=True)
+            raise StopUser() from exc
+        self.run.ready[self.role] += 1
+        self.ready = True
+        self.run.snapshot()
+        self.run.release.wait()
+        if not self.run.smoke:
+            pace(0, 8 if self.role == "uc08_owner" else 3)
+
+    def on_stop(self):
+        if self.ready:
+            self.run.ready[self.role] -= 1
+            self.run.snapshot()
+
+    def execute(self, name, action):
+        if self.run.smoke and self.iteration >= self.smoke_iterations:
+            sleep(0.2)
+            return
+        try:
+            with measure(self.actor, name):
+                action()
+        except FlowError:
+            pass
+        finally:
+            self.iteration += 1
+        if not self.run.smoke:
+            pace(*self.between_journeys)
+
+    def prepare(self):
+        pass
+
+    def authenticate_fixture(self, fixture):
+        self.actor.token = fixture["token"]
+        self.actor.request("getMyProfile.ready", "me/profile")
+
+    smoke_iterations = 1
+    between_journeys = (1.5, 4)
+
+
+class DiscoveryUser(FlowUser):
+    role = "discovery"
+
+    @tag("discovery", "uc11", "uc12", "uc13")
+    @task
+    def browse(self):
+        self.execute("discovery", lambda: discovery(self.actor, self.run.fixture["discovery"], self.run.smoke))
+
+
+class OwnerPagesUser(FlowUser):
+    role = "uc08_owner"
+    between_journeys = (3, 8)
+
+    def prepare(self):
+        self.owner = self.run.fixture["owners"][self.index]
+        self.authenticate_fixture(self.owner)
+
+    @tag("uc08", "owner-pagination")
+    @task
+    def page(self):
+        self.execute("uc08.pagination", lambda: owner_pages(self.actor, self.owner, self.run.smoke))
+
+
+class PublisherUser(FlowUser):
+    role = "publisher"
+    smoke_iterations = 2
+    between_journeys = (5, 12)
+
+    def prepare(self):
+        self.publisher = self.run.fixture["publishers"][self.index]
+        publisher_login(self.actor, self.publisher)
+
+    @tag("publication", "uc02", "uc04", "uc05", "uc06", "uc07", "uc08")
+    @task
+    def publish(self):
+        post_type = ("lost", "found")[(self.index + self.iteration) % 2]
+        update = self.run.update_profile or (self.run.smoke and post_type == "found")
+        self.execute("publication." + post_type, lambda: publication(
+            self.actor, self.publisher, post_type, update_profile=update, smoke=self.run.smoke,
+        ))
+
+
+class AccountUser(FlowUser):
+    role = "account"
+    between_journeys = (8, 15)
+
+    @tag("account", "uc01", "uc02", "uc03")
+    @task
+    def lifecycle(self):
+        self.execute("account.lifecycle", lambda: account_lifecycle(self.actor, self.run.smoke))
+
+
+class PairUser(FlowUser):
+    abstract = True
+
+    def prepare(self):
+        self.pair = self.run.pairs[self.index]
+        self.authenticate_fixture(self.run.fixture["pairs"][self.index][self.role])
+
+    @tag("claim-return", "uc15", "uc16", "uc19", "uc10")
+    @task
+    def return_item(self):
+        if self.run.smoke and self.iteration:
+            sleep(0.2)
+            return
+        try:
+            self.pair.iteration(self.actor, self.role)
+        except FlowError:
+            pass
+        finally:
+            self.iteration += 1
+
+
+class ClaimantUser(PairUser):
+    role = "claimant"
+
+
+class ClaimOwnerUser(PairUser):
+    role = "owner"
+
+
+USERS = {cls.role: cls for cls in (
+    DiscoveryUser, OwnerPagesUser, PublisherUser, AccountUser, ClaimantUser, ClaimOwnerUser,
+)}
+PAIRED = {"claimant": 1, "owner": 1}
+PROFILES = {
+    "smoke-discovery": ({"discovery": 1}, 1, 90, 1),
+    "smoke-uc08": ({"uc08_owner": 1}, 1, 90, 1),
+    "smoke-publication": ({"publisher": 1}, 1, 120, 2),
+    "smoke-claim-return": (PAIRED, 2, 90, 1),
+    "smoke-account": ({"account": 1}, 1, 120, 1),
+    "discovery": ({"discovery": 1}, 1, 60, 0),
+    "publication": ({"publisher": 1}, 1, 60, 0),
+    "claim-return": (PAIRED, 2, 60, 0),
+    "account": ({"account": 1}, 1, 60, 0),
+    "uc08": ({"uc08_owner": 200}, 5, 600, 0),
+    "mixed": ({"discovery": 30, "publisher": 10, "claimant": 5, "owner": 5}, 2, 600, 0),
+}
+
+
+def git(*args):
+    return subprocess.check_output(("git", *args), cwd=ROOT, timeout=30)
+
+
+def revision():
+    paths = ("apps/core", "packages", "infra", "db", "compose.yaml", "compose.core.yaml",
+             "tests/performance/locust", ".github/workflows/performance-locust.yml")
+    tracked = set(git("ls-files", "-z", "--cached", "--others", "--exclude-standard", "--", *paths)
+                  .decode().split("\0")) - {""}
+    digest = hashlib.sha256()
+    for name in sorted(tracked):
+        path = ROOT / name
+        if path.is_file() and "__pycache__" not in path.parts:
+            digest.update(name.encode() + b"\0" + hashlib.sha256(path.read_bytes()).digest())
+    return {
+        "head": git("rev-parse", "HEAD").decode().strip(),
+        "branch": git("branch", "--show-current").decode().strip(),
+        "source_sha256": digest.hexdigest(),
+        "status": git("status", "--short").decode().splitlines(),
+    }
+
+
+def provision(roles, smoke):
+    settings = {
+        "owners": roles.get("uc08_owner", 0),
+        "publishers": roles.get("publisher", 0),
+        "pairs": roles.get("claimant", 0),
+        "postsPerPair": 1 if smoke else 200,
+        "discovery": "discovery" in roles,
+        "endpoints": {"gateway": GATEWAY, "media": MEDIA, "mailbox": MAILBOX},
+    }
+    result = subprocess.run(
+        ("node", str(SUITE / "fixtures.mjs"), json.dumps(settings, separators=(",", ":"))),
+        cwd=ROOT, timeout=90, capture_output=True, text=True, encoding="utf-8", check=False,
+    )
+    require(result.returncode == 0, "fixture setup failed: " + result.stderr.strip()[-1500:])
+    return json.loads(result.stdout)
+
+
+def run(args):
+    roles, spawn_rate, hold, smoke_iterations = PROFILES[args.profile]
+    smoke = bool(smoke_iterations)
+    destination = args.output.resolve()
+    destination.mkdir(parents=True, exist_ok=False)
+    metadata = {
+        "profile": args.profile, "target_roles": roles, "spawn_rate": spawn_rate,
+        "target_measurement_seconds": hold, "revision": revision(), "started_at_unix": time(),
+        "environment": {"gateway": GATEWAY, "media": MEDIA, "mailpit": MAILBOX,
+                        "compose_project": os.getenv("COMPOSE_PROJECT_NAME"), "platform": platform.platform(),
+                        "python": platform.python_version(), "locust": version("locust")},
+        "phase_seconds": {}, "target_sustained": False, "smoke": smoke, "errors": [],
+    }
+    setup_started = monotonic()
+    state = None
+    runner = None
+    try:
+        fixture = provision(roles, smoke)
+        metadata["phase_seconds"]["provision"] = monotonic() - setup_started
+        state = State(roles, fixture, smoke, args.update_profile)
+        for role, count in roles.items():
+            USERS[role].fixed_count = count
+        environment = Environment(user_classes=[USERS[role] for role in roles], stop_timeout=20)
+        environment.flow_state = state
+        environment.events.request.add_listener(state.record)
+        runner = environment.create_local_runner()
+        ramp_started = state.started
+        state.snapshot()
+        runner.start(sum(roles.values()), spawn_rate=spawn_rate)
+        deadline = ramp_started + 90
+        while state.ready != roles and monotonic() < deadline:
+            sleep(0.1)
+        metadata["phase_seconds"]["ramp"] = monotonic() - ramp_started
+        require(state.ready == roles, "ready role target was not reached")
+        print(f"{args.profile}: ready roles {dict(state.ready)}; starting measurement", flush=True)
+        state.phase = "measurement"
+        measurement_started = monotonic()
+        state.measurement_start = time()
+        state.snapshot()
+        state.release.set()
+        deadline = measurement_started + hold
+        while monotonic() < deadline:
+            if smoke and sum(row["phase"] == "measurement" and row["type"] == "FLOW"
+                             for row in state.samples) >= smoke_iterations:
+                break
+            sleep(min(1, max(0, deadline - monotonic())))
+            state.snapshot()
+        measured = monotonic() - measurement_started
+        metadata["phase_seconds"]["measurement"] = measured
+        metadata["target_sustained"] = (smoke or measured >= hold) and all(
+            all(row[role] == count for role, count in roles.items())
+            for row in state.concurrency if row["phase"] == "measurement"
+        )
+        if not metadata["target_sustained"]:
+            metadata["errors"].append("role target was not sustained for the full window")
+        flows = Counter(row["name"] for row in state.samples if row["phase"] == "measurement"
+                        and row["type"] == "FLOW" and not row["failure"])
+        expected = {
+            "discovery": {"discovery"}, "uc08_owner": {"uc08.pagination"},
+            "publisher": {"publication.lost", "publication.found"}, "account": {"account.lifecycle"},
+        }
+        for role in roles.keys() & expected.keys():
+            for name in sorted(expected[role] - flows.keys()):
+                if smoke or args.profile != "publication":
+                    metadata["errors"].append("missing successful flow: " + name)
+        if "claimant" in roles and FLOW_NAME not in flows:
+            metadata["errors"].append("missing successful claim-to-return flow")
+    except (FlowError, OSError, subprocess.SubprocessError, ValueError) as exc:
+        metadata["errors"].append(str(exc))
+        print(metadata["errors"][-1], flush=True)
+    finally:
+        metadata["phase_seconds"].setdefault("provision", monotonic() - setup_started)
+        if runner:
+            state.phase = "drain"
+            drain_started = monotonic()
+            runner.quit()
+            metadata["phase_seconds"]["drain"] = monotonic() - drain_started
+        report = export(destination, metadata, state.samples if state else [], state.concurrency if state else [])
+    print(f"{args.profile}: {report['result']} ({destination})", flush=True)
+    return 0 if report["result"] == "passed" else 1
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("profile", choices=PROFILES)
+    parser.add_argument("output", type=Path, help="new artifact directory")
+    parser.add_argument("--update-profile", action="store_true", help="exercise UC04 update during publication")
+    return run(parser.parse_args())
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
