@@ -86,7 +86,7 @@ Mọi đường dẫn HTTP trong bảng có tiền tố `/api/v1`. Giữ mẫu l
 <a name="scn-uc06-13"></a>
 ### SCN-UC06-13 · Nhãn địa điểm qua nháp, duyệt và công bố
 
-Nhập nhãn chứa email hoặc đường dẫn, lưu nháp, xem bản che rồi sửa thủ công. Kiểm bản công khai dùng bản đã duyệt và ghim riêng chỉ trả qua đường chính chủ. Thử chuỗi trắng, 100 và 101 ký tự Unicode, cùng việc bỏ trường ở PATCH. Đổi nhãn sau khi tạo review phải kiểm lại revision trước khi xuất bản. [Ca tích hợp](../../../../tests/core-found-post.mjs)
+Nhập nhãn chứa email hoặc đường dẫn, lưu nháp, xem bản che rồi sửa thủ công. Kiểm bản công khai dùng bản đã duyệt và ghim riêng chỉ trả qua đường chính chủ. Thử chuỗi trắng, 100 và 101 ký tự Unicode, cùng việc bỏ trường ở PATCH. Đổi nhãn sau khi tạo review phải kiểm lại revision trước khi xuất bản. [Ca tích hợp](../../../../tests/integration/cross-uc/core-found-post.mjs)
 
 ## Điểm chờ duyệt và tình trạng bằng chứng
 

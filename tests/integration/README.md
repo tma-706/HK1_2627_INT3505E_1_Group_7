@@ -29,7 +29,7 @@ Nếu đổi cổng Compose, đặt `LF_TEST_GATEWAY_URL`, `LF_TEST_MEDIA_URL` v
 
 ```sh
 npm run test:integration:mobile
-node --test tests/uc-13-mobile.test.mjs tests/uc-14-mobile.test.mjs
+node --test tests/unit/mobile/uc-13-mobile.test.mjs tests/unit/mobile/uc-14-mobile.test.mjs
 ```
 
 `mobile.test.mjs` gọi cùng `registerLocalGateway` và `offlineFetch` như ứng dụng, trên SQLite trong bộ nhớ. Bridge Expo được thay trong test. Fixture ảnh đã xử lý dùng để kiểm bài Found, quyền riêng và giao tiếp với bộ chuyển tiếp chia sẻ. Cần APK/emulator để xác minh trình chọn ảnh, GPS, điều hướng và thử lại trên màn và bảng chia sẻ hệ điều hành.

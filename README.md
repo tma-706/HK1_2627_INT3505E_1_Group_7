@@ -35,11 +35,11 @@ Core v1 dùng `compose.yaml` và `compose.core.yaml`. Tạo chứng chỉ với 
 $env:LF_IDENTITY_OUTBOX_KEY = node -p "require('node:crypto').randomBytes(32).toString('hex')"
 docker compose -f compose.yaml -f compose.core.yaml up -d --build --wait
 $env:NODE_EXTRA_CA_CERTS = (Resolve-Path '.local/tls/gateway-ca.crt').Path
-node tests/core-identity.mjs
+node tests/integration/cross-uc/core-identity.mjs
 ```
 
-Mở [hộp thư local](http://127.0.0.1:8025) để xem thư thử nghiệm. Dùng Git Bash với `sh tests/core-feed.sh` để kiểm hồi quy bảng tin khi stack đã chạy.
+Mở [hộp thư local](http://127.0.0.1:8025) để xem thư thử nghiệm. Dùng Git Bash với `sh tests/integration/uc-11/core-feed.sh` để kiểm hồi quy bảng tin khi stack đã chạy.
 
-Với UC04, cấu hình `LF_PUBLIC_GATEWAY_ORIGIN` và `LF_S3_PUBLIC_ENDPOINT` theo địa chỉ HTTPS của stack thử nghiệm. Chạy `node tests/core-profile.mjs` với `COMPOSE_PROJECT_NAME`, `LF_TEST_GATEWAY_URL` và `LF_TEST_MAILBOX_URL` của stack kiểm thử riêng.
+Với UC04, cấu hình `LF_PUBLIC_GATEWAY_ORIGIN` và `LF_S3_PUBLIC_ENDPOINT` theo địa chỉ HTTPS của stack thử nghiệm. Chạy `node tests/integration/uc-04/core-profile.mjs` với `COMPOSE_PROJECT_NAME`, `LF_TEST_GATEWAY_URL` và `LF_TEST_MAILBOX_URL` của stack kiểm thử riêng.
 
 Chế độ mặc định dùng phiên Identity cho upload avatar. Đặt `LF_MEDIA_LEGACY_FIXTURES=1` riêng trên stack hồi quy Media cũ. `LF_AVATAR_RETENTION_HOURS` cấu hình thời gian lưu ảnh tạm chưa gắn trong local, mặc định 24 giờ.

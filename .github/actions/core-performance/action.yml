@@ -13,7 +13,7 @@ runs:
         key=$(openssl rand -hex 32)
         echo "::add-mask::$key"
         printf 'LF_IDENTITY_OUTBOX_KEY=%s\n' "$key" >> "$GITHUB_ENV"
-        harness=tests/performance/core-api-sprint-1
+        harness=tests/performance/core-api
         perf_hash=$(
           git rev-parse "HEAD:$harness/run.mjs" "HEAD:$harness/workloads.mjs" "HEAD:$harness/journeys.mjs" \
             HEAD:.github/actions/core-performance HEAD:compose.yaml HEAD:compose.core.yaml HEAD:infra |
@@ -35,12 +35,12 @@ runs:
       id: measurement
       shell: bash
       run: |
-        printf 'node tests/performance/core-api-sprint-1/run.mjs %s %s\n' "$PERF_SUITE" "$PERF_RESULTS" > "$PERF_RESULTS/command.txt"
-        node tests/performance/core-api-sprint-1/run.mjs "$PERF_SUITE" "$PERF_RESULTS"
+        printf 'node tests/performance/core-api/run.mjs %s %s\n' "$PERF_SUITE" "$PERF_RESULTS" > "$PERF_RESULTS/command.txt"
+        node tests/performance/core-api/run.mjs "$PERF_SUITE" "$PERF_RESULTS"
     - name: Require reports for every profile at the candidate revision
       id: evidence
       shell: bash
-      run: node tests/performance/core-api-sprint-1/check-evidence.mjs
+      run: node tests/performance/core-api/check-evidence.mjs
     - name: Compare latency with recent successful runs
       id: comparison
       if: env.PERF_SUITE == 'latency'
@@ -59,7 +59,7 @@ runs:
         else
           echo "::warning title=Core API baseline unavailable::Cannot list previous workflow runs"
         fi
-        node tests/performance/core-api-sprint-1/compare.mjs "$PERF_RESULTS/discovery-volume/summary.json" "$history"
+        node tests/performance/core-api/compare.mjs "$PERF_RESULTS/discovery-volume/summary.json" "$history"
     - name: Capture container status and clean up
       id: cleanup
       if: always()

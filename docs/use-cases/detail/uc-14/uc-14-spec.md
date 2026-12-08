@@ -69,7 +69,7 @@ TC1–TC4 tương ứng bốn tiêu chí chấp nhận theo thứ tự trong Sto
 <a name="scn-uc14-05"></a>
 ### SCN-UC14-05 · Đo thời gian hai lượt đọc và mở đích
 
-**Core và bề mặt đích.** Với khách và thành viên, đo từng lượt HTTP lấy liên kết và mở bài, cùng tỷ lệ hoàn tất chuỗi hai lượt theo Sprint 1. Khi có đích sản phẩm, đo riêng thời gian từ khi người nhận chạm liên kết tới khi thấy nội dung hoặc trạng thái bài không khả dụng. Phân loại kết quả công khai, `404` kỳ vọng và lỗi theo từng nhóm. Bản thiết kế phép đo đạt khi từng mốc và tỷ lệ có thể tái hiện trên cấu hình ghi nhận. Ngưỡng nghiệm thu riêng của UC14 còn chờ duyệt. **Nguồn** M1–M5 và kế hoạch PERF Sprint 1. [Kế hoạch đo](../../../../tests/performance/core-api-sprint-1/test-plan.md)
+**Core và bề mặt đích.** Với khách và thành viên, đo từng lượt HTTP lấy liên kết và mở bài, cùng tỷ lệ hoàn tất chuỗi hai lượt theo Sprint 1. Khi có đích sản phẩm, đo riêng thời gian từ khi người nhận chạm liên kết tới khi thấy nội dung hoặc trạng thái bài không khả dụng. Phân loại kết quả công khai, `404` kỳ vọng và lỗi theo từng nhóm. Bản thiết kế phép đo đạt khi từng mốc và tỷ lệ có thể tái hiện trên cấu hình ghi nhận. Ngưỡng nghiệm thu riêng của UC14 còn chờ duyệt. **Nguồn** M1–M5 và kế hoạch PERF Sprint 1. [Kế hoạch đo](../../../../tests/performance/core-api/test-plan.md)
 
 ## Trạng thái và điểm cần duyệt
 

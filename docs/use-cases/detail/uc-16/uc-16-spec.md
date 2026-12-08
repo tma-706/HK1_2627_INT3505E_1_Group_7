@@ -79,4 +79,4 @@ Tác giả bài nhặt tự đối chiếu câu trả lời với món đồ mì
 
 ## Trạng thái nghiệm thu
 
-SCN-01–04 và SCN-06 đã có tiêu chí kiểm cho Core hoặc Android staging. Các tiêu chí vuốt xuống, hàng có thể chạm và tự tải thêm cần bản Android triển khai giao diện 0.2. SCN-05 có thể kiểm biên nhận, đọc kết quả và outbox. Phần giao thông báo cần Consumer và inbox UC20. Kiểm giao dịch thật qua Core và kiểm TalkBack, chữ lớn, hộp thoại và Back trên Android còn chờ. [Bản ghi kiểm tra](../../runs/uc-16-0.3/verification.md) · [Kịch bản HTTP](../../../../tests/core-claim-chat.mjs)
+SCN-01–04 và SCN-06 đã có tiêu chí kiểm cho Core hoặc Android staging. Các tiêu chí vuốt xuống, hàng có thể chạm và tự tải thêm cần bản Android triển khai giao diện 0.2. SCN-05 có thể kiểm biên nhận, đọc kết quả và outbox. Phần giao thông báo cần Consumer và inbox UC20. Kiểm giao dịch thật qua Core và kiểm TalkBack, chữ lớn, hộp thoại và Back trên Android còn chờ. [Bản ghi kiểm tra](../../runs/uc-16-0.3/verification.md) · [Kịch bản HTTP](../../../../tests/integration/cross-uc/core-claim-chat.mjs)

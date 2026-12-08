@@ -102,4 +102,4 @@ Với khách và thành viên trên thiết bị thật, đo từ thao tác mở
 
 SCN-UC11-08 giữ tiêu chí phương án A làm bản đã đối chiếu. Khi nghiệm thu Mobile, ghi riêng hành vi ảnh thay thế và chi tiết rút gọn. UC13 giữ chi tiết rút gọn khi mở từ Bảng tin. [Quyết định UC13](../uc-13/uc-13-story.md#quyết-định-và-trạng-thái-triển-khai).
 
-SCN-UC11-01 đến 08 sẵn sàng làm căn cứ triển khai. Nghiệm thu Mobile còn cần bản tích hợp. SCN-UC11-09 sẵn sàng thiết kế phép đo và chờ điều kiện đánh giá. [Kịch bản Core](../../../core-api/acceptance-tests.md#uc11--bảng-tin) · [Suite phân trang và lọc Core hiện có](../../../../tests/core-feed.sh)
+SCN-UC11-01 đến 08 sẵn sàng làm căn cứ triển khai. Nghiệm thu Mobile còn cần bản tích hợp. SCN-UC11-09 sẵn sàng thiết kế phép đo và chờ điều kiện đánh giá. [Kịch bản Core](../../../core-api/acceptance-tests.md#uc11--bảng-tin) · [Suite phân trang và lọc Core hiện có](../../../../tests/integration/uc-11/core-feed.sh)

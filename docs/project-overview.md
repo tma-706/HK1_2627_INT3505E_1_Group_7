@@ -93,7 +93,7 @@ Khi review một thay đổi, kiểm hướng phụ thuộc giữa các module (
 2. Với APK, mở [FoundPostFlow.tsx](../apps/mobile/FoundPostFlow.tsx) và tìm `publish`. [found-post-api.ts](../apps/mobile/found-post-api.ts) chuyển yêu cầu xuất bản tới adapter. [offline/drafts.ts](../apps/mobile/offline/drafts.ts) kiểm dữ liệu rồi lưu bài trong SQLite.
 3. Với Core, mở [drafts.ts](../apps/core/src/modules/posts/drafts.ts) và tìm `publications`. Route `POST /api/v1/post-drafts/:draftId/publications` gọi `publishPost` và trả HTTP 201 cùng đường dẫn bài của tác giả.
 4. Mở [publish-post.ts](../apps/core/src/modules/posts/publish-post.ts) để review thứ tự kiểm nháp, vị trí, câu hỏi, văn bản và ảnh rồi ghi bài. [draft-store.ts](../apps/core/src/modules/posts/draft-store.ts) cung cấp truy vấn đọc và khóa nháp, ảnh, câu hỏi và bản duyệt. Lớp phiên bao quanh thao tác ghi bằng một giao dịch PostgreSQL, bao gồm bản ghi bàn giao cho đối sánh.
-5. Đọc [test tích hợp UC-06](../tests/core-found-post.mjs) để đối chiếu hành vi từ yêu cầu HTTP đến dữ liệu đã lưu.
+5. Đọc [test tích hợp UC-06](../tests/integration/cross-uc/core-found-post.mjs) để đối chiếu hành vi từ yêu cầu HTTP đến dữ liệu đã lưu.
 
 ## AI, kiểm thử và bàn giao
 

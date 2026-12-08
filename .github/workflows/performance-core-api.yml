@@ -5,7 +5,7 @@ on:
     branches: [acceptance/sprint-1]
     paths: &core_paths
       - '.github/workflows/performance-core-api.yml'
-      - 'tests/performance/core-api-sprint-1/**'
+      - 'tests/performance/core-api/**'
       - 'apps/core/**'
       - 'packages/post-rules/**'
       - 'db/**'
@@ -46,8 +46,8 @@ jobs:
           node-version: 22.x
       - name: Verify runner logic and workload configuration
         run: |
-          node --test tests/performance/core-api-sprint-1/run.test.mjs
-          node tests/performance/core-api-sprint-1/run.mjs --check-config
+          node --test tests/performance/core-api/run.test.mjs
+          node tests/performance/core-api/run.mjs --check-config
 
   performance:
     permissions:
@@ -102,8 +102,8 @@ jobs:
           LF_TEST_MEDIA_URL: https://127.0.0.1:8444
           NODE_EXTRA_CA_CERTS: ${{ github.workspace }}/.local/tls/gateway-ca.crt
         run: |
-          harness=tests/performance/core-api-sprint-1
-          export PERF_MEASUREMENT_HASH="${{ hashFiles('tests/performance/core-api-sprint-1/run.mjs', 'tests/performance/core-api-sprint-1/workloads.mjs', 'tests/performance/core-api-sprint-1/journeys.mjs', '.github/workflows/performance-core-api.yml', 'compose*.yaml', 'infra/**') }}"
+          harness=tests/performance/core-api
+          export PERF_MEASUREMENT_HASH="${{ hashFiles('tests/performance/core-api/run.mjs', 'tests/performance/core-api/workloads.mjs', 'tests/performance/core-api/journeys.mjs', '.github/workflows/performance-core-api.yml', 'compose*.yaml', 'infra/**') }}"
           printf 'node %s/run.mjs %s %s\n' "$harness" "$PERF_SUITE" "$PERF_RESULTS" > "$PERF_RESULTS/command.txt"
           node "$harness/run.mjs" "$PERF_SUITE" "$PERF_RESULTS"
       - name: Check p95 against successful base-branch pushes
@@ -129,7 +129,7 @@ jobs:
               gh run download "$id" --name "$name" --dir "$history/$id"
             fi
           done < "$history/runs.tsv"
-          node tests/performance/core-api-sprint-1/compare.mjs "$PERF_RESULTS/discovery-volume/summary.json" "$history"
+          node tests/performance/core-api/compare.mjs "$PERF_RESULTS/discovery-volume/summary.json" "$history"
       - name: Capture container status and remove the test stack
         if: ${{ !cancelled() && (steps.stack.outcome == 'success' || steps.stack.outcome == 'failure') }}
         run: |

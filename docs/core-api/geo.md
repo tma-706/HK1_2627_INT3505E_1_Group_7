@@ -74,10 +74,10 @@ Màn thử mở nền OpenFreeMap quanh VNU Xuân Thủy. Chạm trong viền xa
 ```sh
 npm --prefix apps/core run build
 npm run check:clients
-node --test tests/geo.test.mjs
-sh tests/core-feed.sh
-NODE_EXTRA_CA_CERTS=.local/tls/gateway-ca.crt node tests/core-geo.mjs
-NODE_EXTRA_CA_CERTS=.local/tls/gateway-ca.crt node tests/core-my-posts.mjs
+node --test tests/unit/shared/geo.test.mjs
+sh tests/integration/uc-11/core-feed.sh
+NODE_EXTRA_CA_CERTS=.local/tls/gateway-ca.crt node tests/integration/shared/core-geo.mjs
+NODE_EXTRA_CA_CERTS=.local/tls/gateway-ca.crt node tests/integration/uc-08/core-my-posts.mjs
 ```
 
 Các kiểm tra HTTP dùng stack Core local. Đặt `COMPOSE_PROJECT_NAME`, `LF_TEST_GATEWAY_URL`, `LF_TEST_MAILBOX_URL` và `LF_HTTPS_PORT` theo stack thử nghiệm. `core-geo.mjs` kiểm đường đọc tầng dữ liệu dưới role Core Identity, quyền role feed và DTO công khai. Nghiệm thu endpoint UC08 GEO và đo UX trên thiết bị thuộc lượt kiểm sau khi có cấu hình và duyệt tương ứng.
