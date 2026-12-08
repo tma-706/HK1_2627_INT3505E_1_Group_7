@@ -5,7 +5,7 @@ import { Readable } from 'node:stream';
 import test from 'node:test';
 import Fastify from '../../../apps/core/node_modules/fastify/fastify.js';
 import { registerMedia } from '../../../apps/core/dist/modules/media/routes.js';
-import { createMediaStorage } from '../../../apps/core/dist/modules/media/storage.js';
+import { createMediaStorage, mediaStorageEnabled } from '../../../apps/core/dist/modules/media/storage.js';
 import { scriptedDb } from '../../support/scripted-db.mjs';
 
 const requireCore = createRequire(new URL('../../../apps/core/package.json', import.meta.url));
@@ -19,6 +19,7 @@ const version = 'fixture-version';
 
 function storageFor(t) {
   const config = {
+    LF_MEDIA_PROVIDER: 's3',
     LF_S3_BUCKET: 'fixture-media', LF_S3_ENDPOINT: 'http://127.0.0.1:9999',
     LF_S3_PUBLIC_ENDPOINT: 'https://media.example.test', LF_S3_ACCESS_KEY: 'fixture-access-key',
     LF_S3_SECRET_KEY: 'fixture-secret-key', LF_S3_REGION: 'us-east-1', LF_MEDIA_UPLOAD_SECONDS: '120',
@@ -207,8 +208,8 @@ test('media storage rejects unsafe configuration and exposes private rendition I
     };
   };
   for (const [config, message] of [
-    [{ LF_S3_PUBLIC_ENDPOINT: 'http://media.example.test' }, /HTTPS origin/],
-    [{ LF_S3_PUBLIC_ENDPOINT: 'https://media.example.test', LF_MEDIA_UPLOAD_SECONDS: '301' }, /integer between/],
+    [{ LF_MEDIA_PROVIDER: 's3', LF_S3_PUBLIC_ENDPOINT: 'http://media.example.test' }, /HTTPS origin/],
+    [{ LF_MEDIA_PROVIDER: 's3', LF_S3_PUBLIC_ENDPOINT: 'https://media.example.test', LF_MEDIA_UPLOAD_SECONDS: '301' }, /integer between/],
   ]) {
     const restore = set({ LF_S3_BUCKET: 'fixture', LF_S3_ENDPOINT: 'http://127.0.0.1:9999', ...config });
     try { assert.throws(() => createMediaStorage(), message); } finally { restore(); }
@@ -226,6 +227,35 @@ test('media storage rejects unsafe configuration and exposes private rendition I
   assert.equal(calls[0][0], 'ListObjectsV2Command');
   assert.equal(calls[1][1].CacheControl, 'no-store');
   assert.equal(calls[2][1].Key, 'renditions/avatar.webp');
+});
+
+test('media storage selects the configured provider before requesting private objects', t => {
+  const config = {
+    LF_MEDIA_PROVIDER: 'supabase',
+    LF_MEDIA_UPLOAD_SECONDS: '120',
+    LF_SUPABASE_URL: 'https://storage.example.test',
+    LF_SUPABASE_STORAGE_BUCKET: 'fixture-media',
+    LF_SUPABASE_STORAGE_KEY: 'sb_secret_fixture',
+    LF_MEDIA_GRANT_SECRET: 'g'.repeat(32),
+    LF_PUBLIC_GATEWAY_ORIGIN: 'https://core.example.test',
+  };
+  const prior = Object.fromEntries(Object.keys(config).map(key => [key, process.env[key]]));
+  t.after(() => {
+    for (const [key, value] of Object.entries(prior)) {
+      if (value === undefined) delete process.env[key];
+      else process.env[key] = value;
+    }
+  });
+  Object.assign(process.env, config);
+  assert.equal(mediaStorageEnabled(), true);
+  const storage = createMediaStorage();
+  t.after(() => storage.close());
+  assert.equal(storage.kind, 'supabase');
+  assert.equal(storage.uploadEndpoint, 'https://core.example.test/_media/upload');
+  delete process.env.LF_SUPABASE_STORAGE_KEY;
+  assert.throws(() => createMediaStorage(), /LF_SUPABASE_STORAGE_KEY is required/);
+  process.env.LF_MEDIA_PROVIDER = 'unknown';
+  assert.throws(mediaStorageEnabled, /Invalid LF_MEDIA_PROVIDER/);
 });
 
 test('media storage removes only requested versions and follows version pagination', async t => {

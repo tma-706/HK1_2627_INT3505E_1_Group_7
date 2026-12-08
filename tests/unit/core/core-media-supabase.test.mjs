@@ -33,15 +33,17 @@ async function setup(t, beforeRegister) {
     const path = new URL(input).pathname.replace(/^\/storage\/v1/, '');
     const method = init.method ?? 'GET';
     requests.push([method, path]);
-    if (path === '/bucket/' + bucket) return Response.json({ public: response.bucketPublic });
+    if (path === '/bucket/' + bucket) return response.bucket?.() ?? Response.json({ public: response.bucketPublic });
     if (path === '/object/list/' + bucket) {
       const { prefix, limit, offset } = JSON.parse(init.body);
       assert.ok(prefix.endsWith('/'));
       assert.equal(offset, 0);
+      if (response.list) return response.list(prefix);
       return Response.json([...objects.keys()].filter(key => key.startsWith(prefix)).slice(0, limit)
         .map(key => ({ id: key, name: key.slice(prefix.length) })));
     }
     if (method === 'DELETE' && path === '/object/' + bucket) {
+      if (response.remove) return response.remove();
       for (const prefix of JSON.parse(init.body).prefixes) objects.delete(prefix);
       return Response.json([]);
     }
@@ -61,6 +63,7 @@ async function setup(t, beforeRegister) {
     }
     const readPrefix = '/object/authenticated/' + bucket + '/';
     assert.ok(path.startsWith(readPrefix), path);
+    if (response.read) return response.read();
     const object = objects.get(path.slice(readPrefix.length));
     return object ? new Response(object.data, { headers: { 'Content-Type': object.type } }) :
       Response.json({ statusCode: '404', error: 'not_found' }, { status: 400 });
@@ -119,6 +122,74 @@ test('Core uploads a private create-only object and safely retries a write after
   assert.equal(await storage.readSource(description, version), null);
   const cannotRebind = await multipart(app, grant.fields.grant, bytes);
   assert.equal(cannotRebind.statusCode, 503, cannotRebind.body);
+});
+
+test('Supabase distinguishes missing renditions from storage errors and invalid source bytes', async t => {
+  const { storage, response, objects, requests } = await setup(t);
+  const rendition = 'renditions/posts/post-1/image.webp';
+  const until = new Date(Date.now() + 90_000);
+  response.read = () => new Response('not found', { status: 404 });
+  assert.equal(await storage.readAvatar(rendition), null);
+  assert.equal(await storage.preview(description, until), null);
+  response.read = () => new Response('service unavailable', { status: 503 });
+  await assert.rejects(storage.readAvatar(rendition), /storage read failed/);
+  response.read = undefined;
+
+  objects.set(description.object_key, { data: bytes, type: 'image/webp' });
+  assert.equal(await storage.confirmVersion(description), null);
+  objects.set(description.object_key, { data: Buffer.concat([bytes, Buffer.from('!')]), type: description.content_type });
+  assert.equal(await storage.confirmVersion(description), null);
+  objects.set(description.object_key, { data: bytes, type: description.content_type });
+  const signed = new URL(await storage.preview(description, until));
+  const preview = await storage.readPreview(signed.searchParams.get('token'));
+  assert.deepEqual(preview, { bytes, type: description.content_type });
+
+  await storage.writeAvatar(rendition, bytes);
+  await storage.writeAvatar(rendition, bytes);
+  await assert.rejects(storage.writeAvatar(rendition, Buffer.alloc(bytes.length)), /rendition write failed/);
+  assert.deepEqual(await storage.readAvatar(rendition), bytes);
+  assert.equal(requests.filter(([method]) => method === 'POST').length, 3);
+});
+
+test('Supabase cleanup stops on provider errors, invalid entries and undeleted objects', async t => {
+  const { storage, response, requests } = await setup(t);
+  const directory = 'renditions/posts/post-1/';
+  response.bucket = () => new Response('unavailable', { status: 503 });
+  await assert.rejects(storage.ready(), /media bucket is unavailable/);
+  response.list = () => new Response('unavailable', { status: 503 });
+  await assert.rejects(storage.removeVersions(directory, false), /storage list failed/);
+
+  response.list = () => Response.json([{ id: 'first', name: 'folder/nested.webp' }]);
+  await assert.rejects(storage.removeVersions(directory, false), /Unexpected entry/);
+  await assert.rejects(storage.removeVersions(directory, true), /Invalid media cleanup key/);
+  assert.ok(requests.every(([method]) => method !== 'DELETE'));
+
+  response.list = () => Response.json([{ id: 'first', name: 'first.webp' }]);
+  response.remove = () => new Response('try again', { status: 503 });
+  await assert.rejects(storage.removeVersions(directory, false), /storage removal failed/);
+  response.remove = () => Response.json([]);
+  await assert.rejects(storage.removeVersions(directory, false), /storage removal did not complete/);
+  assert.equal(requests.filter(([method]) => method === 'DELETE').length, 2);
+});
+
+test('Core rejects malformed multipart headers and enforces the bounded upload stream', async t => {
+  const { app, requests } = await setup(t);
+  const malformed = await app.inject({
+    method: 'POST', url: '/_media/upload', payload: Buffer.from('data'),
+    headers: { 'content-type': 'multipart/form-data' },
+  });
+  assert.equal(malformed.statusCode, 400, malformed.body);
+  assert.equal(malformed.json().code, 'INVALID_REQUEST');
+
+  const boundary = 'test-upload-boundary';
+  const oversized = await app.inject({
+    method: 'POST', url: '/_media/upload',
+    payload: Readable.from([Buffer.alloc(maxImageBytes + 8193)]),
+    headers: { 'content-type': 'multipart/form-data; boundary=' + boundary },
+  });
+  assert.equal(oversized.statusCode, 413, oversized.body);
+  assert.equal(oversized.json().code, 'IMAGE_TOO_LARGE');
+  assert.deepEqual(requests, []);
 });
 
 test('Core rejects invalid, expired and partial multipart requests before creating an object', async t => {

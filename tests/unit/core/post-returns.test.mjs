@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import Fastify from '../../../apps/core/node_modules/fastify/fastify.js';
+import { registerPostReturns } from '../../../apps/core/dist/modules/posts/post-return-routes.js';
 import {
   changeReturn, closePost, getReturnRequest, listReturnReviews, reopenPost, reportReturn, returnActions,
 } from '../../../apps/core/dist/modules/posts/post-returns.js';
@@ -51,6 +53,106 @@ function summary(row = pending) {
     startedAt, confirmationDueAt: dueAt, needsReviewAt: reviewAt, counterpartConfirmed: row.status === 'confirmed',
   };
 }
+
+function returnApi(t, db, viewer, expectedModes) {
+  const token = 'a'.repeat(43);
+  const modes = [];
+  const app = Fastify();
+  t.after(() => app.close());
+  t.after(() => {
+    assert.deepEqual(modes, expectedModes);
+    db.assertDone();
+  });
+  app.register(scope => registerPostReturns(scope, {
+    async withSession(actualToken, write, run) {
+      assert.equal(actualToken, token);
+      modes.push(write);
+      return { status: 'allowed', value: await run(db, { account_id: viewer }, { expires_at: reviewAt }, dueAt) };
+    },
+  }, secret));
+  return options => app.inject({ ...options, headers: { authorization: 'Bearer ' + token } });
+}
+
+test('UC-10 HTTP keeps cancellation false distinct from confirmation and enforces its deadline', async t => {
+  const pendingStatus = 'pendingReturnConfirmation';
+  const db = scriptedDb(
+    lookup(partner), clock(dueAt), receiptQuery(requestId, partner),
+    lookup(partner), lockedPost(pendingStatus), lookup(partner), clock(dueAt),
+    lookup(partner), lockedPost(pendingStatus), lookup(partner), clock(dueAt),
+    step(/^UPDATE public.post_returns SET initiator_consent/, [requestId, null, false, 'pending', null]),
+    lookup(partner),
+    { sql: /^INSERT INTO public.return_dispute_reports/, rows: [receipt],
+      check: ([, ...args]) => assert.deepEqual(args, [requestId, partner, 'Thông tin chưa khớp']) },
+  );
+  const inject = returnApi(t, db, partner, [false, true, true, true, true]);
+  const post = '/api/v1/posts/' + postId;
+  const request = post + '/return-requests/' + requestId;
+  const read = await inject({ url: request });
+  assert.equal(read.statusCode, 200, read.body);
+  assert.equal(read.headers['cache-control'], 'no-store');
+  assert.equal(read.json().viewerRole, 'counterpart');
+  assert.equal(read.json().canConfirm, false);
+
+  const confirm = await inject({ method: 'POST', url: post + '/return-confirmations', payload: { requestId } });
+  assert.equal(confirm.statusCode, 409, confirm.body);
+  assert.equal(confirm.json().code, 'RETURN_CONFIRMATION_CONFLICT');
+  const cancel = agreed => inject({ method: 'PUT', url: request + '/my-cancellation', payload: { agreed } });
+  assert.equal((await cancel('false')).statusCode, 400);
+  const withdrawn = await cancel(false);
+  assert.equal(withdrawn.statusCode, 200, withdrawn.body);
+  assert.equal(withdrawn.json().status, pendingStatus);
+  assert.equal(withdrawn.json().activeReturnRequestId, requestId);
+
+  const report = await inject({ method: 'POST', url: post + '/reports',
+    payload: { reason: 'other', returnRequestId: requestId, note: 'Thông tin chưa khớp' } });
+  assert.equal(report.statusCode, 201, report.body);
+  assert.equal(report.headers.location, '/api/v1/me/reports/' + receipt.reportId);
+  assert.deepEqual(report.json(), { reportId: receipt.reportId, createdAt: beforeDue.toISOString() });
+});
+
+test('UC-10 HTTP closes and reopens an author post and rejects a member from the review queue', async t => {
+  const db = scriptedDb(
+    lockedPost('open'), clock(startedAt), savePost('closed', startedAt),
+    lockedPost('closed'),
+    step(/FROM public.posts p WHERE p.post_id = \$1$/, [postId, author], [{ canReopen: true }]),
+    clock(beforeDue), savePost('open', beforeDue),
+    step(/FROM public.return_review_readers/, [author]),
+  );
+  const inject = returnApi(t, db, author, [true, true, false]);
+  const post = '/api/v1/posts/' + postId;
+  const closed = await inject({ method: 'POST', url: post + '/closures', payload: { reason: 'resolvedElsewhere' } });
+  assert.equal(closed.statusCode, 200, closed.body);
+  assert.deepEqual(closed.json(), postView('closed', startedAt.toISOString()));
+  const reopened = await inject({ method: 'POST', url: post + '/reopenings' });
+  assert.equal(reopened.statusCode, 200, reopened.body);
+  assert.deepEqual(reopened.json(), {
+    ...postView('open', beforeDue.toISOString()), activeReturnRequestId: null, canReopen: false,
+  });
+  const queue = await inject({ url: '/api/v1/admin/return-reviews' });
+  assert.equal(queue.statusCode, 403, queue.body);
+  assert.equal(queue.json().code, 'FORBIDDEN');
+});
+
+test('the posts reporting route validates public reports and preserves the unavailable workflow response', async t => {
+  const lookupPublic = /WHERE post_id = \$1 AND type = 'found' AND status = 'open' AND visibility = 'visible'/;
+  const db = scriptedDb(
+    step(lookupPublic, [postId], [{ '?column?': 1 }]),
+    step(lookupPublic, ['other-post']),
+  );
+  const inject = returnApi(t, db, partner, [true, true, true, true]);
+  const report = (id, payload) => inject({ method: 'POST', url: '/api/v1/posts/' + id + '/reports', payload });
+  const invalid = await report(postId, { reason: 'invalid' });
+  assert.equal(invalid.statusCode, 400, invalid.body);
+  const invalidNote = await report(postId, { reason: 'spam', note: '' });
+  assert.equal(invalidNote.statusCode, 400, invalidNote.body);
+  const unavailable = await report(postId, { reason: 'spam', note: 'Bài đăng lặp' });
+  assert.equal(unavailable.statusCode, 503, unavailable.body);
+  assert.equal(unavailable.json().code, 'SERVICE_UNAVAILABLE');
+  assert.equal(unavailable.headers.location, undefined);
+  const missing = await report('other-post', { reason: 'spam' });
+  assert.equal(missing.statusCode, 404, missing.body);
+  assert.equal(missing.json().code, 'RESOURCE_NOT_FOUND');
+});
 
 test('closePost allows the author to close an open post with each ordinary reason', async () => {
   for (const reason of ['resolvedElsewhere', 'postedByMistake', 'noLongerNeeded']) {

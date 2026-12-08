@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import Fastify from '../../../apps/core/node_modules/fastify/fastify.js';
+import { registerClaimConversationRoutes } from '../../../apps/core/dist/modules/claims/claim-conversation-routes.js';
 import { decideClaim, listMyClaims, listPostClaims } from '../../../apps/core/dist/modules/claims/claim-decisions.js';
 import { decideFinderResponse } from '../../../apps/core/dist/modules/claims/finder-response-decisions.js';
 import { scriptedDb } from '../../support/scripted-db.mjs';
@@ -37,6 +39,53 @@ const acceptedResponse = {
   sql: /^SELECT 1 FROM public.post_interactions WHERE post_id = \$1 AND status = 'accepted'$/,
   check: args => assert.deepEqual(args, [lostId]),
 };
+
+test('UC-16 and UC-18 HTTP scope claim lists and translate stale decisions', async t => {
+  const pendingStatus = { ...pendingClaim, rows: [{ status: 'approved', has_approval: true }] };
+  const db = scriptedDb(
+    { ...lockFound, sql: /type = 'found' AND author_account_id = \$2 FOR SHARE$/ },
+    { sql: /WHERE c.post_id = \$1 AND i.author_readable.*ORDER BY c.created_at DESC/,
+      check: args => assert.deepEqual(args, [foundId, undefined, undefined, 2]) },
+    { sql: /CASE WHEN i.sender_account_id = \$1 THEN 'sent' ELSE 'received' END/,
+      check: args => assert.deepEqual(args, [accountId, 'received', undefined, undefined, 2]) },
+    lockFound, pendingStatus,
+    responseLookup,
+    lockLost, responseLookup, { ...acceptedResponse, rowCount: 1 },
+  );
+  const modes = [];
+  const token = 'a'.repeat(43);
+  const app = Fastify();
+  t.after(() => app.close());
+  app.register(scope => registerClaimConversationRoutes(scope, {
+    async withSession(actualToken, write, run) {
+      assert.equal(actualToken, token);
+      modes.push(write);
+      return { status: 'allowed', value: await run(db, { account_id: accountId }, { expires_at: at }, at) };
+    },
+  }, secret));
+  const inject = (url, payload) => app.inject({
+    method: payload ? 'POST' : 'GET', url, payload, headers: { authorization: 'Bearer ' + token },
+  });
+  const found = '/api/v1/posts/' + foundId + '/claims';
+  const lost = '/api/v1/posts/' + lostId + '/finder-responses/' + responseId;
+  for (const url of [found + '?limit=1', '/api/v1/me/claims?role=received&limit=1']) {
+    const result = await inject(url);
+    assert.equal(result.statusCode, 200, result.body);
+    assert.equal(result.headers['cache-control'], 'no-store');
+    assert.deepEqual(result.json(), { items: [], nextCursor: null });
+  }
+  const foundConflict = await inject(found + '/' + claimId + '/decisions', { decision: 'approve' });
+  assert.equal(foundConflict.statusCode, 409, foundConflict.body);
+  assert.equal(foundConflict.json().code, 'CLAIM_DECISION_CONFLICT');
+  const response = await inject(lost);
+  assert.equal(response.statusCode, 200, response.body);
+  assert.deepEqual(response.json(), { ...responseLookup.rows[0], photos: [] });
+  const lostConflict = await inject(lost + '/decisions', { decision: 'accept' });
+  assert.equal(lostConflict.statusCode, 409, lostConflict.body);
+  assert.equal(lostConflict.json().code, 'FINDER_RESPONSE_DECISION_CONFLICT');
+  assert.deepEqual(modes, [false, false, true, false, true]);
+  db.assertDone();
+});
 
 test('decideClaim opens a conversation only on approval and queues the decision event', async () => {
   for (const [decision, status] of [['approve', 'approved'], ['reject', 'rejected']]) {

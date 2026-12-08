@@ -134,3 +134,55 @@ test('expired draft cleanup keeps the grant and retries a failed exact-object de
     'BEGIN', 'select', 'delete', 'cleaned', 'COMMIT', 'release',
   ]);
 });
+
+test('image worker isolates a failing job and retries it after backoff', { timeout: 5000 }, async t => {
+  const { promise: cleanupRan, resolve: finishSweep } = Promise.withResolvers();
+  const { promise: retried, resolve: retryStarted } = Promise.withResolvers();
+  const interrupted = new Promise((_, reject) => {
+    t.signal.addEventListener('abort', () => reject(t.signal.reason), { once: true });
+  });
+  const errors = [];
+  const queries = [];
+  let postAttempts = 0;
+  const db = {
+    async query(sql) {
+      if (sql.includes('public.draft_photo_uploads')) {
+        if (++postAttempts === 1) throw new Error('Temporary database failure');
+        retryStarted();
+        return { rows: [] };
+      }
+      assert.match(sql, /public\.profile_uploads/);
+      queries.push('avatar');
+      return { rows: [] };
+    },
+    async connect() {
+      let draftCleanup = false;
+      return {
+        async query(sql) {
+          if (sql.includes('public.draft_photo_uploads')) {
+            draftCleanup = true;
+            queries.push('post photo cleanup');
+          }
+          if (sql.includes('public.profile_uploads')) queries.push('avatar cleanup');
+          return { rows: [] };
+        },
+        release() { if (draftCleanup) finishSweep(); },
+      };
+    },
+  };
+  const worker = startImageWorker(db, {}, {
+    info: message => assert.fail(message),
+    error: message => errors.push(message),
+  });
+  try {
+    await Promise.race([cleanupRan, interrupted]);
+    assert.deepEqual(queries.slice(-2), ['avatar cleanup', 'post photo cleanup']);
+    assert.equal(postAttempts, 1);
+    await Promise.race([retried, interrupted]);
+  } finally {
+    await worker.stop();
+  }
+  assert.deepEqual(errors, ['Image worker could not process post photo']);
+  assert.ok(queries.includes('avatar'));
+  assert.equal(postAttempts, 2);
+});

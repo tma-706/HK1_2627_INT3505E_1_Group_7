@@ -3,18 +3,9 @@ import { ActivityIndicator, BackHandler, RefreshControl, ScrollView, StyleSheet,
 import { Button, colors, Header, Screen } from '../MobileUI';
 import { ClaimChatError } from '../claim-chat-api';
 import { gatewayReadTimeoutMs } from '../identity-api';
+import { withRequestTimeout } from './request-timeout';
 
-export async function withRequestTimeout<T>(controller: AbortController, timeout: number,
-  run: (signal: AbortSignal) => Promise<T>) {
-  const timer = setTimeout(() => controller.abort(), timeout);
-  try {
-    const value = await run(controller.signal);
-    if (controller.signal.aborted) throw new Error('Yêu cầu đã dừng.');
-    return value;
-  } finally {
-    clearTimeout(timer);
-  }
-}
+export { withRequestTimeout };
 
 export function useRead<T>(read: (signal: AbortSignal) => Promise<T>, enabled = true) {
   const [value, setValue] = useState<T>();

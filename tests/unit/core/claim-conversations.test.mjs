@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import Fastify from '../../../apps/core/node_modules/fastify/fastify.js';
+import { registerClaimConversationRoutes } from '../../../apps/core/dist/modules/claims/claim-conversation-routes.js';
 import {
   getConversation, getConversationVerification, getMessage, listConversations, listMessages, sendMessage,
 } from '../../../apps/core/dist/modules/conversations/claim-conversations.js';
@@ -208,4 +210,111 @@ test('getMyReportReceipt returns only an unexpired receipt scoped to the reporte
   assert.deepEqual(await getMyReportReceipt(context(db), receipt.reportId), receipt);
   await assert.rejects(getMyReportReceipt(context(db, counterpart), receipt.reportId), { status: 404 });
   db.assertDone();
+});
+
+function conversationApi(t, db, expectedSessionModes) {
+  const token = 'a'.repeat(43);
+  const modes = [];
+  const app = Fastify();
+  t.after(() => app.close());
+  t.after(() => {
+    assert.deepEqual(modes, expectedSessionModes);
+    db.assertDone();
+  });
+  app.register(scope => registerClaimConversationRoutes(scope, {
+    async withSession(actualToken, write, run) {
+      modes.push(write);
+      if (actualToken !== token) return { status: 'invalidSession' };
+      return { status: 'allowed', value: await run(db, { account_id: accountId }, { expires_at: at }, at) };
+    },
+  }, secret));
+  return (url, payload, authenticated = true) => app.inject({
+    url, method: payload ? 'POST' : 'GET', payload,
+    headers: authenticated ? { authorization: 'Bearer ' + token } : {},
+  });
+}
+
+test('UC-19 HTTP sends and reads a message and exposes only the reporter receipt', async t => {
+  const saved = { ...message, senderId: accountId };
+  const receipt = { reportId: '', createdAt: at };
+  const db = scriptedDb(
+    participantLookup(),
+    { sql: /^INSERT INTO public.conversation_messages/, rows: [saved], check: ([id, ...args]) => {
+      saved.messageId = id;
+      assert.deepEqual(args, [conversationId, accountId, saved.text]);
+    } },
+    { sql: /^UPDATE public.claim_conversations SET updated_at/, check: args => assert.deepEqual(args, [conversationId, at]) },
+    { sql: /^INSERT INTO public.activity_notification_outbox/, check: args => assert.deepEqual(args, [saved.messageId, counterpart, at]) },
+    participantLookup(),
+    { sql: /FROM public.conversation_messages WHERE conversation_id = \$1 AND message_id = \$2/, rows: [saved],
+      check: args => assert.deepEqual(args, [conversationId, saved.messageId, null]) },
+    participantLookup(), messageLookup(),
+    { sql: /^INSERT INTO public.message_reports/, rows: [receipt], check: ([id, ...args]) => {
+      assert.match(id, /^[0-9a-f-]{36}$/);
+      receipt.reportId = id;
+      assert.deepEqual(args, [message.messageId, accountId, 'spam', null]);
+    } },
+    { sql: /FROM public.message_reports WHERE report_id = \$1 AND reporter_account_id = \$2/,
+      rows: [receipt], check: args => assert.deepEqual(args, [receipt.reportId, accountId]) },
+  );
+  const inject = conversationApi(t, db, [false, true, false, true, false]);
+  const base = '/api/v1/conversations/' + conversationId + '/messages';
+  const denied = await inject(base, undefined, false);
+  assert.equal(denied.statusCode, 401, denied.body);
+  assert.equal(denied.headers['cache-control'], 'no-store');
+  const sent = await inject(base, { text: saved.text });
+  assert.equal(sent.statusCode, 201, sent.body);
+  assert.equal(sent.headers.location, base + '/' + saved.messageId);
+  assert.equal(sent.headers['cache-control'], 'no-store');
+  const read = await inject(sent.headers.location);
+  assert.equal(read.statusCode, 200, read.body);
+  assert.deepEqual(read.json(), { ...saved, sentAt: at.toISOString() });
+  const reported = await inject(base + '/' + message.messageId + '/reports', { reason: 'spam' });
+  assert.equal(reported.statusCode, 201, reported.body);
+  assert.equal(reported.headers.location, '/api/v1/me/reports/' + receipt.reportId);
+  const received = await inject(reported.headers.location);
+  assert.equal(received.statusCode, 200, received.body);
+  assert.deepEqual(reported.json(), { reportId: receipt.reportId, createdAt: at.toISOString() });
+  assert.deepEqual(received.json(), reported.json());
+  assert.equal(received.headers['cache-control'], 'no-store');
+});
+
+test('UC-19 HTTP lists private chat, verification and notifications through their read routes', async t => {
+  const pairs = [{ questionId: 'q1', questionText: 'Có dấu gì?', answerText: 'Có vết xước' }];
+  const reminder = { notificationId: 'reminder-1', event: 'returnReminder', postId: conversation.postId,
+    resourceId: 'return-1', createdAt: at, read: false };
+  const returnActions = { canStartReturn: true };
+  const db = scriptedDb(
+    { sql: /ORDER BY "updatedAt" DESC, c.conversation_id DESC/, rows: [conversation],
+      check: args => assert.deepEqual(args, [accountId, undefined, undefined, 2]) },
+    participantLookup([participant], { lock: false }),
+    { sql: /FROM public.posts p WHERE p.post_id = \$1$/, rows: [returnActions],
+      check: args => assert.deepEqual(args, [conversation.postId, accountId]) },
+    participantLookup(),
+    { sql: /FROM public.claim_submissions.*c.claim_id = \$2/, rows: [{ locked: true, expired: false }] },
+    { sql: /LEFT JOIN public.claim_verification_answers/, rows: pairs },
+    participantLookup(),
+    { sql: /FROM public.conversation_messages .*ORDER BY sent_at DESC/, rows: [message],
+      check: args => assert.deepEqual(args, [conversationId, null, undefined, undefined, 2]) },
+    { sql: /FROM public.message_notifications WHERE recipient_account_id = \$1.*FROM public.return_reminders WHERE recipient_id = \$1/,
+      rows: [reminder], check: args => assert.deepEqual(args, [accountId, undefined, undefined, 2]) },
+    participantLookup([], { lock: false }),
+  );
+  const inject = conversationApi(t, db, [false, false, false, false, false, false]);
+  const base = '/api/v1/conversations';
+  for (const [path, body] of [
+    [base + '?limit=1', { items: [{ ...conversation, updatedAt: at.toISOString() }], nextCursor: null }],
+    [base + '/' + conversationId, { ...conversation, updatedAt: at.toISOString(), returnActions }],
+    [base + '/' + conversationId + '/verification', { viewerRole: 'postAuthor', state: 'available', pairs }],
+    [base + '/' + conversationId + '/messages?limit=1', { items: [{ ...message, sentAt: at.toISOString() }], nextCursor: null }],
+    ['/api/v1/me/notifications?limit=1', { items: [{ ...reminder, createdAt: at.toISOString() }], nextCursor: null }],
+  ]) {
+    const response = await inject(path);
+    assert.equal(response.statusCode, 200, response.body);
+    assert.equal(response.headers['cache-control'], 'no-store');
+    assert.deepEqual(response.json(), body);
+  }
+  const unavailable = await inject(base + '/' + conversationId);
+  assert.equal(unavailable.statusCode, 404, unavailable.body);
+  assert.equal(unavailable.json().code, 'RESOURCE_NOT_FOUND');
 });

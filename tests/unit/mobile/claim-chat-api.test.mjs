@@ -7,7 +7,7 @@ const claimApi = new URL('../../../apps/mobile/claim-chat-api.ts', import.meta.u
 const metroImports = registerHooks({ resolve(specifier, context, next) {
   return next(context.parentURL === claimApi && specifier === './identity-api' ? './identity-api.ts' : specifier, context);
 } });
-const { getClaim, getVerificationQuestions, listMyClaims, submitClaim } = await import(claimApi);
+const { decideClaim, getClaim, getVerificationQuestions, listMyClaims, submitClaim } = await import(claimApi);
 metroImports.deregister();
 
 const origin = 'https://staging.example';
@@ -61,4 +61,30 @@ test('UC-15 scopes the requests to the current bearer, opaque cursor and selecte
     [`${origin}/api/v1/me/claims?role=sent&cursor=cursor%2F%2B%3F`, `Bearer ${token}`, signal],
     [`${origin}/api/v1/posts/found%2Fwallet%20%231/claims/claim%20%231`, `Bearer ${token}`, signal],
   ]);
+});
+
+test('UC-16 does not retry a decision after a lost response and allows a read of the same claim', async t => {
+  const receipt = { postId, claimId, status: 'approved', conversationId: 'chat-1' };
+  const expected = `${origin}/api/v1/posts/found%2Fwallet%20%231/claims/claim%20%231`;
+  const outage = new TypeError('Network request failed');
+  const writeSignal = new AbortController().signal;
+  const readSignal = new AbortController().signal;
+  const fetch = mockGateway(t, async (url, request) => {
+    assert.equal(request.headers.Authorization, `Bearer ${token}`);
+    assert.equal(request.cache, 'no-store');
+    if (request.method === 'POST') {
+      assert.equal(url, expected + '/decisions');
+      assert.equal(request.signal, writeSignal);
+      assert.deepEqual(JSON.parse(request.body), { decision: 'approve' });
+      throw outage;
+    }
+    assert.equal(request.method, 'GET');
+    assert.equal(url, expected);
+    assert.equal(request.signal, readSignal);
+    return Response.json(receipt);
+  });
+  await assert.rejects(decideClaim(token, postId, claimId, { decision: 'approve' }, writeSignal), error => error === outage);
+  assert.equal(fetch.mock.callCount(), 1);
+  assert.deepEqual(await getClaim(token, postId, claimId, readSignal), receipt);
+  assert.equal(fetch.mock.callCount(), 2);
 });
