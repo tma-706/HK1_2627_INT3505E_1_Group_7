@@ -10,9 +10,10 @@
 
 ## Chạy ở local
 
-Cài dependencies với `npm ci --prefix infra/mock`. Chạy lệnh sau để chỉ kiểm tài liệu và schema mà chưa cần Core.
+Cài dependencies với `npm ci --prefix infra/mock`. Hai lệnh sau kiểm OpenAPI mà chưa cần khởi động Core. Spectral kiểm các quy tắc lint, còn chế độ `--spec-only` gom và biên dịch các schema.
 
 ```sh
+sh tests/contract/spectral/run.sh
 npm run test:contract -- --spec-only
 ```
 
@@ -34,4 +35,6 @@ Mặc định, test gọi Gateway tại `https://127.0.0.1:8443`, media tại `h
 
 Chạy `npm run test:contract -- --require-all` trước bước dọn stack nếu cần điều kiện nghiệm thu tất cả operation đều có route thật và qua kịch bản. Chế độ này fail khi còn bất kỳ mục `UNIMPLEMENTED` nào.
 
-Job **Contract / Core API** trong [workflow Staging](../../.github/workflows/staging.yml) chạy khi có PR vào `staging/sprint-1`, khi push lên nhánh này hoặc khi chạy workflow thủ công.
+Chạy `npm run test:contract -- --all-responses` để yêu cầu kiểm đủ các mã HTTP của những operation đã triển khai. Bộ test chạy thêm các kịch bản lỗi và ghi nhận từng cặp operation–status sau khi kiểm status, header bắt buộc và nội dung phản hồi theo OpenAPI. Báo cáo cuối lượt liệt kê các mã còn thiếu theo operation. Chế độ này tạm dừng Worker và PostgreSQL trong Compose project kiểm thử để kiểm phản hồi `503` do Core trả. Bộ test khởi động lại PostgreSQL và Worker sau ca lỗi. Chạy trên project riêng theo hướng dẫn ở trên.
+
+Job **Core and Worker / HTTPS integration** trong [workflow Staging](../../.github/workflows/staging.yml) chạy chế độ `--all-responses` sau các bài integration theo UC và kiểm migration.

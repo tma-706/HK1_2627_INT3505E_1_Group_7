@@ -294,12 +294,10 @@
     summary: Cấp quyền upload ảnh bổ trợ
     description: >-
       Tài khoản đã xác thực email, có phiên hiệu lực. Core kiểm lại chính sách khóa và quyền theo tài nguyên.
-      Cấp upload gắn với mục đích và chủ thể. Upload cho phản hồi cần quyền tạo phản hồi trên bài Lost đích,
-      áp cùng điều kiện 404 như submitFinderResponse. Với bằng chứng kiểm quyết định của chủ thể.
-      Với avatar, JPEG, PNG và WebP được chấp nhận đến 10.000.000 byte. Core trả 400
-      khi định dạng khai báo không hợp lệ và 422 khi kích thước vượt giới hạn avatar. Client gửi toàn bộ formFields
-      qua HTTPS đến uploadUrl, thêm tệp và giữ version nhận được. Khóa idempotency được ràng buộc với chủ thể,
-      đích, mục đích và nội dung.
+      Core v1 hiện cấp upload ảnh avatar. Core chấp nhận JPEG, PNG và WebP đến 10.000.000 byte.
+      Khai báo không hợp lệ trả 400. Kích thước vượt giới hạn hoặc mục đích finderResponsePhoto hay appealEvidence
+      trả 422. Client gửi toàn bộ formFields qua HTTPS đến uploadUrl, thêm tệp và giữ version nhận được.
+      Khóa idempotency ràng buộc với tài khoản và thông tin tệp đã khai báo.
     operationId: createAuxiliaryUpload
     x-use-cases:
       - UC04
@@ -356,8 +354,6 @@
         $ref: ../components/responses.yaml#/unauthorized
       '403':
         $ref: ../components/responses.yaml#/forbidden
-      '404':
-        $ref: ../components/responses.yaml#/concealed
       '409':
         description: Trạng thái hoặc dữ liệu hiện hành xung đột với thao tác.
         content:

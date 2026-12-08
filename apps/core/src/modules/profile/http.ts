@@ -3,6 +3,11 @@ import type { FastifyReply } from 'fastify';
 export const api = '/api/v1';
 export const uuid = /^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i;
 
+export function invalidPathParameter(params: unknown) {
+  return Object.values((params ?? {}) as Record<string, string>)
+    .some(value => /[\x00-\x1f\x7f]/.test(value));
+}
+
 const problems = {
   400: ['invalid-request', 'Tham số hoặc dữ liệu gửi lên không hợp lệ.'],
   401: ['session-invalid', 'Phiên Bearer không còn hợp lệ hoặc bị thiếu.'],

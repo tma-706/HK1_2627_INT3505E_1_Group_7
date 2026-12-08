@@ -1,7 +1,7 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest, RouteHandlerMethod } from 'fastify';
 import type { PoolClient } from 'pg';
 import type { IdentityService } from '../identity/service.js';
-import { bearer, problem } from '../profile/http.js';
+import { bearer, invalidPathParameter, problem } from '../profile/http.js';
 import { DraftError } from './draft-policy.js';
 
 export type DraftContext = {
@@ -18,8 +18,10 @@ type PostOperation<T> = (
 
 export async function withPostSession<T>(identity: IdentityService, request: FastifyRequest,
   write: boolean, operation: PostOperation<T>): Promise<T> {
-  const result = await identity.withSession(bearer(request.headers.authorization), write, (client, account, session, at) =>
-    operation(request, { client, accountId: account.account_id, expiresAt: session.expires_at, at }));
+  const result = await identity.withSession(bearer(request.headers.authorization), write, async (client, account, session, at) => {
+    if (invalidPathParameter(request.params)) throw new DraftError(400);
+    return operation(request, { client, accountId: account.account_id, expiresAt: session.expires_at, at });
+  });
   if (result.status !== 'allowed') throw new DraftError(result.status === 'forbidden' ? 403 : 401);
   return result.value;
 }

@@ -481,8 +481,6 @@
         $ref: ../components/responses.yaml#/concealed
       '409':
         $ref: ../components/responses.yaml#/conflict
-      '422':
-        $ref: ../components/responses.yaml#/unprocessable
       '503':
         $ref: ../components/responses.yaml#/unavailable
 /posts/{postId}/verification-questions:
@@ -568,8 +566,6 @@
               type: string
               const: no-store
             required: true
-      '422':
-        $ref: ../components/responses.yaml#/unprocessable
       '503':
         $ref: ../components/responses.yaml#/unavailable
   get:

@@ -4,7 +4,7 @@ import type { Pool } from 'pg';
 import type { IdentityService } from '../identity/service.js';
 import type { createMediaStorage, ImageObject } from '../media/storage.js';
 import type { draftPhotoHandlers } from '../posts/draft-images.js';
-import { api, bearer, problem, sessionProblem, uuid } from './http.js';
+import { api, bearer, invalidPathParameter, problem, sessionProblem, uuid } from './http.js';
 
 export type AvatarStorage = ReturnType<typeof createMediaStorage>;
 export const sourceKey = (id: string) => `uploads/profile/${id}`;
@@ -86,12 +86,14 @@ export async function registerAvatarUploads(app: FastifyInstance, identity: Iden
   app.get<{ Params: { uploadId: string } }>(`${api}/uploads/:uploadId`, async (request, reply) => {
     if (postPhotos && request.params.uploadId.startsWith('post-')) return postPhotos.status.call(app, request, reply);
     const result = await identity.withSession(bearer(request.headers.authorization), false, async (client, account, _, at) => {
+      if (invalidPathParameter(request.params)) return { invalid: true } as const;
       if (!uuid.test(request.params.uploadId)) return null;
       const { rows: [upload] } = await client.query<Upload>(`SELECT ${uploadColumns}
         FROM public.profile_uploads WHERE account_id = $1 AND upload_id = $2`, [account.account_id, request.params.uploadId]);
       return upload ? statusView(upload, at) : null;
     });
     if (result.status !== 'allowed') return sessionProblem(reply, result.status);
+    if (result.value && 'invalid' in result.value) return problem(reply, 400);
     return result.value ?? problem(reply, 404);
   });
 

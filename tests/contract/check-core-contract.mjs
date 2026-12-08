@@ -7,14 +7,15 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { runScenarios } from './scenarios.mjs';
+import { runResponseMatrix } from './response-matrix.mjs';
 
 const repo = fileURLToPath(new URL('../../', import.meta.url));
 const mock = createRequire(new URL('../../infra/mock/package.json', import.meta.url));
 const Ajv = mock('ajv/dist/2020.js');
 const addFormats = mock('ajv-formats');
 const flags = process.argv.slice(2);
-assert.ok(flags.every(flag => ['--spec-only', '--require-all'].includes(flag)), 'Unknown contract test option');
-assert.ok(!(flags.includes('--spec-only') && flags.includes('--require-all')), '--require-all requires HTTP checks');
+assert.ok(flags.every(flag => ['--spec-only', '--require-all', '--all-responses'].includes(flag)), 'Unknown contract test option');
+assert.ok(!flags.includes('--spec-only') || flags.length === 1, '--spec-only cannot be combined with HTTP checks');
 
 function bundle() {
   const tmp = mkdtempSync(join(tmpdir(), 'lf-contract-'));
@@ -115,10 +116,12 @@ async function checkRuntime() {
   assert.equal(api.origin, gateway.origin, 'OpenAPI server must use the local test gateway');
   const prefix = api.pathname.replace(/\/$/, '');
   const verified = new Set();
+  const covered = new Map();
+  const fixtures = new Map();
   const failures = new Set();
   const absent = new Set();
 
-  function request(entry, { params = {}, query, body, headers = {}, token } = {}) {
+  function request(entry, { params = {}, query, body, headers = {}, token, malformedJson = false } = {}) {
     const path = entry.path.replace(/\{([^}]+)\}/g, (_, key) => {
       assert.ok(params[key], entry.path + ': missing path parameter ' + key);
       return encodeURIComponent(params[key]);
@@ -128,8 +131,8 @@ async function checkRuntime() {
     return fetch(url, {
       method: entry.method, redirect: 'error', signal: AbortSignal.timeout(10000),
       headers: { ...headers, ...(token && { Authorization: 'Bearer ' + token }),
-        ...(body !== undefined && { 'Content-Type': 'application/json' }) },
-      body: body === undefined ? undefined : JSON.stringify(body),
+        ...((body !== undefined || malformedJson) && { 'Content-Type': 'application/json' }) },
+      body: malformedJson ? '{' : body === undefined ? undefined : JSON.stringify(body),
     });
   }
 
@@ -187,7 +190,12 @@ async function checkRuntime() {
           assert.fail(label + ': add a validator for ' + type);
         }
       }
-      if (status >= 200 && status < 300) verified.add(id);
+      if (!covered.has(id)) covered.set(id, new Set());
+      covered.get(id).add(String(status));
+      if (status >= 200 && status < 300) {
+        verified.add(id);
+        if (!fixtures.has(id)) fixtures.set(id, options ?? {});
+      }
     } catch (error) {
       failures.add(error.message);
     }
@@ -212,7 +220,18 @@ async function checkRuntime() {
   }
 
   try {
-    await runScenarios(call, { mailbox, media, project });
+    const allResponses = flags.includes('--all-responses');
+    const check = async (...args) => {
+      try {
+        return await call(...args);
+      } catch (error) {
+        failures.add(error.message);
+      }
+    };
+    const context = await runScenarios(call, { mailbox, media, project, errorCase: allResponses ? check : undefined });
+    if (allResponses) {
+      await runResponseMatrix(check, { operations, fixtures, covered, project, ...context });
+    }
   } catch (error) {
     failures.add(error.message);
   }
@@ -224,6 +243,21 @@ async function checkRuntime() {
   }
   if (flags.includes('--require-all') && absent.size) {
     failures.add('Required all operations to be implemented, but ' + absent.size + ' routes are missing.');
+  }
+  if (flags.includes('--all-responses')) {
+    let totalResponses = 0;
+    let testedResponses = 0;
+    let fullyCovered = 0;
+    for (const [id, { operation }] of operations) {
+      if (absent.has(id)) continue;
+      const responses = Object.keys(operation.responses);
+      const missing = responses.filter(status => !covered.get(id)?.has(status));
+      totalResponses += responses.length;
+      testedResponses += responses.length - missing.length;
+      if (missing.length) failures.add(id + ': missing HTTP contract cases for ' + missing.join(', '));
+      else fullyCovered++;
+    }
+    console.log(`HTTP response coverage: ${testedResponses}/${totalResponses} responses, ${fullyCovered}/${operations.size - absent.size} complete operations`);
   }
   for (const failure of failures) console.error('FAIL ' + failure);
   console.log('HTTP contract: ' + verified.size + ' verified, ' + absent.size + ' unimplemented, '

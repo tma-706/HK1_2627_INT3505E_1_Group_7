@@ -1,3 +1,4 @@
+import { invalidPathParameter } from '../profile/http.js';
 import { publicSharePath } from './public-share.js';
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import type { FastifyInstance, FastifyReply } from 'fastify';
@@ -69,7 +70,7 @@ export function registerPosts(app: FastifyInstance, db: Pool, cursorSecret: stri
     schema: { params: { type: 'object', required: ['postId'], properties: { postId: nonempty } } },
   }, async (request, reply) => {
     reply.header('Cache-Control', 'no-store');
-    if (request.validationError) return problem(reply, 400);
+    if (request.validationError || invalidPathParameter(request.params)) return problem(reply, 400);
     try {
       const { rows } = await db.query<FeedRow>(`
         SELECT ${publicColumns} FROM public.posts

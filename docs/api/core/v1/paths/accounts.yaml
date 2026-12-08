@@ -445,6 +445,7 @@
       Guest và người dùng đã đăng nhập. Thao tác này sử dụng dữ liệu công khai hoặc dữ liệu xác thực ở đầu vào.
       Mã biên nhận ngẫu nhiên chỉ cho biết yêu cầu đã được tiếp nhận. Kết quả giống nhau dù email có tồn tại, đủ
       điều kiện hoặc thực sự nhận được thư.
+      Mã biên nhận sai định dạng hoặc không tồn tại cùng trả 404.
     operationId: getEmailRequestStatus
     x-use-cases:
       - UC01
@@ -469,8 +470,6 @@
               requestId: item-123
               status: received
               receivedAt: '2026-11-24T05:00:00Z'
-      '400':
-        $ref: ../components/responses.yaml#/invalidRequest
       '404':
         $ref: ../components/responses.yaml#/concealed
       '503':

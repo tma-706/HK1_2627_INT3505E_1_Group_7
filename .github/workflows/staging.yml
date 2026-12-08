@@ -158,14 +158,16 @@ jobs:
           contract_status=0
           uc_status=0
           migration_status=0
-          npm run test:contract > "$RUNNER_TEMP/staging-contract.txt" 2>&1 || contract_status=$?
+          npm run test:integration:core || uc_status=$?
+          bash tests/integration/migration/check-post-return-migration.sh || migration_status=$?
+          npm run test:contract -- --all-responses > "$RUNNER_TEMP/staging-contract.txt" 2>&1 || contract_status=$?
           awk '
             /^(VERIFIED|UNIMPLEMENTED) [A-Za-z][A-Za-z0-9]*$/ { print }
             /^HTTP contract: [0-9]+ verified, [0-9]+ unimplemented, [0-9]+ total operations$/ { print }
+            /^HTTP response coverage:/ { print }
+            /^FAIL [A-Za-z][A-Za-z0-9]*: missing HTTP contract cases for / { print }
             /^FAIL [A-Za-z][A-Za-z0-9]* [1-5][0-9][0-9]:/ { print $1, $2, $3 }
           ' "$RUNNER_TEMP/staging-contract.txt" > "$INTEGRATION_EVIDENCE/contract-summary.txt"
-          npm run test:integration:core || uc_status=$?
-          bash tests/integration/migration/check-post-return-migration.sh || migration_status=$?
           printf 'check\texit\ncontract\t%s\nintegration-by-uc\t%s\nmigration-020\t%s\n' \
             "$contract_status" "$uc_status" "$migration_status" \
             > "$INTEGRATION_EVIDENCE/checks.tsv"

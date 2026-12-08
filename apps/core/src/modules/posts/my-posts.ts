@@ -3,7 +3,7 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { PoolClient } from 'pg';
 import type { IdentityService } from '../identity/service.js';
 import { cursorCodec, page, pagination } from '../pagination.js';
-import { api, bearer, problem, sessionProblem } from '../profile/http.js';
+import { api, bearer, invalidPathParameter, problem, sessionProblem } from '../profile/http.js';
 import { readOwnerPhotos, type PostStorage, type postPhoto } from './post-photos.js';
 import { readPublishedPostLocation } from './published-post-location.js';
 
@@ -65,7 +65,10 @@ export async function registerMyPosts(app: FastifyInstance, identity: IdentitySe
     operation: (client: PoolClient, accountId: string, expiresAt: Date) => Promise<Result>) {
     try {
       const result = await identity.withSession(bearer(request.headers.authorization), false,
-        (client, account, session) => operation(client, account.account_id, session.expires_at));
+        async (client, account, session): Promise<Result> => {
+          if (invalidPathParameter(request.params)) return { status: 400 };
+          return operation(client, account.account_id, session.expires_at);
+        });
       if (result.status !== 'allowed') return sessionProblem(reply, result.status);
       return 'status' in result.value ? problem(reply, result.value.status) : result.value.value;
     } catch {
