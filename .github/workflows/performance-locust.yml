@@ -3,7 +3,7 @@ name: Core API performance (Locust)
 on:
   pull_request:
     branches: [staging/sprint-2]
-    paths: &locust_paths
+    paths:
       - '.github/workflows/performance-locust.yml'
       - 'tests/performance/locust/**'
       - 'apps/core/**'
@@ -15,15 +15,17 @@ on:
       - 'compose.core.yaml'
   push:
     branches: [staging/sprint-2]
-    paths: *locust_paths
+    paths:
+      - '.github/workflows/performance-locust.yml'
+      - 'tests/performance/locust/**'
   workflow_dispatch:
     inputs:
       profile:
         description: Run smoke checks and the selected measurement
         type: choice
         required: true
-        default: full
-        options: [smoke, uc08, mixed, account, full]
+        default: all
+        options: [all, load, stress, spike, soak, breaking-point, smoke, uc08, mixed, account]
 
 permissions:
   contents: read
@@ -34,14 +36,20 @@ concurrency:
 
 jobs:
   locust:
+    name: Locust / ${{ matrix.profile }}
     runs-on: ubuntu-24.04
     timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        profile: ${{ fromJSON(github.event_name == 'pull_request' && '["smoke"]' || (github.event_name == 'push' || inputs.profile == 'all') && '["load","stress","spike","soak","breaking-point"]' || format('["{0}"]', inputs.profile)) }}
     defaults:
       run:
         shell: bash
     env:
       COMPOSE_FILE: compose.yaml:compose.core.yaml
-      COMPOSE_PROJECT_NAME: lf-perf-locust-${{ github.run_id }}-${{ github.run_attempt }}
+      COMPOSE_PROJECT_NAME: lf-perf-locust-${{ github.run_id }}-${{ github.run_attempt }}-${{ matrix.profile }}
+      LOCUST_PROFILE: ${{ matrix.profile }}
       LOCUST_RESULTS: performance-results/locust
       LF_TEST_GATEWAY_URL: https://127.0.0.1:8443
       LF_TEST_MEDIA_URL: https://127.0.0.1:8444
@@ -54,7 +62,7 @@ jobs:
         id: evidence
         run: |
           mkdir -p "$LOCUST_RESULTS"
-          printf 'revision=%s\nref=%s\nevent=%s\n' "$GITHUB_SHA" "$GITHUB_REF" "$GITHUB_EVENT_NAME" \
+          printf 'revision=%s\nref=%s\nevent=%s\nprofile=%s\n' "$GITHUB_SHA" "$GITHUB_REF" "$GITHUB_EVENT_NAME" "$LOCUST_PROFILE" \
             > "$LOCUST_RESULTS/candidate.txt"
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
@@ -69,6 +77,7 @@ jobs:
         run: |
           python -m pip install -r tests/performance/locust/requirements.txt
           node --check tests/performance/locust/fixtures.mjs
+          python -m unittest discover -s tests/performance/locust -p 'test_*.py'
           python -m locust -f tests/performance/locust/locustfile.py --list | tee "$LOCUST_RESULTS/tasks.txt"
       - name: Prepare loopback TLS and Worker configuration
         run: |
@@ -91,23 +100,12 @@ jobs:
             python tests/performance/locust/locustfile.py "$profile" "$LOCUST_RESULTS/$profile" || status=1
           done
           exit "$status"
-      - name: Measure selected profiles sequentially
-        if: github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.profile != 'smoke')
-        env:
-          LOCUST_PROFILE: ${{ inputs.profile || 'full' }}
+      - name: Measure the selected profile
+        if: matrix.profile != 'smoke'
         run: |
-          case "$LOCUST_PROFILE" in
-            full) profiles=(uc08 mixed account) ;;
-            uc08|mixed|account) profiles=("$LOCUST_PROFILE") ;;
-            *) exit 2 ;;
-          esac
-          status=0
-          for profile in "${profiles[@]}"; do
-            printf 'python tests/performance/locust/locustfile.py %s %s/%s\n' \
-              "$profile" "$LOCUST_RESULTS" "$profile" >> "$LOCUST_RESULTS/commands.txt"
-            python tests/performance/locust/locustfile.py "$profile" "$LOCUST_RESULTS/$profile" || status=1
-          done
-          exit "$status"
+          printf 'python tests/performance/locust/locustfile.py %s %s/%s\n' \
+            "$LOCUST_PROFILE" "$LOCUST_RESULTS" "$LOCUST_PROFILE" >> "$LOCUST_RESULTS/commands.txt"
+          python tests/performance/locust/locustfile.py "$LOCUST_PROFILE" "$LOCUST_RESULTS/$LOCUST_PROFILE"
       - name: Record container status and remove the stack
         if: ${{ always() && (steps.stack.outcome == 'success' || steps.stack.outcome == 'failure' || steps.stack.outcome == 'cancelled') }}
         run: |
@@ -117,7 +115,7 @@ jobs:
         if: ${{ !cancelled() && (steps.evidence.outcome == 'success' || steps.evidence.outcome == 'failure') }}
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
-          name: core-locust-${{ github.sha }}-${{ github.run_attempt }}
+          name: core-locust-${{ matrix.profile }}-${{ github.sha }}-${{ github.run_attempt }}
           path: ${{ env.LOCUST_RESULTS }}
           if-no-files-found: error
           retention-days: 14

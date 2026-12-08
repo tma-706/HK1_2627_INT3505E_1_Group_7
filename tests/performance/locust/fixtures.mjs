@@ -47,7 +47,7 @@ function seedDatabase(project, sql) {
   }
 }
 
-function prepare({ owners, publishers, pairs, postsPerPair, discovery, endpoints }) {
+function prepare({ owners, publishers, pairs, postsPerPair, discovery, endpoints, preauthenticated }) {
   const project = verifyProject(endpoints);
   const accounts = [], sessions = [], posts = [], questions = [];
   function account(withPassword = false) {
@@ -64,7 +64,7 @@ function prepare({ owners, publishers, pairs, postsPerPair, discovery, endpoints
     const token = randomBytes(32).toString('base64url');
     const digest = createHash('sha256').update(token).digest('hex');
     sessions.push(["decode('" + digest + "', 'hex')", lit(id), now, now + " + interval '8 hours'"]);
-    return { id, token };
+    return { id, email, token };
   }
 
   function post({ owner, type = 'found', status = 'open', visibility = 'visible',
@@ -83,7 +83,7 @@ function prepare({ owners, publishers, pairs, postsPerPair, discovery, endpoints
       const postIds = Array.from({ length: 40 }, () => post({ owner, type: 'lost' }));
       return { ...owner, postIds };
     }),
-    publishers: Array.from({ length: publishers }, () => account(true)),
+    publishers: Array.from({ length: publishers }, () => account(!preauthenticated)),
     pairs: Array.from({ length: pairs }, () => {
       const owner = account();
       const claimant = account();

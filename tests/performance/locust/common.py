@@ -7,7 +7,7 @@ from pathlib import Path
 from time import perf_counter, time
 from urllib.parse import urlsplit
 
-from gevent import sleep
+from gevent import GreenletExit, sleep
 
 
 class FlowError(Exception):
@@ -51,6 +51,10 @@ def measure(actor, name, kind="FLOW"):
     started = perf_counter()
     try:
         yield
+    except GreenletExit:
+        if kind == "FLOW" and actor.track_cancellations:
+            actor.event("FLOW_CANCELLED", name, started, started_at)
+        raise
     except Exception as exc:
         actor.event(kind, name, started, started_at, FlowError(failure_reason(exc)))
         raise
@@ -59,9 +63,10 @@ def measure(actor, name, kind="FLOW"):
 
 
 class Actor:
-    def __init__(self, client, request_event):
+    def __init__(self, client, request_event, *, track_cancellations=False):
         self.client = client
         self.request_event = request_event
+        self.track_cancellations = track_cancellations
         self.token = None
         self.client.verify = CA
         self.client.trust_env = False

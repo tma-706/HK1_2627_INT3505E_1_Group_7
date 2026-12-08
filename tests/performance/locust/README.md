@@ -3,13 +3,42 @@
 ## GitHub Actions
 
 The [Core API performance (Locust) workflow](../../../.github/workflows/performance-locust.yml)
-runs all five smokes on relevant pull requests to `staging/sprint-2`. Relevant pushes to
-`staging/sprint-2` run the same smoke gate, then UC08, mixed and account measurements
-sequentially on one isolated stack. Once the workflow is available on the repository's
-default branch, **Run workflow** also offers `smoke`, `uc08`, `mixed`, `account` and `full`.
-The upload step retains the revision, commands, stack metadata and available reports for
-14 days, including failed test runs. An unexpected failure makes the job fail, and the
-measurement step still attempts the other selected profiles.
+runs all five smokes on relevant pull requests to `staging/sprint-2`. Pushes that change
+this workflow or the Locust suite on staging launch five independent matrix jobs. Each job
+starts its own Compose stack, prepares equivalent synthetic data and smokes the entry points
+before measuring. A failed job preserves its verdict and evidence without cancelling the
+other profiles.
+
+Once the workflow is available on the repository's default branch, **Run workflow** offers
+`all`, each of the five pilots, and the existing `smoke`, `uc08`, `mixed` and `account`
+profiles. Artifacts include the profile in the name and retain the tested revision, commands,
+stack metadata and available reports for 14 days.
+
+## Five independent pilots
+
+All pilots use the same inventory and the same 60/20/10/10 discovery, publisher, claimant
+and owner mix. Each authenticated VU uses a distinct fixture session. Signup, password reset
+and measured sign-in traffic remain outside these five profiles. The sum of the five
+scenario budgets is 30 minutes. Stack startup, fixture seeding, smoke, prewarm and drain
+have their own timings outside that budget.
+
+- **`load` · 6 minutes.** Ramp from 0 to 150 VUs at 5/s for 30 seconds and hold for 330 seconds.
+- **`stress` · 6 minutes.** Prewarm to 150 VUs, ramp to 250, 350 and 500 at 5/s, and hold
+  the three levels for 70, 70 and 150 seconds.
+- **`spike` · 3 minutes.** Prewarm to 150 VUs, sample 30 seconds at 150, raise to 800
+  at 65/s, hold for 45 seconds, lower to 150 at 65/s and sample 85 seconds of recovery.
+- **`soak` · 7 minutes.** Prewarm to 100 VUs and measure 420 seconds at 100 on a clean
+  stack. This measures short-term stability.
+- **`breaking-point` · up to 8 minutes.** Prewarm to 100 VUs and step through 250 to 2,000
+  in 250-VU increments at 25/s. Each level has 45 seconds for ramp and hold. Stop increasing
+  at the first failed hold and use up to 120 seconds to confirm the last passing level.
+  A hold requires its full role target and at least 50 completed Core HTTP samples, with
+  at most 1% unexpected API failures. The report distinguishes an error-rate breach from a
+  missed concurrency target or too few samples. At the ceiling the result records whether
+  a breakpoint was observed and how many VUs the confirmation sustained.
+
+Run any pilot independently with `python tests/performance/locust/locustfile.py load
+.local/locust-evidence/pilot/load`, replacing `load` with the desired profile and choosing a new output directory.
 
 ## Local runs
 
@@ -98,7 +127,7 @@ $mixedExit = $LASTEXITCODE
 if ($uc08Exit -ne 0 -or $mixedExit -ne 0) { throw "See the measured reports in $runRoot" }
 ```
 
-The runner requires a new output directory per invocation. Run measured profiles sequentially on the stack. Use a fresh database when comparing different revisions. The Node arrival-rate suite remains available under `tests/performance/core-api-sprint-1/`.
+The runner requires a new output directory per invocation. Run one measured profile at a time on each stack. Use a fresh database when comparing different revisions. The Node arrival-rate suite remains available under `tests/performance/core-api/`.
 
 - `discovery` selects a guest browsing the public Found feed, filtering by keyword, campus date and area, following a cursor and opening a returned item. Smoke also checks the terminal page, rejected cross-query cursor, concealed posts and guest/member parity.
 - `publication` selects an authenticated publisher. Lost and Found alternate, with a real upload grant, object-store upload, Worker readiness, publication and owner reads. Append `--update-profile` to exercise the name update on every iteration. Smoke runs both post types and updates the profile on the Found branch.
@@ -113,6 +142,13 @@ Profiles and task tags live in `locustfile.py`. The five smoke commands exercise
 
 Each output directory contains `report.html`, `summary.json`, `statistics.csv`, `samples.csv`, `failures.csv` and `concurrency.csv`. The HTML and JSON show role targets and observed ready concurrency, phase durations, operation and journey counts, p95 and failure reasons. Raw samples retain the phase. The per-operation p95 uses the nearest rank of completed samples during measurement. RPS uses the full measurement window and reports Core gateway, media and mailbox HTTP separately. Synthetic journey, readiness and email timing samples contribute no HTTP RPS. In-flight journeys that finish during drain remain visible in raw samples.
 
-The two UC08 HTTP rows are `listMyPosts.firstPage` and `listMyPosts.nextPage`. These timings are for the Core HTTPS API. The Android request-to-display objective needs device evidence from the Android performance harness. [Android harness](../mobile-android/README.md)
+The pilots also export `scenario.csv`, `statistics-by-stage.csv` and `flows-by-stage.csv`.
+These show configured and observed concurrency changes, actual window durations and operation
+and flow outcomes. Per-stage samples belong to the stage in which they started. The raw CSV
+includes the end stage. A cancelled journey contributes to the start and cancellation counts.
+Per-stage percentiles include p50, p95 and p99. A group with fewer than 50 samples is labeled
+as small. The breakpoint gate uses API samples that start and complete in a hold.
+
+The two UC08 HTTP rows are `listMyPosts.firstPage` and `listMyPosts.nextPage`. These timings are for the Core HTTPS API. The Android request-to-display objective needs device evidence from the Android performance harness. [Android harness](../android/README.md)
 
 Stop the stack after collecting results with `docker compose @compose stop`.

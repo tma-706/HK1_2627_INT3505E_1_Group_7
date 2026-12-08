@@ -6,6 +6,16 @@ from collections import Counter, defaultdict
 from html import escape
 from math import ceil
 
+STAT_FIELDS = ["surface", "type", "name", "samples", "successful", "failed", "failure_rate",
+               "samples_per_second", "p50_ms", "p95_ms", "p99_ms", "small_sample"]
+STAGE_FIELDS = [
+    "stage", "kind", "target_users", "configured_rate_vu_s", "observed_rate_vu_s",
+    "planned_seconds", "actual_seconds", "ready_at_seconds", "ready_start", "ready_end",
+    "ready_min", "ready_max", "target_sustained", "ready_by_role", "checkpoint",
+    "api_samples", "api_error_rate",
+]
+FLOW_FIELDS = ["stage", "flow", "started", "completed", "failed", "cancelled", "crossed_stage", "p95_ms"]
+
 
 def write_csv(path, rows, fields):
     with path.open("w", encoding="utf-8", newline="") as stream:
@@ -21,11 +31,13 @@ def summary_rows(samples, seconds):
     for (surface, kind, name), group in sorted(groups.items()):
         times = sorted(row["duration_ms"] for row in group)
         failures = sum(bool(row["failure"]) for row in group)
+        quantiles = {f"p{p}_ms": times[ceil(p * len(times) / 100) - 1] for p in (50, 95, 99)}
         yield {
             "surface": surface, "type": kind, "name": name, "samples": len(group),
             "successful": len(group) - failures, "failed": failures,
+            "failure_rate": round(failures / len(group), 6),
             "samples_per_second": round(len(group) / seconds, 3) if seconds else None,
-            "p95_ms": times[ceil(0.95 * len(times)) - 1],
+            **quantiles, "small_sample": len(group) < 50,
         }
 
 
@@ -36,6 +48,44 @@ def html_table(rows, fields):
     return f"<table><thead><tr>{header}</tr></thead><tbody>{body}</tbody></table>"
 
 
+def stage_evidence(destination, stages, samples):
+    stage_samples = defaultdict(list)
+    for row in samples:
+        stage_samples[row["stage"]].append(row)
+    scenario, statistics, flows = [], [], []
+    for stage in stages:
+        name = stage["stage"]
+        rows = stage_samples[name]
+        scenario.append({**{field: stage.get(field, "") for field in STAGE_FIELDS},
+                         "ready_by_role": json.dumps(stage.get("ready_by_role", {}))})
+        statistics.extend({"stage": name, **row} for row in summary_rows(
+            (row for row in rows if row["type"] != "FLOW_CANCELLED"), stage["actual_seconds"],
+        ))
+        journey_samples = defaultdict(list)
+        for row in rows:
+            if row["type"] in {"FLOW", "FLOW_CANCELLED"}:
+                journey_samples[row["name"]].append(row)
+        for flow, journeys in sorted(journey_samples.items()):
+            finished = [row for row in journeys if row["type"] == "FLOW"]
+            failed = sum(bool(row["failure"]) for row in finished)
+            times = sorted(row["duration_ms"] for row in finished)
+            flows.append({
+                "stage": name, "flow": flow, "started": len(journeys), "completed": len(finished) - failed,
+                "failed": failed, "cancelled": len(journeys) - len(finished),
+                "crossed_stage": sum(row["completed_stage"] != name for row in journeys),
+                "p95_ms": times[ceil(0.95 * len(times)) - 1] if times else None,
+            })
+    stage_stats_fields = ["stage", *STAT_FIELDS]
+    write_csv(destination / "scenario.csv", scenario, STAGE_FIELDS)
+    write_csv(destination / "statistics-by-stage.csv", statistics, stage_stats_fields)
+    write_csv(destination / "flows-by-stage.csv", flows, FLOW_FIELDS)
+    return (
+        "<h2>Scenario and observed concurrency</h2>" + html_table(scenario, STAGE_FIELDS)
+        + "<h2>API and journey statistics by stage</h2>" + html_table(statistics, stage_stats_fields)
+        + "<h2>Journey outcomes by start stage</h2>" + html_table(flows, FLOW_FIELDS)
+    )
+
+
 def export(destination, metadata, samples, concurrency):
     window = [row for row in samples if row["phase"] == "measurement"]
     duration = metadata["phase_seconds"].get("measurement", 0)
@@ -43,13 +93,17 @@ def export(destination, metadata, samples, concurrency):
     counts = [row for row in concurrency if row["phase"] == "measurement"]
     keys = ["total", *metadata["target_roles"]]
     statistics = list(summary_rows(window, duration))
-    failures = [{"phase": phase, "name": name, "failure": reason, "count": count}
-                for (phase, name, reason), count in sorted(Counter(
-                    (row["phase"], row["name"], row["failure"]) for row in samples if row["failure"]
+    failures = [{"phase": phase, "stage": stage, "name": name, "failure": reason, "count": count}
+                for (phase, stage, name, reason), count in sorted(Counter(
+                    (row["phase"], row["stage"], row["name"], row["failure"]) for row in samples if row["failure"]
                 ).items())]
-    failed_window = any(row["phase"] == "measurement" for row in failures)
+    # Crossing a failing level is an observation in the breakpoint profile.
+    failed_window = metadata["profile"] != "breaking-point" and any(
+        row["phase"] == "measurement" or (metadata.get("stages") and row["stage"] not in {"", "warmup", "drain"})
+        for row in failures
+    )
     report = {
-        **metadata, "result": "failed" if metadata["errors"] or failed_window else "passed",
+        **metadata, "result": "failed" if not metadata["target_sustained"] or metadata["errors"] or failed_window else "passed",
         "measurement_samples": len(window), "http_samples": dict(rates),
         "http_rps": {key: round(count / duration, 3) for key, count in rates.items()},
         "ready_concurrency": {
@@ -58,13 +112,13 @@ def export(destination, metadata, samples, concurrency):
         } if counts else {},
         "statistics": statistics, "failures": failures,
     }
-    stat_fields = ["surface", "type", "name", "samples", "successful", "failed", "samples_per_second", "p95_ms"]
-    failure_fields = ["phase", "name", "failure", "count"]
-    write_csv(destination / "statistics.csv", statistics, stat_fields)
+    failure_fields = ["phase", "stage", "name", "failure", "count"]
+    write_csv(destination / "statistics.csv", statistics, STAT_FIELDS)
     write_csv(destination / "failures.csv", failures, failure_fields)
     write_csv(destination / "samples.csv", samples,
-              ["phase", "surface", "type", "name", "duration_ms", "failure"])
-    write_csv(destination / "concurrency.csv", concurrency, ["phase", "seconds_from_ramp", *keys])
+              ["phase", "stage", "completed_stage", "surface", "type", "name", "duration_ms", "failure"])
+    write_csv(destination / "concurrency.csv", concurrency, ["phase", "stage", "seconds_from_ramp", *keys])
+    scenario_html = stage_evidence(destination, metadata["stages"], samples) if "stages" in metadata else ""
     (destination / "summary.json").write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
     overview = {key: value for key, value in report.items() if key not in {"statistics", "failures"}}
     title = escape(report["profile"]) + " · " + escape(report["result"])
@@ -74,7 +128,7 @@ def export(destination, metadata, samples, concurrency):
         'th,td{padding:.45rem .7rem;border:1px solid #bbc3cb;text-align:left}'
         'thead{background:#edf2f8}pre{background:#f3f5f7;padding:1rem;overflow:auto}</style>'
         f'<h1>Locust {title}</h1><h2>Measurement</h2>'
-        + html_table(statistics, stat_fields) + '<h2>Failure reasons by phase</h2>'
+        + html_table(statistics, STAT_FIELDS) + scenario_html + '<h2>Failure reasons by phase</h2>'
         + html_table(failures, failure_fields) + '<h2>Run settings and outcomes</h2><pre>'
         + escape(json.dumps(overview, indent=2)) + '</pre></html>',
         encoding="utf-8",

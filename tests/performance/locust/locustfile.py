@@ -7,6 +7,7 @@ import os
 import platform
 import subprocess
 from collections import Counter
+from dataclasses import asdict
 from importlib.metadata import version
 from pathlib import Path
 from time import monotonic, time
@@ -21,6 +22,7 @@ from claim_return import FLOW_NAME, Pair
 from common import Actor, GATEWAY, MAILBOX, MEDIA, FlowError, failure_reason, measure, pace, require
 from discovery import discovery, owner_pages
 from identity_publication import account_lifecycle, publication, publisher_login
+from pilot import PILOTS, mix, run_pilot
 from reporting import export
 
 SUITE = Path(__file__).resolve().parent
@@ -28,11 +30,12 @@ ROOT = SUITE.parents[2]
 
 
 class State:
-    def __init__(self, roles, fixture, smoke, update_profile):
+    def __init__(self, roles, fixture, smoke, update_profile, pilot=False):
         self.roles = roles
         self.fixture = fixture
         self.smoke = smoke
         self.update_profile = update_profile
+        self.pilot = pilot
         self.release = Event()
         self.ready = Counter({role: 0 for role in roles})
         self.allocated = Counter()
@@ -40,23 +43,31 @@ class State:
         self.started = monotonic()
         self.phase = "ramp"
         self.measurement_start = None
+        self.stage = ""
+        self.stage_starts = []
         self.samples = []
         self.concurrency = []
 
     def record(self, request_type, name, response_time, exception, start_time=None, context=None, **_):
-        if self.phase == "measurement" and start_time and start_time < self.measurement_start:
+        if not self.pilot and self.phase == "measurement" and start_time and start_time < self.measurement_start:
             return
+        stage = next((name for when, name in reversed(self.stage_starts) if start_time and when <= start_time), "")
         default_surface = "api" if request_type in {"GET", "PUT", "POST", "PATCH", "DELETE", "HEAD"} else ""
         self.samples.append({
-            "phase": self.phase, "surface": (context or {}).get("surface", default_surface),
+            "phase": self.phase, "stage": stage, "completed_stage": self.stage,
+            "surface": (context or {}).get("surface", default_surface),
             "type": request_type, "name": name, "duration_ms": round(response_time, 3),
             "failure": str(exception) if isinstance(exception, FlowError) else (
                 type(exception).__name__ if exception else ""),
         })
 
+    def begin_stage(self, stage):
+        self.stage = stage
+        self.stage_starts.append((time(), stage))
+
     def snapshot(self):
         self.concurrency.append({
-            "phase": self.phase, "seconds_from_ramp": round(monotonic() - self.started, 3),
+            "phase": self.phase, "stage": self.stage, "seconds_from_ramp": round(monotonic() - self.started, 3),
             "total": sum(self.ready.values()), **self.ready,
         })
 
@@ -67,7 +78,7 @@ class FlowUser(HttpUser):
 
     def on_start(self):
         self.run = self.environment.flow_state
-        self.actor = Actor(self.client, self.environment.events.request)
+        self.actor = Actor(self.client, self.environment.events.request, track_cancellations=self.run.pilot)
         self.index = self.run.allocated[self.role]
         self.run.allocated[self.role] += 1
         self.iteration = 0
@@ -109,7 +120,8 @@ class FlowUser(HttpUser):
 
     def authenticate_fixture(self, fixture):
         self.actor.token = fixture["token"]
-        self.actor.request("getMyProfile.ready", "me/profile")
+        if not self.run.pilot:
+            self.actor.request("getMyProfile.ready", "me/profile")
 
     smoke_iterations = 1
     between_journeys = (1.5, 4)
@@ -145,7 +157,10 @@ class PublisherUser(FlowUser):
 
     def prepare(self):
         self.publisher = self.run.fixture["publishers"][self.index]
-        publisher_login(self.actor, self.publisher)
+        if self.run.pilot:
+            self.authenticate_fixture(self.publisher)
+        else:
+            publisher_login(self.actor, self.publisher)
 
     @tag("publication", "uc02", "uc04", "uc05", "uc06", "uc07", "uc08")
     @task
@@ -237,12 +252,13 @@ def revision():
     }
 
 
-def provision(roles, smoke):
+def provision(roles, smoke, pilot):
     settings = {
         "owners": roles.get("uc08_owner", 0),
         "publishers": roles.get("publisher", 0),
         "pairs": roles.get("claimant", 0),
-        "postsPerPair": 1 if smoke else 200,
+        "postsPerPair": 1 if smoke else (160 if pilot else 200),
+        "preauthenticated": pilot,
         "discovery": "discovery" in roles,
         "endpoints": {"gateway": GATEWAY, "media": MEDIA, "mailbox": MAILBOX},
     }
@@ -254,8 +270,44 @@ def provision(roles, smoke):
     return json.loads(result.stdout)
 
 
+def steady(state, runner, metadata, roles, spawn_rate, hold, smoke_iterations):
+    ramp_started = state.started
+    state.snapshot()
+    runner.start(sum(roles.values()), spawn_rate=spawn_rate)
+    deadline = ramp_started + 90
+    while state.ready != roles and monotonic() < deadline:
+        sleep(0.1)
+    metadata["phase_seconds"]["ramp"] = monotonic() - ramp_started
+    require(state.ready == roles, "ready role target was not reached")
+    print(f"{metadata['profile']}: ready roles {dict(state.ready)}; starting measurement", flush=True)
+    state.phase = "measurement"
+    measurement_started = monotonic()
+    state.measurement_start = time()
+    state.snapshot()
+    state.release.set()
+    deadline = measurement_started + hold
+    while monotonic() < deadline:
+        if smoke_iterations and sum(row["phase"] == "measurement" and row["type"] == "FLOW"
+                                    for row in state.samples) >= smoke_iterations:
+            break
+        sleep(min(1, max(0, deadline - monotonic())))
+        state.snapshot()
+    measured = monotonic() - measurement_started
+    metadata["phase_seconds"]["measurement"] = measured
+    metadata["target_sustained"] = (state.smoke or measured >= hold) and all(
+        all(row[role] == count for role, count in roles.items())
+        for row in state.concurrency if row["phase"] == "measurement"
+    )
+    if not metadata["target_sustained"]:
+        metadata["errors"].append("role target was not sustained for the full window")
+
+
 def run(args):
-    roles, spawn_rate, hold, smoke_iterations = PROFILES[args.profile]
+    pilot = PILOTS.get(args.profile)
+    if pilot:
+        roles, spawn_rate, hold, smoke_iterations = mix(pilot.peak), None, pilot.seconds, 0
+    else:
+        roles, spawn_rate, hold, smoke_iterations = PROFILES[args.profile]
     smoke = bool(smoke_iterations)
     destination = args.output.resolve()
     destination.mkdir(parents=True, exist_ok=False)
@@ -267,48 +319,31 @@ def run(args):
                         "python": platform.python_version(), "locust": version("locust")},
         "phase_seconds": {}, "target_sustained": False, "smoke": smoke, "errors": [],
     }
+    if pilot:
+        metadata["stages"] = []
+        metadata["scenario_plan"] = {
+            "warmup_users": pilot.warm_users, "warmup_rate_vu_s": 5,
+            "windows": [asdict(window) for window in pilot.windows],
+        }
     setup_started = monotonic()
     state = None
     runner = None
     try:
-        fixture = provision(roles, smoke)
+        # Keep the published inventory and account population constant across pilot jobs.
+        fixture_roles = mix(max(plan.peak for plan in PILOTS.values())) if pilot else roles
+        fixture = provision(fixture_roles, smoke, bool(pilot))
         metadata["phase_seconds"]["provision"] = monotonic() - setup_started
-        state = State(roles, fixture, smoke, args.update_profile)
+        state = State(roles, fixture, smoke, args.update_profile, bool(pilot))
         for role, count in roles.items():
-            USERS[role].fixed_count = count
+            USERS[role].fixed_count = 0 if pilot else count
         environment = Environment(user_classes=[USERS[role] for role in roles], stop_timeout=20)
         environment.flow_state = state
         environment.events.request.add_listener(state.record)
         runner = environment.create_local_runner()
-        ramp_started = state.started
-        state.snapshot()
-        runner.start(sum(roles.values()), spawn_rate=spawn_rate)
-        deadline = ramp_started + 90
-        while state.ready != roles and monotonic() < deadline:
-            sleep(0.1)
-        metadata["phase_seconds"]["ramp"] = monotonic() - ramp_started
-        require(state.ready == roles, "ready role target was not reached")
-        print(f"{args.profile}: ready roles {dict(state.ready)}; starting measurement", flush=True)
-        state.phase = "measurement"
-        measurement_started = monotonic()
-        state.measurement_start = time()
-        state.snapshot()
-        state.release.set()
-        deadline = measurement_started + hold
-        while monotonic() < deadline:
-            if smoke and sum(row["phase"] == "measurement" and row["type"] == "FLOW"
-                             for row in state.samples) >= smoke_iterations:
-                break
-            sleep(min(1, max(0, deadline - monotonic())))
-            state.snapshot()
-        measured = monotonic() - measurement_started
-        metadata["phase_seconds"]["measurement"] = measured
-        metadata["target_sustained"] = (smoke or measured >= hold) and all(
-            all(row[role] == count for role, count in roles.items())
-            for row in state.concurrency if row["phase"] == "measurement"
-        )
-        if not metadata["target_sustained"]:
-            metadata["errors"].append("role target was not sustained for the full window")
+        if pilot:
+            run_pilot(args.profile, pilot, state, runner, USERS, metadata)
+        else:
+            steady(state, runner, metadata, roles, spawn_rate, hold, smoke_iterations)
         flows = Counter(row["name"] for row in state.samples if row["phase"] == "measurement"
                         and row["type"] == "FLOW" and not row["failure"])
         expected = {
@@ -328,6 +363,8 @@ def run(args):
         metadata["phase_seconds"].setdefault("provision", monotonic() - setup_started)
         if runner:
             state.phase = "drain"
+            if pilot:
+                state.begin_stage("drain")
             drain_started = monotonic()
             runner.quit()
             metadata["phase_seconds"]["drain"] = monotonic() - drain_started
@@ -338,7 +375,7 @@ def run(args):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("profile", choices=PROFILES)
+    parser.add_argument("profile", choices=(*PROFILES, *PILOTS))
     parser.add_argument("output", type=Path, help="new artifact directory")
     parser.add_argument("--update-profile", action="store_true", help="exercise UC04 update during publication")
     return run(parser.parse_args())
