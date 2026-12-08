@@ -40,3 +40,11 @@ properties:
       - '2026-11-24T05:00:00Z'
   returnActions:
     $ref: ./ReturnActions.yaml
+  postTitle:
+    type: string
+  needsReturnConfirmation:
+    type: boolean
+  returnRequest:
+    anyOf:
+      - $ref: ./ParticipantReturnRequest.yaml
+      - type: 'null'

@@ -38,13 +38,12 @@ function PostHeading({ title, type }: Pick<PublicPost, 'title' | 'type'>) {
 }
 
 export default function PostDetail({ postId, token, backLabel = 'Quay lại bảng tin', onBack,
-  onRequestClaim, onReviewClaims, claimAccessError }: {
+  onRequestClaim, claimAccessError }: {
   postId: string;
   token?: string;
   backLabel?: string;
   onBack: () => void;
   onRequestClaim?: () => void;
-  onReviewClaims?: () => void;
   claimAccessError?: () => void;
 }) {
   const [result, setResult] = useState<Result>({ kind: 'loading' });
@@ -111,7 +110,6 @@ export default function PostDetail({ postId, token, backLabel = 'Quay lại bả
         {post && <FeedPostDetails title={post.title} type={post.type} areaId={post.areaId}
           publicLocationLabel={post.publicLocationLabel} occurredAt={post.occurredAt} photos={post.photos} />}
         {post && onRequestClaim && <Button title="Gửi yêu cầu nhận đồ" tone="primary" onPress={onRequestClaim} />}
-        {post && onReviewClaims && <Button title="Yêu cầu nhận đồ" tone="primary" onPress={onReviewClaims} />}
         {post && claimAccessError && <>
           <Text accessibilityRole="alert" style={styles.body}>Chưa kiểm tra được quyền gửi hoặc duyệt yêu cầu.</Text>
           <Button title="Kiểm tra lại" onPress={claimAccessError} />

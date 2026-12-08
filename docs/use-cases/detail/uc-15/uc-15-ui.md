@@ -1,6 +1,6 @@
 # UC-15 · Giao diện gửi yêu cầu nhận đồ
 
-**Giao diện 0.2 · Chờ duyệt · 06/12/2026** · [Đặc tả 0.3](uc-15-spec.md)
+**Giao diện 0.3 · Chờ duyệt · 08/12/2026** · [Đặc tả 0.4](uc-15-spec.md)
 
 ## Nguồn thiết kế
 
@@ -9,6 +9,8 @@ Minh họa dùng dữ liệu mẫu và dựng cục bộ từ mã Mobile staging
 Bản 0.2 áp dụng yêu cầu vuốt xuống và danh sách kiểu Messenger cho các màn do UC15 sở hữu. Hình của các trạng thái này theo thiết kế mới, dùng mẫu danh sách Tin nhắn của UC19. [Bản ghi sửa đổi](../../runs/uc-15-0.3/verification.md)
 
 Màn gửi và màn chi tiết yêu cầu chưa có SCR ID được xác nhận. **Yêu cầu của tôi** dùng quy ước lịch sử của SCR-03. Chi tiết bài và đăng nhập dùng màn của UC13 và UC02. Các ảnh dùng nút quay lại vùng chạm 48 × 48, nút văn bản cao tối thiểu 50 và lỗi bằng chữ. Biểu mẫu cho cuộn tới nút gửi khi bàn phím mở và đọc câu hỏi làm nhãn ô nhập.
+
+**Bổ sung 08/12 · Chờ duyệt.** Chi tiết yêu cầu còn hiệu lực trong thời gian trao trả hiển thị **Đang chờ kết quả trao trả**, hạn và diễn biến có thể xảy ra. Xem [ảnh trạng thái và thông báo](../uc-10/uc-10-ui.md#chon-nguoi). Các ảnh khác tiếp tục minh họa luồng gửi hiện hành.
 
 ## Vuốt xuống và cuộn danh sách
 

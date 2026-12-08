@@ -312,6 +312,8 @@ components:
       $ref: ./components/schemas/PublishPost.yaml
     MyPostInteractionHistory:
       $ref: ./components/schemas/MyPostInteractionHistory.yaml
+    ParticipantReturnRequest:
+      $ref: ./components/schemas/ParticipantReturnRequest.yaml
     ReturnRequest:
       $ref: ./components/schemas/ReturnRequest.yaml
     ClosureResult:

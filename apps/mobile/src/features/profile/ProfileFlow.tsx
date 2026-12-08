@@ -1,7 +1,7 @@
 import { displayablePhoto } from '../../shared/photo-uri';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
-import { ActivityIndicator, Alert, BackHandler, Image, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
-import { Button, colors, Header, Screen as MobileScreen } from '../../shared/MobileUI';
+import { ActivityIndicator, Alert, BackHandler, Image, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Button, colors, Header, Icon, Screen as MobileScreen } from '../../shared/MobileUI';
 import { launchImageLibraryAsync } from 'expo-image-picker';
 import { selectPhoto, type PendingPhoto } from '../../api/image-upload';
 import { changePassword, loadProfile, prepareAvatar, ProfileError, saveProfile, type Profile, type ProfileUpdate } from './profile-api';
@@ -30,8 +30,8 @@ export function AuthorAvatar({ uri, name, small = false }: { uri?: string | null
     : <View style={frame}><Text style={style.initial}>{name.trim().slice(0, 1).toUpperCase()}</Text></View>;
 }
 
-export default function ProfileFlow({ token, onBack, onLogin, renderPosts, onLogout, logoutPending, logoutMessage }: {
-  token: string; onBack: () => void; onLogin: () => void; renderPosts: (identity: ReactNode, openSettings: () => void) => ReactNode; onLogout: () => void; logoutPending: boolean; logoutMessage?: string;
+export default function ProfileFlow({ token, onBack, onLogin, renderPosts, tabs, onLogout, logoutPending, logoutMessage }: {
+  token: string; onBack: () => void; onLogin: () => void; renderPosts: (identity: ReactNode, tabs: ReactNode) => ReactNode; tabs: ReactNode; onLogout: () => void; logoutPending: boolean; logoutMessage?: string;
 }) {
   const [screen, setScreen] = useState<Screen>('profile');
   const [profile, setProfile] = useState<Profile>();
@@ -292,20 +292,25 @@ export default function ProfileFlow({ token, onBack, onLogin, renderPosts, onLog
 
   if (showPosts) return renderPosts(
     <>
-      <View style={style.identity}>
+      <Pressable accessibilityRole="button" accessibilityLabel={`${profile.displayName}, ${profile.email}`}
+        accessibilityHint="Mở Cài đặt"
+        onPress={() => { setNotice(undefined); setScreen('settings'); }}
+        style={({ pressed }) => [style.identity, pressed && style.identityPressed]}>
         <AuthorAvatar uri={profile.avatarUrl} name={profile.displayName} />
         <View style={style.identityText}>
           <Text style={style.heading}>{profile.displayName}</Text>
           <Text style={style.identityEmail}>{profile.email}</Text>
         </View>
-      </View>
+        <Icon name="next" color={colors.paper} />
+      </Pressable>
       {notice && <Text accessibilityRole="alert" style={[style.notice, style.profileNotice]}>{notice.message}</Text>}
     </>,
-    () => { setNotice(undefined); setScreen('settings'); },
+    tabs,
   );
 
   const heading = screen === 'edit' ? 'Chỉnh sửa hồ sơ' : screen === 'password' ? 'Đổi mật khẩu'
     : screen === 'settings' ? 'Cài đặt' : 'Hồ sơ';
+  const showSettings = !terminal && screen === 'settings';
   return <MobileScreen>
     <Header title={heading} onBack={goBack} disabled={busy} />
     <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={style.content}>
@@ -314,7 +319,7 @@ export default function ProfileFlow({ token, onBack, onLogin, renderPosts, onLog
       {notice?.next === 'login' && <Action label={profile ? 'Đăng nhập lại để kiểm tra' : 'Đăng nhập'}
         onPress={onLogin} />}
       {!profile && !busy && !notice?.next && <Action label="Thử tải lại" onPress={() => reload()} />}
-      {!terminal && screen === 'settings' && <>
+      {showSettings && <>
         {logoutMessage && <Text accessibilityRole="alert" style={style.notice}>{logoutMessage}</Text>}
         <Action label="Chỉnh sửa hồ sơ" secondary onPress={() => {
           initialName.current = profile.displayName;
@@ -324,7 +329,6 @@ export default function ProfileFlow({ token, onBack, onLogin, renderPosts, onLog
           setScreen('edit');
         }} />
         <Action label="Đổi mật khẩu" secondary onPress={() => { setNotice(undefined); setScreen('password'); }} />
-        <Button title="Đăng xuất" tone="plain" onPress={onLogout} disabled={logoutPending || busy} />
       </>}
       {!terminal && screen === 'edit' && <>
         {showSavedProfile && <View style={style.notice}>
@@ -360,12 +364,18 @@ export default function ProfileFlow({ token, onBack, onLogin, renderPosts, onLog
         <Action label={busy ? 'Đang đổi mật khẩu…' : 'Đổi mật khẩu'} disabled={busy || seconds > 0} onPress={submitPassword} />
       </>}
     </ScrollView>
+    {showSettings && <View style={style.logout}>
+      <Button title="Đăng xuất" tone="primary" onPress={onLogout} disabled={logoutPending || busy} />
+    </View>}
+    {screen === 'profile' && tabs}
   </MobileScreen>;
 }
 
 const style = StyleSheet.create({
   content: { paddingHorizontal: 18, paddingTop: 12, paddingBottom: 28, gap: 12 },
   identity: { backgroundColor: colors.dark, padding: 16, borderRadius: 24, flexDirection: 'row', alignItems: 'center', gap: 14, margin: 16, marginTop: 6 },
+  identityPressed: { opacity: 0.85 },
+  logout: { paddingHorizontal: 18, paddingVertical: 12 },
   identityText: { flex: 1, gap: 4 },
   heading: { color: colors.surface, fontSize: 23, fontWeight: '800' },
   identityEmail: { color: colors.paper, fontSize: 14 },

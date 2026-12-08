@@ -74,7 +74,7 @@ async function submit(post, session) {
 }
 
 async function run() {
-  assert.equal(await sql("SELECT version FROM public.schema_migrations WHERE version = '018'"), '018');
+  assert.equal(await sql("SELECT version FROM public.schema_migrations WHERE version = '023'"), '023');
   const ownerAccount = makeAccount();
   const firstAccount = makeAccount();
   const secondAccount = makeAccount();
@@ -142,7 +142,9 @@ async function run() {
   const decide = (claim, decision) =>
     request('posts/' + claim.postId + '/claims/' + claim.claimId + '/decisions', owner, 'POST', { decision });
   const decisions = await Promise.all([decide(firstClaim, 'approve'), decide(firstClaim, 'approve'), decide(secondClaim, 'approve')]);
-  assert.deepEqual(decisions.map(response => response.status).sort(), [200, 409, 409]);
+  assert.equal(decisions[0].status, decisions[1].status);
+  assert.notEqual(decisions[0].status, decisions[2].status);
+  assert.ok(decisions.every(response => [200, 409].includes(response.status)));
   for (const response of decisions) {
     assert.equal(response.headers.get('cache-control'), 'no-store');
     if (response.status === 409) assert.equal((await response.json()).code, 'CLAIM_DECISION_CONFLICT');
@@ -151,12 +153,12 @@ async function run() {
   assert.equal(approved.status, 'approved');
   assert.ok(approved.conversationId);
   assert.equal(String(await sql("SELECT count(*) FROM public.claim_conversations WHERE post_id = '" + post.id + "'")), '1');
-  const [winner, winnerAccount, loser, supersededClaim] = approved.claimId === firstClaim.claimId
+  const [winner, winnerAccount, loser, heldClaim] = approved.claimId === firstClaim.claimId
     ? [first, firstAccount, second, secondClaim] : [second, secondAccount, first, firstClaim];
   assert.deepEqual((await api(base + '/claims/' + approved.claimId, 200, winner)).value, approved);
-  const { value: superseded } = await api(base + '/claims/' + supersededClaim.claimId, 200, loser);
-  assert.equal(superseded.status, 'superseded');
-  assert.equal(superseded.conversationId, null);
+  const { value: held } = await api(base + '/claims/' + heldClaim.claimId, 200, loser);
+  assert.equal(held.status, 'held');
+  assert.equal(held.conversationId, null);
   await api(base + '/claim-questions', 409, outsider);
   await api(base + '/claims', 409, outsider, 'POST', { answers: [{ questionId: post.question, answer: 'Thử.' }] });
 
@@ -234,7 +236,9 @@ async function run() {
   const values = outboxIds.map(escapeLiteral).join(',');
   const count = await sql('SELECT (SELECT count(*) FROM public.activity_notification_outbox WHERE resource_id IN (' +
     values + ')) + (SELECT count(*) FROM public.message_notifications WHERE message_id IN (' + values + '))');
-  assert.equal(String(count), '8');
+  assert.equal(String(count), '7');
+  assert.equal(Number(await sql(`SELECT count(*) FROM public.return_activity WHERE post_id = '${post.id}'
+    AND event IN ('returnSelected', 'itemHeld')`)), 2);
   await sql("UPDATE public.posts SET chat_read_only_since = clock_timestamp() - interval '13 months' WHERE post_id = '" + post.id + "'");
   assert.deepEqual((await api(messages, 200, owner)).value, { items: [], nextCursor: null });
   await api(messages + '/' + sendOwner.value.messageId, 404, owner);
@@ -258,11 +262,12 @@ async function run() {
   await api(decisionPath, 404, winner, 'POST', { decision: 'accept' });
   const accepted = await api(decisionPath, 200, owner, 'POST', { decision: 'accept' });
   assert.equal(accepted.value.status, 'accepted');
-  await api(decisionPath, 409, owner, 'POST', { decision: 'accept' });
+  const replay = await api(decisionPath, 200, owner, 'POST', { decision: 'accept' });
+  assert.equal(replay.value.conversationId, accepted.value.conversationId);
   assert.equal(Number(await sql(`SELECT count(*) FROM public.push_events p
-    JOIN public.post_interaction_events e ON p.event_id::text = e.event_id
-    WHERE e.interaction_id = '${response}' AND e.event_type = 'responseReviewed'
-      AND p.event_type = 'finderResponseAccepted' AND p.recipient_id = '${winner.accountId}'`)), 1);
+    JOIN public.return_activity a ON p.event_id = a.notification_id
+    WHERE a.resource_id = '${accepted.value.conversationId}' AND a.event = 'returnSelected'
+      AND p.event_type = 'returnActivity' AND p.recipient_id = '${winner.accountId}'`)), 1);
   const lostChat = 'conversations/' + accepted.value.conversationId;
   assert.equal((await api(lostChat, 200, winner)).value.interactionType, 'finderResponse');
   assert.deepEqual((await api(lostChat + '/verification', 200, winner)).value,

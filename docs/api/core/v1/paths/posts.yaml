@@ -1097,14 +1097,8 @@
       - Bài đăng
     summary: Đóng bài hoặc khởi tạo xác nhận trao trả
     description: >-
-      Tài khoản đã xác thực email, có phiên hiệu lực. Core kiểm lại chính sách khóa và quyền theo tài nguyên.
-      Chỉ tác giả được đóng bài với lý do resolvedElsewhere, postedByMistake hoặc noLongerNeeded.
-      Thao tác thành công chuyển bài sang closed.
-      Với returnedViaApp, tác giả hoặc đối tác của tương tác đã được chấp nhận có thể khởi tạo khi bài đang open.
-      Khởi tạo ghi nhận xác nhận của người gọi và chuyển bài sang pendingReturnConfirmation trong cùng thao tác.
-      Hệ thống tạo thông báo nhắc cho bên còn lại tại mốc 24 và 48 giờ kể từ startedAt nếu yêu cầu vẫn đang chờ.
-      Tại mốc 7 ngày, yêu cầu còn chờ được đưa vào danh sách Admin xem xét và bài vẫn pendingReturnConfirmation.
-      Hội thoại của bài closed chuyển sang chỉ đọc (UC19).
+      Chỉ tác giả đóng bài đang mở khi không có lượt trao trả hoạt động. Mục đang chờ hết hiệu lực.
+      Giá trị returnedViaApp cũ trả 409 cho người có quyền. Bắt đầu trao trả tại quyết định chọn người.
     operationId: closePost
     x-use-cases:
       - UC10
@@ -1118,10 +1112,6 @@
           schema:
             $ref: ../components/schemas/ClosePost.yaml
           examples:
-            returnedViaApp:
-              summary: Khởi tạo xác nhận trao trả
-              value:
-                reason: returnedViaApp
             noLongerNeeded:
               summary: Đóng bài vì không còn nhu cầu
               value:
@@ -1140,37 +1130,6 @@
           application/json:
             schema:
               $ref: ../components/schemas/ClosureResult.yaml
-            examples:
-              returnedViaApp:
-                summary: Chờ bên còn lại xác nhận trao trả
-                value:
-                  postId: item-123
-                  status: pendingReturnConfirmation
-                  visibility: visible
-                  updatedAt: '2026-11-24T05:00:00Z'
-                  returnRequest:
-                    requestId: item-123
-                    postId: item-123
-                    interactionId: item-123
-                    status: pending
-                    startedAt: '2026-11-24T05:00:00Z'
-                    confirmationDueAt: '2026-11-27T05:00:00Z'
-                    needsReviewAt: '2026-12-01T05:00:00Z'
-                    counterpartConfirmed: false
-                    viewerRole: initiator
-                    myCancellationConsent: null
-                    otherCancellationConsent: null
-                    myDisputeReceipt: null
-                    canConfirm: false
-                    confirmationExpired: false
-                    needsReview: false
-              noLongerNeeded:
-                summary: Bài đã đóng vì không còn nhu cầu
-                value:
-                  postId: item-123
-                  status: closed
-                  visibility: visible
-                  updatedAt: '2026-11-24T05:00:00Z'
       '400':
         $ref: ../components/responses.yaml#/invalidRequest
       '401':
@@ -1266,9 +1225,7 @@
       - Bài đăng
     summary: Xem yêu cầu xác nhận trao trả
     description: >-
-      Tài khoản đã xác thực email, có phiên hiệu lực. Core kiểm lại chính sách khóa và quyền theo tài nguyên.
-      Chỉ hai bên của tương tác được chấp nhận gắn với yêu cầu. requestId phải thuộc postId trên đường dẫn.
-      Trả thời hạn xác nhận và thời điểm cần chuyển xem xét.
+      Hai bên của cuộc trao trả đọc vai, hạn, xác nhận và kết quả hiện hành của đúng lượt.
     operationId: getReturnRequest
     x-use-cases:
       - UC10
@@ -1289,22 +1246,6 @@
           application/json:
             schema:
               $ref: ../components/schemas/ParticipantReturnRequest.yaml
-            example:
-              requestId: item-123
-              postId: item-123
-              interactionId: item-123
-              status: pending
-              startedAt: '2026-11-24T05:00:00Z'
-              confirmationDueAt: '2026-11-27T05:00:00Z'
-              needsReviewAt: '2026-12-01T05:00:00Z'
-              counterpartConfirmed: false
-              viewerRole: initiator
-              myCancellationConsent: null
-              otherCancellationConsent: null
-              myDisputeReceipt: null
-              canConfirm: false
-              confirmationExpired: false
-              needsReview: false
       '400':
         $ref: ../components/responses.yaml#/invalidRequest
       '401':
@@ -1331,12 +1272,9 @@
       - Bài đăng
     summary: Xác nhận trao trả
     description: >-
-      Tài khoản đã xác thực email, có phiên hiệu lực. Core kiểm lại chính sách khóa và quyền theo tài nguyên.
-      Chỉ bên còn lại của tương tác đã được chấp nhận được xác nhận yêu cầu đang chờ của bài này trong 72 giờ
-      kể từ startedAt. Xác nhận của bên khởi tạo đã được ghi khi tạo yêu cầu. Khi đủ hai xác nhận, Core cập nhật
-      yêu cầu thành confirmed và bài thành returned trong cùng thao tác. Hội thoại chuyển sang chỉ đọc (UC19).
-      Từ confirmationDueAt (startedAt cộng 72 giờ), yêu cầu còn chờ không nhận xác nhận và trả 409
-      RETURN_CONFIRMATION_CONFLICT. Bài vẫn pendingReturnConfirmation.
+      Mỗi bên xác nhận cho chính mình trước hạn. Hạn là 168 giờ từ lúc chọn người.
+      Core đối chiếu expectedEffect dưới khóa. Hệ quả đã đổi hoặc lượt đã kết thúc trả RETURN_CONFIRMATION_CONFLICT.
+      Xác nhận đầu mời bên kia. Xác nhận còn lại hoàn tất và chuyển bài sang returned.
     operationId: confirmPostReturn
     x-use-cases:
       - UC10
@@ -1351,9 +1289,10 @@
             $ref: ../components/schemas/ReturnConfirmation.yaml
           example:
             requestId: item-123
+            expectedEffect: invite
     responses:
       '200':
-        description: Đã ghi nhận đủ xác nhận và chuyển bài sang returned.
+        description: Trạng thái hiện hành sau khi ghi nhận xác nhận.
         headers:
           Cache-Control:
             description: Phản hồi riêng tư hoặc chứa dữ liệu xác thực.
@@ -1364,14 +1303,7 @@
         content:
           application/json:
             schema:
-              $ref: ../components/schemas/PostLifecycle.yaml
-            example:
-              postId: item-123
-              status: returned
-              visibility: visible
-              updatedAt: '2026-11-25T08:00:00Z'
-              activeReturnRequestId: null
-              canReopen: false
+              $ref: ../components/schemas/ParticipantReturnRequest.yaml
       '400':
         $ref: ../components/responses.yaml#/invalidRequest
       '401':
@@ -1423,13 +1355,10 @@
   put:
     tags:
       - Bài đăng
-    summary: Ghi nhận ý kiến hủy xác nhận trao trả
+    summary: Hủy cuộc trao trả
     description: >-
-      Tài khoản đã xác thực email, có phiên hiệu lực. Core kiểm lại chính sách khóa và quyền theo tài nguyên.
-      Chỉ hai bên của tương tác đã được chấp nhận được ghi ý kiến của chính mình trên yêu cầu còn chờ thuộc bài.
-      Bài vẫn pendingReturnConfirmation nếu chưa đủ hai ý kiến đồng ý. Khi cả hai đồng ý, Core chuyển yêu cầu
-      thành cancelled và bài về open trong cùng thao tác. Core xử lý đồng thời với xác nhận trao trả sao cho
-      một yêu cầu chỉ có một kết quả cuối cùng.
+      Mỗi bên có thể hủy lượt đang hoạt động trước hạn. agreed phải là true.
+      Hủy kết thúc ngay lượt đã chọn, chuyển chat sang chỉ đọc và đưa mục còn hợp lệ về chờ duyệt.
     operationId: setMyReturnCancellation
     x-use-cases:
       - UC10
@@ -1457,26 +1386,7 @@
         content:
           application/json:
             schema:
-              $ref: ../components/schemas/PostLifecycle.yaml
-            examples:
-              pendingOtherAgreement:
-                summary: Chờ bên còn lại đồng ý hủy
-                value:
-                  postId: item-123
-                  status: pendingReturnConfirmation
-                  visibility: visible
-                  updatedAt: '2026-11-24T05:00:00Z'
-                  activeReturnRequestId: item-123
-                  canReopen: false
-              cancelled:
-                summary: Hai bên đồng ý hủy và bài đã mở lại
-                value:
-                  postId: item-123
-                  status: open
-                  visibility: visible
-                  updatedAt: '2026-11-25T08:00:00Z'
-                  activeReturnRequestId: null
-                  canReopen: false
+              $ref: ../components/schemas/ParticipantReturnRequest.yaml
       '400':
         $ref: ../components/responses.yaml#/invalidRequest
       '401':

@@ -142,6 +142,8 @@ API hỗ trợ thêm mốc cuối `occurredUntil`, chỉ dành cho Lost. Khi có
 
 ## UC08 · Bài viết của tôi
 
+**Thiết kế đích 08/12.** Bộ đếm chỉ tính mục có thể xét ngay. Mục được giữ trong lúc trao trả vẫn đọc được và quay lại bộ đếm nếu trở về chờ duyệt. Các dòng sau mô tả baseline v1. [UC08 0.4](../../use-cases/detail/uc-08/uc-08-spec.md#scn-uc08-03)
+
 - Nguồn nghiệp vụ là UC-08 trong yêu cầu hiện tại, đối chiếu mục UC08 ở trang 2 của `docs/requirements/LOST&FOUND.pdf` tại `5438d8be`. Tham khảo phần Mục của tôi và yêu cầu hiệu năng ở trang 11–14 của `docs/requirements/lost-and-found-srs.pdf` tại `f32e7c6e`. Bản nền Core REST v1 là commit `1225f191`. Bản sửa nằm trong diff hiện tại của [OpenAPI](v1/openapi.yaml), với `/api/v1`, `info.version` `1.0.0` và OpenAPI `3.1.0`.
 - Bước mở “Bài viết của tôi” thuộc Mobile. `listMyPosts` trả bài Lost và Found đã xuất bản của người dùng hiện tại, kể cả Hidden và Removed. Danh sách rỗng trả `200` với `items: []` và `nextCursor: null`. Mobile hiển thị `status` và `visibility` riêng, cùng `newClaimCount` cho Found hoặc `newResponseCount` cho Lost. [API bài đăng](v1/paths/posts.yaml) · [MyPost](v1/components/schemas/MyPost.yaml)
 - Khi người dùng chọn bài, `getMyPost` trả chi tiết của tác giả và `listMyPostInteractionHistory` trả các sự kiện mà tác giả có quyền xem. Sự kiện chỉ có ID, loại và thời điểm. Đọc nội dung tương tác qua `getClaim` hoặc `getFinderResponse` theo quyền của tài nguyên đích. [API bài đăng](v1/paths/posts.yaml) · [API tương tác](v1/paths/interactions.yaml)
@@ -158,7 +160,9 @@ Mở rộng response này bổ sung thuộc tính tùy chọn vào schema từng
 
 ## UC16 · Duyệt yêu cầu nhận đồ
 
-- `listPostClaims` trả bản tóm tắt cho tác giả. Mobile gọi `getClaim` để đọc câu trả lời theo cặp bài–claim và kiểm tra kết quả sau xung đột hoặc mất phản hồi. Người gửi xem kết quả qua `listMyClaims` hoặc `getClaim`. Tác giả có thể đọc bộ câu hỏi qua `getPostVerificationQuestions` của UC07. [Đặc tả UC16 0.3](../../use-cases/detail/uc-16/uc-16-spec.md) · [API tương tác](v1/paths/interactions.yaml)
+**Thiết kế đích 08/12.** Các mục đang chờ khác được giữ đến khi có kết quả hoặc đến hạn theo [UC10 0.6](../../use-cases/detail/uc-10/uc-10-spec.md). Các dòng sau mô tả hành vi REST v1 hiện hành.
+
+- `listPostClaims` trả bản tóm tắt cho tác giả. Mobile gọi `getClaim` để đọc câu trả lời theo cặp bài–claim và kiểm tra kết quả sau xung đột hoặc mất phản hồi. Người gửi xem kết quả qua `listMyClaims` hoặc `getClaim`. Tác giả có thể đọc bộ câu hỏi qua `getPostVerificationQuestions` của UC07. [Đặc tả UC16 0.4](../../use-cases/detail/uc-16/uc-16-spec.md) · [API tương tác](v1/paths/interactions.yaml)
 - `decideClaim` trả `approved` kèm ID hội thoại hoặc `rejected` với ID null. Chấp nhận làm các claim đang chờ khác thành `superseded` và dừng nhận claim mới trong cùng giao dịch. POST dùng `404 RESOURCE_NOT_FOUND` cho claim hoặc bài ngoài phạm vi tác giả và `409 CLAIM_DECISION_CONFLICT` khi trạng thái hiện hành không còn cho phép quyết định, kể cả gửi lặp. [Handler Core](../../../apps/core/src/modules/claims/claim-decisions.ts)
 - Core ghi `claimDecision` cho từng người gửi có claim đổi trạng thái. Consumer thông báo hiện có xử lý `newMessage`. Giao kết quả quyết định thuộc UC20. [Consumer và inbox](../../../apps/core/src/modules/conversations/message-notifications.ts)
 - Quyết định ngày 07/12/2026 áp dụng từng lượt còn hợp lệ sau khi tuần tự hóa, kể cả hai lượt từ chối khác claim. Tác giả xem kết quả ngay trên màn hình quyết định. Người gửi có claim đổi trạng thái nhận thông báo qua UC20. [Tiêu chí nghiệm thu UC16](../../use-cases/detail/uc-16/uc-16-spec.md#tiêu-chí-chấp-nhận)
@@ -171,6 +175,14 @@ Mở rộng response này bổ sung thuộc tính tùy chọn vào schema từng
 - Core ghi claim `pending`, lượt gửi và outbox `newClaim` cho tác giả trong cùng giao dịch. `201` xác nhận claim đã được ghi. Tác giả duyệt qua UC16, còn giao thông báo thuộc UC20. Mobile dùng `listMyClaims` để người gửi xác minh kết quả khi mất phản hồi. `withdrawClaim` và `resubmitClaimAnswers` vẫn là hợp đồng vòng đời chưa có route tại bản nền. [Core](../../../apps/core/src/modules/claims/verification-claims.ts) · [Mobile](../../../apps/mobile/src/features/claims/ClaimChatFlow.tsx)
 - Revision rà soát là `759bce7` cùng diff UC15. Hai operation truy vết UC07 và UC15. Phần làm rõ khớp các mã lỗi đang phát sinh ở Core. Giữ `/api/v1`, REST `1.0.0`, OpenAPI `3.1.0`, operation ID, danh sách mã HTTP và cấu trúc schema dùng chung với Mobile. [OpenAPI gốc](v1/openapi.yaml)
 ## UC10 · Đóng bài và xác nhận trao trả
+
+**UC10 0.6 trong checkout này.** Giữ các đường dẫn v1 và operation ID. `decideClaim` và `decideFinderResponse` tạo lượt và chat cùng giao dịch. Bài giữ `open`, mục khác có `held` và `heldUntil`. Xác nhận cần `expectedEffect: invite | complete` và trả trạng thái của lượt. Hủy cần `agreed: true`, do một trong hai bên thực hiện. Client cũ gọi `closePost` với `returnedViaApp` nhận 409. Cần cập nhật Core, Worker và Mobile cùng đợt. [Đặc tả 0.6](../../use-cases/detail/uc-10/uc-10-spec.md)
+
+- Migration 023 lấy mốc chọn từ sự kiện duyệt gắn đúng tương tác đã có chat. Khi lượt cũ đang chờ và thời điểm khởi tạo cũ nằm trong 168 giờ kể từ lúc chọn, giữ xác nhận đã ghi ở lần khởi tạo. Lượt thiếu bằng chứng chuyển `legacyUnresolved`, bài trở lại mở và chat còn giữ thì chỉ đọc. Giữ nguyên các mục đã hết hiệu lực theo v1. Các lượt đã kết thúc giữ lịch sử và thông báo đã giao. Worker chỉ lập lịch cho lượt còn chờ.
+- Phản hồi có `target`, `resourceId` và `postId` để mở tài nguyên với trạng thái hiện hành. Thông báo tin nhắn và nhắc lịch sử giữ `resourceId` cũ, thêm `targetId` cho chat. Worker nhắc từng bên chưa xác nhận khi còn 24 và 12 giờ. Danh sách Admin chỉ có lượt đã báo cáo.
+- Quyền của bài Lost vẫn theo UC05 v1. Tác giả xét phản hồi đã tồn tại và Finder đọc phản hồi thuộc tài khoản mình. Quy trình cấp quyền gửi phản hồi mới trên bài Lost riêng tư chờ quyết định UC17.
+
+**Bản nền trước UC10 0.6.** Các dòng sau ghi hành vi cũ để đối chiếu khi nâng cấp.
 
 - Bản nền Core REST v1 tại `1d6274d`. Đối chiếu yêu cầu UC10 ngày 07/12/2026 với [quy tắc vòng đời](../../core-api/domain-rules.md) và [ánh xạ UC](../../core-api/scope.md). Bản chỉnh nằm trong diff hiện tại. [Các thao tác trên bài](v1/paths/posts.yaml)
 - Core ghi nhận xác nhận của bên khởi tạo cùng lúc chuyển bài sang `pendingReturnConfirmation`. Bên kia xác nhận trước mốc 72 giờ. Từ mốc đó, yêu cầu còn chờ trả `409 RETURN_CONFIRMATION_CONFLICT`. Chỉ hai xác nhận mới chuyển bài sang `returned`. Hai ý kiến đồng ý hủy trên yêu cầu còn chờ mới đưa bài về `open`. Core xử lý cạnh tranh giữa hai thao tác để tránh ghi hai kết quả cuối. Chat chỉ đọc khi bài `closed` hoặc `returned`. [Chat và thông báo](v1/paths/communication.yaml)

@@ -23,14 +23,14 @@ export class ClaimChatError extends Error {
   }
 }
 
-async function request<T>(token: string, path: string, signal: AbortSignal, expected: number, body?: object): Promise<T> {
+async function request<T>(token: string, path: string, signal: AbortSignal, expected: number, body?: object, method = body ? 'POST' : 'GET'): Promise<T> {
   const headers: Record<string, string> = {
     Accept: 'application/json, application/problem+json',
     Authorization: `Bearer ${token}`,
   };
   if (body) headers['Content-Type'] = 'application/json';
   const response = await gatewayFetch(gateway(path), {
-    method: body ? 'POST' : 'GET', headers, cache: 'no-store', signal, body: body && JSON.stringify(body),
+    method, headers, cache: 'no-store', signal, body: body && JSON.stringify(body),
   });
   if (response.status !== expected) {
     const problem: Partial<profileComponents['schemas']['Problem']> | undefined = await response.json().catch(() => undefined);
@@ -94,15 +94,45 @@ export function listMessages(token: string, conversationId: string, cursor: stri
   return request<Schemas['MessagePage']>(token, pagePath(`${conversationPath(conversationId)}/messages`, cursor), signal, 200);
 }
 
-export type ReportReason = Schemas['ReportWrite']['reason'];
-export type ReportReceipt = Schemas['ReportReceipt'];
-
-export function reportMessage(token: string, conversationId: string, messageId: string,
-  body: Schemas['ReportWrite'], signal: AbortSignal) {
-  return request<ReportReceipt>(token, `${conversationPath(conversationId)}/messages/${encodeURIComponent(messageId)}/reports`,
-    signal, 201, body);
-}
-
 export function sendMessage(token: string, conversationId: string, body: Schemas['MessageWrite'], signal: AbortSignal) {
   return request<Message>(token, `${conversationPath(conversationId)}/messages`, signal, 201, body);
+}
+
+export type ReturnRequest = Schemas['ParticipantReturnRequest'];
+export type ReturnEffect = Schemas['ReturnConfirmation']['expectedEffect'];
+export type Notification = NonNullable<Schemas['NotificationPage']['items']>[number];
+export type FinderResponse = Schemas['FinderResponse'];
+
+export function confirmReturn(token: string, postId: string, body: Schemas['ReturnConfirmation'], signal: AbortSignal) {
+  return request<ReturnRequest>(token, `${postPath(postId)}/return-confirmations`, signal, 200, body);
+}
+
+export function cancelReturn(token: string, postId: string, requestId: string, signal: AbortSignal) {
+  const body: Schemas['ReturnCancellation'] = { agreed: true };
+  return request<ReturnRequest>(token,
+    `${postPath(postId)}/return-requests/${encodeURIComponent(requestId)}/my-cancellation`, signal, 200, body, 'PUT');
+}
+
+export function reportReturn(token: string, postId: string, returnRequestId: string, note: string, signal: AbortSignal) {
+  return request<Schemas['ReportReceipt']>(token, `${postPath(postId)}/reports`, signal, 201,
+    { reason: 'other', returnRequestId, ...(note.trim() ? { note: note.trim() } : {}) });
+}
+
+export function listNotifications(token: string, cursor: string | null, signal: AbortSignal) {
+  return request<Schemas['NotificationPage']>(token, pagePath('me/notifications', cursor), signal, 200);
+}
+
+const responsePath = (postId: string, id: string) => `${postPath(postId)}/finder-responses/${encodeURIComponent(id)}`;
+
+export function getFinderResponse(token: string, postId: string, id: string, signal: AbortSignal) {
+  return request<FinderResponse>(token, responsePath(postId, id), signal, 200);
+}
+
+export function listPostResponses(token: string, postId: string, cursor: string | null, signal: AbortSignal) {
+  return request<Schemas['FinderResponsePage']>(token, pagePath(`${postPath(postId)}/finder-responses`, cursor), signal, 200);
+}
+
+export function decideFinderResponse(token: string, postId: string, id: string,
+  body: Schemas['FinderResponseDecision'], signal: AbortSignal) {
+  return request<FinderResponse>(token, `${responsePath(postId, id)}/decisions`, signal, 200, body);
 }

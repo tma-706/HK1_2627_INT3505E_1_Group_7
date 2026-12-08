@@ -1,8 +1,9 @@
-import { gatewayFetch, gatewayOrigin, gatewayReadTimeoutMs } from '../../api/gateway';
-import { useCallback, useLayoutEffect, useRef, useState } from 'react';
+import { gatewayReadTimeoutMs } from '../../api/gateway';
+import { useCallback, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Button, colors, Icon, Screen } from '../../shared/MobileUI';
-import { loadPublicPosts, PublicFeedError, type PublicPost, type PublicPostPage } from '@lost-found/public-feed';
+import { PublicFeedError, type PublicPost, type PublicPostPage } from '@lost-found/public-feed';
+import { loadFeedExclusions, loadVisibleFeedPage } from './account-feed';
 import FoundPostCard, { mergePosts } from './FoundPostCard';
 
 export type FeedActions = {
@@ -11,18 +12,15 @@ export type FeedActions = {
   openSearch: () => void;
   openPost: (postId: string) => void;
   openAdmin?: () => void;
-  openProfile?: () => void;
-  openPostMenu?: () => void;
-  openMyClaims?: () => void;
-  openInbox?: () => void;
-  signedIn: boolean;
+  renderTabs: (refresh: () => void) => ReactNode;
+  accessToken?: string;
   pending: boolean;
   message?: string;
 };
 
 type Mode = 'initial' | 'more' | 'refresh';
 type FeedState = {
-  page?: PublicPostPage;
+  page?: PublicPostPage & { excluded: ReadonlySet<string> };
   busy?: Mode;
   initialError?: boolean;
   refreshError?: boolean;
@@ -48,23 +46,11 @@ function Loading({ label }: { label: string }) {
   </View>;
 }
 
-function Tab({ label, icon, selected, onPress, disabled }: {
-  label: string; icon: 'feed' | 'post' | 'profile' | 'chat';
-  selected?: boolean; onPress: () => void; disabled?: boolean;
-}) {
-  return <Pressable accessibilityRole="tab" accessibilityState={{ selected: Boolean(selected), disabled: Boolean(disabled) }}
-    disabled={disabled} onPress={onPress} style={styles.tab}>
-    <View style={[styles.tabIcon, selected && styles.selectedTab]}>
-      <Icon name={icon} color={selected ? colors.accent : colors.muted} size={21} />
-    </View>
-    <Text style={[styles.tabLabel, selected && styles.selectedLabel]}>{label}</Text>
-  </Pressable>;
-}
-
 export default function Feed({
-  openRegistration, openLogin, openSearch, openPost, openAdmin, openProfile, openPostMenu, openMyClaims, openInbox,
-  signedIn, pending, message,
+  openRegistration, openLogin, openSearch, openPost, openAdmin, renderTabs,
+  accessToken, pending, message,
 }: FeedActions) {
+  const signedIn = Boolean(accessToken);
   const [state, setState] = useState<FeedState>({ busy: 'initial' });
   const currentState = useRef(state);
   const active = useRef<Request | null>(null);
@@ -104,8 +90,9 @@ export default function Feed({
       update(result);
     };
     const fail = (error?: unknown) => {
+      request.controller.abort();
       if (mode === 'initial') settle({ initialError: true });
-      if (mode === 'refresh') settle({ ...previous, busy: undefined, refreshError: true });
+      if (mode === 'refresh') settle(previous.page ? { ...previous, busy: undefined, refreshError: true } : { initialError: true });
       if (mode === 'more' && previous.page) {
         const cursorRejected = error instanceof PublicFeedError && error.status === 400;
         settle({
@@ -116,15 +103,24 @@ export default function Feed({
         });
       }
     };
-    request.deadline = setTimeout(() => {
-      fail();
-      request.controller.abort();
-    }, gatewayReadTimeoutMs);
-    void loadPublicPosts(gatewayOrigin, request.controller.signal, mode === 'more' ? cursor ?? undefined : undefined, {}, gatewayFetch)
-      .then(page => settle({
-        page: { items: mergePosts(mode === 'more' ? previous.page?.items ?? [] : [], page.items), nextCursor: page.nextCursor },
-      }), fail);
-  }, [cancel, update]);
+    request.deadline = setTimeout(fail, gatewayReadTimeoutMs);
+    const { signal } = request.controller;
+    void (async () => {
+      const excluded = mode === 'more' && previous.page ? previous.page.excluded
+        : accessToken ? await loadFeedExclusions(accessToken, signal) : new Set<string>();
+      const page = await loadVisibleFeedPage(excluded, signal, {
+        cursor: mode === 'more' ? cursor ?? undefined : undefined,
+        shuffle: mode === 'refresh',
+      });
+      settle({
+        page: {
+          items: mergePosts(mode === 'more' ? previous.page?.items ?? [] : [], page.items),
+          nextCursor: page.nextCursor,
+          excluded,
+        },
+      });
+    })().catch(fail);
+  }, [accessToken, cancel, update]);
 
   useLayoutEffect(() => {
     load('initial');
@@ -133,7 +129,7 @@ export default function Feed({
 
   function refresh() {
     list.current?.scrollToOffset({ offset: 0, animated: false });
-    load(currentState.current.page ? 'refresh' : 'initial');
+    load('refresh');
   }
 
   const { page, busy, initialError, refreshError, moreError } = state;
@@ -159,7 +155,6 @@ export default function Feed({
           <Icon name="next" color={colors.paper} />
         </Pressable>
         <Text accessibilityRole="header" style={styles.heading}>Bảng tin</Text>
-        {openMyClaims && <Button title="Yêu cầu của tôi" tone="plain" onPress={openMyClaims} />}
         {message && <Text accessibilityRole="alert" style={styles.body}>{message}</Text>}
       </View>
       {busy === 'refresh' && <Loading label="Đang cập nhật" />}
@@ -183,12 +178,7 @@ export default function Feed({
               page?.items.length && page.nextCursor === null ? <Text style={styles.empty}>Bạn đã xem hết bài.</Text> : undefined}
         renderItem={({ item }) => <FoundPostCard post={item} onPress={() => openPost(item.postId)} />}
       />
-      <View style={styles.tabs} accessibilityRole="tablist">
-        <Tab label="Bảng tin" icon="feed" selected onPress={refresh} />
-        {<Tab label="Đăng bài" icon="post" onPress={openPostMenu ?? openLogin} disabled={pending} />}
-        <Tab label="Tin nhắn" icon="chat" onPress={openInbox ?? openLogin} disabled={pending} />
-        <Tab label="Hồ sơ" icon="profile" onPress={openProfile ?? openLogin} disabled={pending} />
-      </View>
+      {renderTabs(refresh)}
     </Screen>
   );
 }
@@ -215,11 +205,4 @@ const styles = StyleSheet.create({
   notice: { padding: 12, backgroundColor: colors.surface, borderRadius: 16, gap: 5 },
   loading: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', padding: 12, gap: 8 },
   empty: { textAlign: 'center', color: colors.muted, padding: 18 },
-  tabs: { flexDirection: 'row', backgroundColor: colors.surface, borderTopWidth: 1,
-    borderColor: colors.border, paddingHorizontal: 8, paddingVertical: 6 },
-  tab: { flex: 1, minHeight: 50, gap: 3, justifyContent: 'center', alignItems: 'center', paddingHorizontal: 2 },
-  tabIcon: { width: 47, height: 31, borderRadius: 16, justifyContent: 'center', alignItems: 'center' },
-  selectedTab: { backgroundColor: colors.soft },
-  tabLabel: { color: colors.muted, fontSize: 12, fontWeight: '600', textAlign: 'center' },
-  selectedLabel: { color: colors.accent, fontWeight: '800' },
 });

@@ -83,6 +83,7 @@ export interface components {
             canStartReturn: boolean;
             canReopen: boolean;
             activeReturnRequestId: string | null;
+            activeConversationId?: string | null;
         };
         /** @enum {string} */
         PostType: "lost" | "found";

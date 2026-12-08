@@ -25,6 +25,17 @@ Nếu đổi cổng Compose, đặt `LF_TEST_GATEWAY_URL`, `LF_TEST_MEDIA_URL` v
 
 `.local/uc-integration` chứa collection Postman có thư mục UC, báo cáo JSON có tên ca và kết quả, cùng tóm tắt Markdown. Có thể thay thư mục bằng `LF_UC_REPORT_DIR`. Báo cáo giữ tên bước, trạng thái HTTP và pha lỗi. Dữ liệu môi trường Newman, phiên, token trong mail và grant ảnh không được ghi vào artifact.
 
+## Kiểm UC10 0.6 qua HTTPS
+
+Dùng một Compose project thử nghiệm tên `lf-contract-*`, cấu hình CA và URL như phần chạy Core. Sau khi build Core, hai test dùng dữ liệu tổng hợp. Test migration tạo cơ sở dữ liệu riêng, nâng từ 022 lên 023 rồi dọn cơ sở dữ liệu đó. Test HTTPS thay đổi mốc của các lượt tổng hợp trong PostgreSQL để kiểm lịch và cạnh tranh ở biên hết hạn.
+
+```sh
+npm run build --prefix apps/core
+node --test tests/integration/uc10.test.mjs tests/integration/uc10-migration.test.mjs
+```
+
+Các ca Lost seed phản hồi đã tồn tại vì quyền gửi phản hồi vào bài Lost riêng tư vẫn theo hợp đồng v1. Hai test không thay cho kiểm thao tác hộp xác nhận, focus và TalkBack trên APK.
+
 ## Chạy Mobile
 
 ```sh

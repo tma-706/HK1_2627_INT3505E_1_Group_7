@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { beginReturn } from '../posts/post-returns.js';
 import { page, pagePosition } from '../pagination.js';
 import type { DraftContext } from '../posts/draft-http.js';
 import { bodyRecord, DraftError } from '../posts/draft-policy.js';
@@ -62,37 +63,41 @@ export async function decideClaim(context: DraftContext, postId: string, claimId
     ) AS has_approval FROM ${submittedClaims}
     WHERE c.post_id = $1 AND c.claim_id = $2 AND i.author_readable`, [postId, claimId]);
   if (!claim) throw new DraftError(404);
+  if (claim.status === 'approved' && decision === 'approve' || claim.status === 'rejected' && decision === 'reject') {
+    return readVerificationClaim(context, postId, claimId);
+  }
   if (post.status !== 'open' || claim.status !== 'pending' || claim.has_approval) {
     throw new DraftError(409, undefined, 'CLAIM_DECISION_CONFLICT');
   }
 
   const approved = decision === 'approve';
   const { rows: [{ at }] } = await client.query<{ at: Date }>('SELECT clock_timestamp()::timestamptz(3) AS at');
+  if (+at >= +context.expiresAt) throw new DraftError(401);
   await client.query(`
     WITH decided AS (
       UPDATE public.post_interactions
-      SET status = CASE WHEN interaction_id = $2 THEN $3 ELSE 'superseded' END
+      SET status = $3
       WHERE interaction_kind = 'claim' AND post_id = $1 AND status = 'pending'
-        AND (interaction_id = $2 OR $4::boolean)
+        AND interaction_id = $2 AND held_by_return IS NULL
       RETURNING interaction_id, sender_account_id, status
     ), history AS (
       INSERT INTO public.post_interaction_events (event_id, interaction_kind, interaction_id, post_id, event_type, occurred_at)
-      SELECT gen_random_uuid()::text, 'claim', interaction_id, $1, 'claimReviewed', $5 FROM decided
+      SELECT gen_random_uuid()::text, 'claim', interaction_id, $1, 'claimReviewed', $4 FROM decided
       RETURNING event_id, interaction_id
     ), activity AS (
       INSERT INTO public.activity_notification_outbox (event, resource_id, recipient_account_id, created_at)
-      SELECT 'claimDecision', interaction_id, sender_account_id, $5 FROM decided
+      SELECT 'claimDecision', interaction_id, sender_account_id, $4 FROM decided
     )
-    INSERT INTO public.push_events (event_id, recipient_id, event_type)
-    SELECT history.event_id::uuid, decided.sender_account_id,
-      CASE decided.status WHEN 'approved' THEN 'claimApproved' ELSE 'claimDecision' END
-    FROM history JOIN decided USING (interaction_id)
-    ON CONFLICT DO NOTHING`,
-  [postId, claimId, approved ? 'approved' : 'rejected', approved, at]);
+    INSERT INTO public.return_activity (event, post_id, resource_id, target, recipient_id, created_at, dedupe_key)
+    SELECT 'claimDecision', $1, interaction_id, 'claim', sender_account_id, $4, interaction_id
+    FROM decided WHERE status IN ('rejected', 'declined')`,
+  [postId, claimId, approved ? 'approved' : 'rejected', at]);
 
   if (approved) {
+    const conversationId = randomUUID();
     await client.query(`INSERT INTO public.claim_conversations (conversation_id, claim_id, post_id, updated_at)
-      VALUES ($1, $2, $3, $4)`, [randomUUID(), claimId, postId, at]);
+      VALUES ($1, $2, $3, $4)`, [conversationId, claimId, postId, at]);
+    await beginReturn(context, postId, 'claim', claimId, conversationId, at);
   }
   return readVerificationClaim(context, postId, claimId);
 }

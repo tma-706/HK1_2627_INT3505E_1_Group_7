@@ -256,3 +256,12 @@ SELECT NOT EXISTS (SELECT FROM public.schema_migrations WHERE version = '022') A
     \ir fixtures/public-posts.sql
 \endif
 COMMIT;
+
+BEGIN;
+SELECT pg_advisory_xact_lock(141501);
+SELECT NOT EXISTS (SELECT FROM public.schema_migrations WHERE version = '023') AS apply_migration \gset
+\if :apply_migration
+    \ir migrations/023_uc10_handover.sql
+    INSERT INTO public.schema_migrations VALUES ('023');
+\endif
+COMMIT;

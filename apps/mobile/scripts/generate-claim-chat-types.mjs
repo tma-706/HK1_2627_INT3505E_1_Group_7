@@ -7,7 +7,9 @@ const source = new URL('../../../docs/api/core/v1/openapi.yaml', import.meta.url
 const spec = parse(await readFile(source, 'utf8'));
 const keys = [
   'Claim', 'ClaimPage', 'ClaimSummary', 'MyClaimPage', 'ClaimAnswerSubmission', 'ClaimDecision',
-  'VerificationQuestions', 'Conversation', 'ConversationPage', 'ConversationVerification', 'Message', 'MessagePage', 'MessageWrite', 'ReportWrite', 'ReportReceipt',
+  'FinderResponse', 'FinderResponsePage', 'FinderResponseDecision', 'ParticipantReturnRequest',
+  'ReturnConfirmation', 'ReturnCancellation', 'NotificationPage', 'ReportReceipt',
+  'VerificationQuestions', 'Conversation', 'ConversationPage', 'ConversationVerification', 'Message', 'MessagePage', 'MessageWrite',
 ];
 const schemas = Object.fromEntries(keys.map(key => [key, {
   $ref: fileURLToPath(new URL(spec.components.schemas[key].$ref, source)),

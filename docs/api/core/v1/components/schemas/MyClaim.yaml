@@ -22,6 +22,7 @@ properties:
     type: string
     enum:
       - pending
+      - held
       - approved
       - rejected
       - withdrawn
@@ -42,3 +43,8 @@ properties:
     enum:
       - sent
       - received
+  heldUntil:
+    type: [string, 'null']
+    format: date-time
+  endReason:
+    enum: [returned, cancelled, expired, closed, legacyUnresolved, null]

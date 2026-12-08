@@ -25,6 +25,19 @@ properties:
       - postHidden
       - postRemoved
       - returnReminder
+      - returnSelected
+      - returnInvitation
+      - returnReminder24
+      - returnReminder12
+      - returnCompleted
+      - returnCancelledByFinder
+      - returnCancelledByOwner
+      - returnExpired
+      - itemHeld
+      - itemReturned
+      - itemReturnExpired
+      - itemReviewResumed
+      - itemClosed
       - appealDecision
   resourceId:
     type: string
@@ -41,9 +54,15 @@ properties:
   postId:
     type: string
     minLength: 1
-if:
-  properties:
-    event:
-      const: returnReminder
-then:
-  required: [postId]
+  target:
+    type: string
+    enum: [conversation, claim, finderResponse]
+    description: Kiểu tài nguyên điều hướng. Dùng targetId nếu có, nếu vắng dùng resourceId.
+  targetId:
+    type: string
+    minLength: 1
+    description: ID đích điều hướng khi resourceId là ID của tin nhắn hoặc yêu cầu trao trả lịch sử.
+  recipientRole:
+    type: string
+    enum: [finder, owner]
+    description: Vai của người nhận trong cuộc trao trả.

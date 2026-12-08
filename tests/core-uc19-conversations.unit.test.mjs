@@ -4,7 +4,7 @@ import {
   getConversation, getConversationVerification, getMessage, listConversations, listMessages, sendMessage,
 } from '../apps/core/dist/modules/conversations/claim-conversations.js';
 import { getMyReportReceipt, reportMessage } from '../apps/core/dist/modules/conversations/message-reports.js';
-import { scriptedDb } from './support/scripted-db.mjs';
+import { scriptedDb as dbWithSteps } from './support/scripted-db.mjs';
 
 const at = new Date('2026-12-04T03:00:00Z');
 const accountId = 'post-author';
@@ -12,26 +12,29 @@ const counterpart = 'claimant';
 const secret = 'test-cursor-secret';
 const conversation = {
   conversationId: 'chat-1', postId: 'found-post', interactionId: 'claim-1',
-  interactionType: 'claim', mode: 'readWrite', updatedAt: at,
+  interactionType: 'claim', postTitle: 'Ví', needsReturnConfirmation: false, mode: 'readWrite', updatedAt: at,
 };
 const { conversationId } = conversation;
 const participant = { ...conversation, author: accountId, counterpart, historyBefore: null, historyExpired: false };
 const message = { messageId: 'message-1', conversationId, senderId: counterpart, text: 'Hẹn ở thư viện', sentAt: at };
 const context = (client, viewer = accountId) => ({ client, accountId: viewer, at });
 
-function participantLookup(rows = [participant], { lock = true, viewer = accountId } = {}) {
-  return {
-    sql: lock
-      ? /i.status IN \('approved', 'accepted'\).*\(\$1 = p.author_account_id OR \$1 = i.sender_account_id\).*FOR SHARE OF p, i$/
-      : /i.status IN \('approved', 'accepted'\).*\(\$1 = p.author_account_id OR \$1 = i.sender_account_id\).*c.conversation_id = \$2$/,
-    rows,
-    check: args => assert.deepEqual(args, [viewer, conversationId]),
-  };
+function scriptedDb(...steps) {
+  return dbWithSteps(...steps.flat());
+}
+
+function participantLookup(rows = [participant], { viewer = accountId } = {}) {
+  const check = args => assert.deepEqual(args, [viewer, conversationId]);
+  const access = { sql: /WHERE \(\$1 = p.author_account_id OR \$1 = i.sender_account_id\) AND c.conversation_id = \$2 FOR SHARE OF p$/, rows, check };
+  return rows.length ? [access, {
+    sql: /WHERE \(\$1 = p.author_account_id OR \$1 = i.sender_account_id\) AND c.conversation_id = \$2$/,
+    rows, check,
+  }] : [access];
 }
 
 test('listConversations scopes the inbox to participants and pages using the last returned row', async () => {
   const older = { ...conversation, conversationId: 'chat-0' };
-  const sql = /i.status IN \('approved', 'accepted'\).*\(\$1 = p.author_account_id OR \$1 = i.sender_account_id\).*ORDER BY "updatedAt" DESC, c.conversation_id DESC/;
+  const sql = /\(\$1 = p.author_account_id OR \$1 = i.sender_account_id\).*ORDER BY "updatedAt" DESC, c.conversation_id DESC/;
   const db = scriptedDb(
     { sql, rows: [conversation, older], check: args => assert.deepEqual(args, [accountId, undefined, undefined, 2]) },
     { sql, rows: [older], check: args => assert.deepEqual(args, [accountId, at.toISOString(), conversationId, 2]) },
@@ -46,15 +49,12 @@ test('listConversations scopes the inbox to participants and pages using the las
 });
 
 test('getConversation exposes the public view and handles invalid or inaccessible IDs', async () => {
-  const returnActions = { isAuthor: true, canClose: false, canStartReturn: false, canReopen: false, activeReturnRequestId: null };
   const db = scriptedDb(
-    participantLookup([{ ...participant, mode: 'readOnly' }], { lock: false }),
-    { sql: /FROM public.posts p WHERE p.post_id = \$1$/, rows: [returnActions],
-      check: args => assert.deepEqual(args, [conversation.postId, accountId]) },
-    participantLookup([], { lock: false }),
+    participantLookup([{ ...participant, mode: 'readOnly' }]),
+    participantLookup([]),
   );
   await assert.rejects(getConversation(context(db), 'chat\0'), { status: 400 });
-  assert.deepEqual(await getConversation(context(db), conversationId), { ...conversation, mode: 'readOnly', returnActions });
+  assert.deepEqual(await getConversation(context(db), conversationId), { ...conversation, mode: 'readOnly', returnRequest: null });
   await assert.rejects(getConversation(context(db), conversationId), { status: 404 });
   db.assertDone();
 });
@@ -108,7 +108,7 @@ test('listMessages applies the history cutoff, paginates and rejects a cursor fo
     { sql, rows: [message, older], check: args => assert.deepEqual(args, [conversationId, historyBefore, undefined, undefined, 2]) },
     lookup,
     { sql, rows: [older], check: args => assert.deepEqual(args, [conversationId, historyBefore, at.toISOString(), message.messageId, 2]) },
-    { ...lookup, check: args => assert.deepEqual(args, [accountId, 'chat-other']) },
+    ...lookup.map(step => ({ ...step, check: args => assert.deepEqual(args, [accountId, 'chat-other']) })),
     participantLookup([{ ...participant, historyExpired: true }]),
   );
   const first = await listMessages(context(db), conversationId, { limit: '1' }, secret);

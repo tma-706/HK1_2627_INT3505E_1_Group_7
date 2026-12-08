@@ -1,77 +1,46 @@
 type: object
 additionalProperties: false
-required:
-  - requestId
-  - postId
-  - interactionId
-  - status
-  - startedAt
-  - confirmationDueAt
-  - needsReviewAt
-  - counterpartConfirmed
-  - viewerRole
-  - myCancellationConsent
-  - otherCancellationConsent
-  - myDisputeReceipt
-  - canConfirm
-  - confirmationExpired
-  - needsReview
+required: [requestId, postId, interactionId, status, startedAt, confirmationDueAt, finishedAt, conversationId, viewerRole, myConfirmed, otherConfirmed, cancelledBy, myDisputeReceipt, canConfirm, canCancel]
 properties:
   requestId:
     type: string
     minLength: 1
-    examples:
-      - item-123
   postId:
     type: string
     minLength: 1
-    examples:
-      - item-123
   interactionId:
     type: string
     minLength: 1
-    examples:
-      - item-123
   status:
     type: string
-    enum:
-      - pending
-      - confirmed
-      - cancelled
+    enum: [pending, confirmed, cancelled, expired, legacyUnresolved]
   startedAt:
     type: string
     format: date-time
-    examples:
-      - '2026-11-24T05:00:00Z'
+    description: Thời điểm Core ghi quyết định chọn người. Dữ liệu lịch sử có thể giữ mốc của luồng cũ.
   confirmationDueAt:
     type: string
     format: date-time
-    description: Mốc bắt đầu từ chối xác nhận, bằng startedAt cộng 72 giờ.
-    examples:
-      - '2026-11-27T05:00:00Z'
-  needsReviewAt:
-    type: string
+    description: Mốc hết hạn, đúng 168 giờ sau thời điểm chọn.
+  finishedAt:
+    type: [string, 'null']
     format: date-time
-    description: Mốc đưa yêu cầu còn chờ vào danh sách Admin, bằng startedAt cộng 7 ngày.
-    examples:
-      - '2026-12-01T05:00:00Z'
-  counterpartConfirmed:
-    type: boolean
-    description: Bên còn lại so với người khởi tạo đã xác nhận hay chưa.
+  conversationId:
+    type: [string, 'null']
   viewerRole:
     type: string
-    enum: [initiator, counterpart]
-  myCancellationConsent:
-    type: [boolean, 'null']
-  otherCancellationConsent:
-    type: [boolean, 'null']
+    enum: [finder, owner]
+  myConfirmed:
+    type: boolean
+  otherConfirmed:
+    type: boolean
+  cancelledBy:
+    enum: [finder, owner, null]
   myDisputeReceipt:
     anyOf:
       - $ref: ./ReportReceipt.yaml
       - type: 'null'
   canConfirm:
     type: boolean
-  confirmationExpired:
-    type: boolean
-  needsReview:
+  canCancel:
     type: boolean

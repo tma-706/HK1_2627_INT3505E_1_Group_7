@@ -1,8 +1,9 @@
+import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { colors, Header, Icon, Screen } from '../../shared/MobileUI';
 
-export default function PostMenu({ onChoose, onBack }: {
-  onChoose: (screen: 'foundPost' | 'lostPost') => void; onBack: () => void;
+export default function PostMenu({ onChoose, onBack, tabs }: {
+  onChoose: (screen: 'foundPost' | 'lostPost') => void; onBack: () => void; tabs: ReactNode;
 }) {
   return <Screen>
     <Header title="Đăng bài" onBack={onBack} backLabel="Về bảng tin" />
@@ -21,12 +22,13 @@ export default function PostMenu({ onChoose, onBack }: {
         <Icon name="next" color={colors.muted} />
       </Pressable>)}
     </View>
+    {tabs}
   </Screen>;
 }
 
 const styles = StyleSheet.create({
   body: { fontSize: 15, lineHeight: 22, color: colors.muted, flexShrink: 1 },
-  postChoices: { padding: 18, gap: 12 },
+  postChoices: { flex: 1, padding: 18, gap: 12 },
   postChoice: { flexDirection: 'row', alignItems: 'center', backgroundColor: colors.surface,
     borderWidth: 1, borderColor: colors.border, borderRadius: 23, padding: 14, gap: 12 },
   postChoicePressed: { backgroundColor: colors.soft },

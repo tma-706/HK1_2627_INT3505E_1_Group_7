@@ -9,6 +9,7 @@ import { pathToFileURL } from 'node:url';
 import ts from 'typescript';
 
 const mobile = new URL('../../apps/mobile/', import.meta.url);
+const publicFeedSource = new URL('../../packages/public-feed/index.ts', import.meta.url).href;
 const fixture = new URL('./mobile-native-fixture.mjs', import.meta.url).href;
 const expoRequire = createRequire(import.meta.url);
 const expoPackage = pathToFileURL(expoRequire.resolve('expo/package.json'));
@@ -29,7 +30,7 @@ const hooks = registerHooks({
     return nextResolve(specifier, context);
   },
   load(url, context, nextLoad) {
-    if ((url.startsWith(mobile.href) && url.endsWith('.ts')) || expoSources.has(url)) {
+    if ((url.startsWith(mobile.href) && url.endsWith('.ts')) || url === publicFeedSource || expoSources.has(url)) {
       return { format: 'module', shortCircuit: true, source: ts.transpileModule(readFileSync(new URL(url), 'utf8'), {
         compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 },
       }).outputText };
@@ -37,11 +38,11 @@ const hooks = registerHooks({
     return nextLoad(url, context);
   },
 });
-const [gateway, drafts, profile, images, photoUri, draftPhotos, native, expoForm, expoEncoder] =
+const [gateway, drafts, profile, images, photoUri, draftPhotos, native, expoForm, expoEncoder, accountFeed] =
   await Promise.all([
     ...['src/api/gateway.ts', 'src/features/posts/post-draft-api.ts', 'src/features/profile/profile-api.ts', 'src/api/image-upload.ts', 'src/shared/photo-uri.ts', 'src/features/posts/attach-draft-photos.ts']
       .map(path => new URL(path, mobile).href),
-    fixture, expoFormData, expoMultipart,
+    fixture, expoFormData, expoMultipart, new URL('src/features/feed/account-feed.ts', mobile).href,
   ].map(url => import(url))).finally(() => hooks.deregister());
 
 test('Android staging · tải ảnh bài và avatar theo grant, kể cả khi mất phản hồi xác nhận', async t => {
@@ -231,4 +232,54 @@ test('Android staging · tải ảnh bài và avatar theo grant, kể cả khi m
   await assert.rejects(api.uploadPhoto('other-owner', images.selectPhoto(uri)),
     { status: 404, field: 'photos' });
   await assert.rejects(api.uploadPhoto('full', images.selectPhoto(uri)), /hết lượt tải ảnh/);
+});
+
+
+test('Bảng tin tài khoản bỏ qua cả các trang chỉ chứa bài của mình hoặc bài đã gửi yêu cầu', async t => {
+  const origin = 'https://feed.example.test';
+  const signal = new AbortController().signal;
+  gateway.configureGateway(origin);
+  const pages = {
+    '/api/v1/me/posts?type=found': { items: [{ postId: 'owned-first' }], nextCursor: 'owned-next' },
+    '/api/v1/me/posts?type=found&cursor=owned-next': { items: [{ postId: 'owned-later' }], nextCursor: null },
+    '/api/v1/me/claims?role=sent': { items: [{ postId: 'pending', status: 'pending' }], nextCursor: 'claims-next' },
+    '/api/v1/me/claims?role=sent&cursor=claims-next': { items: [{ postId: 'rejected', status: 'rejected' }], nextCursor: null },
+    '/api/v1/posts?type=found': { items: [{ postId: 'owned-first' }, { postId: 'pending' }], nextCursor: 'public-next' },
+    '/api/v1/posts?type=found&cursor=public-next': { items: [{ postId: 'owned-later' }, { postId: 'rejected' }, { postId: 'visible' }], nextCursor: 'end' },
+    '/api/v1/posts?type=found&cursor=end': { items: [{ postId: 'pending' }], nextCursor: null },
+  };
+  t.mock.method(globalThis, 'fetch', async (url, options) => {
+    const path = url.slice(origin.length);
+    assert.equal(options.signal, signal);
+    assert.equal(options.headers.Authorization, path.startsWith('/api/v1/me/') ? 'Bearer member-token' : undefined);
+    assert.ok(pages[path], path);
+    return Response.json(pages[path]);
+  });
+
+  const excluded = await accountFeed.loadFeedExclusions('member-token', signal);
+  assert.deepEqual(excluded, new Set(['owned-first', 'owned-later', 'pending', 'rejected']));
+  assert.deepEqual(await accountFeed.loadVisibleFeedPage(excluded, signal), {
+    items: [{ postId: 'visible' }], nextCursor: 'end',
+  });
+  assert.deepEqual(await accountFeed.loadVisibleFeedPage(excluded, signal, { cursor: 'end' }), { items: [], nextCursor: null });
+  assert.deepEqual(await accountFeed.loadVisibleFeedPage(new Set(), signal), pages['/api/v1/posts?type=found']);
+});
+
+
+test('Làm mới Bảng tin xáo trộn bài hợp lệ giữa các trang và không lặp bài', async t => {
+  const origin = 'https://shuffle.example.test';
+  gateway.configureGateway(origin);
+  const signal = new AbortController().signal;
+  const cursors = [];
+  t.mock.method(Math, 'random', () => 0);
+  t.mock.method(globalThis, 'fetch', async url => {
+    const cursor = new URL(url).searchParams.get('cursor');
+    cursors.push(cursor);
+    return Response.json(cursor === null
+      ? { items: [{ postId: 'first' }, { postId: 'owned' }], nextCursor: 'next' }
+      : { items: [{ postId: 'later' }, { postId: 'first' }, { postId: 'claimed' }], nextCursor: null });
+  });
+  const result = await accountFeed.loadVisibleFeedPage(new Set(['owned', 'claimed']), signal, { shuffle: true });
+  assert.deepEqual(cursors, [null, 'next']);
+  assert.deepEqual(result, { items: [{ postId: 'later' }, { postId: 'first' }], nextCursor: null });
 });

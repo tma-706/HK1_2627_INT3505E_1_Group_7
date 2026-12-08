@@ -1,13 +1,15 @@
-import PostReturnScreen from '../posts/PostReturnScreen';
+import { ReturnChatCard, ReturnChatDialog, type ReturnDialog } from './ReturnChatCard';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, AppState, FlatList, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
-import { Button, colors, Header, Screen } from '../../shared/MobileUI';
+import { ActivityIndicator, AppState, FlatList, KeyboardAvoidingView, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Button, colors, Header, Icon, Screen } from '../../shared/MobileUI';
 import {
-  ClaimChatError, getConversation, getConversationVerification, listMessages, reportMessage, sendMessage, type ReportReason, type ReportReceipt, type Conversation, type Message,
+  ClaimChatError, cancelReturn, confirmReturn, reportReturn, getConversation, getConversationVerification, listMessages, sendMessage, type Conversation, type Message, type ReturnRequest,
 } from './claim-chat-api';
 import { type LocalSession } from '../auth/identity-api';
 import { gatewayReadTimeoutMs } from '../../api/gateway';
-import { displayTime, Page, requestError, styles, useHardwareBack, useWrite, withRequestTimeout } from './ClaimChatUI';
+import { conversationDate, displayTime, messageTime, requestError, styles, useHardwareBack, useWrite, withRequestTimeout } from './ClaimChatUI';
+
+import { ItemThumbnail, usePostIdentity } from '../posts/PostIdentity';
 
 const refreshMs = 4_000;
 const maximumMessageLength = 2_000;
@@ -27,13 +29,19 @@ function latestHistory(history: History | undefined, conversation: Conversation,
   return { conversation, messages: merged, olderCursor: history.olderCursor };
 }
 
-export default function ConversationScreen({ conversationId, session, onBack }: {
-  conversationId: string; session: LocalSession; onBack: () => void;
+export default function ConversationScreen({ conversationId, session, onBack, onLogin }: {
+  conversationId: string; session: LocalSession; onBack: () => void; onLogin: () => void;
 }) {
-  const [reportTarget, setReportTarget] = useState<string>();
-  const [showReturn, setShowReturn] = useState(false);
-  useHardwareBack(() => showReturn ? setShowReturn(false) : reportTarget ? setReportTarget(undefined) : onBack());
+  const [dialog, setDialog] = useState<ReturnDialog>();
+  const [compare, setCompare] = useState(false);
+  const [returnNotice, setReturnNotice] = useState('');
+  const [returnUncertain, setReturnUncertain] = useState<number>();
+  const [reportNote, setReportNote] = useState('');
+  const [receipt, setReceipt] = useState<ReturnRequest['myDisputeReceipt']>();
+  useHardwareBack(onBack);
   const token = session.accessToken;
+  const login = useRef(onLogin);
+  login.current = onLogin;
   const [history, setHistory] = useState<History>();
   const [readError, setReadError] = useState<Error>();
   const [loading, setLoading] = useState(false);
@@ -43,8 +51,7 @@ export default function ConversationScreen({ conversationId, session, onBack }: 
   const [uncertainAfter, setUncertainAfter] = useState<number>();
   const [lastRead, setLastRead] = useState(0);
   const list = useRef<FlatList<Message>>(null);
-  const followLatest = useRef(true);
-  const scrollLatest = useRef(true);
+  const scrolled = useRef(false);
   const readVersion = useRef(0);
   const readRequest = useRef<AbortController | null>(null);
   const [verification, setVerification] = useState<Awaited<ReturnType<typeof getConversationVerification>>>();
@@ -74,7 +81,6 @@ export default function ConversationScreen({ conversationId, session, onBack }: 
       retryPage.current = null;
       setReadError(undefined);
       if (conversation) {
-        scrollLatest.current ||= followLatest.current;
         setHistory(previous => latestHistory(previous, conversation, page));
         setVerification(verification?.value);
         setVerificationError(!verification?.value || verification.value.state === 'unavailable');
@@ -84,7 +90,7 @@ export default function ConversationScreen({ conversationId, session, onBack }: 
           if (!previous) return previous;
           const existing = new Set(previous.messages.map(message => message.messageId));
           return { ...previous, messages: [...previous.messages, ...page.items.filter(message => !existing.has(message.messageId))],
-            olderCursor: page.nextCursor };
+            olderCursor: page.nextCursor === cursor ? null : page.nextCursor };
         });
       }
     }).catch((error: Error) => {
@@ -93,6 +99,8 @@ export default function ConversationScreen({ conversationId, session, onBack }: 
       const denied = status === 401 || status === 403 || status === 404;
       retryPage.current = denied || status === 400 ? null : cursor;
       if (denied) {
+        setDialog(undefined);
+        if (status === 401) login.current();
         setHistory(undefined);
         setVerification(undefined);
         setVerificationError(false);
@@ -131,7 +139,7 @@ export default function ConversationScreen({ conversationId, session, onBack }: 
     setWriteNotice('');
     request.write(signal => sendMessage(token, conversationId, { text }, signal), message => {
       setDraft('');
-      scrollLatest.current = true;
+      list.current?.scrollToOffset({ offset: 0, animated: true });
       setHistory(previous => previous && !previous.messages.some(item => item.messageId === message.messageId)
         ? { ...previous, messages: [message, ...previous.messages] } : previous);
       read(null, true);
@@ -151,146 +159,183 @@ export default function ConversationScreen({ conversationId, session, onBack }: 
     setUncertainAfter(undefined);
   }
 
-  const returnActions = history?.conversation.returnActions;
-  if (showReturn && history && returnActions) return <PostReturnScreen key={conversationId} token={token}
-    postId={history.conversation.postId} initialActions={returnActions}
-    readActions={async signal => (await getConversation(token, conversationId, signal)).returnActions}
-    onLogin={() => { setHistory(undefined); setShowReturn(false); onBack(); }}
-    onBack={() => { setShowReturn(false); void read(); }} />;
+  const conversation = history?.conversation;
+  const handover = conversation?.returnRequest;
+  const item = usePostIdentity(conversation?.postId, token);
+  const itemName = item?.title ?? conversation?.postTitle ?? 'món đồ';
+  const itemKind = conversation?.interactionType === 'finderResponse' ? 'phản hồi' : 'yêu cầu';
+  const messages = history?.messages ?? [];
+  const sendDisabled = request.pending || !text || tooLong;
+  const returnDisabled = request.pending || !!readError || (returnUncertain !== undefined && lastRead <= returnUncertain);
+  const dialogAvailable = dialog === 'report' || (dialog === 'cancel' ? handover?.canCancel : handover?.canConfirm);
 
-  if (reportTarget && history?.messages.some(item => item.messageId === reportTarget)) {
-    return <MessageReport token={token} conversationId={conversationId} messageId={reportTarget}
-      onBack={() => setReportTarget(undefined)} onDenied={error => {
-        setReportTarget(undefined);
-        setHistory(undefined);
-        setVerification(undefined);
-        setVerificationError(false);
-        setDraft('');
-        setWriteNotice('');
-        setReadError(error);
-      }} />;
+  useEffect(() => {
+    if (dialog && !dialogAvailable && !request.pending) setDialog(undefined);
+  }, [dialog, dialogAvailable, request.pending]);
+
+  function openDialog(next: ReturnDialog) {
+    setCompare(false);
+    setReportNote('');
+    setReturnNotice('');
+    setDialog(next);
   }
+
+  function replaceReturn(value: ReturnRequest) {
+    setHistory(previous => previous && ({
+      ...previous, conversation: { ...previous.conversation, returnRequest: value,
+        mode: value.status === 'pending' ? previous.conversation.mode : 'readOnly' },
+    }));
+  }
+
+  function reload() {
+    readRequest.current?.abort();
+    readRequest.current = null;
+    setLoadingOlder(false);
+    read();
+  }
+
+  function submitReturn() {
+    if (!handover || !dialog || !dialogAvailable || returnDisabled) return;
+    const { postId, requestId } = handover;
+    if (dialog === 'report') {
+      request.write(signal => reportReturn(token, postId, requestId, reportNote, signal), result => {
+        setReceipt(result);
+        reload();
+      }, error => {
+        setDialog(undefined);
+        setReturnNotice(requestError(error, 'Chưa xác nhận được kết quả báo cáo. Vuốt xuống để kiểm tra.'));
+        reload();
+      });
+      return;
+    }
+    request.write(async signal => {
+      try {
+        const value = dialog === 'cancel' ? await cancelReturn(token, postId, requestId, signal)
+          : await confirmReturn(token, postId, { requestId, expectedEffect: dialog }, signal);
+        return { value, changed: false };
+      } catch (error) {
+        if (!(error instanceof ClaimChatError) || error.status !== 409) throw error;
+        const current = await getConversation(token, conversationId, signal);
+        return { value: current.returnRequest, changed: true };
+      }
+    }, ({ value, changed }) => {
+      if (value) replaceReturn(value);
+      if (changed && dialog !== 'cancel' && value?.canConfirm) {
+        setDialog(value.otherConfirmed ? 'complete' : 'invite');
+        setCompare(true);
+      } else {
+        setDialog(undefined);
+      }
+      reload();
+    }, error => {
+      setDialog(undefined);
+      setReturnUncertain(readVersion.current);
+      setReturnNotice(requestError(error, 'Chưa xác nhận được kết quả. Vuốt xuống để kiểm tra trước khi thử lại.'));
+      if (error instanceof ClaimChatError && error.status === 401) onLogin();
+      else if (error instanceof ClaimChatError && [403, 404].includes(error.status)) reload();
+    });
+  }
+
   return <Screen>
-    <Header title="Trò chuyện" onBack={onBack} />
-    <FlatList ref={list} data={history ? [...history.messages].reverse() : []} keyExtractor={message => message.messageId}
-      refreshing={loading} onRefresh={() => read(retryPage.current)}
-      maintainVisibleContentPosition={{ minIndexForVisible: 1 }}
-      onScroll={event => {
-        const { contentOffset, contentSize, layoutMeasurement } = event.nativeEvent;
-        followLatest.current = contentSize.height - contentOffset.y - layoutMeasurement.height < 72;
-      }}
-      scrollEventThrottle={32}
-      onContentSizeChange={() => {
-        if (!scrollLatest.current || !history) return;
-        scrollLatest.current = false;
-        list.current?.scrollToEnd({ animated: false });
-      }}
-      keyboardShouldPersistTaps="handled" contentContainerStyle={styles.content}
-      ListHeaderComponent={<>
-        {(returnActions?.canStartReturn || returnActions?.activeReturnRequestId) &&
-          <Button title="Trao trả" onPress={() => setShowReturn(true)} />}
-        {readError && <Text accessibilityRole="alert" style={styles.error}>
-          {requestError(readError, 'Chưa tải được tin nhắn. Vuốt xuống để thử lại.')}
-        </Text>}
-        {history?.conversation.mode === 'readOnly' && <Text style={styles.muted}>Hội thoại chỉ đọc.</Text>}
-        {loadingOlder && <ActivityIndicator accessibilityLabel="Đang tải tin cũ" color={colors.accent} />}
-        {history?.olderCursor && !readError && !loadingOlder && <Button title="Xem tin nhắn cũ hơn"
-          disabled={loading} onPress={() => read(history.olderCursor)} />}
-        {verificationError && <Text accessibilityRole="alert" style={styles.error}>
-          Chưa tải được nội dung xác minh. Vuốt xuống để thử lại.
-        </Text>}
-        {!history?.olderCursor && verification?.pairs.map(pair => <View key={pair.questionId} style={chatStyles.pair}>
-          <View style={[styles.card, chatStyles.message, verification.viewerRole === 'postAuthor' ? chatStyles.own : chatStyles.other]}>
-            <Text style={styles.heading}>Câu hỏi xác minh</Text><Text style={styles.body}>{pair.questionText}</Text>
+    <Header title={itemName} onBack={onBack} bordered
+      leading={<ItemThumbnail url={item?.photoUrl} size={40} />}
+      action={handover && !readError && <Button title="Báo cáo" compact disabled={request.pending}
+        onPress={() => openDialog('report')} />} />
+    <KeyboardAvoidingView style={chatStyles.body} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
+      {history?.conversation.mode === 'readOnly' && <Text style={chatStyles.readOnly}>Hội thoại chỉ đọc.</Text>}
+      {readError && <Text accessibilityRole="alert" style={chatStyles.readNotice}>
+        {requestError(readError, 'Chưa tải được tin nhắn. Vuốt xuống để thử lại.')}
+      </Text>}
+      <FlatList ref={list} inverted data={messages} keyExtractor={message => message.messageId}
+        refreshing={loading} onRefresh={() => read(retryPage.current)}
+        maintainVisibleContentPosition={{ minIndexForVisible: 0 }}
+        onScrollBeginDrag={() => { scrolled.current = true; }}
+        onEndReachedThreshold={0.25}
+        onEndReached={() => {
+          if (scrolled.current && history?.olderCursor && !readError && !loading) read(history.olderCursor);
+        }}
+        keyboardShouldPersistTaps="handled" contentContainerStyle={chatStyles.history}
+        ListFooterComponent={<>
+          {loadingOlder && <ActivityIndicator accessibilityLabel="Đang tải tin cũ" color={colors.accent} />}
+          {verificationError && <Text accessibilityRole="alert" style={styles.error}>
+            Chưa tải được nội dung xác minh. Vuốt xuống để thử lại.
+          </Text>}
+          {!history?.olderCursor && verification?.pairs.map(pair => <View key={pair.questionId} style={chatStyles.pair}>
+            <View style={[chatStyles.bubble, verification.viewerRole === 'postAuthor' ? chatStyles.own : chatStyles.other]}>
+              <Text style={styles.heading}>Câu hỏi xác minh</Text><Text style={styles.body}>{pair.questionText}</Text>
+            </View>
+            <View style={[chatStyles.bubble, verification.viewerRole === 'claimant' ? chatStyles.own : chatStyles.other]}>
+              <Text style={styles.heading}>Câu trả lời</Text><Text style={styles.body}>{pair.answerText}</Text>
+            </View>
+          </View>)}
+          {history?.messages.length === 0 && <Text style={styles.muted}>Chưa có tin nhắn trao đổi.</Text>}
+        </>}
+        renderItem={({ item: message, index }) => {
+          const own = message.senderId === session.accountId;
+          const older = messages[index + 1];
+          const date = new Date(message.sentAt).toDateString();
+          const dayStart = !older || date !== new Date(older.sentAt).toDateString();
+          const dayLabel = date === new Date().toDateString() ? 'Hôm nay' : conversationDate(message.sentAt);
+          return <View>
+            {dayStart && <Text style={chatStyles.stamp}>{dayLabel} · {messageTime(message.sentAt)}</Text>}
+            <View style={[chatStyles.bubble, own ? chatStyles.outgoing : chatStyles.other]}>
+              <Text style={[chatStyles.message, own && chatStyles.outgoingText]} selectable
+                accessibilityLabel={`${own ? 'Bạn' : 'Đối tác'} · ${displayTime(message.sentAt)} · ${message.text}`}>
+                {message.text}
+              </Text>
+            </View>
+          </View>;
+        }} />
+      {!!returnNotice && <Text accessibilityRole="alert" style={chatStyles.readNotice}>{returnNotice}</Text>}
+      {handover && !readError && <ReturnChatCard value={handover} itemKind={itemKind}
+        confirmationNeeded={!!conversation?.needsReturnConfirmation} disabled={returnDisabled} open={openDialog} />}
+      {(writable || !!writeNotice) && <View style={chatStyles.composer}>
+        {!!writeNotice && <Text accessibilityRole="alert" style={styles.error}>{writeNotice}</Text>}
+        {writable && uncertainAfter !== undefined && <Button title="Soạn tin mới"
+          disabled={lastRead <= uncertainAfter} onPress={startNewMessage} />}
+        {writable && uncertainAfter === undefined && <>
+          {tooLong && <Text accessibilityRole="alert" style={styles.error}>Tin nhắn tối đa 2.000 ký tự.</Text>}
+          <View style={chatStyles.composerRow}>
+            <TextInput multiline style={chatStyles.input} editable={!request.pending}
+              accessibilityLabel="Nhập tin nhắn" placeholder="Nhập tin nhắn" placeholderTextColor={colors.muted}
+              value={draft} onChangeText={setDraft} />
+            <Pressable accessibilityRole="button" accessibilityLabel={request.pending ? 'Đang gửi tin nhắn' : 'Gửi tin nhắn'}
+              accessibilityState={{ disabled: sendDisabled, busy: request.pending }}
+              disabled={sendDisabled} onPress={send} style={[chatStyles.send, sendDisabled && chatStyles.sendDisabled]}>
+              {request.pending ? <ActivityIndicator size="small" color={colors.accent} />
+                : <Icon name="send" color={sendDisabled ? colors.muted : colors.surface} />}
+            </Pressable>
           </View>
-          <View style={[styles.card, chatStyles.message, verification.viewerRole === 'claimant' ? chatStyles.own : chatStyles.other]}>
-            <Text style={styles.heading}>Câu trả lời</Text><Text style={styles.body}>{pair.answerText}</Text>
-          </View>
-        </View>)}
-        {history?.messages.length === 0 && <Text style={styles.muted}>Chưa có tin nhắn trao đổi.</Text>}
-      </>}
-      renderItem={({ item }) => {
-        const own = item.senderId === session.accountId;
-        return <View style={[styles.card, chatStyles.message, own ? chatStyles.own : chatStyles.other]}>
-          <Text style={styles.muted}>{own ? 'Bạn' : 'Đối tác'} · {displayTime(item.sentAt)}</Text>
-          <Text style={styles.body} selectable>{item.text}</Text>
-          <Pressable accessibilityRole="button" accessibilityLabel="Báo cáo tin nhắn"
-            onPress={() => setReportTarget(item.messageId)} style={chatStyles.reportButton}>
-            <Text style={styles.muted}>⋯</Text>
-          </Pressable>
-        </View>;
-      }} />
-    <View style={chatStyles.composer}>
-      {!!writeNotice && <Text accessibilityRole="alert" style={styles.error}>{writeNotice}</Text>}
-      {writable && uncertainAfter !== undefined && <Button title="Soạn tin mới"
-        disabled={lastRead <= uncertainAfter} onPress={startNewMessage} />}
-      {writable && uncertainAfter === undefined && <>
-        <TextInput multiline style={styles.input} editable={!request.pending}
-          accessibilityLabel="Tin nhắn" placeholder="Nhập tin nhắn" value={draft} onChangeText={setDraft} />
-        {tooLong && <Text accessibilityRole="alert" style={styles.error}>Tin nhắn tối đa 2.000 ký tự.</Text>}
-        <Button title={request.pending ? 'Đang gửi…' : 'Gửi tin nhắn'} tone="primary"
-          disabled={request.pending || !text || tooLong} onPress={send} />
-      </>}
-    </View>
+        </>}
+      </View>}
+    </KeyboardAvoidingView>
+    {dialog && dialogAvailable && handover && !readError && <ReturnChatDialog dialog={dialog} value={handover}
+      itemName={itemName} itemKind={itemKind} busy={request.pending} compare={compare}
+      receipt={receipt ?? handover.myDisputeReceipt} note={reportNote} setNote={setReportNote}
+      dismiss={() => setDialog(undefined)} submit={submitReturn} />}
   </Screen>;
 }
 
-const reasons: Record<ReportReason, string> = {
-  spam: 'Tin nhắn rác', fraud: 'Lừa đảo', harmfulContent: 'Nội dung gây hại', other: 'Khác',
-};
-
-function MessageReport({ token, conversationId, messageId, onBack, onDenied }: {
-  token: string; conversationId: string; messageId: string; onBack: () => void; onDenied: (error: ClaimChatError) => void;
-}) {
-  const request = useWrite();
-  const [reason, setReason] = useState<ReportReason>();
-  const [note, setNote] = useState('');
-  const [receipt, setReceipt] = useState<ReportReceipt>();
-  const [uncertain, setUncertain] = useState(false);
-  const [notice, setNotice] = useState('');
-  function send() {
-    if (!reason || uncertain) return;
-    setNotice('');
-    request.write(signal => reportMessage(token, conversationId, messageId, {
-      reason, ...(note.trim() && { note: note.trim() }),
-    }, signal), setReceipt, error => {
-      if (error instanceof ClaimChatError && [401, 403, 404].includes(error.status)) {
-        onDenied(error);
-        return;
-      }
-      const unknown = !(error instanceof ClaimChatError) || error.status >= 500;
-      setUncertain(unknown);
-      setNotice(requestError(error, unknown ? 'Chưa xác nhận được báo cáo.' : 'Chưa gửi được báo cáo.'));
-    });
-  }
-  return <Page title={receipt ? 'Đã tiếp nhận báo cáo' : 'Báo cáo tin nhắn'} onBack={onBack}>
-    {receipt ? <>
-      <Text style={styles.body}>Mã biên nhận {receipt.reportId}</Text>
-      <Text style={styles.muted}>{displayTime(receipt.createdAt)}</Text>
-      <Button title="Về hội thoại" onPress={onBack} />
-    </> : <>
-      <Text style={styles.heading}>Lý do báo cáo</Text>
-      {(Object.keys(reasons) as ReportReason[]).map(value => <Pressable key={value}
-        accessibilityRole="radio" accessibilityState={{ checked: value === reason }}
-        onPress={() => setReason(value)} disabled={request.pending || uncertain}
-        style={[styles.card, value === reason && chatStyles.own]}>
-        <Text style={styles.body}>{reasons[value]}</Text>
-      </Pressable>)}
-      <TextInput style={styles.input} multiline value={note} onChangeText={setNote}
-        accessibilityLabel="Ghi chú (không bắt buộc)" placeholder="Ghi chú (không bắt buộc)"
-        editable={!request.pending && !uncertain} />
-      {!!notice && <Text accessibilityRole="alert" style={styles.error}>{notice}</Text>}
-      <Button title={request.pending ? 'Đang gửi…' : 'Gửi báo cáo'} tone="primary"
-        disabled={!reason || request.pending || uncertain} onPress={send} />
-    </>}
-  </Page>;
-}
-
 const chatStyles = StyleSheet.create({
-  composer: { paddingHorizontal: 18, paddingBottom: 12, gap: 8 },
-  pair: { gap: 8 },
-  reportButton: { minWidth: 48, minHeight: 48, alignSelf: 'flex-end', alignItems: 'center', justifyContent: 'center' },
-  message: { maxWidth: '90%' },
-  own: { alignSelf: 'flex-end', backgroundColor: colors.soft },
-  other: { alignSelf: 'flex-start' },
+  body: { flex: 1 },
+  history: { paddingHorizontal: 16, paddingVertical: 12, gap: 8 },
+  readOnly: { paddingHorizontal: 16, paddingVertical: 7, color: colors.muted, backgroundColor: colors.soft },
+  readNotice: { padding: 16, color: colors.error },
+  pair: { gap: 8, marginBottom: 8 },
+  stamp: { textAlign: 'center', color: colors.muted, fontSize: 12, fontWeight: '600',
+    marginTop: 10, marginBottom: 12 },
+  message: { color: colors.ink, fontSize: 15, lineHeight: 21 },
+  bubble: { maxWidth: '80%', borderRadius: 17, paddingHorizontal: 13, paddingVertical: 8 },
+  outgoing: { alignSelf: 'flex-end', backgroundColor: colors.accent, borderBottomRightRadius: 5 },
+  outgoingText: { color: colors.surface },
+  own: { alignSelf: 'flex-end', backgroundColor: colors.soft, borderBottomRightRadius: 5 },
+  other: { alignSelf: 'flex-start', backgroundColor: colors.soft, borderBottomLeftRadius: 5 },
+  composer: { paddingHorizontal: 13, paddingVertical: 9, gap: 6, backgroundColor: colors.surface,
+    borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
+  composerRow: { flexDirection: 'row', alignItems: 'flex-end', gap: 8 },
+  input: { flex: 1, minHeight: 48, maxHeight: 132, borderRadius: 22, color: colors.ink,
+    backgroundColor: colors.soft, paddingHorizontal: 15, paddingVertical: 10, fontSize: 15, lineHeight: 21 },
+  send: { width: 48, height: 48, alignItems: 'center', justifyContent: 'center', borderRadius: 24,
+    backgroundColor: colors.accent },
+  sendDisabled: { backgroundColor: colors.soft },
 });

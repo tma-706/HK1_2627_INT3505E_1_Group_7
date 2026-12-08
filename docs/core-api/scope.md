@@ -16,7 +16,7 @@ Luồng chia sẻ liên kết qua Core có hợp đồng và test riêng. [Đặ
 
 ### Phần triển khai cho demo staging
 
-Core xử lý danh sách và quyết định claim Found (UC15–UC16) cùng các operation đọc hội thoại, đọc lịch sử và gửi tin văn bản REST (UC19). Duyệt claim, vô hiệu các claim chờ khác và mở hội thoại diễn ra trong một giao dịch. Core ghi sự kiện thông báo vào outbox cho UC20. Gửi thông báo, phản hồi Lost, báo cáo tin nhắn và dọn lịch sử hết hạn cần các luồng riêng.
+Core xử lý danh sách và quyết định claim Found (UC15–UC16) cùng các operation đọc hội thoại, đọc lịch sử và gửi tin văn bản REST (UC19). Ở baseline Core hiện hành, duyệt claim, vô hiệu các claim chờ khác và mở hội thoại diễn ra trong một giao dịch. Core ghi sự kiện thông báo vào outbox cho UC20. Gửi thông báo, phản hồi Lost, báo cáo tin nhắn và dọn lịch sử hết hạn cần các luồng riêng.
 
 APK staging dùng HTTPS với Core. [Runbook staging](render-staging.md)
 
@@ -31,7 +31,7 @@ APK staging dùng HTTPS với Core. [Runbook staging](render-staging.md)
 - UC01–04, UC27 và UC29. Chốt phương thức đăng nhập v1, chuẩn hóa email, chính sách mật khẩu, thời hạn và thu hồi phiên, credential giới hạn cho khiếu nại.
 - UC05–06, UC08–09, UC11–14 và UC21. Áp dụng [GEO v1](geo.md) và kế hoạch tích hợp theo sprint bên dưới. Chốt thông số campus, UX và lưu giữ theo điều kiện rollout của GEO.
 - UC05–09, UC17, UC23–24 và UC29. Chốt hạn upload/xác nhận, định dạng/tối đa cho từng mục đích, điều kiện công bố revision và quyền truy cập bản gốc.
-- UC10 và UC15–19. Chốt cửa sổ quota và thời điểm xử lý tương tác chờ. Với UC10, dừng xác nhận từ mốc 72 giờ, hủy khi hai bên đồng ý trên yêu cầu còn chờ, và dùng luồng Báo cáo cho tranh chấp. Baseline chat là REST. Đặc tả kênh realtime cần nghiệm thu riêng khi vào phạm vi.
+- UC10 và UC15–19. Chốt cửa sổ quota và thời điểm xử lý tương tác chờ. Thiết kế đích UC10 ngày 08/12 dùng hạn 7 ngày từ lúc chọn, nhắc khi còn 24 và 12 giờ, và mỗi bên có thể hủy cuộc trao trả. Tranh chấp dùng luồng Báo cáo. [UC10](../use-cases/detail/uc-10/uc-10-spec.md) Baseline chat là REST. Đặc tả kênh realtime cần nghiệm thu riêng khi vào phạm vi.
 - UC20, UC22, UC26–27 và UC29–30. Chốt điều kiện gửi thông báo, quy tắc báo cáo hợp lệ, quyền audit, lưu bằng chứng và lịch ngày làm việc.
 - UC21 và UC25. Chốt điều kiện tạo, làm mới và loại đề xuất, cách chấm điểm khi thiếu ảnh và trường hợp dùng câu hỏi mẫu.
 
@@ -77,9 +77,9 @@ Tra ngược mỗi operation qua `x-use-cases` trong đặc tả. Một operatio
 | [UC15 · Gửi yêu cầu nhận đồ](../use-cases/detail/uc-15/uc-15-spec.md) | `getClaimQuestions`, `submitClaim`, `listMyClaims`, `getClaim`. Hợp đồng vòng đời còn có `withdrawClaim` và `resubmitClaimAnswers`. |
 | [UC16 · Duyệt yêu cầu nhận đồ](../use-cases/detail/uc-16/uc-16-spec.md) | `listPostClaims`, `listMyClaims`, `getClaim`, `decideClaim` |
 | UC17 · Respond to Lost Post | `submitFinderResponse`, `listMyFinderResponses`, `getFinderResponse`, `updateFinderResponse`, `withdrawFinderResponse`, `createAuxiliaryUpload`, `confirmUpload`, `getUploadStatus`. Luồng cấp quyền để gửi phản hồi mới cho bài Lost riêng tư chờ quyết định. |
-| UC18 · Review Finder Response | `listFinderResponses`, `getFinderResponse`, `decideFinderResponse` |
+| [UC18 · Duyệt phản hồi bài mất](../use-cases/detail/uc-18/uc-18-spec.md) | `listFinderResponses`, `getFinderResponse`, `decideFinderResponse` |
 | UC19 · Chat with Counterpart | `decideClaim`, `decideFinderResponse`, `listConversations`, `getConversation`, `listMessages`, `sendMessage`, `getMessage`, `reportMessage`, `getMyReportReceipt` |
-| UC20 · View Notifications | `decideClaim`, `decideFinderResponse`, `sendMessage`, `listMyNotifications`, `setNotificationReadState`, `getNotificationPreferences`, `updateNotificationPreferences`, `decideModerationAppeal`, `changeMyPassword` (tạo việc gửi email bảo mật) |
+| [UC20 · Xem thông báo](../use-cases/detail/uc-20/uc-20-spec.md) | `decideClaim`, `decideFinderResponse`, `sendMessage`, `listMyNotifications`, `setNotificationReadState`, `getNotificationPreferences`, `updateNotificationPreferences`, `decideModerationAppeal`, `changeMyPassword` (tạo việc gửi email bảo mật) |
 | UC21 · Generate and View AI Match Suggestions | `publishPostDraft`, `updatePost`, `listMyNotifications`, `listMatchSuggestions`, `setMatchFeedback` |
 | UC22 · Report Post | `listMyNotifications`, `reportPost`, `getMyReportReceipt`, `decideReportedPost` |
 | UC23 · Mask Sensitive Text | `publishPostDraft`, `updatePost`, `createDraftTextRedactionReview`, `getDraftTextRedactionReview`, `setDraftManualRedaction`, `getDraftOriginalText`, `createPostTextRedactionReview`, `getPostTextRedactionReview`, `setPostManualRedaction`, `getPostOriginalText` |

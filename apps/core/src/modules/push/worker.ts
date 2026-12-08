@@ -88,7 +88,33 @@ const notificationBodies: Record<PushEventType, string> = {
   finderResponseDecision: 'Phản hồi cho bài báo mất của bạn đã có kết quả.',
   newMessage: 'Bạn có tin nhắn mới.',
   returnReminder: 'Bạn có một yêu cầu trao trả đang chờ xác nhận.',
+  returnActivity: 'Bạn có cập nhật về cuộc trao trả.',
 };
+
+const returnPushCopy: Record<string, string> = {
+  returnSelected: 'Bạn đã được chọn để trao đổi.',
+  returnCompleted: 'Cuộc trao trả đã hoàn tất.',
+  returnExpired: 'Cuộc trao trả đã hết hạn.',
+  returnCancelledByOwner: 'Người mất đã hủy cuộc trao trả.',
+  returnCancelledByFinder: 'Người nhặt đã hủy cuộc trao trả.',
+  itemHeld: 'Mục của bạn đang chờ kết quả trao trả.',
+  itemReturned: 'Mục của bạn hết hiệu lực vì món đồ đã được trao trả.',
+  itemReturnExpired: 'Mục của bạn đã hết thời gian chờ trao trả.',
+  itemReviewResumed: 'Mục của bạn đã trở về Chờ duyệt.',
+  itemClosed: 'Bài đã đóng.',
+};
+
+type ReturnPushTarget = { event: string; target: string; postId: string; resourceId: string; recipientRole: string | null };
+
+function returnPushBody(activity: ReturnPushTarget) {
+  const action = activity.recipientRole === 'finder' ? 'đã trả đồ' : 'đã nhận đồ';
+  if (activity.event === 'returnInvitation') return `Đối tác đã xác nhận. Hãy xác nhận bạn ${action}.`;
+  if (activity.event === 'returnReminder24' || activity.event === 'returnReminder12') {
+    const hours = activity.event === 'returnReminder24' ? 24 : 12;
+    return `Còn ${hours} giờ để xác nhận bạn ${action}.`;
+  }
+  return returnPushCopy[activity.event] ?? notificationBodies.returnActivity;
+}
 
 export function createPushWorker(db: Pool, provider: PushProvider) {
   async function processSend(client: PoolClient, job: Job): Promise<Outcome> {
@@ -98,13 +124,19 @@ export function createPushWorker(db: Pool, provider: PushProvider) {
     [job.binding_id, job.recipient_id])).rows[0];
     if (!device) return { state: 'skipped', code: 'DeviceUnlinked' };
 
+    if (job.event_type === 'returnReminder') return { state: 'skipped', code: 'LegacyReturnReminder' };
+    const activity = job.event_type === 'returnActivity'
+      ? (await client.query<ReturnPushTarget>('SELECT * FROM public.return_push_target($1, $2)',
+        [job.event_id, job.recipient_id])).rows[0] : undefined;
+    if (job.event_type === 'returnActivity' && !activity) return { state: 'skipped', code: 'ReturnStateChanged' };
+
     let ticket;
     try {
       ticket = await provider.send({
         to: device.expo_token,
         title: 'Campus Lost & Found',
-        body: notificationBodies[job.event_type],
-        data: { type: job.event_type },
+        body: activity ? returnPushBody(activity) : notificationBodies[job.event_type],
+        data: { type: job.event_type, ...(activity && { target: activity.target, postId: activity.postId, resourceId: activity.resourceId }) },
         channelId: 'campus-updates',
         ttl: 900,
       });

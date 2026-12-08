@@ -16,14 +16,16 @@ const partner = 'partner-1';
 const outsider = 'outsider-1';
 const secret = 'test-cursor-secret';
 const startedAt = new Date('2026-12-07T03:00:00Z');
-const dueAt = new Date('2026-12-10T03:00:00Z');
+const dueAt = new Date('2026-12-14T03:00:00Z');
 const reviewAt = new Date('2026-12-14T03:00:00Z');
 const beforeDue = new Date(+dueAt - 1);
 const receipt = { reportId: 'report-1', createdAt: beforeDue };
 const pending = {
   request_id: requestId, post_id: postId, interaction_id: 'interaction-1',
   initiator_id: author, counterpart_id: partner, started_at: startedAt, status: 'pending',
-  initiator_consent: null, counterpart_consent: null,
+  interaction_kind: 'claim', author_account_id: author, deadline_at: dueAt,
+  initiator_confirmed_at: null, counterpart_confirmed_at: null, finished_at: null, cancelled_by: null,
+  conversation_id: 'chat-1',
 };
 const context = (client, accountId = author) => ({ client, accountId });
 const step = (sql, args, rows = []) => ({ sql, rows, check: actual => assert.deepEqual(actual, args) });
@@ -34,11 +36,11 @@ function lockedPost(status, visibility = 'visible', authorId = author) {
 }
 
 function lookup(viewer, rows = [pending]) {
-  return step(/WHERE post_id = \$1 AND request_id = \$2 AND \$3 IN \(initiator_id, counterpart_id\)$/,
+  return step(/WHERE r.post_id = \$1 AND r.request_id = \$2 AND \$3 IN \(r.initiator_id, r.counterpart_id\)$/,
     [postId, requestId, viewer], rows);
 }
 
-const clock = at => step(/^SELECT clock_timestamp\(\) AS at$/, [], [{ at }]);
+const clock = at => step(/^SELECT date_trunc\(\x27milliseconds\x27, clock_timestamp\(\)\) AS at$/, [], [{ at }]);
 const receiptQuery = (id, viewer, rows = []) => step(/FROM public.return_dispute_reports WHERE request_id = \$1 AND reporter_id = \$2$/,
   [id, viewer], rows);
 const postView = (status, updatedAt) => ({ postId, status, visibility: 'visible', updatedAt });
@@ -48,191 +50,95 @@ const savePost = (status, at) => step(/^UPDATE public.posts SET status = \$2, li
 function summary(row = pending) {
   return {
     requestId: row.request_id, postId, interactionId: row.interaction_id, status: row.status,
-    startedAt, confirmationDueAt: dueAt, needsReviewAt: reviewAt, counterpartConfirmed: row.status === 'confirmed',
+    startedAt, confirmationDueAt: dueAt, finishedAt: row.finished_at,
   };
 }
 
-test('closePost allows the author to close an open post with each ordinary reason', async () => {
+const actionsQuery = rows => step(/AS "canReopen".*FROM public.posts p LEFT JOIN public.post_returns/,
+  [postId, author], rows);
+
+test('ordinary closure only updates an authorized open post with no active return', async () => {
   for (const reason of ['resolvedElsewhere', 'postedByMistake', 'noLongerNeeded']) {
-    const db = scriptedDb(lockedPost('open'), clock(startedAt), savePost('closed', startedAt));
+    const db = scriptedDb(lockedPost('open'), actionsQuery([{ canClose: true }]), clock(startedAt),
+      { sql: /^WITH ended AS .*SET status = 'superseded', end_reason = 'closed'.*'itemClosed'/ },
+      savePost('closed', startedAt));
     assert.deepEqual(await closePost(context(db), postId, { reason }), postView('closed', startedAt));
     db.assertDone();
   }
+  const active = scriptedDb(lockedPost('open'), actionsQuery([{ canClose: false }]));
+  await assert.rejects(closePost(context(active), postId, { reason: 'postedByMistake' }), { status: 409 });
+  active.assertDone();
+  const old = scriptedDb(lockedPost('open'), actionsQuery([{ canClose: false }]));
+  await assert.rejects(closePost(context(old), postId, { reason: 'returnedViaApp' }), { status: 409 });
+  old.assertDone();
+  const denied = scriptedDb(lockedPost('open'));
+  await assert.rejects(closePost(context(denied, outsider), postId, { reason: 'postedByMistake' }), { status: 404 });
+  denied.assertDone();
 });
 
-test('closePost rejects invalid reasons, missing or inaccessible posts, and ordinary close on a non-open post', async () => {
-  const cases = [
-    ['unexpected', author, 400, []],
-    ['postedByMistake', author, 404, [lockedPost(null)]],
-    ['postedByMistake', partner, 404, [lockedPost('open'), clock(startedAt)]],
-    ['postedByMistake', author, 409, [lockedPost('returned'), clock(startedAt)]],
-  ];
-  for (const [reason, viewer, status, steps] of cases) {
-    const db = scriptedDb(...steps);
-    await assert.rejects(closePost(context(db, viewer), postId, { reason }), { status });
-    db.assertDone();
-  }
+test('owner can reopen eligible closure and Core keeps the old operation shape', async () => {
+  const allowed = { canReopen: true };
+  const db = scriptedDb(lockedPost('closed'), actionsQuery([allowed]), clock(beforeDue), savePost('open', beforeDue));
+  assert.deepEqual(await reopenPost(context(db), postId), {
+    ...postView('open', beforeDue), activeReturnRequestId: null, canReopen: false,
+  });
+  db.assertDone();
+  const denied = scriptedDb(lockedPost('closed'), actionsQuery([{ canReopen: false }]));
+  await assert.rejects(reopenPost(context(denied), postId), { status: 409 });
+  denied.assertDone();
+  const projection = scriptedDb(actionsQuery([allowed]));
+  assert.deepEqual(await returnActions(projection, postId, author), allowed);
+  projection.assertDone();
 });
 
-const acceptedInteraction = kind => ({
-  interaction_kind: kind, interaction_id: pending.interaction_id, sender_account_id: partner,
-});
-const interactionQuery = rows => step(/FROM public.post_interactions WHERE post_id = \$1 AND status IN \('approved', 'accepted'\)$/,
-  [postId], rows);
-
-test('closePost starts a return for either participant in a Found claim or Lost finder response', async () => {
-  for (const kind of ['claim', 'response']) {
-    for (const [initiator, counterpart] of [[author, partner], [partner, author]]) {
-      const row = { ...pending, initiator_id: initiator, counterpart_id: counterpart };
-      const receiptRead = receiptQuery(requestId, initiator);
-      const db = scriptedDb(
-        lockedPost('open'), clock(startedAt), interactionQuery([acceptedInteraction(kind)]),
-        { sql: /^INSERT INTO public.post_returns .*VALUES .*'pending'\) RETURNING \*$/, rows: [row],
-          check: ([id, ...args]) => {
-            assert.match(id, /^[0-9a-f-]{36}$/);
-            row.request_id = id;
-            assert.deepEqual(args, [postId, kind, pending.interaction_id, initiator, counterpart, startedAt]);
-          } },
-        savePost('pendingReturnConfirmation', startedAt), clock(startedAt),
-        { ...receiptRead, check: args => assert.deepEqual(args, [row.request_id, initiator]) },
-      );
-      assert.deepEqual(await closePost(context(db, initiator), postId, { reason: 'returnedViaApp' }), {
-        ...postView('pendingReturnConfirmation', startedAt),
-        returnRequest: {
-          ...summary(row), viewerRole: 'initiator', myCancellationConsent: null, otherCancellationConsent: null,
-          myDisputeReceipt: null, canConfirm: false, confirmationExpired: false, needsReview: false,
-        },
+test('return views distinguish finder and owner on Found and Lost and apply the precise deadline', async () => {
+  for (const [kind, viewerRole] of [['claim', 'owner'], ['response', 'finder']]) {
+    const row = { ...pending, interaction_kind: kind, initiator_confirmed_at: startedAt };
+    for (const at of [beforeDue, dueAt]) {
+      const db = scriptedDb(lookup(partner, [row]), clock(at), receiptQuery(requestId, partner));
+      const eligible = at === beforeDue;
+      assert.deepEqual(await getReturnRequest(context(db, partner), postId, requestId), {
+        ...summary(), status: eligible ? 'pending' : 'expired', finishedAt: eligible ? null : dueAt,
+        viewerRole, conversationId: row.conversation_id, myConfirmed: false, otherConfirmed: true,
+        cancelledBy: null, myDisputeReceipt: null, canConfirm: eligible, canCancel: eligible,
       });
       db.assertDone();
     }
   }
+  const denied = scriptedDb(lookup(outsider, []));
+  await assert.rejects(getReturnRequest(context(denied, outsider), postId, requestId), { status: 404 });
+  denied.assertDone();
 });
 
-test('closePost rejects starts without an authorized, eligible pair on an open post', async () => {
-  const accepted = [acceptedInteraction('claim')];
-  const cases = [
-    [outsider, 404, lockedPost('open'), accepted],
-    [author, 409, lockedPost('open'), []],
-    [partner, 409, lockedPost('open', 'visible', null), accepted],
-    [author, 409, lockedPost('closed'), accepted],
-    [author, 409, lockedPost('open'), [{ ...accepted[0], sender_account_id: author }]],
-  ];
-  for (const [viewer, status, lock, interactions] of cases) {
-    const db = scriptedDb(lock, clock(startedAt), interactionQuery(interactions));
-    await assert.rejects(closePost(context(db, viewer), postId, { reason: 'returnedViaApp' }), { status });
-    db.assertDone();
-  }
-});
-
-test('getReturnRequest scopes the lookup and projects role, consent, receipt and deadlines', async () => {
-  const row = { ...pending, initiator_consent: true, counterpart_consent: false };
-  const confirmed = { ...row, status: 'confirmed' };
-  const cases = [
-    [author, row, beforeDue, [receipt], 'initiator', true, false, false, false, false],
-    [partner, row, beforeDue, [], 'counterpart', false, true, true, false, false],
-    [partner, row, dueAt, [], 'counterpart', false, true, false, true, false],
-    [partner, row, reviewAt, [], 'counterpart', false, true, false, true, true],
-    [partner, confirmed, reviewAt, [], 'counterpart', false, true, false, true, false],
-  ];
-  for (const [viewer, request, at, receipts, viewerRole, myConsent, otherConsent, canConfirm, expired, needsReview] of cases) {
-    const db = scriptedDb(lookup(viewer, [request]), clock(at), receiptQuery(requestId, viewer, receipts));
-    assert.deepEqual(await getReturnRequest(context(db, viewer), postId, requestId), {
-      ...summary(request), viewerRole, myCancellationConsent: myConsent, otherCancellationConsent: otherConsent,
-      myDisputeReceipt: receipts[0] ?? null, canConfirm, confirmationExpired: expired, needsReview,
-    });
-    db.assertDone();
-  }
-  const db = scriptedDb(lookup(outsider, []));
-  await assert.rejects(getReturnRequest(context(db, outsider), postId, requestId), { status: 404 });
-  db.assertDone();
-});
-
-function actionsQuery(viewer, actions) {
-  return step(/interval '168 hours'.*NOT EXISTS .*status IN \('approved', 'accepted'\).*\$2 IN \(initiator_id, counterpart_id\).*FROM public.posts p WHERE p.post_id = \$1$/,
-    [postId, viewer], [actions]);
-}
-
-test('returnActions returns the available operations projected for the viewer', async () => {
-  const actions = { isAuthor: false, canClose: false, canStartReturn: false, canReopen: false, activeReturnRequestId: requestId };
-  const db = scriptedDb(actionsQuery(partner, actions));
-  assert.deepEqual(await returnActions(db, postId, partner), actions);
-  db.assertDone();
-});
-
-test('reopenPost updates an eligible closed post and rejects unauthorized or ineligible attempts', async () => {
-  const allowed = scriptedDb(lockedPost('closed'), actionsQuery(author, { canReopen: true }),
-    clock(beforeDue), savePost('open', beforeDue));
-  assert.deepEqual(await reopenPost(context(allowed), postId), {
-    ...postView('open', beforeDue), activeReturnRequestId: null, canReopen: false,
-  });
-  allowed.assertDone();
-
-  const other = scriptedDb(lockedPost('closed'));
-  await assert.rejects(reopenPost(context(other, partner), postId), { status: 404 });
-  other.assertDone();
-
-  const hidden = scriptedDb(lockedPost('closed', 'hidden'), actionsQuery(author, { canReopen: false }));
-  await assert.rejects(reopenPost(context(hidden), postId), { status: 409 });
-  hidden.assertDone();
-});
-
-function changeQueries(viewer, row = pending, status = 'pendingReturnConfirmation', at = beforeDue) {
-  return [lookup(viewer, [row]), lockedPost(status), lookup(viewer, [row]), clock(at)];
-}
-
-const saveRequest = (initiatorConsent, counterpartConsent, status, at) => step(
-  /^UPDATE public.post_returns SET initiator_consent = \$2, counterpart_consent = \$3, status = \$4, finished_at = \$5 WHERE request_id = \$1$/,
-  [requestId, initiatorConsent, counterpartConsent, status, at],
-);
-
-test('changeReturn lets only the counterpart finish a pending return before the deadline', async () => {
-  const db = scriptedDb(...changeQueries(partner), saveRequest(null, null, 'confirmed', beforeDue), savePost('returned', beforeDue));
-  assert.deepEqual(await changeReturn(context(db, partner), postId, requestId), {
-    ...postView('returned', beforeDue), activeReturnRequestId: null, canReopen: false,
-  });
-  db.assertDone();
-
-  for (const [viewer, at] of [[author, beforeDue], [partner, dueAt], [partner, new Date(+dueAt + 1)]]) {
-    const denied = scriptedDb(...changeQueries(viewer, pending, 'pendingReturnConfirmation', at));
-    await assert.rejects(changeReturn(context(denied, viewer), postId, requestId),
-      { status: 409, code: 'RETURN_CONFIRMATION_CONFLICT' });
-    denied.assertDone();
-  }
-});
-
-test('changeReturn rejects missing or no-longer-pending data before issuing an update', async () => {
-  const unknown = scriptedDb(lookup(outsider, []));
-  await assert.rejects(changeReturn(context(unknown, outsider), postId, requestId, true), { status: 404 });
-  unknown.assertDone();
-
-  const closed = scriptedDb(...changeQueries(partner, pending, 'closed'));
-  await assert.rejects(changeReturn(context(closed, partner), postId, requestId),
+test('confirmation checks the promised effect and serializes expiry after taking the post lock', async () => {
+  const otherConfirmed = { ...pending, initiator_confirmed_at: startedAt };
+  const stale = scriptedDb(lookup(partner), lockedPost('open'), lookup(partner, [otherConfirmed]), clock(beforeDue));
+  await assert.rejects(changeReturn(context(stale, partner), postId, requestId, 'invite'),
     { status: 409, code: 'RETURN_CONFIRMATION_CONFLICT' });
-  closed.assertDone();
-
-  const wonByConfirmation = scriptedDb(lookup(author), lockedPost('pendingReturnConfirmation'),
-    lookup(author, [{ ...pending, status: 'confirmed' }]), clock(beforeDue));
-  await assert.rejects(changeReturn(context(wonByConfirmation), postId, requestId, true), { status: 409, code: undefined });
-  wonByConfirmation.assertDone();
+  stale.assertDone();
+  for (const action of ['invite', 'cancel']) {
+    const expired = scriptedDb(lookup(partner), lockedPost('open'), lookup(partner), clock(dueAt),
+      step(/finish_post_return\(\$1, 'expired', \$2, NULL\)/, [requestId, dueAt]));
+    assert.equal(await changeReturn(context(expired, partner), postId, requestId, action), null);
+    expired.assertDone();
+  }
 });
 
-test('changeReturn saves each side’s consent and reopens only when both agree', async () => {
-  const cases = [
-    [author, pending, true, true, null, false],
-    [partner, { ...pending, initiator_consent: true }, false, true, false, false],
-    [partner, { ...pending, initiator_consent: true }, true, true, true, true],
-    [author, { ...pending, counterpart_consent: true }, true, true, true, true],
-  ];
-  for (const [viewer, row, consent, initiatorConsent, counterpartConsent, cancel] of cases) {
-    const status = cancel ? 'open' : 'pendingReturnConfirmation';
-    const updates = [saveRequest(initiatorConsent, counterpartConsent, cancel ? 'cancelled' : 'pending', cancel ? dueAt : null)];
-    if (cancel) updates.push(savePost(status, dueAt));
-    const db = scriptedDb(...changeQueries(viewer, row, 'pendingReturnConfirmation', dueAt), ...updates);
-    assert.deepEqual(await changeReturn(context(db, viewer), postId, requestId, consent), {
-      ...postView(status, dueAt), activeReturnRequestId: cancel ? null : requestId, canReopen: false,
-    });
-    db.assertDone();
-  }
+test('first confirmation writes the viewer confirmation and one invitation, and replays preserve the result', async () => {
+  const confirmed = { ...pending, initiator_confirmed_at: beforeDue };
+  const db = scriptedDb(lookup(author), lockedPost('open'), lookup(author), clock(beforeDue),
+    step(/^UPDATE public.post_returns SET initiator_confirmed_at/, [requestId, beforeDue]),
+    step(/VALUES \('returnInvitation'/, [postId, pending.conversation_id, partner, beforeDue, requestId]),
+    step(/^UPDATE public.claim_conversations/, [pending.conversation_id, beforeDue]),
+    lookup(author, [confirmed]), clock(beforeDue), receiptQuery(requestId, author));
+  const result = await changeReturn(context(db), postId, requestId, 'invite');
+  assert.equal(result.myConfirmed, true);
+  assert.equal(result.confirmationDueAt, dueAt);
+  db.assertDone();
+  const replay = scriptedDb(lookup(author), lockedPost('open'), lookup(author, [confirmed]), clock(beforeDue),
+    clock(beforeDue), receiptQuery(requestId, author));
+  assert.deepEqual(await changeReturn(context(replay), postId, requestId, 'invite'), result);
+  replay.assertDone();
 });
 
 test('reportReturn issues a receipt, keeps an optional note and rejects duplicate disputes', async () => {
@@ -278,7 +184,7 @@ test('listReturnReviews requires granted Admin access and pages by queue timesta
     /FROM public.return_review_readers JOIN public.identity_accounts USING \(account_id\) WHERE account_id = \$1 AND role = 'admin'$/,
     [viewer], allowed ? [{}] : [],
   );
-  const queue = /LEAST\(min\(d.created_at\), CASE WHEN r.status = 'pending'.*'168 hours' <= clock_timestamp\(\).*ORDER BY queued_at, request_id LIMIT \$3$/;
+  const queue = /min\(d.created_at\) AS queued_at FROM public.post_returns r JOIN public.return_dispute_reports.*ORDER BY queued_at, request_id LIMIT \$3$/;
   const disputed = { ...pending, queued_at: receipt.createdAt };
   const overdue = { ...pending, request_id: 'return-2', queued_at: reviewAt };
   const db = scriptedDb(
@@ -302,7 +208,7 @@ test('listReturnReviews requires granted Admin access and pages by queue timesta
 test('listMyNotifications scopes reminders to the recipient and keeps postId for navigation', async () => {
   const reminder = { notificationId: 'n2', event: 'returnReminder', resourceId: requestId, createdAt: dueAt, read: false, postId };
   const message = { notificationId: 'n1', event: 'newMessage', resourceId: 'message-1', createdAt: beforeDue, read: false };
-  const sql = /FROM public.message_notifications WHERE recipient_account_id = \$1 UNION ALL .*FROM public.return_reminders WHERE recipient_id = \$1 .*ORDER BY created_at DESC, notification_id DESC LIMIT \$4$/;
+  const sql = /WHERE n.recipient_account_id = \$1 UNION ALL .*WHERE n.recipient_id = \$1 UNION ALL .*FROM public.return_activity a.*WHERE a.recipient_id = \$1.*ORDER BY created_at DESC, notification_id DESC LIMIT \$4$/;
   const db = scriptedDb(
     step(sql, [partner, undefined, undefined, 2], [reminder, { ...message, postId: null }]),
     step(sql, [partner, dueAt.toISOString(), reminder.notificationId, 2], [{ ...message, postId: null }]),

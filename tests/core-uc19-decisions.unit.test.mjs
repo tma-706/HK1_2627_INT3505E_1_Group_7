@@ -22,14 +22,28 @@ const pendingClaim = {
   rows: [{ status: 'pending', has_approval: false }], check: args => assert.deepEqual(args, [foundId, claimId]),
 };
 const writeClaimDecision = {
-  sql: /^WITH decided AS .*SET status = CASE WHEN interaction_id = \$2 THEN \$3 ELSE 'superseded' END WHERE interaction_kind = 'claim' AND post_id = \$1 AND status = 'pending' AND \(interaction_id = \$2 OR \$4::boolean\) RETURNING interaction_id, sender_account_id, status.*'claimReviewed', \$5 FROM decided.*'claimDecision', interaction_id, sender_account_id, \$5 FROM decided.*INSERT INTO public.push_events.*history.event_id::uuid, decided.sender_account_id, CASE decided.status WHEN 'approved' THEN 'claimApproved' ELSE 'claimDecision' END/,
+  sql: /^WITH decided AS .*SET status = \$3 WHERE interaction_kind = 'claim'.*interaction_id = \$2 AND held_by_return IS NULL.*'claimReviewed'.*INSERT INTO public.return_activity.*FROM decided WHERE status IN/,
 };
+
+function beginReturnSteps(postId, kind, interactionId, receipt) {
+  let requestId;
+  return [
+    { sql: /^INSERT INTO public.post_returns .*FROM public.post_interactions/,
+      check: ([id, ...args]) => {
+        assert.match(id, /^[0-9a-f-]{36}$/);
+        requestId = id;
+        assert.deepEqual(args, [postId, kind, interactionId, at]);
+      } },
+    { sql: /^WITH held AS .*SET held_by_return = \$1.*INSERT INTO public.return_activity.*'returnSelected'/,
+      check: args => assert.deepEqual(args, [requestId, postId, at, receipt.conversationId]) },
+  ];
+}
 const lockLost = {
   sql: /FROM public.posts WHERE post_id = \$1 AND type = 'lost' AND author_account_id = \$2 FOR UPDATE$/,
   rows: [{ status: 'open' }], check: args => assert.deepEqual(args, [lostId, accountId]),
 };
 const responseLookup = {
-  sql: /FROM public.finder_response_details .*c.response_id = r.response_id AND i.status = 'accepted'/,
+  sql: /FROM public.finder_response_details .*c.response_id = r.response_id/,
   rows: [{ responseId, postId: lostId, status: 'pending', conversationId: null }],
   check: args => assert.deepEqual(args, [lostId, responseId, accountId]),
 };
@@ -53,9 +67,9 @@ test('decideClaim opens a conversation only on approval and queues the decision 
     };
     const db = scriptedDb(lockFound, pendingClaim, clock,
       { ...writeClaimDecision,
-        check: args => assert.deepEqual(args, [foundId, claimId, status, approved, at]) },
-      ...(approved ? [createConversation] : []),
-      { sql: /chat.claim_id = c.claim_id AND i.status = 'approved'/, rows: [receipt],
+        check: args => assert.deepEqual(args, [foundId, claimId, status, at]) },
+      ...(approved ? [createConversation, ...beginReturnSteps(foundId, 'claim', claimId, receipt)] : []),
+      { sql: /chat.claim_id = c.claim_id/, rows: [receipt],
         check: args => assert.deepEqual(args, [claimId, foundId, accountId]) },
       { sql: /FROM public.claim_verification_answers/, rows: answers,
         check: args => assert.deepEqual(args, [claimId, foundId]) },
@@ -99,7 +113,7 @@ test('decideClaim surfaces a failed write before creating a conversation or read
   const error = new Error('decision write failed');
   const db = scriptedDb(lockFound, pendingClaim, clock, {
     ...writeClaimDecision, error,
-    check: args => assert.deepEqual(args, [foundId, claimId, 'approved', true, at]),
+    check: args => assert.deepEqual(args, [foundId, claimId, 'approved', at]),
   });
   await assert.rejects(decideClaim(context(db), foundId, claimId, { decision: 'approve' }), actual => actual === error);
   db.assertDone();
@@ -118,9 +132,9 @@ test('decideFinderResponse opens a conversation only on acceptance and queues th
       },
     };
     const db = scriptedDb(lockLost, responseLookup, acceptedResponse, clock,
-      { sql: /^WITH decided AS .*'superseded'.*'responseReviewed'.*UPDATE public.finder_response_details.*'finderResponseDecision'.*INSERT INTO public.push_events.*history.event_id::uuid, decided.sender_account_id, CASE decided.status WHEN 'accepted' THEN 'finderResponseAccepted' ELSE 'finderResponseDecision' END/,
-        check: args => assert.deepEqual(args, [lostId, responseId, status, accepted, at]) },
-      ...(accepted ? [createConversation] : []),
+      { sql: /^WITH decided AS .*held_by_return IS NULL.*'responseReviewed'.*UPDATE public.finder_response_details.*INSERT INTO public.return_activity.*'finderResponseDecision'/,
+        check: args => assert.deepEqual(args, [lostId, responseId, status, at]) },
+      ...(accepted ? [createConversation, ...beginReturnSteps(lostId, 'response', responseId, receipt)] : []),
       { ...responseLookup, rows: [receipt] },
     );
     assert.deepEqual(await decideFinderResponse(context(db), lostId, responseId, { decision }), { ...receipt, photos: [] });

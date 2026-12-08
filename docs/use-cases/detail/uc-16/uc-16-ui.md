@@ -1,12 +1,16 @@
 # UI UC16 · Duyệt yêu cầu nhận đồ
 
-**Giao diện 0.2 · Chờ duyệt · 07/12/2026** · [Đặc tả UC16 0.3](uc-16-spec.md) · [Bản ghi kiểm tra](../../runs/uc-16-0.3/verification.md)
+**Giao diện 0.3 · Chờ duyệt · 08/12/2026** · [Đặc tả UC16 0.4](uc-16-spec.md) · [Bản ghi kiểm tra](../../runs/uc-16-0.3/verification.md)
 
 ## Cơ sở thiết kế
 
 Mobile Android staging tại `8b6f26c` mở từ **Chi tiết bài** của tác giả bài Found. `AppNavigator` nối `PostDetail` với `ClaimReviewList`, `ClaimDetail` và `ConversationScreen`. Ảnh dựng từ mã ở chiều rộng logic 390, dùng dữ liệu mẫu, thành phần chung `Screen`, `Header`, `Button` và mẫu `Page`, `ReadStatus` của claim. Hướng dẫn UI **0.3 · Chờ duyệt** cung cấp phân cấp nút, màu tím hồng, thẻ trắng, vùng chạm 48 × 48 cho Back, nút cao tối thiểu 50 và lỗi bằng chữ. Các màn claim và điểm vào Chi tiết bài dùng anchor theo chức năng vì chưa tìm thấy SCR ID đã xác nhận cho các trạng thái này. [Hướng dẫn UI](../../../design/ui-guidelines.md) · [Điều hướng](../../../../apps/mobile/src/AppNavigator.tsx) · [Chi tiết bài](../../../../apps/mobile/src/features/feed/PostDetail.tsx) · [MobileUI](../../../../apps/mobile/src/shared/MobileUI.tsx) · [Màn claim](../../../../apps/mobile/src/features/claims/ClaimChatFlow.tsx) · [Thành phần claim](../../../../apps/mobile/src/features/claims/ClaimChatUI.tsx)
 
 Giao diện 0.2 dùng hàng liền nhau theo mẫu danh sách Tin nhắn của UC19 và thay các thao tác đọc thủ công bằng vuốt xuống. Đây là thiết kế chờ triển khai trên màn duyệt staging. PNG dựng cục bộ bằng System.Drawing với font tiếng Việt và màu MobileUI. Thanh trạng thái, chỉ báo và hộp xác nhận Android là minh họa. Điểm vào của người gửi và hội thoại dùng ảnh từ UC15 và UC19. [Giao diện UC15 0.2](../uc-15/uc-15-ui.md) · [Quy tắc hiển thị UC19 0.5](../uc-19/uc-19-ui.md#quy-tac-hien-thi)
+
+## Chọn người và giữ các yêu cầu khác chờ kết quả
+
+Trước khi chấp nhận, hiện hậu quả, hạn 7 ngày và việc giữ các yêu cầu khác. Người được chọn có **Mở hội thoại** ở chi tiết. Các yêu cầu còn lại hiển thị **Đang chờ kết quả trao trả** kèm hạn. Người gửi xem trạng thái ở chi tiết yêu cầu của mình. Các ảnh chấp nhận và hết hiệu lực bên dưới minh họa bố cục bản 0.2; xem [ảnh thay thế cho nội dung và trạng thái](../uc-10/uc-10-ui.md#chon-nguoi).
 
 ## Quy tắc hiển thị
 
@@ -126,7 +130,7 @@ Giữ nội dung, làm mờ hai nút quyết định và tạm dừng làm mới
 
 ![Kết quả Đã chấp nhận và nút Trò chuyện](ui/da-chap-nhan.png)
 
-Tác giả thấy kết quả sau `200`. **Trò chuyện** mở đúng ID hội thoại. Back từ chi tiết về danh sách của bài. [M4](uc-16-spec.md#luong-chinh) · [SCN-UC16-01](uc-16-spec.md#scn-uc16-01)
+Ở luồng mới, sau `200` Mobile mở đúng hội thoại từ **Chấp nhận và mở hội thoại**. Trở về chi tiết sẽ thấy kết quả **Đã chấp nhận** và đường vào lại chat. Back từ chi tiết về danh sách của bài. [M4](uc-16-spec.md#luong-chinh) · [SCN-UC16-01](uc-16-spec.md#scn-uc16-01)
 
 <a name="da-tu-choi"></a>
 ### Chi tiết yêu cầu · Đã từ chối
@@ -140,14 +144,14 @@ Màn giữ câu trả lời và trạng thái, kết thúc thao tác trên claim
 
 ![Ba hàng yêu cầu hiển thị Đã chấp nhận, Hết hiệu lực và Đã từ chối](ui/danh-sach-sau-chap-nhan.png)
 
-Trang đầu đọc lại sau khi quay về. Các claim khác từng chờ hiện **Hết hiệu lực**. Mục đã từ chối trước đó vẫn hiện **Đã từ chối**. [M4](uc-16-spec.md#luong-chinh) · [SCN-UC16-01](uc-16-spec.md#scn-uc16-01)
+Trang đầu đọc lại sau khi quay về. Các claim khác còn hợp lệ hiện **Đang chờ kết quả trao trả** kèm hạn. Ảnh bản 0.2 bên trên dùng lại bố cục hàng; nội dung đích ở [ảnh giữ chờ](../uc-10/uc-10-ui.md#chon-nguoi). Mục đã từ chối trước đó vẫn hiện **Đã từ chối**. [M4](uc-16-spec.md#luong-chinh) · [SCN-UC16-01](uc-16-spec.md#scn-uc16-01)
 
 <a name="het-hieu-luc"></a>
 ### Chi tiết yêu cầu · Hết hiệu lực
 
 ![Kết quả Hết hiệu lực trên chi tiết](ui/het-hieu-luc.png)
 
-Core trả `superseded` khi một claim khác đã được chấp nhận. Chi tiết chỉ còn phần đọc theo quyền, với đường quay lại danh sách. [E2](uc-16-spec.md#luong-ngoai-le) · [SCN-UC16-04](uc-16-spec.md#scn-uc16-04)
+Ở thiết kế đích, chỉ hiện **Hết hiệu lực** khi có kết quả kết thúc hoặc tới hạn theo UC10. Ảnh minh họa bản 0.2 dùng bố cục chi tiết chỉ đọc. Chi tiết chỉ còn phần đọc theo quyền, với đường quay lại danh sách. [E2](uc-16-spec.md#luong-ngoai-le) · [SCN-UC16-04](uc-16-spec.md#scn-uc16-04)
 
 <a name="da-ket-thuc"></a>
 ### Chi tiết yêu cầu · Đã rút hoặc hết hạn

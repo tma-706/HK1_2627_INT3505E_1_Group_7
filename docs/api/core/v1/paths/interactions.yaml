@@ -575,7 +575,7 @@
       Chỉ tác giả bài Found được quyết định claim thuộc bài và nằm trong phạm vi được xem.
       Core tuần tự hóa quyết định và tạo claim theo bài. Mỗi quyết định được áp dụng nếu bài còn open,
       claim còn pending và bài chưa có claim approved. Approve chuyển claim đích sang approved, ngừng nhận claim mới,
-      chuyển các claim pending khác sang superseded và tạo hội thoại UC19 cho tác giả và người gửi
+      giữ các claim đang chờ tới khi có kết quả và tạo hội thoại UC19 cho tác giả và người gửi
       được chấp nhận trong cùng giao dịch. Reject chỉ chuyển claim đích sang rejected.
       Cùng lần ghi, Core đưa sự kiện kết quả cho mỗi người gửi có claim đổi trạng thái vào outbox.
       UC20 xử lý thông báo sau commit.
@@ -1064,8 +1064,8 @@
     summary: Chấp nhận hoặc từ chối phản hồi
     description: >-
       Tài khoản đã xác thực email, có phiên hiệu lực. Core kiểm lại chính sách khóa và quyền theo tài nguyên.
-      Chỉ Owner tạo bài. Accept tối đa một phản hồi. Core ghi quyết định, chuyển các phản hồi chờ khác sang
-      Superseded và tạo hội thoại trong cùng giao dịch. Phản hồi đã chấp nhận có conversationId. Tạo thông báo
+      Chỉ Owner tạo bài. Accept tối đa một phản hồi. Core giữ các phản hồi chờ khác tới khi có kết quả,
+      tạo hội thoại và bắt đầu hạn 168 giờ trong cùng giao dịch. Phản hồi đã chấp nhận có conversationId. Tạo thông báo
       cho các bên liên quan.
     operationId: decideFinderResponse
     x-use-cases:

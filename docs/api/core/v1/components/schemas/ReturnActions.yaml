@@ -12,3 +12,5 @@ properties:
     type: boolean
   activeReturnRequestId:
     type: [string, 'null']
+  activeConversationId:
+    type: [string, 'null']

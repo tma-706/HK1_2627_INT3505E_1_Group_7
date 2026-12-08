@@ -30,10 +30,21 @@ const images = {
 };
 
 export function Icon({ name, color = colors.ink, size = 22 }: {
-  name: keyof typeof images | 'back' | 'next' | 'search' | 'item' | 'settings' | 'chat';
+  name: keyof typeof images | 'back' | 'next' | 'search' | 'item' | 'settings' | 'chat' | 'send' | 'check' | 'clock';
   color?: string;
   size?: number;
 }) {
+  if (name === 'send') return <View accessible={false} style={[styles.icon, { width: size, height: size }]}>
+    <View style={[styles.sendArrow, { borderLeftColor: color }]} />
+  </View>;
+  if (name === 'check') return <View accessible={false} style={[styles.icon, { width: size, height: size }]}>
+    <View style={[styles.check, { borderColor: color }]} />
+  </View>;
+  if (name === 'clock') return <View accessible={false} style={[styles.icon, { width: size, height: size }]}>
+    <View style={[styles.clock, { borderColor: color }]}>
+      <View style={[styles.clockHands, { borderColor: color }]} />
+    </View>
+  </View>;
   if (name === 'chat') return <View accessible={false} style={{ width: size, height: size }}>
     <View style={{ position: 'absolute', right: 0, bottom: 3, width: '70%', height: '56%',
       borderWidth: 2, borderColor: color, borderRadius: 5 }} />
@@ -58,16 +69,18 @@ export function Icon({ name, color = colors.ink, size = 22 }: {
   return <Image accessible={false} source={images[name]} style={{ width: size, height: size, tintColor: color }} />;
 }
 
-export function Header({ title, onBack, backLabel = 'Quay lại', disabled, onSettings, action }: {
-  title: string; onBack: () => void; backLabel?: string; disabled?: boolean; onSettings?: () => void; action?: ComponentProps<typeof View>['children'];
+export function Header({ title, onBack, backLabel = 'Quay lại', disabled, onSettings, action, leading, bordered }: {
+  title: string; onBack: () => void; backLabel?: string; disabled?: boolean; onSettings?: () => void;
+  action?: ComponentProps<typeof View>['children']; leading?: ComponentProps<typeof View>['children']; bordered?: boolean;
 }) {
-  return <View style={styles.header}>
+  return <View style={[styles.header, bordered && styles.borderedHeader]}>
     <Pressable accessibilityRole="button" accessibilityLabel={backLabel} accessibilityState={{ disabled }}
       disabled={disabled} onPress={onBack}
       style={({ pressed }) => [styles.back, pressed && styles.pressed, disabled && styles.disabled]}>
       <Icon name="back" />
     </Pressable>
-    <Text accessibilityRole="header" style={styles.headerTitle}>{title}</Text>
+    {leading}
+    <Text accessibilityRole="header" style={[styles.headerTitle, bordered && styles.borderedHeaderTitle]}>{title}</Text>
     {action}
     {onSettings && <Pressable accessibilityRole="button" accessibilityLabel="Cài đặt"
       onPress={onSettings} style={({ pressed }) => [styles.back, pressed && styles.pressed]}>
@@ -91,6 +104,9 @@ export function Button({ title, onPress, disabled, testID, accessibilityLabel, t
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.canvas },
   header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 18, paddingVertical: 8, gap: 12 },
+  borderedHeader: { backgroundColor: colors.surface, paddingLeft: 12, paddingRight: 16, gap: 9,
+    borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border },
+  borderedHeaderTitle: { fontSize: 18 },
   headerTitle: { flex: 1, color: colors.ink, fontSize: 20, fontWeight: '800', letterSpacing: -0.35 },
   back: { width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.soft },
   button: { minHeight: 50, alignItems: 'center', justifyContent: 'center', borderRadius: 18, paddingHorizontal: 16, paddingVertical: 11 },
@@ -105,6 +121,11 @@ const styles = StyleSheet.create({
   pressed: { opacity: 0.75 },
   icon: { justifyContent: 'center', alignItems: 'center' },
   arrow: { width: 8, height: 8, borderRightWidth: 2, borderTopWidth: 2 },
+  sendArrow: { width: 0, height: 0, borderTopWidth: 8, borderBottomWidth: 8, borderLeftWidth: 19,
+    borderTopColor: 'transparent', borderBottomColor: 'transparent' },
+  check: { width: 17, height: 9, borderBottomWidth: 2.5, borderLeftWidth: 2.5, transform: [{ rotate: '-45deg' }] },
+  clock: { width: 16, height: 16, borderRadius: 8, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
+  clockHands: { width: 4, height: 5, borderLeftWidth: 1.5, borderBottomWidth: 1.5, marginLeft: 3, marginBottom: 4 },
   searchLens: { width: 13, height: 13, borderRadius: 7, borderWidth: 2, marginRight: 4, marginBottom: 4 },
   searchHandle: { width: 7, height: 2, borderRadius: 1, position: 'absolute', right: 1, bottom: 4, transform: [{ rotate: '45deg' }] },
   itemLid: { width: 19, height: 5, borderWidth: 1.6, borderRadius: 2 },

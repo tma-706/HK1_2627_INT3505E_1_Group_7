@@ -533,7 +533,7 @@ test('My Posts detail, location and history respect owner scope and paginate vis
   const db = scriptedDb(
     { sql: /p.private_note AS "privateNote".*WHERE p.author_account_id/, rows: [row] },
     { sql: /FROM public.public_post_renditions/ }, { sql: /FROM public.published_post_photos/ },
-    { sql: /FROM public.posts p WHERE p.post_id = \$1$/, rows: [returnActions] },
+    { sql: /FROM public.posts p LEFT JOIN public.post_returns.*WHERE p.post_id = \$1/, rows: [returnActions] },
     { sql: /LEFT JOIN public.published_post_locations/, rows: [{ ...point, radius_m: 10 }] },
     { ...ownership, rows: [] }, ownership, history, ownership, { ...history, rows: [{ eventId: null }] },
     { sql: /FROM public.posts WHERE author_account_id/, error: new Error('Synthetic database outage') },

@@ -23,6 +23,7 @@ properties:
     type: string
     enum:
       - pending
+      - held
       - approved
       - rejected
       - withdrawn
@@ -51,3 +52,8 @@ properties:
         examples:
           - item-123
       - type: 'null'
+  heldUntil:
+    type: [string, 'null']
+    format: date-time
+  endReason:
+    enum: [returned, cancelled, expired, closed, legacyUnresolved, null]

@@ -1,7 +1,7 @@
 import type { PoolClient } from 'pg';
 
 export type PushEventType = 'developmentTest' | 'newClaim' | 'claimApproved' | 'claimDecision'
-  | 'newFinderResponse' | 'finderResponseAccepted' | 'finderResponseDecision' | 'newMessage' | 'returnReminder';
+  | 'newFinderResponse' | 'finderResponseAccepted' | 'finderResponseDecision' | 'newMessage' | 'returnReminder' | 'returnActivity';
 
 export async function enqueuePush(client: Pick<PoolClient, 'query'>, event: {
   eventId: string;

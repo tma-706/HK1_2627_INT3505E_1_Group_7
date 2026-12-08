@@ -1,6 +1,6 @@
 # UC08 · Bài viết của tôi
 
-**Đặc tả 0.3 · Chờ duyệt** · [Giao diện 0.3](uc-08-ui.md)
+**Đặc tả 0.4 · Chờ duyệt · 08/12/2026** · [Giao diện 0.3](uc-08-ui.md)
 
 ## Mục tiêu, phạm vi và nguồn
 
@@ -28,7 +28,7 @@
 - **A1 · Đổi tab tại M3.** Chọn [Bài mất](uc-08-ui.md#scr-03-bai-mat) hoặc [Bài nhặt](uc-08-ui.md#scr-03-bai-nhat). Khởi động lại từ [trang đầu của tab đích](uc-08-ui.md#scr-03-dang-tai) với `type` tương ứng. Nếu `200` và trang đầu rỗng, hiện [tab rỗng](uc-08-ui.md#scr-03-rong) và cho đổi tab hoặc kéo làm mới. [SCN-UC08-01](#scn-uc08-01)
 - **A2 · Tải thêm và làm mới tại M3 hoặc M5.** Khi có `nextCursor`, cuộn tới cuối để [tải thêm bài](uc-08-ui.md#scr-03-tai-them) hoặc [tải thêm lịch sử](uc-08-ui.md#lich-su-tai-them). Giữ mục hiện có, nối kết quả đúng ngữ cảnh và loại ID lặp. `nextCursor: null` kết thúc. Kéo làm mới danh sách hiển thị [đang làm mới](uc-08-ui.md#scr-03-lam-moi), bỏ cursor và thay bằng trang đầu khi thành công. [SCN-UC08-05](#scn-uc08-05)
 - **A3 · Lịch sử rỗng tại M5.** `200` với trang đầu rỗng hiển thị [chưa có sự kiện](uc-08-ui.md#lich-su-rong). Chi tiết và bộ đếm vẫn theo `getMyPost`. [SCN-UC08-04](#scn-uc08-04)
-- **A4 · Tương tác đổi trạng thái sau M3 hoặc M5.** Lần tải kế tiếp dùng trạng thái Core đã ghi. Một mục `pending` còn quyền đọc được tính một lần theo ID, kể cả khi sửa hoặc gửi lại trên cùng ID. Thao tác đọc và trạng thái đọc thông báo UC20 giữ nguyên số đếm. [Danh sách có bộ đếm](uc-08-ui.md#scr-03-bai-nhat) · [SCN-UC08-03](#scn-uc08-03)
+- **A4 · Tương tác đổi trạng thái sau M3 hoặc M5.** Lần tải kế tiếp dùng trạng thái Core đã ghi. Áp dụng [quyết định về bộ đếm Chờ duyệt](#quyet-dinh-bo-dem-cho-duyet) cho danh sách và chi tiết bài. Thao tác đọc và trạng thái đọc thông báo UC20 giữ nguyên số đếm. [Danh sách có bộ đếm](uc-08-ui.md#scr-03-bai-nhat) · [SCN-UC08-03](#scn-uc08-03)
 
 - **A5 · Xem vị trí riêng từ chi tiết tại M4–M5.** Tác giả chọn “Xem vị trí riêng” sau khi chi tiết tải thành công. Mobile gọi `getMyPostLocation` theo đúng bài và phiên đang mở. Với `200`, [vùng vị trí riêng](uc-08-ui.md#chi-tiet-vi-tri-rieng) hiện tọa độ điểm Found hoặc tọa độ tâm và bán kính Lost. Với `location: null`, hiện “Bài này chưa có vị trí đã xác nhận”. [SCN-UC08-10](#scn-uc08-10)
 
@@ -47,6 +47,13 @@ Mobile áp dụng kết quả khi còn đúng tài khoản, phiên, tab hoặc `
 ## Giao diện đi kèm
 
 [Giao diện UC08 0.2](uc-08-ui.md) ghi điểm vào, trạng thái của SCR-03, màn chi tiết chưa có SCR ID, lịch sử, vị trí riêng và các đường phục hồi. UC02 sở hữu màn đăng nhập khi xác thực lại.
+
+<a name="quyet-dinh-bo-dem-cho-duyet"></a>
+## Quyết định về bộ đếm Chờ duyệt
+
+Bộ đếm thể hiện số mục tác giả có thể xét ngay. Core tính mỗi ID còn quyền đọc và có thể xét một lần, dùng cùng quy tắc cho danh sách và chi tiết bài. Sửa nội dung trên cùng ID, đọc chi tiết hoặc đánh dấu thông báo đã đọc giữ nguyên số đếm.
+
+Khi tác giả chọn đối tác, các yêu cầu hoặc phản hồi còn hợp lệ được giữ chờ kết quả trao trả. Chúng vẫn đọc được trong lịch sử và danh sách tương tác nhưng tạm thời ra khỏi bộ đếm. Nếu một bên hủy trước hạn, chỉ các mục còn hợp lệ được đưa về **Chờ duyệt** và được đếm lại. Nếu lượt hoàn tất hoặc hết hạn, các mục đã hết hiệu lực tiếp tục nằm ngoài bộ đếm. Quy tắc áp dụng cho cả bài Nhặt được và Bị mất, kể cả khi hợp đồng lưu trạng thái giữ chờ bằng một trường riêng. [Luồng UC10](../uc-10/uc-10-spec.md) · [SCN-UC08-03](#scn-uc08-03)
 
 ## Bàn giao triển khai
 
@@ -72,7 +79,7 @@ Tác giả có mẫu bao phủ bốn trạng thái xử lý và ba trạng thái
 <a name="scn-uc08-03"></a>
 ### SCN-UC08-03 · Bộ đếm theo việc chờ duyệt
 
-A sở hữu một bài mỗi loại, có mục `pending`, đã xử lý và ngoài quyền đọc. Đọc chi tiết, lịch sử, đánh dấu thông báo đã đọc, rồi sửa trên cùng ID hoặc chuyển trạng thái và tải lại từ thiết bị thứ hai. Đạt khi mỗi ID còn `pending` thuộc quyền tính một lần, trường trái loại bằng 0, số giữ nguyên sau lượt đọc, tăng khi có mục vào `pending` và giảm khi mục rời `pending`, kể cả khi nhiều mục chuyển `superseded` cùng lúc. **Nguồn** M3–M4, A4, TC2, quyết định đếm `pending`. **SEC** đếm trong phạm vi quyền. **Lớp** Mobile, `listMyPosts`, `getMyPost`, dịch vụ tương tác và UC20.
+A sở hữu một bài mỗi loại, có mục `pending`, đã xử lý và ngoài quyền đọc. Đọc chi tiết, lịch sử, đánh dấu thông báo đã đọc, rồi sửa trên cùng ID hoặc chuyển trạng thái và tải lại từ thiết bị thứ hai. Đạt khi mỗi ID có thể xét ngay được tính một lần, trường trái loại bằng 0 và số giữ nguyên sau lượt đọc. Chọn một đối tác và kiểm các mục được giữ chờ không còn được tính. Hủy trước hạn để kiểm đếm lại mục còn hợp lệ. Thử hoàn tất hoặc hết hạn để kiểm các mục đã kết thúc không quay lại bộ đếm. **Nguồn** M3–M4, A4, TC2, quyết định đếm `pending`. **SEC** đếm trong phạm vi quyền. **Lớp** Mobile, `listMyPosts`, `getMyPost`, dịch vụ tương tác và UC20.
 
 <a name="scn-uc08-04"></a>
 ### SCN-UC08-04 · Chi tiết và lịch sử trong quyền đọc

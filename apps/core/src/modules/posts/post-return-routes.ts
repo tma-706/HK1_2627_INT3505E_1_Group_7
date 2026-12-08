@@ -17,15 +17,21 @@ export async function registerPostReturns(app: FastifyInstance, identity: Identi
     ({ body: await reopenPost(context, params(request).postId) })));
   app.get(returns, draftHandler(identity, false, async (request, context) =>
     ({ body: await getReturnRequest(context, params(request).postId, params(request).requestId) })));
+  function returnResult(_request: FastifyRequest, body: Awaited<ReturnType<typeof changeReturn>>) {
+    if (!body) throw new DraftError(409, undefined, 'RETURN_CONFIRMATION_CONFLICT');
+    return Promise.resolve({ body });
+  }
+
   app.post(posts + '/return-confirmations', draftHandler(identity, true, async (request, context) => {
-    const { requestId } = bodyRecord(request.body, ['requestId']);
-    return { body: await changeReturn(context, params(request).postId, requiredText(requestId, 'requestId', 1, 200)) };
-  }));
+    const { requestId, expectedEffect } = bodyRecord(request.body, ['requestId', 'expectedEffect']);
+    if (expectedEffect !== 'invite' && expectedEffect !== 'complete') throw new DraftError(400);
+    return { body: await changeReturn(context, params(request).postId, requiredText(requestId, 'requestId', 1, 200), expectedEffect) };
+  }, returnResult));
   app.put(returns + '/my-cancellation', draftHandler(identity, true, async (request, context) => {
     const { agreed } = bodyRecord(request.body, ['agreed']);
-    if (typeof agreed !== 'boolean') throw new DraftError(400);
-    return { body: await changeReturn(context, params(request).postId, params(request).requestId, agreed) };
-  }));
+    if (agreed !== true) throw new DraftError(400);
+    return { body: await changeReturn(context, params(request).postId, params(request).requestId, 'cancel') };
+  }, returnResult));
   app.post(posts + '/reports', draftHandler(identity, true, async (request, context) => {
     const input = bodyRecord(request.body, ['reason', 'returnRequestId', 'note']);
     if (!Object.hasOwn(input, 'returnRequestId')) {

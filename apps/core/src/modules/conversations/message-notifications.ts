@@ -10,22 +10,41 @@ export async function listMyNotifications(context: DraftContext, query: { cursor
   const { limit, after, encode } = position;
   const { rows } = await client.query<{ createdAt: Date; notificationId: string }>(`
     SELECT notification_id AS "notificationId", event, resource_id AS "resourceId",
-      created_at AS "createdAt", false AS read, post_id AS "postId"
+      created_at AS "createdAt", false AS read, post_id AS "postId", target, target_id AS "targetId", recipient_role AS "recipientRole"
     FROM (
-      SELECT notification_id, 'newMessage' AS event, message_id AS resource_id, created_at, NULL::text AS post_id
-      FROM public.message_notifications WHERE recipient_account_id = $1
+      SELECT n.notification_id, 'newMessage' AS event, n.message_id AS resource_id,
+        n.created_at, c.post_id, 'conversation' AS target, m.conversation_id AS target_id, NULL::text AS recipient_role
+      FROM public.message_notifications n
+      JOIN public.conversation_messages m USING (message_id)
+      JOIN public.claim_conversations c USING (conversation_id)
+      WHERE n.recipient_account_id = $1
       UNION ALL
-      SELECT notification_id, 'returnReminder', request_id, created_at, post_id
-      FROM public.return_reminders WHERE recipient_id = $1
+      SELECT n.notification_id, 'returnReminder', n.request_id, n.created_at, n.post_id, 'conversation', c.conversation_id, NULL::text
+      FROM public.return_reminders n JOIN public.post_returns r USING (request_id)
+      JOIN public.claim_conversations c ON c.post_id = r.post_id AND
+        (r.interaction_kind = 'claim' AND c.claim_id = r.interaction_id
+          OR r.interaction_kind = 'response' AND c.response_id = r.interaction_id)
+      WHERE n.recipient_id = $1
+      UNION ALL
+      SELECT a.notification_id::text, event, resource_id, a.created_at, a.post_id, target, NULL::text,
+        CASE WHEN a.target = 'conversation' AND r.request_id IS NOT NULL THEN
+          CASE WHEN (r.interaction_kind = 'claim') = ($1 = p.author_account_id) THEN 'finder' ELSE 'owner' END
+        END
+      FROM public.return_activity a JOIN public.posts p ON p.post_id = a.post_id
+      LEFT JOIN public.post_returns r ON r.request_id = a.dedupe_key
+      WHERE a.recipient_id = $1
     ) notifications WHERE true
       AND ($2::timestamptz IS NULL OR (created_at, notification_id) < ($2, $3::text))
     ORDER BY created_at DESC, notification_id DESC LIMIT $4`, [accountId, after?.[0], after?.[1], limit + 1]);
-  return page(rows, limit, ({ postId, ...row }: typeof rows[number] & { postId?: string | null }) =>
-    postId ? { ...row, postId } : row, row => encode(row.createdAt, row.notificationId));
+  return page(rows, limit, ({ postId, targetId, recipientRole, ...row }: typeof rows[number] & {
+    postId?: string | null; targetId?: string | null; recipientRole?: string | null;
+  }) => ({ ...row, ...(postId && { postId }), ...(targetId && { targetId }), ...(recipientRole && { recipientRole }) }),
+  row => encode(row.createdAt, row.notificationId));
 }
 
 export async function deliverReturnReminders(pool: Pool) {
   await pool.query('SELECT public.deliver_return_reminders()');
+  return 'idle';
 }
 
 export async function deliverMessageNotifications(pool: Pool) {

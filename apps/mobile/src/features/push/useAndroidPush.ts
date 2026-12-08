@@ -26,11 +26,14 @@ function getInstallation() {
 
 const foregroundTypes = new Set([
   'developmentTest', 'newClaim', 'claimApproved', 'claimDecision', 'finderResponseAccepted',
-  'finderResponseDecision', 'newMessage', 'returnReminder',
+  'finderResponseDecision', 'newMessage', 'returnReminder', 'returnActivity',
 ]);
+
+type ActivityTarget = { target: 'conversation' | 'claim' | 'finderResponse'; postId: string; resourceId: string };
 
 export function useAndroidPush(
   pushGateway: PushGateway, accessToken: string | undefined, conversationOpen: { readonly current: boolean },
+  openActivity: (target: ActivityTarget) => void,
 ) {
   const config = Constants.expoConfig?.extra;
   const projectId = config?.pushEnabled ? config.eas?.projectId as string | undefined : undefined;
@@ -45,9 +48,28 @@ export function useAndroidPush(
         return { shouldShowBanner: show, shouldShowList: show, shouldPlaySound: show, shouldSetBadge: false };
       },
     });
-    // Android opens the app through its launcher activity. Notification data never selects a screen.
     return () => Notifications.setNotificationHandler(null);
   }, [accessToken, conversationOpen, projectId]);
+
+  useEffect(() => {
+    if (Platform.OS !== 'android' || !projectId || !accessToken) return;
+    let active = true;
+    let last: string | undefined;
+    function open(response: Notifications.NotificationResponse | null) {
+      if (!active || !response || response.actionIdentifier !== Notifications.DEFAULT_ACTION_IDENTIFIER) return;
+      const { identifier, content } = response.notification.request;
+      if (last === identifier) return;
+      const { type, target, postId, resourceId } = content.data ?? {};
+      if (type !== 'returnActivity' || (target !== 'conversation' && target !== 'claim' && target !== 'finderResponse')
+          || typeof postId !== 'string' || !postId || typeof resourceId !== 'string' || !resourceId) return;
+      last = identifier;
+      void Notifications.clearLastNotificationResponseAsync().catch(() => undefined);
+      openActivity({ target, postId, resourceId });
+    }
+    const subscription = Notifications.addNotificationResponseReceivedListener(open);
+    void Notifications.getLastNotificationResponseAsync().then(open).catch(() => undefined);
+    return () => { active = false; subscription.remove(); };
+  }, [accessToken, openActivity, projectId]);
 
   useEffect(() => {
     if (Platform.OS !== 'android' || !projectId || !accessToken) return;

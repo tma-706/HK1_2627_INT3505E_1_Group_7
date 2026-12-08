@@ -1,6 +1,6 @@
 # UC-15 · Gửi yêu cầu nhận đồ
 
-**Đặc tả 0.3 · Chờ duyệt · 06/12/2026** · [Giao diện 0.2](uc-15-ui.md)
+**Đặc tả 0.4 · Chờ duyệt · 08/12/2026** · [Giao diện 0.3](uc-15-ui.md)
 
 ## Mục tiêu và phạm vi
 
@@ -8,7 +8,9 @@ Người tin mình là chủ món đồ trả lời câu hỏi về đặc đi�
 
 Nguồn nghiệp vụ là Mục tiêu, Tiền điều kiện, Luồng chính, Luồng phụ và ba tiêu chí chấp nhận trong yêu cầu ngày 06/12/2026. Các quyết định cùng ngày giữ đích là **bài nhặt (Found)**, hiển thị đủ **1–3 câu xác minh đã lưu** theo UC07 0.2, và dùng điểm chuyển từ chi tiết sang màn gửi của **Mobile staging**. Nguồn kỹ thuật là Core REST 1.0.0 tại `759bce7`, gồm diff rà soát UC15, và mã Mobile staging HTTPS tại cùng revision. [Phạm vi và quy tắc](../../../core-api/scope.md#ánh-xạ-uc-sang-operationid) · [UC07 0.2](../uc-07/uc-07-spec.md) · [Bản ghi kiểm chứng](../../runs/uc-15-0.2/verification.md)
 
-**Tiền điều kiện.** Bài Found đang mở (`open`), hiển thị (`visible`), có bộ câu hỏi xác minh và chưa có claim được chấp nhận. Người gửi khác tác giả, chưa có claim đang chờ trên bài và còn lượt của chính mình trên bài đó.
+**Tiền điều kiện.** Bài Found đang mở (`open`), hiển thị (`visible`), có bộ câu hỏi xác minh và không có lượt trao trả đang hoạt động. Tương tác đã kết thúc vẫn thuộc lịch sử. Người gửi khác tác giả, chưa có claim đang chờ trên bài và còn lượt của chính mình trên bài đó.
+
+**Điểm nối UC10.** Khi tác giả chọn một người, bài tạm ngừng nhận claim mới. Claim đang chờ khác còn hợp lệ hiện **Đang chờ kết quả trao trả**, kèm hạn và thông báo ở chi tiết. Nếu một bên hủy trước hạn, claim còn hợp lệ trở lại **Chờ duyệt**. Nếu trao trả hoàn tất hoặc đến hạn mà vẫn được giữ chờ, claim hết hiệu lực và hiện lý do. Sau khi hủy hoặc hết hạn, bài có thể nhận claim mới theo quota hiện hành. Các trạng thái đích này cần cập nhật hợp đồng đọc và Mobile. [UC10](../uc-10/uc-10-spec.md) · [Thiết kế](../uc-10/uc-10-ui.md#chon-nguoi)
 
 **Kích hoạt.** Thành viên chọn **Gửi yêu cầu nhận đồ** từ [chi tiết bài nhặt](uc-15-ui.md#chi-tiet-bai).
 

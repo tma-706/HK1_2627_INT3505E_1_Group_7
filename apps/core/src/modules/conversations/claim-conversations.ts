@@ -1,4 +1,4 @@
-import { returnActions } from '../posts/post-returns.js';
+import { getReturnRequest } from '../posts/post-returns.js';
 import { randomUUID } from 'node:crypto';
 import { enqueuePush } from '../push/outbox.js';
 import { page, pagePosition } from '../pagination.js';
@@ -12,22 +12,36 @@ type Conversation = {
   interactionId: string;
   interactionType: 'claim' | 'finderResponse';
   mode: 'readOnly' | 'readWrite';
-  updatedAt: Date;
+  updatedAt: Date; postTitle: string; needsReturnConfirmation: boolean;
 };
 type Message = { messageId: string; conversationId: string; senderId: string; text: string; sentAt: Date };
 
-const updatedAt = 'GREATEST(c.updated_at, p.chat_read_only_since)';
+const readonlySince = `COALESCE(r.finished_at, CASE WHEN r.deadline_at <= clock_timestamp() THEN r.deadline_at END,
+  p.chat_read_only_since, CASE WHEN i.end_reason = 'legacyUnresolved' THEN c.updated_at END)`;
+const updatedAt = `GREATEST(c.updated_at, ${readonlySince})`;
 const conversationColumns = `c.conversation_id AS "conversationId", c.post_id AS "postId",
   COALESCE(c.claim_id, c.response_id) AS "interactionId",
   CASE WHEN c.claim_id IS NOT NULL THEN 'claim' ELSE 'finderResponse' END AS "interactionType",
-  CASE WHEN p.status IN ('closed', 'returned') THEN 'readOnly' ELSE 'readWrite' END AS mode,
+  CASE WHEN ${readonlySince} IS NOT NULL OR p.status IN ('closed', 'returned') THEN 'readOnly' ELSE 'readWrite' END AS mode,
+  p.title AS "postTitle",
+  COALESCE(r.status = 'pending' AND r.deadline_at > clock_timestamp() AND
+    CASE WHEN $1 = r.initiator_id THEN r.initiator_confirmed_at IS NULL AND
+      (r.counterpart_confirmed_at IS NOT NULL OR r.deadline_at <= clock_timestamp() + interval '24 hours')
+    ELSE r.counterpart_confirmed_at IS NULL AND
+      (r.initiator_confirmed_at IS NOT NULL OR r.deadline_at <= clock_timestamp() + interval '24 hours') END,
+    false) AS "needsReturnConfirmation",
   ${updatedAt} AS "updatedAt"`;
 const conversations = `public.claim_conversations c
   JOIN public.posts p ON p.post_id = c.post_id
   JOIN public.post_interactions i
     ON (i.interaction_kind, i.interaction_id, i.post_id) = (CASE WHEN c.claim_id IS NOT NULL THEN 'claim' ELSE 'response' END,
       COALESCE(c.claim_id, c.response_id), c.post_id)
-  WHERE i.status IN ('approved', 'accepted') AND ($1 = p.author_account_id OR $1 = i.sender_account_id)`;
+  LEFT JOIN LATERAL (
+    SELECT * FROM public.post_returns r WHERE (r.interaction_kind, r.interaction_id, r.post_id)
+      = (i.interaction_kind, i.interaction_id, i.post_id)
+    ORDER BY (r.status = 'pending') DESC, COALESCE(r.finished_at, r.started_at) DESC, r.request_id DESC LIMIT 1
+  ) r ON true
+  WHERE ($1 = p.author_account_id OR $1 = i.sender_account_id)`;
 const messageColumns = `message_id AS "messageId", conversation_id AS "conversationId",
   sender_account_id AS "senderId", text, sent_at AS "sentAt"`;
 
@@ -37,14 +51,18 @@ function requirePathId(id: string) {
 
 async function participantConversation({ client, accountId }: DraftContext, id: string, lock: boolean) {
   requirePathId(id);
+  if (lock) {
+    const locked = await client.query(`SELECT p.post_id FROM ${conversations}
+      AND c.conversation_id = $2 FOR SHARE OF p`, [accountId, id]);
+    if (!locked.rowCount) throw new DraftError(404);
+  }
   const { rows: [chat] } = await client.query<Conversation & {
-    counterpart: string; author: string; historyBefore: Date | null; historyExpired: boolean;
+    counterpart: string; author: string; requestId: string | null; historyBefore: Date | null; historyExpired: boolean;
   }>(`SELECT ${conversationColumns},
       CASE WHEN $1 = p.author_account_id THEN i.sender_account_id ELSE p.author_account_id END AS counterpart,
       p.author_account_id AS author, p.chat_history_before AS "historyBefore",
-      COALESCE(p.chat_read_only_since + interval '12 months' <= clock_timestamp(), false) AS "historyExpired"
-    FROM ${conversations} AND c.conversation_id = $2
-    ${lock ? 'FOR SHARE OF p, i' : ''}`, [accountId, id]);
+      r.request_id AS "requestId", COALESCE((${readonlySince}) + interval '12 months' <= clock_timestamp(), false) AS "historyExpired"
+    FROM ${conversations} AND c.conversation_id = $2`, [accountId, id]);
   if (!chat) throw new DraftError(404);
   return chat;
 }
@@ -62,10 +80,12 @@ export async function listConversations(context: DraftContext, query: ChatQuery,
 }
 
 export async function getConversation(context: DraftContext, id: string) {
-  const { conversationId, postId, interactionId, interactionType, mode, updatedAt } =
-    await participantConversation(context, id, false);
-  return { conversationId, postId, interactionId, interactionType, mode, updatedAt,
-    returnActions: await returnActions(context.client, postId, context.accountId) };
+  const { conversationId, postId, interactionId, interactionType, mode, updatedAt, postTitle, needsReturnConfirmation, requestId } =
+    await participantConversation(context, id, true);
+  const returnRequest = requestId ? await getReturnRequest(context, postId, requestId) : null;
+  const ended = returnRequest && returnRequest.status !== 'pending';
+  return { conversationId, postId, interactionId, interactionType, mode: ended ? 'readOnly' : mode, updatedAt, postTitle,
+    needsReturnConfirmation: !ended && needsReturnConfirmation, returnRequest };
 }
 
 export async function getConversationVerification(context: DraftContext, id: string) {

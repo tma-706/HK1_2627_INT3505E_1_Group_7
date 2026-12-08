@@ -9,7 +9,7 @@ export interface components {
             /** @example item-123 */
             postId: string;
             /** @enum {string} */
-            status: "pending" | "approved" | "rejected" | "withdrawn" | "expired" | "superseded";
+            status: "pending" | "held" | "approved" | "rejected" | "withdrawn" | "expired" | "superseded";
             /**
              * Format: date-time
              * @example 2026-11-24T05:00:00Z
@@ -22,6 +22,10 @@ export interface components {
             createdAt: string;
             answers: components["schemas"]["ClaimAnswer"][];
             conversationId: string | null;
+            /** Format: date-time */
+            heldUntil?: string | null;
+            /** @enum {unknown} */
+            endReason?: "returned" | "cancelled" | "expired" | "closed" | "legacyUnresolved" | null;
         };
         ClaimPage: {
             items: components["schemas"]["ClaimSummary"][];
@@ -33,7 +37,7 @@ export interface components {
             /** @example item-123 */
             postId: string;
             /** @enum {string} */
-            status: "pending" | "approved" | "rejected" | "withdrawn" | "expired" | "superseded";
+            status: "pending" | "held" | "approved" | "rejected" | "withdrawn" | "expired" | "superseded";
             /**
              * Format: date-time
              * @example 2026-11-24T05:00:00Z
@@ -44,6 +48,10 @@ export interface components {
              * @example 2026-11-24T05:00:00Z
              */
             createdAt: string;
+            /** Format: date-time */
+            heldUntil?: string | null;
+            /** @enum {unknown} */
+            endReason?: "returned" | "cancelled" | "expired" | "closed" | "legacyUnresolved" | null;
         };
         MyClaimPage: {
             items: components["schemas"]["MyClaim"][];
@@ -55,6 +63,95 @@ export interface components {
         ClaimDecision: {
             /** @enum {string} */
             decision: "approve" | "reject";
+        };
+        FinderResponse: {
+            /** @example item-123 */
+            responseId: string;
+            /** @example item-123 */
+            postId: string;
+            /** @enum {string} */
+            status: "pending" | "held" | "accepted" | "declined" | "withdrawn" | "superseded";
+            /** @example Mình đang giữ món đồ tìm được ở thư viện. */
+            description: string;
+            photos: components["schemas"]["PublicPhoto"][];
+            /**
+             * Format: date-time
+             * @example 2026-11-24T05:00:00Z
+             */
+            createdAt: string;
+            /**
+             * Format: date-time
+             * @example 2026-11-24T05:00:00Z
+             */
+            updatedAt: string;
+            conversationId: string | null;
+            /** Format: date-time */
+            heldUntil?: string | null;
+            /** @enum {unknown} */
+            endReason?: "returned" | "cancelled" | "expired" | "closed" | "legacyUnresolved" | null;
+        };
+        FinderResponsePage: {
+            items: components["schemas"]["FinderResponse"][];
+            nextCursor: string | null;
+        };
+        FinderResponseDecision: {
+            /** @enum {string} */
+            decision: "accept" | "decline";
+        };
+        ParticipantReturnRequest: {
+            requestId: string;
+            postId: string;
+            interactionId: string;
+            /** @enum {string} */
+            status: "pending" | "confirmed" | "cancelled" | "expired" | "legacyUnresolved";
+            /**
+             * Format: date-time
+             * @description Thời điểm Core ghi quyết định chọn người. Dữ liệu lịch sử có thể giữ mốc của luồng cũ.
+             */
+            startedAt: string;
+            /**
+             * Format: date-time
+             * @description Mốc hết hạn, đúng 168 giờ sau thời điểm chọn.
+             */
+            confirmationDueAt: string;
+            /** Format: date-time */
+            finishedAt: string | null;
+            conversationId: string | null;
+            /** @enum {string} */
+            viewerRole: "finder" | "owner";
+            myConfirmed: boolean;
+            otherConfirmed: boolean;
+            /** @enum {unknown} */
+            cancelledBy: "finder" | "owner" | null;
+            myDisputeReceipt: components["schemas"]["ReportReceipt"] | null;
+            canConfirm: boolean;
+            canCancel: boolean;
+        };
+        ReturnConfirmation: {
+            /** @example item-123 */
+            requestId: string;
+            /**
+             * @description Hệ quả người dùng đã xem trước khi bấm Tiếp tục.
+             * @enum {string}
+             */
+            expectedEffect: "invite" | "complete";
+        };
+        ReturnCancellation: {
+            /** @constant */
+            agreed: true;
+        };
+        NotificationPage: {
+            items: components["schemas"]["Notification"][];
+            nextCursor: string | null;
+        };
+        ReportReceipt: {
+            /** @example item-123 */
+            reportId: string;
+            /**
+             * Format: date-time
+             * @example 2026-11-24T05:00:00Z
+             */
+            createdAt: string;
         };
         VerificationQuestions: {
             questions: components["schemas"]["VerificationQuestion"][];
@@ -76,6 +173,9 @@ export interface components {
              */
             updatedAt: string;
             returnActions?: components["schemas"]["ReturnActions"];
+            postTitle?: string;
+            needsReturnConfirmation?: boolean;
+            returnRequest?: components["schemas"]["ParticipantReturnRequest"] | null;
         };
         ConversationPage: {
             items: components["schemas"]["Conversation"][];
@@ -115,21 +215,6 @@ export interface components {
             /** @example Chào bạn, mình có thể hẹn tại thư viện. */
             text: string;
         };
-        ReportWrite: {
-            /** @enum {string} */
-            reason: "spam" | "fraud" | "harmfulContent" | "other";
-            /** @example Ghi chú báo cáo tổng hợp. */
-            note?: string;
-        };
-        ReportReceipt: {
-            /** @example item-123 */
-            reportId: string;
-            /**
-             * Format: date-time
-             * @example 2026-11-24T05:00:00Z
-             */
-            createdAt: string;
-        };
         ClaimAnswer: {
             /** @example item-123 */
             questionId: string;
@@ -142,7 +227,7 @@ export interface components {
             /** @example item-123 */
             postId: string;
             /** @enum {string} */
-            status: "pending" | "approved" | "rejected" | "withdrawn" | "expired" | "superseded";
+            status: "pending" | "held" | "approved" | "rejected" | "withdrawn" | "expired" | "superseded";
             /**
              * Format: date-time
              * @example 2026-11-24T05:00:00Z
@@ -155,6 +240,48 @@ export interface components {
             createdAt: string;
             /** @enum {string} */
             role: "sent" | "received";
+            /** Format: date-time */
+            heldUntil?: string | null;
+            /** @enum {unknown} */
+            endReason?: "returned" | "cancelled" | "expired" | "closed" | "legacyUnresolved" | null;
+        };
+        PublicPhoto: {
+            /** @example item-123 */
+            imageId: string;
+            /**
+             * Format: uri
+             * @example https://example.test/resource
+             */
+            url: string;
+            /** @example Ảnh đã xử lý của đồ vật */
+            altText?: string;
+        };
+        Notification: {
+            /** @example item-123 */
+            notificationId: string;
+            /** @enum {string} */
+            event: "newClaim" | "newFinderResponse" | "claimDecision" | "finderResponseDecision" | "newMessage" | "matchSuggestion" | "reportDecision" | "postHidden" | "postRemoved" | "returnReminder" | "returnSelected" | "returnInvitation" | "returnReminder24" | "returnReminder12" | "returnCompleted" | "returnCancelledByFinder" | "returnCancelledByOwner" | "returnExpired" | "itemHeld" | "itemReturned" | "itemReturnExpired" | "itemReviewResumed" | "itemClosed" | "appealDecision";
+            /** @example item-123 */
+            resourceId: string;
+            /**
+             * Format: date-time
+             * @example 2026-11-24T05:00:00Z
+             */
+            createdAt: string;
+            read: boolean;
+            postId?: string;
+            /**
+             * @description Kiểu tài nguyên điều hướng. Dùng targetId nếu có, nếu vắng dùng resourceId.
+             * @enum {string}
+             */
+            target?: "conversation" | "claim" | "finderResponse";
+            /** @description ID đích điều hướng khi resourceId là ID của tin nhắn hoặc yêu cầu trao trả lịch sử. */
+            targetId?: string;
+            /**
+             * @description Vai của người nhận trong cuộc trao trả.
+             * @enum {string}
+             */
+            recipientRole?: "finder" | "owner";
         };
         VerificationQuestion: {
             /** @example item-123 */
@@ -168,6 +295,7 @@ export interface components {
             canStartReturn: boolean;
             canReopen: boolean;
             activeReturnRequestId: string | null;
+            activeConversationId?: string | null;
         };
     };
     responses: never;

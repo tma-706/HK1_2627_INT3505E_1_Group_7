@@ -57,9 +57,7 @@ const sentTickets = [];
 const bodies = {
   developmentTest: 'Thông báo thử từ Campus Lost & Found.',
   newClaim: 'Bạn có một yêu cầu nhận đồ mới.',
-  claimApproved: 'Yêu cầu nhận đồ của bạn đã được chấp nhận. Bạn có thể trò chuyện với người nhặt.',
   newMessage: 'Bạn có tin nhắn mới.',
-  returnReminder: 'Bạn có một yêu cầu trao trả đang chờ xác nhận.',
 };
 const sentTypes = [];
 let nextResponse;
@@ -70,11 +68,19 @@ const processNext = createPushWorker(workerDb, expoPushProvider('fake-integratio
   if (url === 'https://exp.host/--/api/v2/push/send') {
     assert.equal(input.length, 1);
     const [message] = input;
-    assert.ok(Object.hasOwn(bodies, message.data.type));
-    assert.deepEqual(Object.keys(message.data), ['type']);
+    if (message.data.type === 'returnActivity') {
+      assert.deepEqual(Object.keys(message.data), ['type', 'target', 'postId', 'resourceId']);
+      assert.equal(message.data.target, 'conversation');
+      assert.equal(message.data.postId, postId);
+      assert.match(message.data.resourceId, /^[a-f0-9-]{36}$/);
+      assert.match(message.body, /Bạn đã được chọn để trao đổi|Đối tác đã xác nhận|Còn (24|12) giờ/);
+    } else {
+      assert.ok(Object.hasOwn(bodies, message.data.type));
+      assert.deepEqual(Object.keys(message.data), ['type']);
+      assert.equal(message.body, bodies[message.data.type]);
+    }
     assert.equal(message.channelId, 'campus-updates');
     assert.equal(message.title, 'Campus Lost & Found');
-    assert.equal(message.body, bodies[message.data.type]);
     sent.push(message.to);
     sentTypes.push(message.data.type);
     if (nextResponse) {
@@ -248,11 +254,11 @@ try {
   await request(decisionPath, 404, { ...decision, accessToken: a.accessToken });
   const approved = await request(decisionPath, 200, { ...decision, accessToken: b.accessToken });
   const { conversationId } = await approved.json();
-  await request(decisionPath, 409, { ...decision, accessToken: b.accessToken });
+  await request(decisionPath, 200, { ...decision, accessToken: b.accessToken });
   assert.equal(await processNext(), 'push receipt');
   assert.equal(await processNext(), 'idle');
   assert.equal(sent.at(-1), secondToken);
-  assert.equal(sentTypes.at(-1), 'claimApproved');
+  assert.equal(sentTypes.at(-1), 'returnActivity');
 
   const messagesPath = `conversations/${conversationId}/messages`;
   await request(messagesPath, 201, { accessToken: a.accessToken, body: { text: 'Nội dung riêng dùng khi kiểm push.' } });
@@ -260,21 +266,24 @@ try {
   assert.equal(sent.at(-1), authorToken);
   assert.equal(sentTypes.at(-1), 'newMessage');
 
-  const closure = await request(`posts/${postId}/closures`, 200,
-    { accessToken: b.accessToken, body: { reason: 'returnedViaApp' } });
-  const { returnRequest: { requestId } } = await closure.json();
+  const chat = await request(`conversations/${conversationId}`, 200, { method: 'GET', accessToken: b.accessToken });
+  const { returnRequest: { requestId } } = await chat.json();
+  await request(`posts/${postId}/return-confirmations`, 200,
+    { accessToken: b.accessToken, body: { requestId, expectedEffect: 'invite' } });
+  assert.equal(await processNext(), 'push receipt');
+  assert.equal(sent.at(-1), secondToken);
   const reminders = async () => (await db.query(`
-    SELECT r.hours, p.event_id, p.recipient_id, p.event_type
-    FROM public.return_reminders r JOIN public.push_events p ON p.event_id::text = r.notification_id
-    WHERE r.request_id = $1 ORDER BY r.hours`, [requestId])).rows;
+    SELECT a.event, p.event_id, p.recipient_id, p.event_type
+    FROM public.return_activity a JOIN public.push_events p ON p.event_id = a.notification_id
+    WHERE a.dedupe_key = $1 AND a.event IN ('returnReminder24', 'returnReminder12') ORDER BY a.created_at`, [requestId])).rows;
   await workerDb.query('SELECT public.deliver_return_reminders()');
   assert.deepEqual(await reminders(), []);
-  await db.query("UPDATE public.post_returns SET started_at = now() - interval '25 hours' WHERE request_id = $1", [requestId]);
+  await db.query("UPDATE public.post_returns SET started_at = now() - interval '145 hours' WHERE request_id = $1", [requestId]);
   await workerDb.query('SELECT public.deliver_return_reminders()');
   assert.equal(await processNext(), 'push receipt');
   assert.equal(sent.at(-1), secondToken);
-  assert.equal(sentTypes.at(-1), 'returnReminder');
-  await db.query("UPDATE public.post_returns SET started_at = now() - interval '49 hours' WHERE request_id = $1", [requestId]);
+  assert.equal(sentTypes.at(-1), 'returnActivity');
+  await db.query("UPDATE public.post_returns SET started_at = now() - interval '157 hours' WHERE request_id = $1", [requestId]);
   await Promise.all([
     workerDb.query('SELECT public.deliver_return_reminders()'),
     workerDb.query('SELECT public.deliver_return_reminders()'),
@@ -282,10 +291,10 @@ try {
   assert.equal(await processNext(), 'push receipt');
   assert.equal(await processNext(), 'idle');
   assert.equal(sent.at(-1), secondToken);
-  assert.equal(sentTypes.at(-1), 'returnReminder');
+  assert.equal(sentTypes.at(-1), 'returnActivity');
   const scheduled = await reminders();
-  assert.deepEqual(scheduled.map(({ hours, recipient_id, event_type }) => [hours, recipient_id, event_type]),
-    [[24, a.accountId, 'returnReminder'], [48, a.accountId, 'returnReminder']]);
+  assert.deepEqual(scheduled.map(({ event, recipient_id, event_type }) => [event, recipient_id, event_type]),
+    [['returnReminder24', a.accountId, 'returnActivity'], ['returnReminder12', a.accountId, 'returnActivity']]);
   assert.notEqual(scheduled[0].event_id, scheduled[1].event_id);
 
   const logoutEvent = await enqueue(b.accountId);
@@ -301,6 +310,7 @@ try {
 } finally {
   try {
     await db.query('DELETE FROM public.activity_notification_outbox WHERE recipient_account_id = ANY($1::uuid[])', [accounts]);
+    await db.query('DELETE FROM public.return_activity WHERE post_id = $1', [postId]);
     await db.query('DELETE FROM public.return_reminders WHERE post_id = $1', [postId]);
     await db.query('DELETE FROM public.post_returns WHERE post_id = $1', [postId]);
     await db.query(`DELETE FROM public.conversation_messages WHERE conversation_id IN

@@ -9,7 +9,9 @@ const windowMs = 30 * 24 * 60 * 60 * 1000;
 type Answer = { questionId: string; answer: string };
 type Claim = { claimId: string; postId: string; status: string; createdAt: Date; updatedAt: Date };
 
-export const claimColumns = `c.claim_id AS "claimId", c.post_id AS "postId", i.status, c.created_at AS "createdAt",
+export const claimColumns = `c.claim_id AS "claimId", c.post_id AS "postId", CASE WHEN i.held_by_return IS NOT NULL THEN 'held' ELSE i.status END AS status,
+  (SELECT deadline_at FROM public.post_returns WHERE request_id = i.held_by_return) AS "heldUntil",
+  i.end_reason AS "endReason", c.created_at AS "createdAt",
   GREATEST(c.created_at, (SELECT max(e.occurred_at) FROM public.post_interaction_events e
     WHERE (e.interaction_kind, e.interaction_id, e.post_id) = (i.interaction_kind, i.interaction_id, i.post_id))) AS "updatedAt"`;
 export const submittedClaims = `public.claim_submissions c JOIN public.post_interactions i
@@ -17,12 +19,23 @@ export const submittedClaims = `public.claim_submissions c JOIN public.post_inte
 
 async function requireClaimEligibility(context: DraftContext, postId: string, write: boolean) {
   const post = await foundPost(context, postId, 'claimant', write ? 'write' : 'share');
-  const { rows } = await context.client.query(`
-    SELECT 1 FROM public.post_interactions
-    WHERE post_id = $1 AND interaction_kind = 'claim'
-      AND (status = 'approved' OR (status = 'pending' AND sender_account_id = $2)) LIMIT 1`,
+  const { rows } = await context.client.query<{ expiredRequestId: string | null; deadline: Date }>(`
+    SELECT expired.request_id AS "expiredRequestId", expired.deadline_at AS deadline
+    FROM public.post_interactions i
+    LEFT JOIN public.post_returns expired ON expired.post_id = i.post_id AND expired.status = 'pending'
+      AND expired.deadline_at <= clock_timestamp()
+    WHERE i.post_id = $1 AND i.interaction_kind = 'claim'
+      AND (i.status = 'approved' OR (i.status = 'pending' AND i.sender_account_id = $2))
+    ORDER BY i.status LIMIT 1`,
   [postId, context.accountId]);
-  if (rows.length) throw new DraftError(409, undefined, 'ACTIVE_CLAIM_OR_POST_UNAVAILABLE');
+  const interaction = rows[0];
+  if (interaction && !interaction.expiredRequestId) throw new DraftError(409, undefined, 'ACTIVE_CLAIM_OR_POST_UNAVAILABLE');
+  if (write && interaction?.expiredRequestId) {
+    // Submission already holds the post lock. An eligible new claim can settle the old round
+    // immediately even if the Worker has yet to process its deadline.
+    await context.client.query("SELECT public.finish_post_return($1, 'expired', $2, NULL)",
+      [interaction.expiredRequestId, interaction.deadline]);
+  }
   return post;
 }
 
@@ -115,7 +128,7 @@ export async function readVerificationClaim(context: DraftContext, postId: strin
     SELECT ${claimColumns}, chat.conversation_id AS "conversationId"
     FROM ${submittedClaims}
     JOIN public.posts p ON p.post_id = c.post_id
-    LEFT JOIN public.claim_conversations chat ON chat.claim_id = c.claim_id AND i.status = 'approved'
+    LEFT JOIN public.claim_conversations chat ON chat.claim_id = c.claim_id
     WHERE c.claim_id = $1 AND c.post_id = $2
       AND (i.sender_account_id = $3 OR (p.author_account_id = $3 AND i.author_readable))`, [claimId, postId, context.accountId]);
   if (!claim) throw new DraftError(404);

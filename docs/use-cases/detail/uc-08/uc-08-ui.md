@@ -1,10 +1,12 @@
 # UC08 · Giao diện Bài viết của tôi
 
-**UI 0.3 · Chờ duyệt** · [Đặc tả UC08 0.3](uc-08-spec.md)
+**UI 0.3 · Chờ duyệt** · [Đặc tả UC08 0.4](uc-08-spec.md)
 
 Phạm vi phê duyệt gồm luồng giao diện và 26 khung minh họa. [Ghi nhận phê duyệt](uc-08-spec.md#diem-cho-duyet)
 
 Áp dụng [hướng dẫn Lost & Found UI 0.2 · Chờ duyệt](../../../design/ui-guidelines.md), blob `579a82cf46bafbfc40461766d27bae5c88c1ee13`. SCR-02 và SCR-03 tham chiếu SRS tại `f32e7c6e`. Màn chi tiết trong UC08 dùng neo theo mục đích vì chưa có SCR ID. Các khung SVG cục bộ kích thước 390 × 760 dùng dữ liệu mẫu và mẫu thành phần từ UC04. Figma cần xác thực lại. Minh họa tĩnh thể hiện bố cục và nội dung. Vùng an toàn, cỡ chữ động, cuộn, vùng chạm và trình đọc màn hình cần kiểm trên Mobile.
+
+Bộ đếm **Chờ duyệt** chỉ hiện số mục tác giả có thể xét. Các mục **Đang chờ kết quả trao trả** vẫn xem được trong danh sách tương tác. Cách hiển thị hai trạng thái thuộc [thiết kế UC10](../uc-10/uc-10-ui.md#chon-nguoi).
 
 ## Kịch bản UX
 

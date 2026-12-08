@@ -1,6 +1,6 @@
 # UI UC19 · Trò chuyện với đối tác
 
-**Giao diện 0.5 · Chờ duyệt · 05/12/2026** · [Đặc tả UC19 0.3](uc-19-spec.md) · [Nguồn và kiểm tra](../../runs/uc-19-0.1/verification.md#giao-dien-05)
+**Giao diện 0.6 · Chờ duyệt · 08/12/2026** · [Đặc tả UC19 0.4](uc-19-spec.md) · [Nguồn và kiểm tra bản 0.5](../../runs/uc-19-0.1/verification.md#giao-dien-05)
 
 ## Cơ sở thiết kế
 
@@ -9,7 +9,11 @@ Hướng dẫn Lost & Found **0.3 · Chờ duyệt** cung cấp bố cục trạ
 PNG dựng cục bộ bằng dữ liệu mẫu ở chiều rộng logic 390. Ảnh tham khảo ngày 05/12/2026 định hướng biểu tượng hai bong bóng, cách căn tin trái–phải và ô soạn đặt dưới cùng. Bản 0.3 chuyển thao tác làm mới sang cử chỉ vuốt xuống theo yêu cầu trên ảnh lỗi tải trang Tin nhắn và chỉnh lại nét icon điều hướng. Màu tím hồng và kiểu chữ theo Lost & Found. Staging tại `11762d2` dùng icon chuông cho Tin nhắn, ẩn tab Đăng bài và hiển thị tin mới nhất ở đầu. [Bảng tin](../../../../apps/mobile/src/features/feed/Feed.tsx) · [Màn Tin nhắn và claim](../../../../apps/mobile/src/features/claims/ClaimChatFlow.tsx) · [Màn Trò chuyện](../../../../apps/mobile/src/features/claims/ConversationScreen.tsx)
 
 <a name="quy-tac-hien-thi"></a>
-### Quy tắc hiển thị 0.5
+### Trạng thái trao trả trong chat
+
+Tin nhắn hiển thị một dòng theo hội thoại, có nhãn **Cần bạn xác nhận** khi còn quyền phản hồi. Chat mở thẻ theo vai. **Xác nhận trao trả** và **Hủy cuộc trao trả** mở hai hộp riêng, mỗi hộp cho hủy thao tác hoặc tiếp tục khi lượt còn hoạt động. Khi đã trao trả, đã hủy hoặc hết hạn, nội dung trạng thái thay vùng soạn và người dùng vẫn đọc lịch sử còn hạn. Các thay đổi 0.6 dùng [ảnh Inbox và chat UC10](../uc-10/uc-10-ui.md#cho-xac-nhan) và [ảnh kết quả](../uc-10/uc-10-ui.md#ket-qua). Mẫu lịch sử, phân trang và lỗi bên dưới tiếp tục áp dụng.
+
+## Quy tắc hiển thị 0.5
 
 - **Danh sách Tin nhắn.** Các hàng liền nhau, dùng avatar tròn, tiêu đề đậm, một dòng xem trước và giờ cập nhật ở mép phải. Loại tương tác nằm dưới dòng xem trước, trạng thái **Chỉ đọc** có nhãn chữ. Chạm cả hàng để mở hội thoại. TalkBack đọc tên hoặc loại tương tác, thời gian, trạng thái và hành động **Mở hội thoại**. Tham khảo cách bố trí danh sách trò chuyện của Messenger và dùng màu, tiêu đề và nhãn của Lost & Found. [Minh họa Messenger của Meta, hình 22](https://ppc.land/content/files/2025/03/481770322_1578920512785307_385504078597978166_n.pdf#page=68)
 - **Dữ liệu theo quyền.** Tên đối tác, chữ cái đại diện và nội dung tin cuối trong hình là dữ liệu mẫu. Nếu bản chiếu có tên được phép hiển thị, có thể dùng chữ cái tên làm avatar. Với hợp đồng v1 hiện tại, dùng avatar mặc định, loại tương tác làm tiêu đề và giờ cập nhật. Chỉ hiện dòng xem trước khi có tin trao đổi mà người dùng còn quyền đọc. Câu hỏi xác minh và câu trả lời chỉ hiện trong hội thoại. [Schema Conversation](../../../api/core/v1/components/schemas/Conversation.yaml)

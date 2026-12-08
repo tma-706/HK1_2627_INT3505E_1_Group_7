@@ -1,6 +1,6 @@
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { getConversation, getConversationVerification, getMessage, listConversations, listMessages, sendMessage } from '../conversations/claim-conversations.js';
-import { decideFinderResponse, readFinderResponse } from './finder-response-decisions.js';
+import { decideFinderResponse, readFinderResponse, listFinderResponses } from './finder-response-decisions.js';
 import { reportMessage, getMyReportReceipt } from '../conversations/message-reports.js';
 import { listMyNotifications } from '../conversations/message-notifications.js';
 import type { IdentityService } from '../identity/service.js';
@@ -26,6 +26,10 @@ export async function registerClaimConversationRoutes(app: FastifyInstance, iden
     return { body: await decideClaim(context, postId, claimId, request.body) };
   }));
 
+  app.get(api + '/posts/:postId/finder-responses', draftHandler(identity, false, async (request, context) =>
+    ({ body: await listFinderResponses(context, params(request).postId, query(request), secret) })));
+  app.get(api + '/me/finder-responses', draftHandler(identity, false, async (request, context) =>
+    ({ body: await listFinderResponses(context, null, query(request), secret) })));
   const responsePath = api + '/posts/:postId/finder-responses/:id';
   app.get(responsePath, draftHandler(identity, false, async (request, context) =>
     ({ body: await readFinderResponse(context, params(request).postId, params(request).id) })));

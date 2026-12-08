@@ -430,9 +430,7 @@
     summary: Xem trao trả cần xử lý
     description: >-
       Phiên hiệu lực và quyền quản trị tương ứng với thao tác. Core kiểm lại quyền mỗi lần gọi. Yêu cầu quyền
-      xem tranh chấp và hồ sơ cần xử lý. Trả yêu cầu vẫn chờ từ needsReviewAt (startedAt cộng 7 ngày)
-      hoặc yêu cầu đã có báo cáo tranh chấp qua reportPost. Sắp xếp theo thời điểm chuyển xem xét và ID
-      tăng dần để ưu tiên mục cũ. Thao tác giải quyết của Admin còn chờ đặc tả.
+      xem tranh chấp. Chỉ các lượt có báo cáo được đưa vào danh sách, sắp theo báo cáo sớm nhất và requestId.
     operationId: listPendingReturnReviews
     x-use-cases:
       - UC10
@@ -463,9 +461,8 @@
                   interactionId: item-123
                   status: pending
                   startedAt: '2026-11-24T05:00:00Z'
-                  confirmationDueAt: '2026-11-27T05:00:00Z'
-                  needsReviewAt: '2026-12-01T05:00:00Z'
-                  counterpartConfirmed: false
+                  confirmationDueAt: '2026-12-01T05:00:00Z'
+                  finishedAt: null
               nextCursor: null
       '400':
         $ref: ../components/responses.yaml#/invalidRequest

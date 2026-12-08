@@ -21,6 +21,7 @@ properties:
     type: string
     enum:
       - pending
+      - held
       - approved
       - rejected
       - withdrawn
@@ -36,3 +37,8 @@ properties:
     format: date-time
     examples:
       - '2026-11-24T05:00:00Z'
+  heldUntil:
+    type: [string, 'null']
+    format: date-time
+  endReason:
+    enum: [returned, cancelled, expired, closed, legacyUnresolved, null]

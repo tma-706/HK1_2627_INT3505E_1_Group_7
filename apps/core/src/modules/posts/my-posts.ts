@@ -36,7 +36,7 @@ const postColumns = `p.post_id AS "postId", p.type, p.title, p.description, p.ca
 const authorReadable = 'i.post_id = p.post_id AND i.author_readable';
 const interactionColumns = `
   (SELECT count(*)::integer FROM public.post_interactions i
-    WHERE ${authorReadable} AND i.status = 'pending') AS "pendingCount",
+    WHERE ${authorReadable} AND i.status = 'pending' AND i.held_by_return IS NULL) AS "pendingCount",
   (SELECT i.interaction_id FROM public.post_interactions i
     WHERE ${authorReadable} AND i.status IN ('approved', 'accepted')) AS "acceptedInteractionId"`;
 

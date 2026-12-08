@@ -1,5 +1,5 @@
 import { useAndroidPush } from './features/push/useAndroidPush';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { ActivityIndicator, BackHandler, StyleSheet, Text, View } from 'react-native';
 import { Button, Screen as MobileScreen } from './shared/MobileUI';
 import { type LocalSession } from './features/auth/identity-api';
@@ -7,9 +7,10 @@ import { gateway, gatewayFetch, gatewayReadTimeoutMs } from './api/gateway';
 import { clearStagingSession, restoreStagingSession } from './features/auth/staging-session';
 import AuthScreen from './features/auth/AuthScreen';
 import { useAuthFlow, type AuthRoute } from './features/auth/useAuthFlow';
+import MainTabs, { type MainTab } from './shared/MainTabs';
 import Feed from './features/feed/Feed';
 import PostMenu from './features/posts/PostMenu';
-import { getMyPost, MyPostsError } from './features/posts/my-posts-api';
+import { getMyPost, MyPostsError, type MyPost } from './features/posts/my-posts-api';
 import { readWithTimeout } from './features/feed/post-detail-requests';
 import ClaimChatFlow, { type ClaimChatTarget } from './features/claims/ClaimChatFlow';
 import PostDetail from './features/feed/PostDetail';
@@ -106,7 +107,11 @@ export default function AppNavigator() {
   }, [claimTarget, invalidateSession, screen, session?.expiresAt]);
 
   const token = session?.accessToken;
-  useAndroidPush(pushGateway, token, conversationOpen);
+  const openActivity = useCallback((activity: Extract<ClaimChatTarget, { screen: 'activity' }>['activity']) => {
+    setClaimTarget({ screen: 'activity', activity });
+    navigate('claimChat');
+  }, [navigate]);
+  useAndroidPush(pushGateway, token, conversationOpen, openActivity);
   useEffect(() => {
     if (screen !== 'detail' || !postId || !token) return;
     setClaimAccess(undefined);
@@ -185,8 +190,25 @@ export default function AppNavigator() {
     {screen !== 'search' && renderScreen(screen)}
   </View>;
 
+  function renderTabs(selected: MainTab, refresh?: () => void) {
+    return <MainTabs selected={selected} pending={pending} onSelect={tab => {
+      if (tab === selected) {
+        refresh?.();
+      } else if (tab === 'feed') {
+        openFeed();
+      } else if (!session) {
+        navigate('login');
+      } else if (tab === 'inbox') {
+        openClaimChat({ screen: 'inbox' });
+      } else {
+        if (tab === 'postMenu') resumePost.current = null;
+        navigate(tab);
+      }
+    }} />;
+  }
+
   function renderScreen(screen: Exclude<Screen, 'search'>) {
-    if (screen === 'feed') return <Feed {...{
+    if (screen === 'feed') return <Feed key={token} {...{
       openRegistration: () => navigate('register'),
       openLogin: () => navigate('login'),
       openSearch: () => { setSearchOpen(true); navigate('search'); },
@@ -195,11 +217,8 @@ export default function AppNavigator() {
         navigate('detail');
       },
       openAdmin: session?.role === 'admin' ? () => navigate('admin') : undefined,
-      openProfile: session ? () => navigate('profile') : undefined,
-      openPostMenu: session ? () => { resumePost.current = null; navigate('postMenu'); } : undefined,
-      openInbox: session ? () => openClaimChat({ screen: 'inbox' }) : undefined,
-      openMyClaims: session ? () => openClaimChat({ screen: 'myClaims' }) : undefined,
-      signedIn: Boolean(session),
+      renderTabs: refresh => renderTabs('feed', refresh),
+      accessToken: token,
       pending,
       message: feedback?.message,
     }} />;
@@ -207,8 +226,9 @@ export default function AppNavigator() {
     if (screen === 'claimChat' && session && claimTarget) {
       const targetPostId = 'postId' in claimTarget ? claimTarget.postId : undefined;
       const claimKey = JSON.stringify([session.accountId, targetPostId]);
-      return <ClaimChatFlow key={JSON.stringify([session.accessToken, claimTarget.screen, targetPostId])}
+      return <ClaimChatFlow key={JSON.stringify([session.accessToken, claimTarget.screen, targetPostId, claimTarget.screen === 'activity' && claimTarget.activity.resourceId])}
         session={session} target={claimTarget} initiallyUncertain={uncertainClaims.current.has(claimKey)}
+        inboxTabs={claimTarget.screen === 'inbox' || claimTarget.screen === 'activity' ? renderTabs('inbox') : undefined}
         onConversationVisibilityChange={onConversationVisibilityChange}
         onUncertainChange={uncertain => {
           if (uncertain) uncertainClaims.current.add(claimKey);
@@ -223,7 +243,7 @@ export default function AppNavigator() {
     }
     if (screen === 'claimChat') return null;
 
-    if (screen === 'postMenu') return session ? <PostMenu onChoose={navigate} onBack={openFeed} /> : null;
+    if (screen === 'postMenu') return session ? <PostMenu onChoose={navigate} onBack={openFeed} tabs={renderTabs('postMenu')} /> : null;
 
     if (screen === 'foundPost' || screen === 'lostPost') {
       if (!session) return null;
@@ -257,9 +277,18 @@ export default function AppNavigator() {
       loginForPosts('myPosts');
     }
 
+    function renderClaimReview(post: MyPost, header: ReactNode, onBack: () => void, initialConversationId?: string) {
+      if (!session) return null;
+      return <ClaimChatFlow key={post.postId} session={session} target={{ screen: 'review', postId: post.postId,
+        kind: post.type, activeConversationId: post.returnActions?.activeConversationId, initialConversationId }}
+        reviewHeader={header} onBack={onBack} onLogin={() => loginForPosts(screen === 'profile' ? 'profile' : 'myPosts')}
+        initiallyUncertain={false} onUncertainChange={() => {}}
+        onConversationVisibilityChange={onConversationVisibilityChange} />;
+    }
+
     if (screen === 'myPosts') return session ? <MyPostsFlow key={session.accessToken} token={session.accessToken}
       initialType={myPostTarget?.type} initialPostId={myPostTarget?.postId}
-      initialEditQuestions={myPostTarget?.editQuestions}
+      initialEditQuestions={myPostTarget?.editQuestions} renderClaimReview={renderClaimReview}
       onBack={() => {
         if (!myPostTarget || myPostTarget.returnToProfile) { setMyPostTarget(undefined); navigate('profile'); }
         else openFeed();
@@ -269,8 +298,9 @@ export default function AppNavigator() {
 
     if (screen === 'profile') return session ? <ProfileFlow key={session.accessToken} token={session.accessToken}
       onBack={openFeed} onLogout={logout} logoutPending={pending} logoutMessage={feedback?.message}
-      renderPosts={(identity, openSettings) => <MyPostsFlow token={session.accessToken}
-        profileHeader={identity} onSettings={openSettings} onBack={openFeed}
+      tabs={renderTabs('profile')}
+      renderPosts={(identity, tabs) => <MyPostsFlow token={session.accessToken}
+        profileHeader={identity} profileTabs={tabs} onBack={openFeed} renderClaimReview={renderClaimReview}
         onLogin={() => loginForPosts('profile')} onQuestionLogin={id => loginForQuestions(id, true)} />}
       onLogin={invalidateSession} /> : null;
     if (screen === 'detail' && postId) {
@@ -287,7 +317,6 @@ export default function AppNavigator() {
             navigate('login');
           }
         } : undefined}
-        onReviewClaims={access === 'owner' ? () => openClaimChat({ screen: 'review', postId }) : undefined}
         claimAccessError={access === 'error' ? () => setAccessAttempt(current => current + 1) : undefined} />;
     }
     if (screen === 'detail') return null;

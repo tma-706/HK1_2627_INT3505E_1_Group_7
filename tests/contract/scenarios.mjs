@@ -134,7 +134,7 @@ export async function runScenarios(call, { mailbox, media, project }) {
   const approved = await call('decideClaim', 200, { token, params: claimParams, body: { decision: 'approve' } });
   const chatParams = { conversationId: approved.conversationId };
   await call('listConversations', 200, { token: memberToken });
-  await call('getConversation', 200, { token: memberToken, params: chatParams });
+  const activeChat = await call('getConversation', 200, { token: memberToken, params: chatParams });
   await call('getConversationVerification', 200, { token, params: chatParams });
   const message = await call('sendMessage', 201, { token, params: chatParams, body: { text: 'Hẹn nhận ví.' } });
   const messageParams = { ...chatParams, messageId: message.messageId };
@@ -143,17 +143,22 @@ export async function runScenarios(call, { mailbox, media, project }) {
   const report = await call('reportMessage', 201, { token: memberToken, params: messageParams, body: { reason: 'spam' } });
   await call('getMyReportReceipt', 200, { token: memberToken, params: { reportId: report.reportId } });
   await call('listMyNotifications', 200, { token: memberToken });
-  const started = await call('closePost', 200, { token, params, body: { reason: 'returnedViaApp' } });
-  const requestId = started.returnRequest.requestId;
+  await call('closePost', 409, { token, params, body: { reason: 'resolvedElsewhere' } });
+  const { requestId, startedAt, confirmationDueAt } = activeChat.returnRequest;
+  assert.equal(Date.parse(confirmationDueAt) - Date.parse(startedAt), 168 * 3_600_000);
   const returnParams = { ...params, requestId };
   const returnView = await call('getReturnRequest', 200, { token: memberToken, params: returnParams });
-  assert.equal(returnView.viewerRole, 'counterpart');
-  await call('setMyReturnCancellation', 200, { token, params: returnParams, body: { agreed: true } });
+  assert.equal(returnView.viewerRole, 'owner');
+  const first = await call('confirmPostReturn', 200, { token, params, body: { requestId, expectedEffect: 'invite' } });
+  assert.equal(first.confirmationDueAt, confirmationDueAt);
+  assert.equal(first.status, 'pending');
+  await call('confirmPostReturn', 409, { token: memberToken, params, body: { requestId, expectedEffect: 'invite' } });
   const dispute = await call('reportPost', 201, { token: memberToken, params,
     body: { reason: 'other', returnRequestId: requestId } });
   await call('getMyReportReceipt', 200, { token: memberToken, params: { reportId: dispute.reportId } });
-  const returned = await call('confirmPostReturn', 200, { token: memberToken, params, body: { requestId } });
-  assert.equal(returned.status, 'returned');
+  const returned = await call('confirmPostReturn', 200, { token: memberToken, params, body: { requestId, expectedEffect: 'complete' } });
+  assert.equal(returned.status, 'confirmed');
+  await call('getPublicPost', 404, { params });
   const readOnly = await call('getConversation', 200, { token: memberToken, params: chatParams });
   assert.equal(readOnly.mode, 'readOnly');
 
@@ -168,6 +173,11 @@ export async function runScenarios(call, { mailbox, media, project }) {
         occurred_at, published_at, status, visibility, author_display_name, author_account_id, share_url)
       VALUES ('${lostId}', 'lost', 'Bài mất tổng hợp', 'Ví bị mất ở thư viện.', 'accessories', 'vnu-xuan-thuy',
         now(), now(), 'open', 'visible', 'Người đăng thử nghiệm', '${owner.accountId}', '/posts/${lostId}');
+      INSERT INTO public.posts (post_id, type, title, description, category_id, area_id,
+        occurred_at, published_at, status, visibility, author_display_name, author_account_id, share_url)
+      SELECT '${lostId}-regular', type, title, description, category_id, area_id, occurred_at, published_at,
+        status, visibility, author_display_name, author_account_id, '/posts/${lostId}-regular'
+      FROM public.posts WHERE post_id = '${lostId}';
       INSERT INTO public.post_interactions (interaction_kind, interaction_id, post_id, post_type,
         sender_account_id, status, author_readable)
       VALUES ('response', '${responseId}', '${lostId}', 'lost', '${member.accountId}', 'pending', true);
@@ -177,10 +187,18 @@ export async function runScenarios(call, { mailbox, media, project }) {
     stdio: ['pipe', 'ignore', 'inherit'],
   });
   const responseParams = { postId: lostId, responseId };
-  await call('closePost', 200, { token, params: { postId: lostId }, body: { reason: 'postedByMistake' } });
-  await call('reopenPost', 200, { token, params: { postId: lostId } });
+  await call('closePost', 200, { token, params: { postId: lostId + '-regular' }, body: { reason: 'postedByMistake' } });
+  await call('reopenPost', 200, { token, params: { postId: lostId + '-regular' } });
   await call('getFinderResponse', 200, { token: memberToken, params: responseParams });
-  await call('decideFinderResponse', 200, { token, params: responseParams, body: { decision: 'accept' } });
+  await call('listFinderResponses', 200, { token, params: { postId: lostId } });
+  await call('listMyFinderResponses', 200, { token: memberToken });
+  const accepted = await call('decideFinderResponse', 200, { token, params: responseParams, body: { decision: 'accept' } });
+  const lostChat = await call('getConversation', 200, { token: memberToken, params: { conversationId: accepted.conversationId } });
+  assert.equal(lostChat.returnRequest.viewerRole, 'finder');
+  const cancelled = await call('setMyReturnCancellation', 200, {
+    token: memberToken, params: { postId: lostId, requestId: lostChat.returnRequest.requestId }, body: { agreed: true },
+  });
+  assert.equal(cancelled.cancelledBy, 'finder');
 
   await call('listAdminAccounts', 403, { token: memberToken });
   assert.match(member.accountId, /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i);
