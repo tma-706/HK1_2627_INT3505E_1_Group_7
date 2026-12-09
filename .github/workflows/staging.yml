@@ -11,6 +11,10 @@ on:
         description: Run the synthetic classroom verdict checks
         type: boolean
         default: false
+      android_full_suite:
+        description: Run all Android E2E cases, including cases still under verification
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -31,7 +35,8 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
-          node-version: 22.x
+          # The coverage scripts use Node 24's --test-isolation flag.
+          node-version: 24.x
           cache: npm
           cache-dependency-path: |
             package-lock.json
@@ -382,7 +387,8 @@ jobs:
       - name: Start an isolated Core, Worker and gateway for Android acceptance
         timeout-minutes: 12
         run: |
-          export LF_IDENTITY_OUTBOX_KEY=$(openssl rand -hex 32)
+          LF_IDENTITY_OUTBOX_KEY=$(openssl rand -hex 32)
+          export LF_IDENTITY_OUTBOX_KEY
           echo "::add-mask::$LF_IDENTITY_OUTBOX_KEY"
           printf 'LF_IDENTITY_OUTBOX_KEY=%s\n' "$LF_IDENTITY_OUTBOX_KEY" >> "$GITHUB_ENV"
           sh infra/nginx/generate-local-tls.sh
@@ -390,7 +396,9 @@ jobs:
           docker compose up -d --no-deps --wait --wait-timeout 90 nginx
       - name: Build the disposable Android acceptance APK
         run: bash tests/e2e/android/support/build-android-uc.sh
-      - name: Verify the staging feed and run UC-10 / UC-16 on Android
+      - name: Run Android E2E on the emulator
+        env:
+          LF_ANDROID_TEST_CASES: ${{ github.event_name == 'workflow_dispatch' && inputs.android_full_suite && 'UC05 UC06 UC10 UC11 UC12 UC19 UC20' || 'UC05 UC06 UC11 UC20' }}
         uses: ReactiveCircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
         with:
           api-level: 35
@@ -413,6 +421,7 @@ jobs:
           test -s "$STAGING_ARTIFACTS/campus-lost-found-staging-x86_64.apk"
           test -s "$STAGING_ARTIFACTS/feed.xml"
           test -s "$STAGING_ARTIFACTS/emulator.png"
+          test -s "$STAGING_ARTIFACTS/android-uc-results.json"
       - name: Upload the staging APK and emulator evidence
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
@@ -422,6 +431,8 @@ jobs:
             ${{ env.STAGING_ARTIFACTS }}/campus-lost-found-staging-x86_64.apk
             ${{ env.STAGING_ARTIFACTS }}/feed.xml
             ${{ env.STAGING_ARTIFACTS }}/emulator.png
+            ${{ env.STAGING_ARTIFACTS }}/android-uc-results.json
+            ${{ env.STAGING_ARTIFACTS }}/android-uc-*-failure.png
           if-no-files-found: error
           retention-days: 14
 

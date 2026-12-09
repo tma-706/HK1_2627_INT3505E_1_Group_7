@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { randomBytes } from 'node:crypto';
 import { writeFile } from 'node:fs/promises';
 import { sql } from '../../../integration/fixtures.mjs';
 import { client, endpoints } from '../../../performance/core-api/journeys.mjs';
@@ -9,11 +10,12 @@ const partner = await target.signup();
 const ownerSession = await target.login(owner);
 const partnerSession = await target.login(partner);
 const answer = 'Duong chi xanh trong vi.';
+const suffix = randomBytes(3).toString('hex').replace(/\d/g, digit => 'ghijklmnop'[Number(digit)]);
 
-async function prepare(title) {
+async function prepare(title, requester = partnerSession) {
   const { postId } = await target.publish(ownerSession.accessToken, 'found', { title });
   const path = 'posts/' + encodeURIComponent(postId);
-  const token = partnerSession.accessToken;
+  const token = requester.accessToken;
   const { questions } = await target.api('getClaimQuestions', path + '/claim-questions', 200, { token });
   const { claimId } = await target.api('submitClaim', path + '/claims', 201, {
     token, method: 'POST', body: { answers: questions.map(({ questionId }) => ({ questionId, answer })) },
@@ -21,8 +23,36 @@ async function prepare(title) {
   return { title, postId, claimId };
 }
 
-const rejected = await prepare('Ví thử nghiệm từ chối');
-const approved = await prepare('Ví thử nghiệm trao trả');
+const rejected = await prepare('Ví thử nghiệm từ chối ' + suffix);
+const approved = await prepare('Ví thử nghiệm trao trả ' + suffix);
+const claimTitle = 'Vi thu nghiem gui yeu cau ' + suffix;
+const { postId: claimPostId } = await target.publish(ownerSession.accessToken, 'found', { title: claimTitle });
+const claimQuestions = await target.api('getClaimQuestions', 'posts/' + claimPostId + '/claim-questions', 200, {
+  token: partnerSession.accessToken,
+});
+
+const reminder = await prepare('Ví thử nghiệm nhắc trao trả ' + suffix);
+await target.api('decideClaim', 'posts/' + reminder.postId + '/claims/' + reminder.claimId + '/decisions', 200, {
+  token: ownerSession.accessToken, method: 'POST', body: { decision: 'approve' },
+});
+const { returnRequest } = await target.api('closePost', 'posts/' + reminder.postId + '/closures', 200, {
+  token: ownerSession.accessToken, method: 'POST', body: { reason: 'returnedViaApp' },
+});
+assert.match(returnRequest.requestId, /^[a-f0-9-]{36}$/);
+sql(`UPDATE public.post_returns SET started_at = clock_timestamp() - interval '24 hours'
+  WHERE request_id = '${returnRequest.requestId}'`);
+
+const chatPartner = await target.signup();
+const chatPartnerSession = await target.login(chatPartner);
+const chat = await prepare('Ví thử tin nhắn ' + suffix, chatPartnerSession);
+const { conversationId: chatId } = await target.api('decideClaim', 'posts/' + chat.postId + '/claims/' + chat.claimId + '/decisions', 200, {
+  token: ownerSession.accessToken, method: 'POST', body: { decision: 'approve' },
+});
+const chatMessage = 'Hen tra do tai thu vien';
+await target.api('sendMessage', 'conversations/' + chatId + '/messages', 201, {
+  token: ownerSession.accessToken, method: 'POST', body: { text: chatMessage },
+});
+
 // Leave a distinctive row on page two without registering 20 additional accounts.
 for (const id of [rejected.postId, partnerSession.accountId]) assert.match(id, /^[a-f0-9-]{36}$/);
 sql(`WITH historical_claims AS (
@@ -36,5 +66,8 @@ INSERT INTO public.claim_submissions (claim_id, post_id, created_at)
 SELECT interaction_id, post_id, clock_timestamp() - CASE WHEN status = 'withdrawn'
   THEN interval '2 days' ELSE interval '1 day' END FROM historical_claims`);
 await writeFile(process.argv[2], JSON.stringify({
-  owner, partner, approved, rejected, answer, password: 'synthetic-perf-password-01',
+  owner, partner, approved, rejected, answer, claimTitle, claimPostId, searchTerm: 'gui yeu cau ' + suffix,
+  claimQuestions: claimQuestions.questions.map(question => question.text),
+  lostTitle: 'E2E bao mat ' + suffix, foundTitle: 'E2E bao nhat ' + suffix,
+  chatPartner, chatId, chatMessage, password: 'synthetic-perf-password-01',
 }), { mode: 0o600 });

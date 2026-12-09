@@ -50,7 +50,7 @@ export function OpenFreeMap({ campus, location, onPick, onLoaded, onFailure, cam
   }
 
   return <View style={styles.surface}>
-    <View style={styles.mapArea}
+    <View testID="campus-map" style={styles.mapArea}
       onTouchStart={() => ready && onMapInteraction?.(true)}
       onTouchEnd={event => { if (event.nativeEvent.touches.length === 0) onMapInteraction?.(false); }}
       onTouchCancel={() => onMapInteraction?.(false)}>
