@@ -4,6 +4,7 @@ import test from 'node:test';
 import Fastify from '../../../apps/core/node_modules/fastify/fastify.js';
 import { registerAvatarUploads, registerPublicAvatars } from '../../../apps/core/dist/modules/profile/media.js';
 import { registerProfile } from '../../../apps/core/dist/modules/profile/routes.js';
+import { resendDelivery } from '../../../apps/core/dist/modules/identity/email-jobs.js';
 import { createAvatarCleanup, createAvatarWorker, createPasswordChangeMailer } from '../../../apps/core/dist/modules/profile/worker.js';
 import { scriptedDb } from '../../support/scripted-db.mjs';
 
@@ -260,17 +261,17 @@ test('avatar cleanup rolls back when candidate lookup fails', async () => {
 test('password change mailer handles idle, sent, retry and terminal delivery results', async t => {
   let mailStatus = 200;
   const mail = t.mock.method(globalThis, 'fetch', async (url, options) => {
-    assert.equal(url.href, 'https://mail.example.test/api/v1/send');
+    assert.equal(url, 'https://api.resend.com/emails');
     const message = JSON.parse(options.body);
-    assert.deepEqual(message.To, [{ Email: 'user@example.test' }]);
-    assert.equal(message.Headers['Message-ID'], '<fixture@campus-lost-found.test>');
+    assert.deepEqual(message.to, ['user@example.test']);
+    assert.equal(options.headers['Idempotency-Key'], 'identity/passwordChange/fixture');
     return new Response(null, { status: mailStatus });
   });
   const reap = { sql: /WITH stale .*SET state = 'DEAD'/ };
   const claim = { sql: /WITH due .*SET state = 'SENDING'/ };
-  const mailUrl = new URL('https://mail.example.test');
+  const deliver = resendDelivery('re_fixture', 'no-reply@example.test');
   const idle = scriptedDb(reap, claim);
-  assert.equal(await createPasswordChangeMailer(idle, mailUrl)(), 'idle');
+  assert.equal(await createPasswordChangeMailer(idle, deliver)(), 'idle');
   idle.assertDone();
   for (const [status, attempts, state, exists] of [[200, 1, 'SENT', true], [503, 2, 'PENDING', true], [503, 4, 'DEAD', false]]) {
     mailStatus = status;
@@ -280,7 +281,7 @@ test('password change mailer handles idle, sent, retry and terminal delivery res
         rows: exists ? [{ email_normalized: 'user@example.test' }] : [] },
       { sql: /SET state = \$3, lease_id = NULL/,
         check: args => assert.deepEqual(args, ['fixture', 'lease-1', state, 5 * 2 ** (attempts - 1)]) });
-    assert.equal(await createPasswordChangeMailer(db, mailUrl)(), state);
+    assert.equal(await createPasswordChangeMailer(db, deliver)(), state);
     db.assertDone();
   }
   assert.equal(mail.mock.callCount(), 2);

@@ -1,6 +1,6 @@
 # UC-02 · Giao diện đăng nhập
 
-**UI 0.1 · Chờ duyệt**
+**UI 0.2 · Chờ duyệt · 08/12/2026**
 
 Giao diện theo [hướng dẫn Lost & Found 0.2 · Chờ duyệt](../../../design/ui-guidelines.md), [đặc tả UC02 0.2](uc-02-spec.md) và [hợp đồng REST v1](../../../api/core/v1-notes.md#uc02-login). Chưa tìm thấy SCR ID cho các màn và điểm đích trong phạm vi này. Các biến thể đăng nhập dùng chung màn cha, mỗi trạng thái có neo ASCII ổn định.
 
@@ -90,14 +90,14 @@ Bộ hình gồm 16 khung SVG chỉnh sửa được dựng tại repo và một
 
 ![Chi tiết bài, điểm vào từ UC13](ui/chi-tiet-can-dang-nhap.svg)
 
-**SCR ID chưa được cấp.** Bài Found công khai làm ví dụ. Khách bấm Yêu cầu nhận đồ để mở đăng nhập. Bài Lost có điểm vào tương ứng khi chọn gửi phản hồi. [Về đặc tả](uc-02-spec.md#a1-tu-chi-tiet-bai). [SCN-UC02-05](uc-02-spec.md#scn-uc02-05).
+**SCR ID chưa được cấp.** Bài Found công khai làm ví dụ. Khách bấm Yêu cầu nhận đồ để mở đăng nhập. Điểm vào này áp dụng cho bài Found trên staging. [Về đặc tả](uc-02-spec.md#a1-tu-chi-tiet-bai). [SCN-UC02-05](uc-02-spec.md#scn-uc02-05).
 
 <a name="tai-lai-bai"></a>
 ### Đang tải lại chi tiết bài
 
 ![Đang tải lại chi tiết bài](ui/tai-lai-bai.svg)
 
-**SCR ID chưa được cấp.** Sau 200 từ đăng nhập, Mobile tải lại bài theo ID. 200 từ chi tiết → xét thao tác đã chọn. 404 → bài không còn khả dụng. 503 hoặc lỗi kết nối → thử tải lại. [Về đặc tả](uc-02-spec.md#a1-tu-chi-tiet-bai). [SCN-UC02-05](uc-02-spec.md#scn-uc02-05) · [SCN-UC02-08](uc-02-spec.md#scn-uc02-08).
+**SCR ID chưa được cấp.** Sau 200 từ đăng nhập, Mobile tải lại bài theo ID. 200 từ chi tiết → quay lại bài và hiển thị thao tác tương ứng với vai trò. 404 → bài không còn khả dụng. 503 hoặc lỗi kết nối → thử tải lại. [Về đặc tả](uc-02-spec.md#a1-tu-chi-tiet-bai). [SCN-UC02-05](uc-02-spec.md#scn-uc02-05) · [SCN-UC02-08](uc-02-spec.md#scn-uc02-08).
 
 <a name="tiep-tuc-found"></a>
 ### Quay lại bài Found
@@ -111,7 +111,7 @@ Bộ hình gồm 16 khung SVG chỉnh sửa được dựng tại repo và một
 
 ![Quay lại bài Lost](ui/tiep-tuc-lost.svg)
 
-**SCR ID chưa được cấp.** Tiếp tục gửi phản hồi dẫn đến UC17. Core kiểm quyền tại endpoint đích khi người dùng gửi biểu mẫu. [Về đặc tả](uc-02-spec.md#a1-tu-chi-tiet-bai). [SCN-UC02-05](uc-02-spec.md#scn-uc02-05).
+**SCR ID chưa được cấp.** Minh họa lịch sử cho thiết kế phản hồi Lost. APK hiện hành chưa có điểm vào này. [Về đặc tả](uc-02-spec.md#a1-tu-chi-tiet-bai). [SCN-UC02-05](uc-02-spec.md#scn-uc02-05).
 
 <a name="thao-tac-bi-tu-choi"></a>
 ### Thao tác không còn khả dụng

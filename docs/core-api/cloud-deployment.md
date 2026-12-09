@@ -2,7 +2,7 @@
 
 Stack staging dùng Docker Compose trên một VPS Linux. PostgreSQL lưu dữ liệu nghiệp vụ và SeaweedFS lưu ảnh trong hai volume riêng. Caddy cấp HTTPS cho hai hostname. Gateway API và gateway ảnh dùng lại cấu hình Nginx của stack cục bộ. Core cấp presigned POST, Mobile hoặc client tích hợp gửi ảnh trực tiếp qua gateway ảnh, và Worker đọc đúng phiên bản đã xác nhận.
 
-Trên nhánh Sprint 1, APK hiện dùng SQLite và ảnh trên thiết bị. Runbook này triển khai Core và bộ lưu trữ cloud để kiểm thử qua HTTP. Đồng bộ dữ liệu từ APK cần tích hợp Mobile với Core. Staging dùng Mailpit qua SSH tunnel để thử đăng ký và đặt lại mật khẩu với tài khoản tổng hợp.
+Runbook này triển khai Core và bộ lưu trữ cloud. APK kết nối qua HTTPS bằng origin của Core. Worker gửi email qua Resend khi được cấu hình.
 
 ## 1. Nhóm chuẩn bị VPS và DNS
 
@@ -25,13 +25,13 @@ dc up -d --build --wait
 dc ps --all
 ```
 
-Giữ `.env.cloud` cùng bộ secret của môi trường. Script tạo mật khẩu và khóa riêng cho staging, bảo vệ file bằng quyền `0600` và từ chối ghi đè. Giữ bộ khóa khi cập nhật hoặc khôi phục volume. Dịch vụ `migrate` và `object-store-init` hoàn tất rồi thoát. Cloud thực thi migration với `seed_public_posts=false`, còn media provisioning bật versioning và lifecycle trên `uploads/`.
+Nếu cần email, thêm `LF_RESEND_API_KEY` và `LF_RESEND_FROM_EMAIL` vào `.env.cloud` trước khi khởi động Worker. Giữ `.env.cloud` cùng bộ secret của môi trường. Script tạo mật khẩu và khóa riêng cho staging, bảo vệ file bằng quyền `0600` và từ chối ghi đè. Giữ bộ khóa khi cập nhật hoặc khôi phục volume. Dịch vụ `migrate` và `object-store-init` hoàn tất rồi thoát. Cloud thực thi migration với `seed_public_posts=false`, còn media provisioning bật versioning và lifecycle trên `uploads/`.
 
 ## 3. Nghiệm thu qua HTTPS
 
 - Chạy `curl -fsS https://TÊN_API/api/v1/posts` để xác minh đường dẫn qua Caddy, Nginx, Core và PostgreSQL. `curl -so /dev/null -w '%{http_code}\n' https://TÊN_KHO_ẢNH/` phải trả `404`.
-- Từ máy cá nhân, chạy `ssh -N -L 8025:127.0.0.1:8025 USER@IP_VPS`. Dùng `http://127.0.0.1:8025` để xem email của tài khoản tổng hợp. Chỉ truy cập hộp thư qua tunnel.
-- Chạy các bài kiểm thử thuộc [kịch bản nghiệm thu Core](acceptance-tests.md) trên staging dùng dữ liệu tổng hợp. Trên VPS, sau khi cài Node.js tương thích với repo và `npm ci --prefix apps/core`, chạy `COMPOSE_PROJECT_NAME=campus-lost-found-cloud LF_TEST_GATEWAY_URL=https://TÊN_API node tests/integration/uc-04/core-profile.mjs`. Bài kiểm tra tạo tài khoản, upload avatar qua URL ký, xác nhận lại cùng phiên bản, kiểm tra quyền và xác nhận Worker đã xử lý ảnh. Kiểm riêng UC Lost/Found và ảnh bị giới hạn quyền nếu đó là phạm vi demo.
+- Đặt `LF_RESEND_API_KEY` và `LF_RESEND_FROM_EMAIL` trong cấu hình Worker. Xác nhận thư đến hộp thư thử nghiệm của dự án.
+- Chạy [kiểm tra staging](../../tests/deployment/README.md) với origin HTTPS và tài khoản thử nghiệm của môi trường này. Bộ test tích hợp dùng hộp thư giả lập trong stack kiểm thử riêng.
 - Lưu một bài đăng tổng hợp cùng một ảnh đã xử lý, rồi chạy `dc restart db object-store core worker` và chờ các dịch vụ sẵn sàng. Đọc lại bài và ảnh qua HTTPS để xác minh cả hai volume tồn tại qua lần khởi động lại. Ghi lại SHA từ `git rev-parse HEAD` và kết quả kiểm tra.
 
 ## 4. Sao lưu trước khi nâng cấp

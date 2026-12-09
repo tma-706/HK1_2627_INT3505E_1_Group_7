@@ -127,11 +127,6 @@ services:
       timeout: 3s
       retries: 20
 
-  mailbox:
-    image: axllent/mailpit:v1.27.4
-    ports:
-      - "127.0.0.1:${LF_MAILBOX_PORT:-8025}:8025"
-
   worker:
     networks: [default, media]
     init: true
@@ -140,8 +135,6 @@ services:
     depends_on:
       migrate:
         condition: service_completed_successfully
-      mailbox:
-        condition: service_started
       object-store-init:
         condition: service_completed_successfully
     environment:
@@ -153,7 +146,6 @@ services:
       PGPASSWORD: ${LF_IDENTITY_WORKER_DB_PASSWORD:-local-identity-worker-password}
       PGDATABASE: campus
       LF_IDENTITY_OUTBOX_KEY: ${LF_IDENTITY_OUTBOX_KEY:?Set LF_IDENTITY_OUTBOX_KEY for local UC-01}
-      LF_TEST_MAIL_API_URL: http://mailbox:8025
       LF_RESEND_API_KEY: ${LF_RESEND_API_KEY:-}
       LF_RESEND_FROM_EMAIL: ${LF_RESEND_FROM_EMAIL:-}
       LF_VERIFICATION_LINK_URL: ${LF_VERIFICATION_LINK_URL:-campus-lost-found://verify-email}

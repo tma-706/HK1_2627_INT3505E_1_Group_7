@@ -1,6 +1,6 @@
 # UC-15 · Gửi yêu cầu nhận đồ
 
-**Đặc tả 0.3 · Chờ duyệt · 06/12/2026** · [Giao diện 0.2](uc-15-ui.md)
+**Đặc tả 0.4 · Chờ duyệt · 08/12/2026** · [Giao diện 0.2](uc-15-ui.md)
 
 ## Mục tiêu và phạm vi
 
@@ -40,7 +40,7 @@ Nguồn nghiệp vụ là Mục tiêu, Tiền điều kiện, Luồng chính, Lu
 
 ## Bàn giao triển khai
 
-- **Mobile staging HTTPS.** `RegistrationFlow` kiểm tác giả và mở màn tương ứng. `ClaimForm`, `ClaimList` và `ClaimDetail` dùng API claim. Chỉ áp dụng kết quả cho đúng lần mở màn, tài khoản/phiên, `postId`, `claimId` hoặc cursor tương ứng. Khi đổi ngữ cảnh, yêu cầu đang chờ bị ngừng ở client. Core vẫn có thể đã ghi POST. APK SQLite chưa triển khai claim, vì vậy các SCN nghiệp vụ dùng đích staging HTTPS. [Điều hướng](../../../../apps/mobile/RegistrationFlow.tsx) · [Mobile](../../../../apps/mobile/claims/ClaimChatFlow.tsx) · [Adapter offline](../../../../apps/mobile/offline/api.ts)
+- **Mobile staging HTTPS.** `AppRouter` kiểm tác giả và mở màn tương ứng. `ClaimForm`, `ClaimList` và `ClaimDetail` dùng API claim. Chỉ áp dụng kết quả cho đúng lần mở màn, tài khoản/phiên, `postId`, `claimId` hoặc cursor tương ứng. Khi đổi ngữ cảnh, yêu cầu đang chờ bị ngừng ở client. Core vẫn có thể đã ghi POST. [Điều hướng](../../../../apps/mobile/src/application/AppRouter.tsx) · [Mobile](../../../../apps/mobile/src/features/claims/ClaimChatFlow.tsx)
 - **Core HTTP.** `getClaimQuestions` trả [VerificationQuestions](../../../api/core/v1/components/schemas/VerificationQuestions.yaml). `submitClaim` nhận [ClaimAnswerSubmission](../../../api/core/v1/components/schemas/ClaimAnswerSubmission.yaml) và trả [Claim](../../../api/core/v1/components/schemas/Claim.yaml). `listMyClaims` trả [MyClaimPage](../../../api/core/v1/components/schemas/MyClaimPage.yaml) theo phiên và vai trò. `getClaim` giới hạn theo cặp tài nguyên và quyền người gửi hoặc tác giả tương ứng. Dùng `CoreSession`, `Cache-Control: no-store` và `Problem` theo hợp đồng. [Operation, mã lỗi và ví dụ](../../../api/core/v1/paths/interactions.yaml) · [Ghi chú v1](../../../api/core/v1-notes.md#uc15--gửi-yêu-cầu-nhận-đồ)
 - **PostgreSQL và xử lý nền.** Core tuần tự hóa nghiệp vụ ghi theo bài, tính lượt qua lịch sử `claimSubmitted` và khóa câu hỏi cùng lần commit đầu. Giao dịch ghi sự kiện `newClaim` vào outbox cho tác giả. Sự kiện cần được xử lý trước khi thông báo xuất hiện ở UC20. Hợp đồng có `withdrawClaim` và `resubmitClaimAnswers`. Hai route vòng đời này chưa đăng ký trong Core ở revision rà soát. [Handler giao dịch](../../../../apps/core/src/modules/claims/verification-claims.ts) · [Quy tắc nghiệp vụ](../../../core-api/domain-rules.md#vòng-đời-và-tính-nhất-quán)
 - **SEC và PERF.** Kiểm phiên, quyền theo tài nguyên, giới hạn dữ liệu công khai, loại token, câu hỏi và câu trả lời khỏi log. Kiểm chống ghi lặp và tính quota tại Core. Đo riêng từ chạm tới khi thấy câu hỏi, từ chạm gửi tới khi thấy kết quả, và từ commit tới khi có thông báo cho tác giả. Theo dõi độ trễ HTTP của hai operation, lỗi và lượt hết thời gian theo mẫu đường dẫn. Nguồn UC15 chưa chốt ngưỡng cho ba phép đo. [Quy tắc Core](../../../core-api/domain-rules.md) · [Nghiệm thu](../../../core-api/acceptance-tests.md)
@@ -84,6 +84,6 @@ Nguồn nghiệp vụ là Mục tiêu, Tiền điều kiện, Luồng chính, Lu
 
 ## Trạng thái bàn giao
 
-- **Điểm chuyển UC13 → UC15.** Quyết định ngày 06/12/2026 dùng Mobile staging cho A1, M1, E1–E2 và SCN-UC15-02. UC13 0.5 mô tả phương án trước đây với GET ở chi tiết bài. Luồng hiện hành để nghiệm thu nhận đồ được ghi trong UC15 0.2. [UC13 A2](../uc-13/uc-13-spec.md#luồng-thay-thế) · [Màn staging](../../../../apps/mobile/RegistrationFlow.tsx)
+- **Điểm chuyển UC13 → UC15.** Sau đăng nhập, người dùng quay về đúng bài và chọn **Gửi yêu cầu nhận đồ**. Lượt `getClaimQuestions` đầu tiên của luồng gửi diễn ra tại màn UC15. SCN-UC15-02 kiểm lỗi và điều kiện tại đây. [UC13](../uc-13/uc-13-spec.md#luồng-thay-thế) · [Màn staging](../../../../apps/mobile/src/features/claims/ClaimChatFlow.tsx)
 - **Phản hồi sau POST.** Staging giữ biểu mẫu sau một số lỗi phiên/quyền, dùng thông báo chung cho `400` và `409`, và chưa hiển thị mốc `Retry-After`. SCN-02/03/04 xác minh từ chối tại Core, còn hành vi ẩn dữ liệu sau khi mất quyền và đường đăng nhập lại từ biểu mẫu cần rà trong bước duyệt UI. Lịch sử hiện dùng trạng thái, giờ gửi và chi tiết câu trả lời để đối chiếu. Cần kiểm thao tác nhận diện đúng mục khi có nhiều yêu cầu gần nhau.
 - **Nghiệm thu.** SCN-01–07 có tiêu chí kiểm và minh họa. Cử chỉ vuốt và danh sách theo kiểu Tin nhắn là yêu cầu của thiết kế 0.2. Cần bản Android triển khai thiết kế này để nghiệm thu các cử chỉ ở SCN-06/07. Các ca tranh chấp và biên quota cần Core thật, còn việc giao thông báo thuộc UC20. [Bản ghi thiết kế 0.3](../../runs/uc-15-0.3/verification.md) · [Bằng chứng Core và Mobile 0.2](../../runs/uc-15-0.2/verification.md)

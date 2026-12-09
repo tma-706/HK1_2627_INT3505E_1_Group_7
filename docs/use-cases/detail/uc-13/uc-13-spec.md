@@ -1,6 +1,6 @@
 # UC-13 · Xem chi tiết bài nhặt công khai
 
-**Đặc tả 0.5 · Chờ duyệt · 03/12/2026** · [Story](uc-13-story.md) · [Giao diện 0.5](uc-13-ui.md)
+**Đặc tả 0.6 · Chờ duyệt · 08/12/2026** · [Story](uc-13-story.md) · [Giao diện 0.6](uc-13-ui.md)
 
 ## Mục tiêu, phạm vi và nguồn
 
@@ -20,18 +20,18 @@ Nguồn kỹ thuật là Core REST v1, phiên bản 1.0.0, OpenAPI 3.1.0, gồm 
 
 ## Luồng thay thế
 
-- **A1 · Khách chọn Yêu cầu nhận đồ tại M3.** Mở [đăng nhập UC02](uc-13-ui.md#sau-dang-nhap), giữ `postId`, điểm vào và ý định nhận đồ. Hủy đăng nhập thì bỏ ý định và về M3. Khi đăng nhập thành công, đọc lại bài ở M1–M2 bằng ngữ cảnh phiên mới. `404` tại lượt đọc này đi E1. Lỗi tạm thời đi E2. Nếu bài vẫn công khai, tiếp tục A2. [SCN-UC13-03](#scn-uc13-03)
-- **A2 · Thành viên chọn Yêu cầu nhận đồ tại M3 hoặc quay lại từ A1.** Hiện [đang kiểm quyền](uc-13-ui.md#kiem-quyen) và gọi `getClaimQuestions` bằng CoreSession cho đúng bài. Chỉ dùng kết quả khi bài, phiên và ý định vẫn khớp. `200` mở [biểu mẫu UC15](uc-13-ui.md#tiep-tuc-uc15) với câu hỏi được phép. Nếu tài khoản không đủ quyền và bài vẫn công khai, hiện [thao tác chưa khả dụng](uc-13-ui.md#khong-du-quyen). Nếu `404` không phân biệt được lý do, đọc lại chi tiết công khai để chọn E1 hoặc giữ M3 kèm thông báo. Phiên hết hiệu lực quay về UC02 khi người dùng tiếp tục. Lỗi tạm thời đi E3. Người dùng chủ động gửi ở UC15, nơi `submitClaim` kiểm lại quyền. [SCN-UC13-03](#scn-uc13-03)
+- **A1 · Khách chọn Gửi yêu cầu nhận đồ trên staging.** Mobile giữ `postId` và mở [đăng nhập UC02](uc-13-ui.md#sau-dang-nhap). Sau đăng nhập, Mobile quay về chi tiết và tải bài bằng phiên mới. Bài ngoài phạm vi đi E1, lỗi đọc đi E2. Với bài còn khả dụng, người dùng tiếp tục theo A2. [SCN-UC13-03](#scn-uc13-03)
+- **A2 · Thành viên mở chi tiết trên staging.** Mobile dùng `getMyPost` để xác định tác giả theo bài và phiên. Tác giả thấy **Yêu cầu nhận đồ**, mở danh sách duyệt UC16. Khi `getMyPost` trả `404` và chi tiết công khai vẫn đọc được, Mobile hiện **Gửi yêu cầu nhận đồ**. Thành viên chọn nút để mở màn UC15, tại đó `getClaimQuestions` kiểm điều kiện và tải câu hỏi. `submitClaim` kiểm lại khi gửi. Phiên hết hiệu lực đi UC02, lỗi đọc quyền tác giả đi E3. [Bàn giao UC15](../uc-15/uc-15-spec.md#luong-chinh) · [SCN-UC13-03](#scn-uc13-03)
 
 ## Luồng ngoại lệ
 
 - **E1 · Bài không còn công khai hoặc ID vắng tại M2.** `404` chung, kể cả với tác giả hoặc ID Lost. Hiện [Bài không còn khả dụng](uc-13-ui.md#khong-kha-dung), bỏ dữ liệu chi tiết cũ và cho quay lại điểm vào. [SCN-UC13-02](#scn-uc13-02) · [SCN-UC13-03](#scn-uc13-03)
 - **E2 · Đọc chi tiết gián đoạn tại M1–M2.** Lỗi mạng hoặc `503` hiện [Tải lại bài](uc-13-ui.md#tai-lai), giữ ID và điểm vào. Chạm thử lại bắt đầu lượt M1 mới. Nếu lỗi chỉ ở URL ảnh, giữ chi tiết đã tải, bỏ ảnh lỗi và dùng [bố cục không ảnh](uc-13-ui.md#khong-co-anh) và giữ nút quay lại. [SCN-UC13-02](#scn-uc13-02)
-- **E3 · Kiểm quyền gián đoạn tại A2.** Lỗi mạng hoặc `503` hiện [Thử lại](uc-13-ui.md#loi-kiem-quyen) tại chi tiết. Thử lại đúng bước kiểm quyền với cùng bài và phiên, khi người dùng vẫn muốn nhận đồ. [SCN-UC13-03](#scn-uc13-03)
+- **E3 · Kiểm tra tác giả gián đoạn tại A2.** Lỗi mạng hoặc `503` hiện **Kiểm tra lại** tại chi tiết. Thử lại gọi `getMyPost` cho cùng bài và phiên. Lỗi khi tải câu hỏi thuộc UC15. [SCN-UC13-03](#scn-uc13-03)
 
 ## Bàn giao triển khai
 
-- **Mobile.** Dùng cùng phản hồi chi tiết cho hai điểm vào và giữ ngữ cảnh điều hướng. Hiện lỗi và trạng thái tải trong vùng nội dung, có nhãn quay lại cho trình đọc màn hình. Giữ câu hỏi đã được cấp trong UC15 sau khi Core cho phép. [Giao diện 0.5](uc-13-ui.md) · [PostDetail hiện hành](../../../../apps/mobile/PostDetail.tsx)
+- **Mobile.** Dùng cùng phản hồi chi tiết cho hai điểm vào và giữ ngữ cảnh điều hướng. Hiện lỗi và trạng thái tải trong vùng nội dung, có nhãn quay lại cho trình đọc màn hình. Giữ câu hỏi đã được cấp trong UC15 sau khi Core cho phép. [Giao diện 0.6](uc-13-ui.md) · [PostDetail hiện hành](../../../../apps/mobile/src/features/discovery/PostDetail.tsx)
 - **Core và media.** `getPublicPost` trả [PublicPost](../../../api/core/v1/components/schemas/PublicPost.yaml) với ví dụ gồm URL ảnh. Ảnh qua `getPublicPostPhoto` kiểm cặp bài, ảnh và revision công khai hiện hành. Các lượt đọc công khai dùng `no-store`. [Bài đăng và ví dụ](../../../api/core/v1/paths/posts.yaml#L1031) · [Ảnh và avatar](../../../api/core/v1/paths/media.yaml)
 - **Phiên và quyền thao tác.** `createPasswordSession` quản lý bước xác thực. `getClaimQuestions` và `submitClaim` áp dụng CoreSession và chính sách theo tài nguyên. Đọc chi tiết là đồng bộ. Ảnh đã xử lý là đầu vào từ các UC đăng/sửa, và mở chi tiết không khởi tạo công việc Worker hoặc Matching. [Phiên UC02](../../../api/core/v1/paths/accounts.yaml#L187) · [Operation UC15](../../../api/core/v1/paths/interactions.yaml)
 
@@ -50,7 +50,7 @@ Nguồn kỹ thuật là Core REST v1, phiên bản 1.0.0, OpenAPI 3.1.0, gồm 
 <a name="scn-uc13-03"></a>
 ### SCN-UC13-03 · Đăng nhập và tiếp tục nhận đồ
 
-**Khách chuyển sang thành viên hoặc tác giả · Mobile, Core, UC02/UC15.** Chọn nhận đồ, đăng nhập hoặc hủy. Thử tài khoản đủ quyền, tác giả, phiên hết hiệu lực, bài bị ẩn khi đang đăng nhập và lỗi tạm thời ở bước kiểm quyền. Đạt khi Mobile giữ đúng bài, đọc lại trước khi kiểm quyền, chỉ mở biểu mẫu nếu Core cho phép, hiển thị đúng trạng thái lỗi và không gửi yêu cầu trước khi người dùng bấm gửi. Kiểm riêng nhánh thành viên chọn nhận đồ trực tiếp. **Nguồn** A1–A2, E1–E3, Luồng phụ và Tiêu chí chấp nhận của Story. **SEC** Quyền theo phiên và tài nguyên, giữ câu hỏi trong luồng UC15.
+**Khách, thành viên và tác giả · Mobile staging và Core.** Chọn gửi yêu cầu từ chi tiết, đăng nhập rồi kiểm quay về đúng bài. Với tác giả, nút mở danh sách UC16. Với thành viên khác, chạm nút mở UC15 rồi mới tải câu hỏi và xét điều kiện gửi. Kiểm bài mất quyền công khai, phiên hết hạn, lỗi `getMyPost` và lỗi tải câu hỏi. Đạt khi lỗi xuất hiện ở đúng bước và POST chỉ xảy ra sau khi người dùng chủ động gửi. **Nguồn** A1–A2, E1–E3 và UC15 M1. **SEC** Quyền theo phiên và tài nguyên.
 
 <a name="scn-uc13-04"></a>
 ### SCN-UC13-04 · Thời gian hiển thị chi tiết
@@ -59,4 +59,4 @@ Nguồn kỹ thuật là Core REST v1, phiên bản 1.0.0, OpenAPI 3.1.0, gồm 
 
 ## Trạng thái bàn giao
 
-SCN-UC13-01 và 02 sẵn sàng làm căn cứ triển khai và kiểm thử. Màn Mobile hiện dùng cùng nội dung rút gọn cho cả hai điểm vào. Nhánh nhận đồ của SCN-UC13-03 cần kết nối UC15 vào Mobile. SCN-UC13-04 đủ điều kiện thiết kế phép đo, chờ bản tích hợp và chưa có số đo Mobile. Minh họa và SCR ID chờ duyệt. [Kịch bản Core](../../../core-api/acceptance-tests.md#uc13--chi-tiết-bài-nhặt-công-khai) · [Suite Core hiện hành](../../../../tests/integration/uc-11/core-feed.sh)
+SCN-UC13-01 và 02 sẵn sàng làm căn cứ triển khai và kiểm thử. Màn Mobile hiện dùng cùng nội dung rút gọn cho cả hai điểm vào. SCN-UC13-03 áp dụng cho Mobile staging. Luồng đã có trong mã và cần kiểm lại trên bản APK dùng để bàn giao. SCN-UC13-04 đủ điều kiện thiết kế phép đo, chờ bản tích hợp và chưa có số đo Mobile. Minh họa và SCR ID chờ duyệt. [Kịch bản Core](../../../core-api/acceptance-tests.md#uc13--chi-tiết-bài-nhặt-công-khai) · [Suite Core hiện hành](../../../../tests/integration/uc-11/core-feed.sh)

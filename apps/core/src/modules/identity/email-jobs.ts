@@ -27,38 +27,15 @@ function identityMessage(linkUrl: URL, purpose: EmailPurpose, token: string) {
   };
 }
 
-export function mailpitSender(apiUrl: URL, linkUrl: URL, purpose: EmailPurpose = 'verification'): Send {
-  return async ({ email, token, eventId }) => {
-    const { subject, text } = identityMessage(linkUrl, purpose, token);
-    const response = await fetch(new URL('/api/v1/send', apiUrl), {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      redirect: 'error',
-      signal: AbortSignal.timeout(5000),
-      body: JSON.stringify({
-        From: { Email: 'no-reply@campus-lost-found.test', Name: 'Campus Lost & Found' },
-        To: [{ Email: email }],
-        Subject: subject,
-        Text: text,
-        Headers: { 'Message-ID': `<${eventId}@campus-lost-found.test>` },
-      }),
-    });
-    await response.body?.cancel();
-    if (!response.ok) throw new Error('Identity email could not be delivered');
-  };
-}
-
-export function resendSender(
-  apiKey: string, from: string, linkUrl: URL, purpose: EmailPurpose = 'verification',
-): Send {
-  return async ({ email, token, eventId }) => {
-    const { subject, text } = identityMessage(linkUrl, purpose, token);
+export function resendDelivery(apiKey: string, from: string) {
+  return async (mail: { email: string; subject: string; text: string; idempotencyKey: string }) => {
+    const { email, subject, text, idempotencyKey } = mail;
     const response = await fetch('https://api.resend.com/emails', {
       method: 'POST',
       headers: {
         Authorization: `Bearer ${apiKey}`,
         'Content-Type': 'application/json',
-        'Idempotency-Key': `identity/${purpose}/${eventId}`,
+        'Idempotency-Key': idempotencyKey,
       },
       redirect: 'error',
       signal: AbortSignal.timeout(5000),
@@ -67,6 +44,14 @@ export function resendSender(
     await response.body?.cancel();
     if (!response.ok) throw new Error('Identity email could not be delivered');
   };
+}
+
+export function identitySender(
+  deliver: ReturnType<typeof resendDelivery>, linkUrl: URL, purpose: EmailPurpose = 'verification',
+): Send {
+  return ({ email, token, eventId }) => deliver({
+    email, ...identityMessage(linkUrl, purpose, token), idempotencyKey: `identity/${purpose}/${eventId}`,
+  });
 }
 
 export function createEmailWorker(

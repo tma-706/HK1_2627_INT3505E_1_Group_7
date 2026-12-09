@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { latestHistory } from '../../../apps/mobile/claims/conversation-history.ts';
-import { withRequestTimeout } from '../../../apps/mobile/claims/request-timeout.ts';
+import { latestHistory } from '../../../apps/mobile/src/features/claims/conversation-history.ts';
+import { withRequestTimeout } from '../../../apps/mobile/src/features/claims/request-timeout.ts';
 
 const conversation = { conversationId: 'chat-1', mode: 'readWrite' };
 const message = (messageId, seconds) => ({

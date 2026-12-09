@@ -60,13 +60,13 @@ $env:LF_TEST_GATEWAY_URL = "https://127.0.0.1:$env:LF_HTTPS_PORT"
 $env:LF_TEST_MEDIA_URL = "https://127.0.0.1:$env:LF_MEDIA_HTTPS_PORT"
 $env:LF_TEST_MAILBOX_URL = "http://127.0.0.1:$env:LF_MAILBOX_PORT"
 $env:LF_IDENTITY_OUTBOX_KEY = [Convert]::ToHexString([Security.Cryptography.RandomNumberGenerator]::GetBytes(32)).ToLower()
-$compose = @('-f', 'compose.yaml', '-f', 'compose.core.yaml')
+$compose = @('-f', 'compose.yaml', '-f', 'compose.core.yaml', '-f', 'compose.test-mail.yaml')
 docker compose @compose up -d --build --wait --wait-timeout 240 core worker media-edge
 docker compose @compose up -d --no-deps --wait --wait-timeout 90 nginx
 docker compose @compose ps
 ```
 
-Core and Worker use the current checkout, including local changes, and share PostgreSQL with the existing migrations. The Worker uses Mailpit for email and the local object store for photo processing. The gateway and object-store edge use the same CA. `LF_TEST_CA` overrides the CA path when using an equivalent isolated setup.
+Core and Worker use the current checkout, including local changes, and share PostgreSQL with the existing migrations. The Worker uses Resend fixture for email and the local object store for photo processing. The gateway and object-store edge use the same CA. `LF_TEST_CA` overrides the CA path when using an equivalent isolated setup.
 
 On a checkout with a large working directory, the Core Dockerfile can build from a compact copy of its inputs. Run this before the two `up` commands to reproduce the compact build used for verification. The original Compose files still mount the migrations and Nginx configuration from the checkout.
 
@@ -132,7 +132,7 @@ The runner requires a new output directory per invocation. Run one measured prof
 - `discovery` selects a guest browsing the public Found feed, filtering by keyword, campus date and area, following a cursor and opening a returned item. Smoke also checks the terminal page, rejected cross-query cursor, concealed posts and guest/member parity.
 - `publication` selects an authenticated publisher. Lost and Found alternate, with a real upload grant, object-store upload, Worker readiness, publication and owner reads. Append `--update-profile` to exercise the name update on every iteration. Smoke runs both post types and updates the profile on the Found branch.
 - `claim-return` selects two VUs, one owner and one claimant. Each attempt consumes one eligible Found post. Both VUs keep their own session and exchange IDs through bounded handoffs. The owner starts return confirmation and the claimant confirms it. Both check read-only chat, including a send that must return the documented conflict.
-- `account` selects the supply of unique signups, verification through Mailpit, password reset and sign-in with the new password. The `EMAIL` samples measure request start to visibility in Mailpit. Polling HTTP and end-to-end account journeys have their own rows.
+- `account` selects the supply of unique signups, verification through Resend fixture, password reset and sign-in with the new password. The `EMAIL` samples measure request start to visibility in Resend fixture. Polling HTTP and end-to-end account journeys have their own rows.
 - `uc08` provisions 200 owners with 40 published Lost posts each and spawns 5 VUs/s. It follows two 20-post pages with 3–8 seconds between page actions, checks exact ownership against the per-owner seed IDs and validates cursor ordering and termination. It holds for 600 seconds after all 200 authenticated sessions respond to readiness checks.
 - `mixed` spawns 2 VUs/s, then holds for 600 seconds with 30 discovery VUs, 10 publishers and 5 claimants paired with 5 owners. Account creation and password reset have their own profile. The mix, spawn rates and hold times are pilot assumptions.
 

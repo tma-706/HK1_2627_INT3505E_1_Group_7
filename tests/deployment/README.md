@@ -2,6 +2,12 @@
 
 Chạy sau khi deploy đúng commit lên Render. Dùng Node.js 22 trở lên và đặt origin của staging từ thư mục gốc repo.
 
+### Chạy trên GitHub Actions
+
+Sau khi xác nhận SHA trong Render Deploys, mở **Actions → Staging → Run workflow**, chọn nhánh `staging/sprint-2` và đặt `deployment_checks` thành `public` hoặc `full`. Workflow kiểm URL từ biến `STAGING_CORE_HTTPS_ORIGIN` của môi trường `staging` hoặc URL Render mặc định trong workflow. Khi chạy `full`, đặt `LF_DEPLOYMENT_CONVERSATION_ID` và `LF_DEPLOYMENT_RESEND_FROM_EMAIL` trong Variables, và các mục `LF_DEPLOYMENT_*` còn lại trong Secrets của môi trường `staging`. Kết quả step cho biết từng phép kiểm đạt hay lỗi. Việc đối chiếu SHA trên Render thực hiện ở bước trước khi chạy workflow.
+
+### Chạy từ máy local
+
 ```bash
 export LF_PUBLIC_GATEWAY_ORIGIN='https://<service>.onrender.com'
 npm run test:deployment -- --public
@@ -14,7 +20,7 @@ Chế độ `--public` kiểm TLS, `GET /ready` và đọc bảng tin qua Core. 
 - `LF_DEPLOYMENT_MAILBOX_EMAIL` là địa chỉ hộp thư dành riêng cho test, gắn với tài khoản staging đã xác thực. Chạy tuần tự với hộp thư này và chờ các lượt gửi trước hoàn tất trước khi chạy lại.
 - `LF_DEPLOYMENT_RESEND_FROM_EMAIL` khớp địa chỉ gửi của Worker. `LF_DEPLOYMENT_RESEND_API_KEY` là khóa của cùng nhóm Resend, có quyền gọi `GET /emails`. Lưu khóa ở môi trường chạy test. [Resend List Sent Emails](https://resend.com/docs/api-reference/emails/list-emails)
 
-Core cần kết nối Supabase PostgreSQL và private Storage, đồng thời bật image worker. Email và thông báo tin mới cần tiến trình `dist/worker.js` kết nối cùng DB staging bằng role Worker, dùng cùng `LF_IDENTITY_OUTBOX_KEY` với Core và có `LF_RESEND_API_KEY`, `LF_RESEND_FROM_EMAIL`. Worker hiện cũng yêu cầu `LF_TEST_MAIL_API_URL` hợp lệ khi khởi động. Blueprint Render trong repo khai báo dịch vụ Core web. [Runbook Render](../../docs/core-api/render-staging.md)
+Core cần kết nối Supabase PostgreSQL và private Storage, đồng thời bật image worker. Email và thông báo tin mới cần tiến trình `dist/worker.js` kết nối cùng DB staging bằng role Worker, dùng cùng `LF_IDENTITY_OUTBOX_KEY` với Core và có `LF_RESEND_API_KEY`, `LF_RESEND_FROM_EMAIL`. Blueprint Render trong repo khai báo dịch vụ Core web. [Runbook Render](../../docs/core-api/render-staging.md)
 
 - **PostgreSQL và Storage.** Tạo và đọc lại bản nháp Lost, tải ảnh tổng hợp lên bản nháp, xác nhận qua Core, chờ trạng thái `ready` rồi tải bản WebP đã xử lý.
 - **Thông báo.** Gửi một tin trong hội thoại thử nghiệm, chờ Worker giao đúng một thông báo cho bên nhận, mở tin từ ID trong thông báo và kiểm hộp của bên gửi.

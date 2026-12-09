@@ -16,14 +16,14 @@ const question = 'Góc trong ví có dấu vết riêng ở đâu?';
 async function emailToken(mailbox, email, purpose) {
   for (let attempt = 0; attempt < 50; attempt++) {
     const listed = await fetch(new URL('/api/v1/messages?limit=100', mailbox), { signal: AbortSignal.timeout(5000) });
-    assert.ok(listed.ok, 'Mailpit list request failed');
+    assert.ok(listed.ok, 'Resend fixture list request failed');
     const { messages } = await listed.json();
     const match = messages.find(message => message.Subject === subjects[purpose]
       && message.To.some(recipient => recipient.Address === email));
     if (match) {
       const opened = await fetch(new URL('/api/v1/message/' + encodeURIComponent(match.ID), mailbox),
         { signal: AbortSignal.timeout(5000) });
-      assert.ok(opened.ok, 'Mailpit message request failed');
+      assert.ok(opened.ok, 'Resend fixture message request failed');
       const { Text } = await opened.json();
       const token = Text.match(/#token=([A-Za-z0-9_-]{43})(?:\s|$)/)?.[1];
       assert.ok(token, 'Identity email has no token');
@@ -31,7 +31,7 @@ async function emailToken(mailbox, email, purpose) {
     }
     await delay(300);
   }
-  assert.fail('Mailpit did not receive the ' + purpose + ' email');
+  assert.fail('Resend fixture did not receive the ' + purpose + ' email');
 }
 
 async function upload(call, media, operationId, token, params, purpose, errorCase) {

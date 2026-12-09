@@ -1,11 +1,10 @@
 # UC-14 · Chia sẻ bài đăng
 
+**Đặc tả 0.3 · Chờ duyệt · 08/12/2026** · [Story](uc-14-story.md) · [Giao diện thiết kế 0.2](uc-14-ui.md)
 
-## APK Android offline
+## Liên kết công khai trên Core
 
-Từ **Chi tiết bài**, APK chia sẻ tên vật phẩm, vị trí công khai và thời gian tìm thấy hiển thị trên bài. Với bài có ảnh, **Ảnh tổng hợp** đặt thông tin và toàn bộ ảnh trong một JPEG để chuyển qua bảng chia sẻ Android. **Từng ảnh kèm chữ** chuyển từng ảnh của bài và văn bản riêng để ứng dụng nhận có thể dùng từng tệp. Bài mẫu không có ảnh chia sẻ dưới dạng văn bản. APK cấp quyền đọc tạm thời cho từng ảnh và giữ tọa độ riêng trong ứng dụng. Các luồng chia sẻ liên kết Core được mô tả bên dưới.
-
-**Đặc tả 0.2 · Đã duyệt · 03/12/2026** · [Story](uc-14-story.md) · [Giao diện 0.2](uc-14-ui.md)
+`getPublicPost` trả `shareUrl` dẫn tới trang web `/share/posts/{postId}`. Trang web đọc dữ liệu công khai hiện hành và kiểm lại quyền khi mở bài hoặc tải ảnh. Mobile staging chưa có nút gửi liên kết từ màn chi tiết. Luồng gửi liên kết và các ca Mobile dưới đây là thiết kế. [Route web](../../../../apps/core/src/modules/posts/public-share.ts) · [Màn chi tiết](../../../../apps/mobile/src/features/discovery/PostDetail.tsx)
 
 Phê duyệt ngày 03/12/2026 áp dụng cho tài liệu phiên bản 0.2. Các quyết định sản phẩm được ghi ở mục còn mở của đặc tả vẫn cần xác nhận riêng. [Bản ghi phê duyệt](../../runs/uc-14-0.2/verification.md#phê-duyệt)
 
@@ -15,7 +14,8 @@ Khách và thành viên chia sẻ liên kết bài Found công khai qua ứng d�
 
 TC1–TC4 tương ứng bốn tiêu chí chấp nhận theo thứ tự trong Story. Nguồn kỹ thuật là Core REST v1 dưới `/api/v1`, hợp đồng 1.0.0 và OpenAPI 3.1.0, working diff UC14 trên HEAD `cf0e530c`. UI áp dụng hướng dẫn 0.3 chờ duyệt. Dấu vân tay của các đầu vào được ghi trong bản kiểm tra tài liệu. [Core v1](../../../api/core/v1/openapi.yaml) · [SEC/PERF UC14](../../../api/core/v1-notes.md#uc14--chia-sẻ-bài-đăng) · [Hướng dẫn UI](../../../design/ui-guidelines.md) · [Bản ghi kiểm tra](../../runs/uc-14-0.2/verification.md)
 
-## Luồng chính
+<a name="luồng-chính"></a>
+## Luồng chính dự kiến khi gửi liên kết từ Mobile
 
 **Kích hoạt và tiền điều kiện.** Khách hoặc thành viên đang xem chi tiết một bài Found và chọn **Chia sẻ**. Chi tiết đang giữ `postId`. Điều kiện Open + Visible được Core kiểm lại khi lấy liên kết và khi người nhận mở. [SCN-UC14-01](#scn-uc14-01) · [SCN-UC14-03](#scn-uc14-03)
 
@@ -40,9 +40,9 @@ TC1–TC4 tương ứng bốn tiêu chí chấp nhận theo thứ tự trong Sto
 
 ## Bàn giao triển khai
 
-- **Mobile và kênh ngoài.** Dùng lại điều hướng UC13. Hành động chia sẻ công khai không cần UC02 hoặc UC15. Gửi duy nhất URL do Core trả. Ứng dụng kênh sở hữu danh sách người nhận và xác nhận gửi thực tế. [Giao diện 0.2](uc-14-ui.md) · [Chi tiết Mobile hiện hành](../../../../apps/mobile/PostDetail.tsx)
+- **Mobile và kênh ngoài.** Dùng lại điều hướng UC13. Hành động chia sẻ công khai không cần UC02 hoặc UC15. Gửi duy nhất URL do Core trả. Ứng dụng kênh sở hữu danh sách người nhận và xác nhận gửi thực tế. [Giao diện 0.2](uc-14-ui.md) · [Chi tiết Mobile hiện hành](../../../../apps/mobile/src/features/discovery/PostDetail.tsx)
 - **Core và media.** `GET /api/v1/posts/{postId}` và `GET /api/v1/posts/{postId}/photos/{imageId}` là hai lượt đọc đồng bộ theo tài nguyên. Core sở hữu kiểm tra công khai và revision ảnh. Phản hồi `200` và `404` của hai operation dùng `no-store`. Luồng mở và chia sẻ giữ nguyên bài, đồng thời dùng ảnh đã xử lý từ khâu công bố. [Chi tiết và ví dụ](../../../api/core/v1/paths/posts.yaml#L1037) · [PublicPost](../../../api/core/v1/components/schemas/PublicPost.yaml#L97) · [Cổng đọc ảnh](../../../api/core/v1/paths/media.yaml#L25)
-- **Bề mặt đích và gateway.** Core hiện phát URL dẫn tới JSON công khai. Đích sản phẩm cần quyết định đường dẫn, web hoặc app, cách mở URL đã gửi và cách xử lý xem trước của kênh ngoài nếu có. Đích áp dụng cùng phạm vi công khai ngay cả khi người nhận đã đăng nhập. [Bàn giao hợp đồng](../../../api/core/v1-notes.md#uc14--chia-sẻ-bài-đăng)
+- **Bề mặt đích và gateway.** Core phát URL trang web chia sẻ. Người nhận có thể mở URL bằng trình duyệt khi bài còn công khai. Vị trí nút gửi liên kết và việc bàn giao URL từ APK staging thuộc thiết kế. [Bàn giao hợp đồng](../../../api/core/v1-notes.md#uc14--chia-sẻ-bài-đăng)
 
 ## Bàn giao và nghiệm thu
 
@@ -73,6 +73,6 @@ TC1–TC4 tương ứng bốn tiêu chí chấp nhận theo thứ tự trong Sto
 
 ## Trạng thái và điểm cần duyệt
 
-- Phần Core/media của SCN-UC14-01–04 có hợp đồng, kịch bản nghiệm thu và ví dụ làm căn cứ kiểm thử. Kiểm đầu cuối SCN-01–04 cần bảng chia sẻ Mobile và đích sản phẩm. SCN-05 có thể thiết kế phép đo HTTP ngay, còn phép đo hiển thị cần đích chạy thật. [Nghiệm thu Core](../../../core-api/acceptance-tests.md#uc14--chia-sẻ-bài-đăng)
-- Chủ sản phẩm cần chốt vị trí nút chia sẻ, đích web hoặc app, bốn nội dung đề xuất, cách rời màn và cách mở các URL API đã phát. Cần xác nhận cách xử lý dữ liệu xem trước nếu hỗ trợ. Các quyết định tác động M1, M4–M5 và SCN-01–05.
+- SCN-UC14-02–04 có thể kiểm hướng người nhận mở URL Core và ảnh công khai. SCN-UC14-01 và phần thao tác gửi liên kết của SCN-UC14-03/04 chờ triển khai Mobile staging. [Nghiệm thu Core](../../../core-api/acceptance-tests.md#uc14--chia-sẻ-bài-đăng)
+- Chủ sản phẩm cần chốt vị trí nút gửi liên kết trên staging và hành vi khi quay lại từ ứng dụng nhận. Cần xác nhận cách xử lý dữ liệu xem trước nếu hỗ trợ. Các quyết định tác động M1, M4–M5 và SCN-01–05.
 - Bước 20 của sơ đồ ghi trả trạng thái hiện tại. Bản 0.2 dùng `404` chung theo hợp đồng và thông báo “Bài không còn khả dụng”. Cần xác nhận cách hiểu bước 20 trước khi duyệt E1 và SCN-03. [Sơ đồ](uc-14-sequence.md) · [Ghi chú hợp đồng](../../../api/core/v1-notes.md#uc14--chia-sẻ-bài-đăng)

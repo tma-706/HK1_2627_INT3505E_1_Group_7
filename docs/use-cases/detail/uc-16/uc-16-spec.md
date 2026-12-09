@@ -1,6 +1,6 @@
 # UC16 · Duyệt yêu cầu nhận đồ
 
-**Đặc tả 0.3 · Chờ duyệt · 07/12/2026** · [Giao diện 0.2](uc-16-ui.md) · [Bản ghi kiểm tra](../../runs/uc-16-0.3/verification.md)
+**Đặc tả 0.4 · Chờ duyệt · 08/12/2026** · [Giao diện 0.2](uc-16-ui.md) · [Bản ghi kiểm tra](../../runs/uc-16-0.3/verification.md)
 
 ## Mục tiêu và điều kiện
 
@@ -22,7 +22,7 @@ Tác giả bài nhặt tự đối chiếu câu trả lời với món đồ mì
 3. **M3 · Core.** Core tuần tự hóa các lượt ghi theo bài và kiểm lại điều kiện quyết định. Trong một giao dịch, Core chuyển claim đích sang `approved`, dừng nhận claim mới, chuyển các claim `pending` khác sang `superseded`, tạo hội thoại riêng cho tác giả và người gửi được chấp nhận, ghi lịch sử và sự kiện `claimDecision` cho từng người gửi có claim đổi trạng thái. Các claim đã kết thúc giữ nguyên trạng thái. Quyền hoặc trạng thái đã đổi theo E1–E2. [SCN-UC16-01](#scn-uc16-01) · [SCN-UC16-04](#scn-uc16-04)
 4. **M4 · Mobile, người gửi và UC20.** Sau commit, `200` trả claim đích ở `approved` và `conversationId`. Tác giả thấy [Đã chấp nhận](uc-16-ui.md#da-chap-nhan) và có thể chọn **Trò chuyện**. Back từ chat về chi tiết cùng claim. Back từ chi tiết về [danh sách đã cập nhật](uc-16-ui.md#danh-sach-sau-chap-nhan). Người gửi xem [kết quả của mình](uc-16-ui.md#nguoi-gui) qua `listMyClaims?role=sent` hoặc `getClaim`. Hai bên mở cùng [hội thoại UC19](uc-16-ui.md#tro-chuyen). UC20 giao [thông báo kết quả](uc-16-ui.md#thong-bao-uc20) cho từng người gửi có claim đổi trạng thái sau commit. Phản hồi bị mất theo E3. [SCN-UC16-01](#scn-uc16-01) · [SCN-UC16-05](#scn-uc16-05)
 
-**Hậu điều kiện.** Sau một lần chấp nhận thành công, bài có một claim `approved`, các claim chờ khác đã thành `superseded`, bài ngừng nhận claim và hội thoại sẵn sàng cho hai bên. Core đã xếp việc gửi thông báo. Việc người gửi thấy thông báo được nghiệm thu qua UC20.
+**Hậu điều kiện.** Sau một lần chấp nhận thành công, bài có một claim `approved`, các claim chờ khác đã thành `superseded`, bài ngừng nhận claim và hội thoại sẵn sàng cho hai bên. Core ghi sự kiện kết quả vào outbox. Người gửi hiện xem kết quả bằng cách làm mới **Yêu cầu của tôi**. Việc giao sự kiện kết quả vào inbox còn chờ triển khai UC20.
 
 <a name="luong-thay-the"></a>
 ## Luồng thay thế
@@ -40,7 +40,7 @@ Tác giả bài nhặt tự đối chiếu câu trả lời với món đồ mì
 
 ## Bàn giao triển khai
 
-- **Mobile staging.** `PostDetail` mở `ClaimReviewList` khi `RegistrationFlow` xác định phiên là tác giả. `ClaimDetail` đọc câu trả lời và hiển thị nút theo trạng thái trả về. Quyền ghi thuộc Core. APK SQLite chưa có luồng claim. [Điều hướng](../../../../apps/mobile/RegistrationFlow.tsx) · [Danh sách và chi tiết](../../../../apps/mobile/claims/ClaimChatFlow.tsx) · [Quản lý lượt đọc và ghi](../../../../apps/mobile/claims/ClaimChatUI.tsx) · [SQLite](../../../../apps/mobile/offline/api.ts)
+- **Mobile staging.** `PostDetail` mở `ClaimReviewList` khi `AppRouter` xác định phiên là tác giả. `ClaimDetail` đọc câu trả lời và hiển thị nút theo trạng thái trả về. Quyền ghi thuộc Core. [Điều hướng](../../../../apps/mobile/src/application/AppRouter.tsx) · [Danh sách và chi tiết](../../../../apps/mobile/src/features/claims/ClaimChatFlow.tsx) · [Quản lý lượt đọc và ghi](../../../../apps/mobile/src/features/claims/ClaimChatUI.tsx)
 - **Core REST 1.0.0.** `listPostClaims` và `listMyClaims` đọc trang tóm tắt. `getClaim` đọc chi tiết theo quyền. `decideClaim` nhận `ClaimDecision`, trả `Claim` của đúng claim đích. Kiểm `CoreSession`, quyền theo tài nguyên, `Cache-Control: no-store` và mã lỗi `Problem`. `decideClaim` dùng chung khóa bài với `submitClaim`. PostgreSQL có chỉ mục unique một phần bảo vệ một lần chấp nhận. [Operations và ví dụ](../../../api/core/v1/paths/interactions.yaml) · [ClaimPage](../../../api/core/v1/components/schemas/ClaimPage.yaml) · [Claim](../../../api/core/v1/components/schemas/Claim.yaml) · [ClaimDecision](../../../api/core/v1/components/schemas/ClaimDecision.yaml) · [Problem](../../../api/core/v1/components/schemas/Problem.yaml) · [Handler](../../../../apps/core/src/modules/claims/claim-decisions.ts) · [Mô hình dữ liệu](../../../core-api/data-model.md)
 - **Outbox và UC20.** `200` và quyền chat có hiệu lực sau commit. Sự kiện outbox có mã loại, ID tài nguyên, người nhận và thời điểm. Consumer hiện hỗ trợ tin nhắn và nhắc trao trả. Nghiệm thu việc người gửi xem được thông báo `claimDecision` cần thêm Consumer và inbox của UC20. [Tích hợp nền](../../../core-api/integration-contracts.md) · [Consumer và inbox](../../../../apps/core/src/modules/conversations/message-notifications.ts)
 - **SEC và PERF.** Kiểm quyền theo phiên và tài nguyên, giảm dữ liệu danh sách, ràng buộc cursor, loại token và nội dung xác minh khỏi log, tránh áp dụng phản hồi sai ngữ cảnh và kiểm tính nguyên tử. Đo riêng thời gian tải trang, tải chi tiết, xác nhận quyết định, đọc lại sau lỗi và từ commit đến lúc thông báo hiển thị. Phân trang v1 mặc định 20, tối đa 50. UC16 chưa có ngân sách độ trễ được duyệt. [Quy tắc nghiệp vụ](../../../core-api/domain-rules.md) · [Kiểm thử Core](../../../core-api/acceptance-tests.md) · [Ghi chú v1](../../../api/core/v1-notes.md#uc16--duyệt-yêu-cầu-nhận-đồ)
@@ -79,4 +79,4 @@ Tác giả bài nhặt tự đối chiếu câu trả lời với món đồ mì
 
 ## Trạng thái nghiệm thu
 
-SCN-01–04 và SCN-06 đã có tiêu chí kiểm cho Core hoặc Android staging. Các tiêu chí vuốt xuống, hàng có thể chạm và tự tải thêm cần bản Android triển khai giao diện 0.2. SCN-05 có thể kiểm biên nhận, đọc kết quả và outbox. Phần giao thông báo cần Consumer và inbox UC20. Kiểm giao dịch thật qua Core và kiểm TalkBack, chữ lớn, hộp thoại và Back trên Android còn chờ. [Bản ghi kiểm tra](../../runs/uc-16-0.3/verification.md) · [Kịch bản HTTP](../../../../tests/integration/cross-uc/core-claim-chat.mjs)
+SCN-01–04 và SCN-06 đã có tiêu chí kiểm cho Core hoặc Android staging. Các tiêu chí vuốt xuống, hàng có thể chạm và tự tải thêm cần bản Android triển khai giao diện 0.2. SCN-05 có thể kiểm biên nhận, đọc kết quả và outbox. Phần giao thông báo cần Consumer và inbox UC20. Kiểm giao dịch thật qua Core và kiểm TalkBack, chữ lớn, hộp thoại và Back trên Android còn chờ. [Bản ghi kiểm tra](../../runs/uc-16-0.3/verification.md) · [Kịch bản HTTP](../../../../tests/integration/uc-16/core.test.mjs)

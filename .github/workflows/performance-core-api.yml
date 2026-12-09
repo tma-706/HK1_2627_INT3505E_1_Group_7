@@ -13,6 +13,8 @@ on:
       - 'infra/**'
       - 'compose.yaml'
       - 'compose.core.yaml'
+      - 'compose.test-mail.yaml'
+      - 'tests/support/resend-*.mjs'
   push:
     branches: [acceptance/sprint-1]
     paths: *core_paths
@@ -62,7 +64,7 @@ jobs:
       matrix:
         suite: ${{ fromJSON((!inputs.suite || inputs.suite == 'regression') && '["uc","cluster","sprint","latency","spike"]' || format('["{0}"]', inputs.suite)) }}
     env:
-      COMPOSE_FILE: compose.yaml:compose.core.yaml
+      COMPOSE_FILE: compose.yaml:compose.core.yaml:compose.test-mail.yaml
       COMPOSE_PROJECT_NAME: lf-perf-${{ github.run_id }}-${{ github.run_attempt }}-${{ matrix.suite }}
       PERF_SUITE: ${{ matrix.suite }}
       PERF_RESULTS: performance-results/${{ github.sha }}/${{ github.run_id }}-${{ github.run_attempt }}/${{ matrix.suite }}

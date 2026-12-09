@@ -120,4 +120,4 @@ A mở lần lượt bài Found, bài Lost và bài lịch sử thiếu tọa đ
 
 ## Khoảng giờ Lost và nhãn Found
 
-Kiểm `getMyPost` với một Lost có `occurredUntil` và một Lost cũ chỉ có `occurredAt`. Chi tiết hiện khoảng giờ khi có mốc cuối, còn danh sách dùng mốc đầu. Với Found, API chính chủ có thể trả `publicLocationLabel` đã duyệt. Ghim riêng vẫn đọc qua `getMyPostLocation`. [MyPost](../../../api/core/v1/components/schemas/MyPost.yaml) · [Hiển thị Mobile](../../../../apps/mobile/MyPostsFlow.tsx)
+Kiểm `getMyPost` với một Lost có `occurredUntil` và một Lost cũ chỉ có `occurredAt`. Chi tiết hiện khoảng giờ khi có mốc cuối, còn danh sách dùng mốc đầu. Với Found, API chính chủ có thể trả `publicLocationLabel` đã duyệt. Ghim riêng vẫn đọc qua `getMyPostLocation`. [MyPost](../../../api/core/v1/components/schemas/MyPost.yaml) · [Hiển thị Mobile](../../../../apps/mobile/src/features/posts/MyPostsFlow.tsx)

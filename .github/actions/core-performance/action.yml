@@ -16,7 +16,7 @@ runs:
         harness=tests/performance/core-api
         perf_hash=$(
           git rev-parse "HEAD:$harness/run.mjs" "HEAD:$harness/workloads.mjs" "HEAD:$harness/journeys.mjs" \
-            HEAD:.github/actions/core-performance HEAD:compose.yaml HEAD:compose.core.yaml HEAD:infra |
+            HEAD:.github/actions/core-performance HEAD:compose.yaml HEAD:compose.core.yaml HEAD:compose.test-mail.yaml HEAD:tests/support/resend-intercept.mjs HEAD:tests/support/resend-fixture.mjs HEAD:infra |
             sha256sum | cut -d ' ' -f 1
         )
         printf 'PERF_MEASUREMENT_HASH=%s\n' "$perf_hash" >> "$GITHUB_ENV"

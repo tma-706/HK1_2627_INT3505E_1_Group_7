@@ -4,7 +4,7 @@
 
 ## Nguồn thiết kế
 
-Minh họa dùng dữ liệu mẫu và dựng cục bộ từ mã Mobile staging HTTPS tại `759bce7`. Hình PNG mô phỏng khung 390 × 740 đơn vị logic, phông hệ thống tương đương và vùng an toàn. Đã đối chiếu vị trí tiêu đề, nhãn hành động, màu và trạng thái từ `ClaimForm`, `ClaimList`, `ClaimDetail`, `Page` và `ReadStatus`. Dùng hướng dẫn UI **0.3 · Chờ duyệt** cho bố cục, trạng thái và khả năng tiếp cận. Hình tĩnh chưa kiểm được bàn phím, cuộn, TalkBack hay cỡ chữ lớn trên thiết bị. [Hướng dẫn UI](../../../design/ui-guidelines.md#bố-cục-và-thành-phần) · [MobileUI](../../../../apps/mobile/MobileUI.tsx) · [Màn claim](../../../../apps/mobile/claims/ClaimChatFlow.tsx) · [Trạng thái dùng chung](../../../../apps/mobile/claims/ClaimChatUI.tsx)
+Minh họa dùng dữ liệu mẫu và dựng cục bộ từ mã Mobile staging HTTPS tại `759bce7`. Hình PNG mô phỏng khung 390 × 740 đơn vị logic, phông hệ thống tương đương và vùng an toàn. Đã đối chiếu vị trí tiêu đề, nhãn hành động, màu và trạng thái từ `ClaimForm`, `ClaimList`, `ClaimDetail`, `Page` và `ReadStatus`. Dùng hướng dẫn UI **0.3 · Chờ duyệt** cho bố cục, trạng thái và khả năng tiếp cận. Hình tĩnh chưa kiểm được bàn phím, cuộn, TalkBack hay cỡ chữ lớn trên thiết bị. [Hướng dẫn UI](../../../design/ui-guidelines.md#bố-cục-và-thành-phần) · [MobileUI](../../../../apps/mobile/src/shared/ui/MobileUI.tsx) · [Màn claim](../../../../apps/mobile/src/features/claims/ClaimChatFlow.tsx) · [Trạng thái dùng chung](../../../../apps/mobile/src/features/claims/ClaimChatUI.tsx)
 
 Bản 0.2 áp dụng yêu cầu vuốt xuống và danh sách kiểu Messenger cho các màn do UC15 sở hữu. Hình của các trạng thái này theo thiết kế mới, dùng mẫu danh sách Tin nhắn của UC19. [Bản ghi sửa đổi](../../runs/uc-15-0.3/verification.md)
 

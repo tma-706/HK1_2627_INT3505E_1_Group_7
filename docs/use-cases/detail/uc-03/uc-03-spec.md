@@ -1,21 +1,24 @@
 # UC‑03 · Đặt lại mật khẩu
 
-**Đặc tả 0.1 · Đã duyệt phạm vi local ngày 28/11/2026**
+**Đặc tả 0.2 · Chờ duyệt · 08/12/2026** · Phạm vi Core local của bản 0.1 đã duyệt ngày 28/11/2026.
 
 ## Mục tiêu, phạm vi và nguồn
 
-- **Mục tiêu.** Khách chưa đăng nhập khôi phục quyền truy cập bằng hộp thư của email đã đăng ký. Mobile nhận thao tác, Core kiểm quyền đặt lại và Worker gửi thư theo UC20. Hai thao tác POST dùng quyền Guest. Token từ thư cấp quyền đặt lại cho tài khoản gắn với token.
+- **Mục tiêu.** Khách chưa đăng nhập khôi phục quyền truy cập bằng hộp thư của email đã đăng ký. Mobile nhận thao tác, Core kiểm quyền đặt lại và Worker email gửi thư. Hai thao tác POST dùng quyền Guest. Token từ thư cấp quyền đặt lại cho tài khoản gắn với token.
 - **Phạm vi.** Yêu cầu, gửi lại, mở liên kết, đặt mật khẩu mới và phục hồi khi gặp lỗi. UC02 sở hữu đăng nhập và cấp phiên. UC01 sở hữu xác thực email. Phạm vi local và các quyết định Q1–Q3 đã được duyệt. [Gói triển khai](../../runs/uc-03-0.1/approval.md)
 - **Nguồn nghiệp vụ.** Yêu cầu “review và chỉnh sửa uc-03” trong hội thoại. M1–M5 bên dưới bám Luồng chính bước 1–5. TC1–TC6 chỉ sáu tiêu chí chấp nhận theo thứ tự trong yêu cầu. Các nhánh dẫn chiếu Luồng phụ và ngoại lệ.
 - **Nguồn kỹ thuật.** [Core REST v1](../../../api/core/v1/openapi.yaml), `/api/v1`, phiên bản `1.0.0`, OpenAPI `3.1.0`, checkout tại `c5822ea` cùng [hợp đồng tài khoản sau duyệt](../../../api/core/v1/paths/accounts.yaml). Các bản đầu vào được ghim trong [run record](../../runs/uc-03-0.1/run.json). Áp dụng [ghi chú API UC03](../../../api/core/v1-notes.md#uc03), [bối cảnh dự án](../../../../.agents/lost-and-found-context.md) tại `c5822ea` và [kịch bản Core](../../../core-api/acceptance-tests.md#uc03).
 
+**Triển khai hiện tại.** Core nhận yêu cầu và đổi mật khẩu qua REST. Worker gửi thư khi được chạy với cấu hình email phù hợp. Có thể nghiệm thu từ HTTP đến hộp thư kiểm thử, sau đó dùng token để gọi API đặt lại mật khẩu. Điểm vào trên màn đăng nhập, đích mở liên kết và biểu mẫu Mobile bên dưới là thiết kế. [Các route tài khoản](../../../api/core/v1/paths/accounts.yaml) · [Runbook staging](../../../core-api/render-staging.md#kiểm-tra-luồng-vận-hành)
+
 <a name="main-flow"></a>
-## Luồng chính
+<a name="luồng-chính"></a>
+## Luồng chính dự kiến trên Mobile
 
 **Kích hoạt.** Khách chọn “Đặt lại mật khẩu”. Điểm vào đề xuất là [màn đăng nhập UC02](uc-03-ui.md#diem-vao-dang-nhap). **Điều kiện thành công.** Khách chưa đăng nhập, có tài khoản đủ điều kiện và truy cập được hộp thư đã đăng ký.
 
 1. **M1 · Khách và Mobile.** Nhập email trên [màn yêu cầu](uc-03-ui.md#yeu-cau), chọn “Gửi yêu cầu”. Mobile gọi `requestPasswordReset` với email trong body và hiện [đang gửi](uc-03-ui.md#yeu-cau-dang-gui).
-2. **M2 · Core, Mobile và Worker.** Core kiểm hạn mức theo email chuẩn hóa. Core ghi biên nhận và lượt tiếp nhận trong cùng giao dịch. Với tài khoản đủ điều kiện, giao dịch đồng thời cấp token và lưu việc gửi thư. Nhận `202` với trạng thái `received`, Mobile hiện [kiểm tra email](uc-03-ui.md#kiem-tra-email). Worker gửi thư theo UC20. Liên kết chứa token dùng một lần, có hiệu lực 30 phút kể từ lúc Core cấp. [SCN‑UC03‑01](#scn-uc03-01).
+2. **M2 · Core, Mobile và Worker.** Core kiểm hạn mức theo email chuẩn hóa. Core ghi biên nhận và lượt tiếp nhận trong cùng giao dịch. Với tài khoản đủ điều kiện, giao dịch đồng thời cấp token và lưu việc gửi thư. Nhận `202` với trạng thái `received`, Mobile hiện [kiểm tra email](uc-03-ui.md#kiem-tra-email). Worker email gửi thư. Liên kết chứa token dùng một lần, có hiệu lực 30 phút kể từ lúc Core cấp. [SCN‑UC03‑01](#scn-uc03-01).
 3. **M3 · Khách và Mobile.** Khách mở thư trong [ứng dụng email](uc-03-ui.md#mo-thu) rồi mở liên kết để vào [biểu mẫu mật khẩu mới](uc-03-ui.md#mat-khau-moi). Việc mở liên kết chưa tiêu thụ token. Đích mở liên kết trong từng môi trường thuộc Q1.
 4. **M4 · Khách và Mobile.** Khách nhập mật khẩu mới và xác nhận. Mobile gọi `resetPassword` qua HTTPS với token và `newPassword` trong body rồi hiện [đang đặt lại](uc-03-ui.md#mat-khau-moi-dang-gui).
 5. **M5 · Core và Mobile.** Core kiểm token khi xử lý, cập nhật mật khẩu và tiêu thụ token trong cùng giao dịch. Nhận `204`, Mobile xóa dữ liệu bí mật của luồng và hiện [đặt lại thành công](uc-03-ui.md#dat-lai-thanh-cong). Khách có thể chọn quay lại [đăng nhập UC02](../uc-02/uc-02-ui.md#dang-nhap) và nhập mật khẩu mới. [SCN‑UC03‑02](#scn-uc03-02).

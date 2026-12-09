@@ -5,7 +5,7 @@ import {
   decryptToken, encryptToken, hashPassword, loadOutboxKey, passwordMatches, tokenDigest,
 } from '../../../apps/core/dist/modules/identity/credentials.js';
 import { registerIdentityRoutes } from '../../../apps/core/dist/modules/identity/routes.js';
-import { createEmailWorker, mailpitSender, resendSender } from '../../../apps/core/dist/modules/identity/email-jobs.js';
+import { createEmailWorker, identitySender, resendDelivery } from '../../../apps/core/dist/modules/identity/email-jobs.js';
 import {
   createIdentityService, isRegistrationPassword, isVerificationToken, normalizeEmail,
 } from '../../../apps/core/dist/modules/identity/service.js';
@@ -259,20 +259,20 @@ test('loadOutboxKey requires exactly 32 bytes of hexadecimal configuration', () 
   for (const value of [undefined, '07', 'zz'.repeat(32)]) assert.throws(() => loadOutboxKey(value), /32 bytes/);
 });
 
-test('mail sender keeps verification secrets in the URL fragment and rejects provider failures', async t => {
+test('Resend password-reset sender keeps secrets in the URL fragment and rejects provider failures', async t => {
   let providerStatus = 200;
   t.mock.method(globalThis, 'fetch', async (url, options) => {
-    assert.equal(url.href, 'https://mail.example.test/api/v1/send');
+    assert.equal(url, 'https://api.resend.com/emails');
     assert.equal(options.redirect, 'error');
     const message = JSON.parse(options.body);
-    assert.deepEqual(message.To, [{ Email: email }]);
-    assert.equal(message.Headers['Message-ID'], '<fixture-event@campus-lost-found.test>');
-    const link = new URL(message.Text.split('\n')[1]);
+    assert.deepEqual(message.to, [email]);
+    assert.equal(options.headers['Idempotency-Key'], 'identity/passwordReset/fixture-event');
+    const link = new URL(message.text.split('\n')[1]);
     assert.equal(link.search, '');
     assert.equal(new URLSearchParams(link.hash.slice(1)).get('token'), token);
     return new Response(null, { status: providerStatus });
   });
-  const send = mailpitSender(new URL('https://mail.example.test'), new URL('https://app.example.test/reset'), 'passwordReset');
+  const send = identitySender(resendDelivery('re_fixture', 'no-reply@example.test'), new URL('https://app.example.test/reset'), 'passwordReset');
   const args = { email, token, eventId: 'fixture-event' };
   await send(args);
   providerStatus = 503;
@@ -291,7 +291,7 @@ test('Resend sender keeps a stable idempotency key across retries and keeps the 
   });
   const from = 'no-reply@example.test';
   const linkUrl = new URL('https://app.example.test/verify');
-  const send = resendSender('re_fixture', from, linkUrl);
+  const send = identitySender(resendDelivery('re_fixture', from), linkUrl);
   const job = { email, token, eventId: 'fixture-event' };
   await assert.rejects(send(job), /could not be delivered/);
   await send(job);

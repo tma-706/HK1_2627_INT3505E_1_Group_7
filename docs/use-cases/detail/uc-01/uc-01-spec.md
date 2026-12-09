@@ -1,6 +1,6 @@
 # UC-01 · Đăng ký và xác thực email
 
-**Đặc tả 0.3 · Phạm vi triển khai đã duyệt**
+**Đặc tả 0.4 · Chờ duyệt · 08/12/2026**
 
 ## Mục tiêu, phạm vi và nguồn
 
@@ -13,6 +13,8 @@ Khách tạo tài khoản bằng email và mật khẩu. Core chỉ cho tài kho
 - **UI** tham chiếu [UI guidelines 0.2](../../../design/ui-guidelines.md) (chờ duyệt), SHA-256 `776541b35a1d4016c771fa6f763bebb45789c180c19ceb0bdad67e892cc59372`. Kiến trúc và ranh giới theo [bối cảnh dự án](../../../../.agents/lost-and-found-context.md) tại `00a9b3d`.
 
 <a name="main-flow"></a>
+**Môi trường.** Mobile đăng ký và xác thực email qua Core HTTPS. Worker gửi thư khi có cấu hình hộp thư. [Điều hướng Mobile](../../../../apps/mobile/src/application/AppRouter.tsx)
+
 ## Luồng chính
 
 **Kích hoạt** khi khách chọn “Đăng ký”. **Điều kiện trước** gồm chưa đăng nhập và email chưa có tài khoản đối với luồng thành công. Core kiểm tra điều kiện duy nhất ở bước 2.

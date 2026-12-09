@@ -155,6 +155,7 @@ const { reviewId } = await (await api(base + '/text-redaction-reviews', 201, { m
 })).json();
 const preview = await (await api(base + '/text-redaction-reviews/' + reviewId, 200, { token: owner })).json();
 assert.equal(preview.verificationQuestionWarnings[0].code, 'VERIFICATION_QUESTION_TOO_EASY');
+await assertPublicationRollback(base, draft.draftId, { textReviewId: reviewId });
 const publications = await Promise.all([1, 2].map(() => request(base + '/publications', {
   method: 'POST', token: owner, body: { textReviewId: reviewId },
 })));
@@ -221,6 +222,7 @@ assert.equal(privatePreview.redactionMode, null);
 assert.ok(privatePreview.previewUrl);
 await api(lostPath, 200, { method: 'PATCH', token: owner, body: { photoUploadIds: [lostGrant.uploadId] } });
 
+await assertPublicationRollback(lostPath, lost.draftId, {});
 const lostAttempts = await Promise.all([1, 2].map(() => request(lostPath + '/publications', {
   method: 'POST', token: owner, body: {},
 })));
@@ -245,3 +247,38 @@ assert.equal(lostPhoto.status, 200);
 assert.match(lostPhoto.headers.get('cache-control'), /no-store/);
 assert.equal((await sharp(Buffer.from(await lostPhoto.arrayBuffer())).metadata()).exif, undefined);
 console.log('UC-05 Gateway private draft, photo, transaction, outbox and public isolation passed.');
+
+
+async function assertPublicationRollback(path, draftId, publishBody) {
+  assert.match(draftId, /^[a-f0-9-]{36}$/);
+  const rule = 'lf_publish_rollback_' + randomUUID().replaceAll('-', '');
+  const snapshot = () => sql(`SELECT
+    (SELECT count(*) FROM public.posts p WHERE p.author_account_id = d.account_id),
+    (SELECT count(*) FROM public.post_match_outbox o JOIN public.posts p ON p.post_id = o.post_id
+      WHERE p.author_account_id = d.account_id),
+    d.published_post_id IS NULL
+    FROM public.post_drafts d WHERE d.draft_id = '${draftId}'`);
+  const before = snapshot();
+  assert.ok(before.endsWith('|t'));
+  // Fail the final update after the post and outbox have both been written in the transaction.
+  sql(`BEGIN;
+    CREATE FUNCTION public.${rule}() RETURNS trigger LANGUAGE plpgsql AS $fixture$
+    BEGIN
+      RAISE EXCEPTION 'Synthetic publication rollback';
+    END;
+    $fixture$;
+    CREATE TRIGGER ${rule} BEFORE UPDATE OF published_post_id ON public.post_drafts
+    FOR EACH ROW WHEN (NEW.draft_id = '${draftId}' AND NEW.published_post_id IS NOT NULL)
+    EXECUTE FUNCTION public.${rule}();
+    COMMIT;`);
+  try {
+    await api(path + '/publications', 503, { method: 'POST', token: owner, body: publishBody });
+    assert.equal(snapshot(), before, 'Failed publication must not persist a post or an outbox event');
+    await api(path, 200, { token: owner });
+  } finally {
+    sql(`BEGIN;
+      DROP TRIGGER ${rule} ON public.post_drafts;
+      DROP FUNCTION public.${rule}();
+      COMMIT;`);
+  }
+}

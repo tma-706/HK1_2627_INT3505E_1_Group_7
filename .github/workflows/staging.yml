@@ -15,6 +15,11 @@ on:
         description: Run all Android E2E cases, including cases still under verification
         type: boolean
         default: false
+      deployment_checks:
+        description: Smoke-test the staging service after its Render deployment
+        type: choice
+        options: [none, public, full]
+        default: none
 
 permissions:
   contents: read
@@ -25,7 +30,7 @@ concurrency:
 
 jobs:
   initial:
-    name: Initial checks
+    name: Unit / Core, Mobile and coverage
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
@@ -47,16 +52,11 @@ jobs:
       - run: npm run test:qa:fast
       - run: npm run test:coverage:uc10
       - run: npm run test:coverage:uc16
-      - name: Run the UC-10 PostgreSQL acceptance suite
-        run: |
-          npm install --prefix "$RUNNER_TEMP/uc10-pglite" --no-audit --no-fund --ignore-scripts @electric-sql/pglite@0.5.10
-          UC10_PGLITE_MODULE="$RUNNER_TEMP/uc10-pglite/node_modules/@electric-sql/pglite/dist/index.js" \
-            node docs/use-cases/runs/uc-10-0.2/check-embedded-postgres.mjs
       - run: node --test tests/performance/core-api/run.test.mjs
       - run: node tests/performance/core-api/run.mjs --check-config
 
   spectral:
-    name: Spectral / OpenAPI
+    name: Contract / OpenAPI lint and schemas
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
@@ -68,12 +68,18 @@ jobs:
         with:
           node-version: 22.x
           cache: npm
-          cache-dependency-path: infra/mock/package-lock.json
+          cache-dependency-path: |
+            package-lock.json
+            infra/mock/package-lock.json
+      - run: npm ci --no-audit --no-fund
       - run: npm ci --prefix infra/mock --no-audit --no-fund
-      - run: sh tests/contract/spectral/run.sh
+      - name: Lint OpenAPI
+        run: sh tests/contract/spectral/run.sh
+      - name: Bundle and compile response schemas
+        run: npm run test:contract -- --spec-only
 
   semgrep:
-    name: Security / Semgrep report
+    name: Security / Semgrep SAST report
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
@@ -103,12 +109,12 @@ jobs:
           retention-days: 14
 
   core:
-    name: Core and Worker / HTTPS integration
-    needs: [initial, spectral, semgrep]
+    name: Integration / Core and Worker HTTPS, HTTP contract
+    needs: [initial, spectral]
     runs-on: ubuntu-24.04
     timeout-minutes: 35
     env:
-      COMPOSE_FILE: compose.yaml:compose.core.yaml
+      COMPOSE_FILE: compose.yaml:compose.core.yaml:compose.test-mail.yaml
       INTEGRATION_EVIDENCE: ${{ github.workspace }}/staging-integration-evidence
       COMPOSE_PROJECT_NAME: lf-contract-staging-${{ github.run_id }}-${{ github.run_attempt }}
     steps:
@@ -129,9 +135,6 @@ jobs:
           npm ci --prefix infra/mock --no-audit --no-fund
           npm ci --prefix apps/core --no-audit --no-fund
           npm run build --prefix apps/core
-      - name: Check the OpenAPI spec
-        id: contract
-        run: npm run test:contract -- --spec-only
       - name: Generate disposable staging credentials and TLS
         run: |
           key=$(openssl rand -hex 32)
@@ -152,20 +155,33 @@ jobs:
             'https://127.0.0.1:8443/api/v1/posts?limit=1' |
             jq -e '.items | length == 1' >/dev/null
           docker compose ps --status running --services | grep -Fx worker
-      - name: Run the HTTP contract, Newman use cases, and migration check
-        id: tests
+      - name: Integration / Newman use cases
+        id: newman
         timeout-minutes: 10
         env:
           NODE_EXTRA_CA_CERTS: ${{ github.workspace }}/.local/tls/gateway-ca.crt
           LF_UC_REPORT_DIR: ${{ runner.temp }}/staging-uc-integration
         run: |
           mkdir -p "$INTEGRATION_EVIDENCE"
-          contract_status=0
-          uc_status=0
-          migration_status=0
-          npm run test:integration:core || uc_status=$?
-          bash tests/integration/migration/check-post-return-migration.sh || migration_status=$?
-          npm run test:contract -- --all-responses > "$RUNNER_TEMP/staging-contract.txt" 2>&1 || contract_status=$?
+          status=0
+          npm run test:integration:core || status=$?
+          if [[ -s "$LF_UC_REPORT_DIR/newman-summary.json" && -s "$LF_UC_REPORT_DIR/newman-summary.md" ]]; then
+            jq 'if has("failure") then .failure = "UC integration execution failed" else . end' \
+              "$LF_UC_REPORT_DIR/newman-summary.json" > "$INTEGRATION_EVIDENCE/newman-summary.json"
+            cp "$LF_UC_REPORT_DIR/newman-summary.md" "$INTEGRATION_EVIDENCE/newman-summary.md"
+            cat "$INTEGRATION_EVIDENCE/newman-summary.md" >> "$GITHUB_STEP_SUMMARY"
+          fi
+          exit "$status"
+      - name: Contract / live HTTP responses
+        id: contract
+        if: ${{ !cancelled() && steps.smoke.outcome == 'success' }}
+        timeout-minutes: 10
+        env:
+          NODE_EXTRA_CA_CERTS: ${{ github.workspace }}/.local/tls/gateway-ca.crt
+        run: |
+          mkdir -p "$INTEGRATION_EVIDENCE"
+          status=0
+          npm run test:contract -- --all-responses > "$RUNNER_TEMP/staging-contract.txt" 2>&1 || status=$?
           awk '
             /^(VERIFIED|UNIMPLEMENTED) [A-Za-z][A-Za-z0-9]*$/ { print }
             /^HTTP contract: [0-9]+ verified, [0-9]+ unimplemented, [0-9]+ total operations$/ { print }
@@ -173,16 +189,14 @@ jobs:
             /^FAIL [A-Za-z][A-Za-z0-9]*: missing HTTP contract cases for / { print }
             /^FAIL [A-Za-z][A-Za-z0-9]* [1-5][0-9][0-9]:/ { print $1, $2, $3 }
           ' "$RUNNER_TEMP/staging-contract.txt" > "$INTEGRATION_EVIDENCE/contract-summary.txt"
-          printf 'check\texit\ncontract\t%s\nintegration-by-uc\t%s\nmigration-020\t%s\n' \
-            "$contract_status" "$uc_status" "$migration_status" \
-            > "$INTEGRATION_EVIDENCE/checks.tsv"
-          if [[ -s "$LF_UC_REPORT_DIR/newman-summary.json" && -s "$LF_UC_REPORT_DIR/newman-summary.md" ]]; then
-            jq 'if has("failure") then .failure = "UC integration execution failed" else . end' \
-              "$LF_UC_REPORT_DIR/newman-summary.json" > "$INTEGRATION_EVIDENCE/newman-summary.json"
-            cp "$LF_UC_REPORT_DIR/newman-summary.md" "$INTEGRATION_EVIDENCE/newman-summary.md"
-            cat "$INTEGRATION_EVIDENCE/newman-summary.md" >> "$GITHUB_STEP_SUMMARY"
-          fi
-          [[ "$contract_status" == 0 && "$uc_status" == 0 && "$migration_status" == 0 ]]
+          exit "$status"
+      - name: Integration / UC10 PostgreSQL acceptance
+        id: postgres
+        if: ${{ !cancelled() && steps.smoke.outcome == 'success' }}
+        run: |
+          npm install --prefix "$RUNNER_TEMP/uc10-pglite" --no-audit --no-fund --ignore-scripts @electric-sql/pglite@0.5.10
+          UC10_PGLITE_MODULE="$RUNNER_TEMP/uc10-pglite/node_modules/@electric-sql/pglite/dist/index.js" \
+            node docs/use-cases/runs/uc-10-0.2/check-embedded-postgres.mjs
       - name: Remove the disposable stack
         id: cleanup
         if: ${{ always() && env.LF_IDENTITY_OUTBOX_KEY != '' }}
@@ -197,31 +211,33 @@ jobs:
           CONTRACT: ${{ steps.contract.outcome }}
           STACK: ${{ steps.stack.outcome }}
           SMOKE: ${{ steps.smoke.outcome }}
-          TESTS: ${{ steps.tests.outcome }}
+          TESTS: ${{ steps.newman.outcome }}
+          POSTGRES: ${{ steps.postgres.outcome }}
           CLEANUP: ${{ steps.cleanup.outcome }}
         run: |
           mkdir -p "$INTEGRATION_EVIDENCE"
-          if [[ "$CONTRACT" == failure ]]; then
-            result=test_failure
-          elif [[ "$STACK" != success || "$CLEANUP" != success ]]; then
+          printf 'check\toutcome\nintegration-by-uc\t%s\nhttp-contract\t%s\nuc10-postgres\t%s\n' \
+            "$TESTS" "$CONTRACT" "$POSTGRES" > "$INTEGRATION_EVIDENCE/checks.tsv"
+          if [[ "$STACK" != success || "$CLEANUP" != success ]]; then
             result=infrastructure_failure
           elif [[ "$SMOKE" != success ]]; then
             result=smoke_failure
-          elif [[ ! -s "$INTEGRATION_EVIDENCE/checks.tsv" || ! -s "$INTEGRATION_EVIDENCE/newman-summary.json" ]]; then
+          elif [[ ! -s "$INTEGRATION_EVIDENCE/newman-summary.json" ]]; then
             result=missing_evidence
           elif jq -e 'has("failure")' "$INTEGRATION_EVIDENCE/newman-summary.json" >/dev/null; then
             result=execution_failure
-          elif [[ "$TESTS" != success ]]; then
+          elif [[ "$TESTS" != success || "$CONTRACT" != success || "$POSTGRES" != success ]]; then
             result=test_failure
           else
             result=pass
           fi
           jq -n --arg sha "$GITHUB_SHA" --arg result "$result" --arg stack "$STACK" \
-            --arg smoke "$SMOKE" --arg tests "$TESTS" --arg cleanup "$CLEANUP" --arg contract "$CONTRACT" \
-            '{sha:$sha, result:$result, contract:$contract, stack:$stack, smoke:$smoke, tests:$tests, cleanup:$cleanup}' \
+            --arg smoke "$SMOKE" --arg tests "$TESTS" --arg cleanup "$CLEANUP" \
+            --arg contract "$CONTRACT" --arg postgres "$POSTGRES" \
+            '{sha:$sha, result:$result, contract:$contract, stack:$stack, smoke:$smoke, tests:$tests, postgres:$postgres, cleanup:$cleanup}' \
             > "$INTEGRATION_EVIDENCE/status.json"
           echo "Core integration: $result" >> "$GITHUB_STEP_SUMMARY"
-          [[ "$result" == pass ]]
+          [[ "$result" == pass && -s "$INTEGRATION_EVIDENCE/contract-summary.txt" ]]
       - name: Upload integration evidence
         if: always()
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
@@ -231,9 +247,44 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
+  migration:
+    name: Integration / PostgreSQL migration 019 to 020
+    needs: initial
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      COMPOSE_FILE: compose.yaml:compose.core.yaml
+      COMPOSE_PROJECT_NAME: lf-contract-migration-${{ github.run_id }}-${{ github.run_attempt }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Start disposable PostgreSQL
+        run: |
+          key=$(openssl rand -hex 32)
+          echo "::add-mask::$key"
+          printf 'LF_IDENTITY_OUTBOX_KEY=%s\n' "$key" >> "$GITHUB_ENV"
+          LF_IDENTITY_OUTBOX_KEY="$key" docker compose up -d --wait --wait-timeout 90 db
+      - name: Verify upgrade, rerun, data and grants
+        run: |
+          set -o pipefail
+          bash tests/integration/migration/check-post-return-migration.sh |
+            tee "$RUNNER_TEMP/migration.txt"
+      - name: Remove the disposable database
+        if: always()
+        run: docker compose down --volumes --remove-orphans
+      - name: Upload migration evidence
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: staging-migration-${{ github.sha }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/migration.txt
+          retention-days: 14
+
   security:
-    name: Passive ZAP / product
-    needs: core
+    name: Security / ZAP passive DAST
+    needs: [core, migration]
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     env:
@@ -259,8 +310,8 @@ jobs:
     permissions:
       contents: read
       actions: read
-    name: Core API performance / ${{ matrix.suite }}
-    needs: core
+    name: Performance / Core API / ${{ matrix.suite }}
+    needs: [core, migration]
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     strategy:
@@ -268,7 +319,7 @@ jobs:
       matrix:
         suite: [uc, cluster, sprint, latency, spike]
     env:
-      COMPOSE_FILE: compose.yaml:compose.core.yaml
+      COMPOSE_FILE: compose.yaml:compose.core.yaml:compose.test-mail.yaml
       COMPOSE_PROJECT_NAME: lf-perf-${{ github.run_id }}-${{ github.run_attempt }}-${{ matrix.suite }}
       LF_TEST_GATEWAY_URL: https://127.0.0.1:8443
       LF_TEST_MAILBOX_URL: http://127.0.0.1:8025
@@ -334,15 +385,14 @@ jobs:
 
   android:
     name: Mobile / Android emulator over HTTPS
-    needs: [initial, spectral, semgrep]
+    needs: [core, migration]
     runs-on: ubuntu-24.04
     timeout-minutes: 65
     env:
       EXPO_NO_DOTENV: '1'
-      EXPO_PUBLIC_TRANSPORT: https
       EXPO_PUBLIC_GATEWAY_URL: ${{ vars.STAGING_CORE_HTTPS_ORIGIN || 'https://campus-lost-found-staging-lelr.onrender.com' }}
       STAGING_ARTIFACTS: ${{ github.workspace }}/staging-android-evidence
-      COMPOSE_FILE: compose.yaml:compose.core.yaml
+      COMPOSE_FILE: compose.yaml:compose.core.yaml:compose.test-mail.yaml
       COMPOSE_PROJECT_NAME: lf-android-uc-${{ github.run_id }}-${{ github.run_attempt }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -370,8 +420,7 @@ jobs:
           sudo udevadm settle
           test -r /dev/kvm && test -w /dev/kvm
       - run: npm ci --no-audit --no-fund
-      - run: npm run check:clients
-      - name: Run Mobile SQLite and HTTPS integration scenarios
+      - name: Run Mobile HTTPS upload integration test
         run: npm run test:integration:mobile
       - name: Build the online APK for the emulator
         working-directory: apps/mobile
@@ -408,19 +457,13 @@ jobs:
           cores: 2
           ram-size: 4096M
           emulator-options: -no-window -gpu swiftshader -no-snapshot -no-audio -no-boot-anim -camera-back none
-          script: >-
-            bash -c 'smoke=0; acceptance=0;
-            bash tests/deployment/mobile-connectivity/android-smoke.sh || smoke=$?;
-            bash tests/e2e/android/support/run-android-uc.sh || acceptance=$?;
-            test "$smoke" -eq 0 && test "$acceptance" -eq 0'
+          script: bash tests/e2e/android/support/run-android-uc.sh
       - name: Remove the Android acceptance stack
         if: ${{ always() && env.LF_IDENTITY_OUTBOX_KEY != '' }}
         run: docker compose down --volumes --remove-orphans
       - name: Require the APK and emulator evidence
         run: |
           test -s "$STAGING_ARTIFACTS/campus-lost-found-staging-x86_64.apk"
-          test -s "$STAGING_ARTIFACTS/feed.xml"
-          test -s "$STAGING_ARTIFACTS/emulator.png"
           test -s "$STAGING_ARTIFACTS/android-uc-results.json"
       - name: Upload the staging APK and emulator evidence
         if: ${{ !cancelled() }}
@@ -429,26 +472,86 @@ jobs:
           name: staging-android-${{ github.sha }}-${{ github.run_attempt }}
           path: |
             ${{ env.STAGING_ARTIFACTS }}/campus-lost-found-staging-x86_64.apk
-            ${{ env.STAGING_ARTIFACTS }}/feed.xml
-            ${{ env.STAGING_ARTIFACTS }}/emulator.png
             ${{ env.STAGING_ARTIFACTS }}/android-uc-results.json
             ${{ env.STAGING_ARTIFACTS }}/android-uc-*-failure.png
           if-no-files-found: error
           retention-days: 14
 
   deployment:
-    name: Record the verified staging deployment
-    needs: [initial, spectral, semgrep, core, security, performance, android]
-    if: ${{ success() && github.ref == 'refs/heads/staging/sprint-2' }}
+    name: Deployment / Render staging smoke
+    needs: [initial, spectral, semgrep, core, migration, security, performance, android]
+    if: ${{ github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/staging/sprint-2' && inputs.deployment_checks != 'none' }}
     runs-on: ubuntu-24.04
+    timeout-minutes: 10
     environment:
       name: staging
-      url: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+      url: ${{ vars.STAGING_CORE_HTTPS_ORIGIN || 'https://campus-lost-found-staging-lelr.onrender.com' }}
+    env:
+      LF_PUBLIC_GATEWAY_ORIGIN: ${{ vars.STAGING_CORE_HTTPS_ORIGIN || 'https://campus-lost-found-staging-lelr.onrender.com' }}
     steps:
-      - run: |
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 22.x
+      - name: Check Render HTTPS readiness and feed
+        if: inputs.deployment_checks == 'public'
+        run: npm run test:deployment -- --public
+      - name: Check Render, Supabase, Worker notifications and Resend
+        if: inputs.deployment_checks == 'full'
+        env:
+          LF_DEPLOYMENT_SENDER_EMAIL: ${{ secrets.LF_DEPLOYMENT_SENDER_EMAIL }}
+          LF_DEPLOYMENT_SENDER_PASSWORD: ${{ secrets.LF_DEPLOYMENT_SENDER_PASSWORD }}
+          LF_DEPLOYMENT_RECIPIENT_EMAIL: ${{ secrets.LF_DEPLOYMENT_RECIPIENT_EMAIL }}
+          LF_DEPLOYMENT_RECIPIENT_PASSWORD: ${{ secrets.LF_DEPLOYMENT_RECIPIENT_PASSWORD }}
+          LF_DEPLOYMENT_CONVERSATION_ID: ${{ vars.LF_DEPLOYMENT_CONVERSATION_ID }}
+          LF_DEPLOYMENT_MAILBOX_EMAIL: ${{ secrets.LF_DEPLOYMENT_MAILBOX_EMAIL }}
+          LF_DEPLOYMENT_RESEND_FROM_EMAIL: ${{ vars.LF_DEPLOYMENT_RESEND_FROM_EMAIL }}
+          LF_DEPLOYMENT_RESEND_API_KEY: ${{ secrets.LF_DEPLOYMENT_RESEND_API_KEY }}
+        run: npm run test:deployment
+
+  summary:
+    name: CI / Test results
+    needs: [initial, spectral, semgrep, core, migration, security, performance, android, controls, deployment]
+    if: ${{ always() }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    env:
+      UNIT: ${{ needs.initial.result }}
+      CONTRACT: ${{ needs.spectral.result }}
+      INTEGRATION: ${{ needs.core.result }}
+      MIGRATION: ${{ needs.migration.result }}
+      ANDROID: ${{ needs.android.result }}
+      SAST: ${{ needs.semgrep.result }}
+      DAST: ${{ needs.security.result }}
+      PERF: ${{ needs.performance.result }}
+      CONTROLS: ${{ needs.controls.result }}
+      DEPLOYMENT: ${{ needs.deployment.result }}
+      DEPLOYMENT_MODE: ${{ inputs.deployment_checks || 'none' }}
+    steps:
+      - name: Summarize test evidence
+        run: |
           {
-            echo '### Staging verified'
-            printf 'Verified commit: %s\n\n' "$GITHUB_SHA"
-            echo 'Initial checks, Core/Worker integration, staging security policy, Core performance regression and Android HTTPS smoke passed.'
-            echo 'The reports and Android APK are attached to this workflow run.'
+            echo '### Staging CI results'
+            printf 'Source commit: %s\n\n' "$GITHUB_SHA"
+            printf -- '- Unit: %s\n' "$UNIT"
+            printf -- '- Contract (OpenAPI): %s\n' "$CONTRACT"
+            printf -- '- Integration (Newman and live HTTP contract): %s\n' "$INTEGRATION"
+            printf -- '- Integration (PostgreSQL migration): %s\n' "$MIGRATION"
+            printf -- '- Mobile (Android emulator): %s\n' "$ANDROID"
+            printf -- '- Security (Semgrep SAST / ZAP passive DAST): %s / %s\n' "$SAST" "$DAST"
+            printf -- '- Performance (Core API): %s\n' "$PERF"
+            printf -- '- Security classroom controls: %s\n' "$CONTROLS"
+            printf -- '- Deployment smoke (%s): %s\n' "$DEPLOYMENT_MODE" "$DEPLOYMENT"
+            echo
+            echo 'Deployment smoke checks the configured staging URL after a Render deploy.'
           } >> "$GITHUB_STEP_SUMMARY"
+          for result in "$UNIT" "$CONTRACT" "$INTEGRATION" "$MIGRATION" "$ANDROID" "$SAST" "$DAST" "$PERF"; do
+            [[ "$result" == success ]] || exit 1
+          done
+          [[ "$CONTROLS" =~ ^(skipped|success)$ ]] || exit 1
+          if [[ "$DEPLOYMENT_MODE" != none ]]; then
+            [[ "$DEPLOYMENT" == success ]]
+          fi

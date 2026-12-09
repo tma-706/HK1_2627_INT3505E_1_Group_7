@@ -28,7 +28,7 @@ psql -X --file infra/render/restrict-data-api.sql
 psql -X -c 'SELECT version FROM public.schema_migrations ORDER BY version;'
 ```
 
-Checkout này áp dụng migration 001–019. Lần chạy thứ hai giữ nguyên danh sách, dữ liệu và áp lại grant cùng các mật khẩu đã nhập. Kiểm tra quyền bằng hai phiên riêng. `\conninfo` cho thấy hostname, cổng và TLS. Lệnh `test` xác nhận role PostgreSQL của từng kết nối. Reader đọc được cột bảng tin và không có cột đọc tài khoản. Identity đọc được bảng tài khoản và phiên.
+Checkout này áp dụng migration 001–020. Migration 020 bổ sung yêu cầu trao trả, hàng đợi tranh chấp và lịch nhắc. Lần chạy thứ hai giữ nguyên danh sách, dữ liệu và áp lại grant cùng các mật khẩu đã nhập. Kiểm tra quyền bằng hai phiên riêng. `\conninfo` cho thấy hostname, cổng và TLS. Lệnh `test` xác nhận role PostgreSQL của từng kết nối. Reader đọc được cột bảng tin và không có cột đọc tài khoản. Identity đọc được bảng tài khoản và phiên.
 
 ```bash
 (
@@ -79,7 +79,7 @@ Xác nhận gói Free của đúng dịch vụ Render và project Supabase trư�
 
 Trong **Storage**, tạo bucket private riêng cho staging. Đặt giới hạn bucket 10.000.000 byte và cho phép `image/jpeg`, `image/png`, `image/webp`. Giữ quyền đọc và ghi của bucket cho Core, không cấp quyền truy cập qua các role client. Kiểm cấu hình bucket và chính sách Storage trước khi thử tải ảnh. [Bucket private](https://supabase.com/docs/guides/storage/buckets/fundamentals)
 
-Trong phiên psql quản trị từ bước 1, cấp role chỉ xử lý ảnh sau khi đã áp migration 019.
+Trong phiên psql quản trị từ bước 1, cấp role chỉ xử lý ảnh sau khi đã áp các migration ở bước 1.
 
 ```bash
 read -rsp 'Image worker database password: ' LF_IMAGE_WORKER_DB_PASSWORD
@@ -95,7 +95,7 @@ Core cấp grant multipart POST tối đa 300 giây. Android gửi form tới đ
 
 Sau deploy, kiểm `/ready` rồi dùng hai tài khoản đã xác thực trên APK để đăng Lost có một ảnh, đăng Found có hai ảnh với một lần gián đoạn và thử lại, và đổi riêng avatar. Đọc lại từng kết quả sau khi mở lại ứng dụng. Restart Core khi có job đã xác nhận và kiểm ảnh xuất hiện sau khi Core phục hồi. Dùng phiên thứ hai gọi `GET /api/v1/uploads/{uploadId}` của tài khoản thứ nhất để kiểm 404. Nếu còn giữ URL đối tượng gốc, yêu cầu không có khóa Storage phải bị từ chối. Chỉ lưu trạng thái, ID kiểm thử và kết quả, tránh ghi token hoặc URL ký.
 
-Luồng mail vẫn cần worker riêng. Chế độ S3 tự host dùng [runbook hiện hành](cloud-deployment.md).
+Thư và thông báo hoạt động cần tiến trình `dist/worker.js` chạy riêng. Đặt `LF_RESEND_API_KEY` và `LF_RESEND_FROM_EMAIL` trên Worker để gửi thư xác thực, đặt lại mật khẩu và thông báo đổi mật khẩu. Blueprint trong repo chỉ khai báo dịch vụ web và cấu hình Worker ảnh trong tiến trình API. Chế độ S3 tự host dùng [runbook hiện hành](cloud-deployment.md).
 
 ## 3. Chuẩn bị và đọc thử mẫu
 
@@ -132,7 +132,7 @@ npm ci
 (
   set -e
   cd apps/mobile
-  export EXPO_NO_DOTENV=1 EXPO_PUBLIC_TRANSPORT=https
+  export EXPO_NO_DOTENV=1
   export EXPO_PUBLIC_GATEWAY_URL="$LF_PUBLIC_GATEWAY_ORIGIN"
   npx expo prebuild --clean --platform android --no-install
   cd android
@@ -146,7 +146,7 @@ adb -s '<serial-A>' install -r .local/campus-staging.apk
 adb -s '<serial-B>' install -r .local/campus-staging.apk
 ```
 
-Hai bản dùng cùng thư mục native sinh tự động và cùng đường dẫn APK build trong `apps/mobile/android`. Giữ bản sao staging ở `.local/campus-staging.apk` trước lần prebuild tiếp theo. Staging cài với application ID `vn.campus.lostfound.staging`. Để kiểm APK offline, build theo hướng dẫn với `EXPO_PUBLIC_TRANSPORT=offline`, cài rồi tắt mạng. [Quy trình APK offline](../../README.md#apk-android-chạy-offline)
+APK cài với application ID `vn.campus.lostfound.staging`. Giữ một bản sao ở `.local/campus-staging.apk` nếu cần cài lại sau lần build tiếp theo.
 
 Nếu cần đo cold start, để dịch vụ không có truy cập ít nhất 15 phút, rồi đo từ yêu cầu đầu tiên tới khi `/ready` trả JSON ready. Có thể ghi thời lượng lần gọi đầu bằng `curl --max-time 120 -fsS -w '\ntime_total=%{time_total}\n' "$LF_PUBLIC_GATEWAY_ORIGIN/ready"`. Ghi thời gian này riêng trước đồng hồ diễn tập. [Render Free](https://render.com/docs/free)
 
@@ -157,8 +157,19 @@ Nếu cần đo cold start, để dịch vụ không có truy cập ít nhất 1
 
 Sau diễn tập, chọn **Manual Deploy → Restart service** trong Render. Chờ commit cũ lên lại, chạy các lệnh HTTPS ở bước 3 và mở lại hội thoại. Đối chiếu cùng post ID, cùng hội thoại và hai tin đã gửi. [Restart trên Render](https://render.com/docs/deploys#restarting-a-service)
 
-UC19 còn luồng chat bắt đầu khi chấp nhận phản hồi Lost, báo cáo tin nhắn, xem biên nhận báo cáo và tác vụ xóa vật lý dữ liệu đã hết hạn. Core ghi sự kiện vào outbox. Worker giao thông báo và màn hình thông báo UC20 nằm ngoài diễn tập này.
+Ngoài kịch bản diễn tập, Core tạo hội thoại khi chấp nhận phản hồi Lost đã tồn tại. Core và Mobile staging hỗ trợ báo cáo tin nhắn và biên nhận. Worker tạo thông báo tin mới và nhắc trao trả. Mobile staging hiển thị nhắc trao trả. Tác vụ xóa vật lý dữ liệu chat đã hết hạn vẫn thuộc thiết kế.
 
 Ghi SHA, URL, mã lần chạy, thiết bị, trạng thái từng mốc, thời gian cold start và thời gian diễn tập. Gỡ các biến mật khẩu khỏi shell sau khi hoàn tất.
 
 Sau khi kiểm tra release đang chạy, dùng [bộ deployment smoke](../../tests/deployment/README.md) để xác nhận Core HTTPS, Supabase Storage, Resend và thông báo qua Worker.
+
+
+## Kiểm tra luồng vận hành
+
+Dùng hai tài khoản thành viên đã xác thực, một tài khoản ngoài cuộc và bài Found thử nghiệm. Ghi revision của Core và APK, kết quả migration 020, tình trạng Worker và từng bước quan sát được. Bài Lost riêng tư có thể kiểm bằng **Bài của tôi**. Nhánh xử lý phản hồi Lost dùng API với dữ liệu tạo sẵn.
+
+1. **Đăng nhập và nhận đồ.** Người nhận mở bài Found, chọn **Gửi yêu cầu nhận đồ**, đăng nhập và kiểm quay về đúng bài. Chọn lại nút để vào màn gửi và tải câu hỏi. Tác giả mở **Yêu cầu nhận đồ**, đọc câu trả lời rồi duyệt. Người nhận làm mới **Yêu cầu của tôi** để thấy kết quả và mở chat. Core lưu trạng thái ngay khi duyệt. [UC13](../use-cases/detail/uc-13/uc-13-spec.md#luồng-thay-thế) · [UC16](../use-cases/detail/uc-16/uc-16-spec.md)
+2. **Trao trả và hết hạn.** Từ chat, một bên khởi tạo trao trả. Bên kia mở yêu cầu trong chat và xác nhận trước 72 giờ. Khi cả hai đã xác nhận, bài chuyển **Đã trao trả** và chat chỉ đọc. Dùng yêu cầu khác để kiểm quá 72 giờ vẫn ở trạng thái chờ, hai bên có thể đồng ý hủy và API hàng đợi trả mục còn chờ từ ngày thứ 7. Dùng môi trường thử nghiệm có dữ liệu theo mốc thời gian để kiểm các biên. [UC10](../use-cases/detail/uc-10/uc-10-spec.md)
+3. **Nhắc trao trả và email.** Xác nhận tiến trình Worker đang chạy với role có quyền gọi `deliver_return_reminders()` và có cấu hình gửi thư phù hợp trước khi nghiệm thu. Kiểm đúng người nhận và mở đúng yêu cầu từ **Tin nhắn → Thông báo trao trả**. Nếu chưa thấy nhắc, kiểm Worker và kết quả đọc API. Người dùng vẫn có thể mở yêu cầu trong hội thoại. Với email xác thực hoặc đặt lại mật khẩu, kiểm hộp thư thực của môi trường thử nghiệm. HTTP `202` xác nhận tiếp nhận yêu cầu. [UC20](../use-cases/detail/uc-20/uc-20-sequence.md) · [UC03](../use-cases/detail/uc-03/uc-03-spec.md)
+4. **Tranh chấp.** Một bên gửi báo cáo từ yêu cầu đang mở và tra biên nhận. Admin được cấp quyền đọc `GET /api/v1/admin/return-reviews` để kiểm mục xuất hiện ngay. Màn Admin trên APK chỉ xác nhận phiên. Phạm vi vận hành hiện dừng ở hàng đợi đọc qua API. [UC10 A4](../use-cases/detail/uc-10/uc-10-spec.md#luồng-thay-thế)
+5. **Chia sẻ.** Dùng `shareUrl` từ Core để kiểm người nhận mở trang web công khai. [UC14](../use-cases/detail/uc-14/uc-14-spec.md)

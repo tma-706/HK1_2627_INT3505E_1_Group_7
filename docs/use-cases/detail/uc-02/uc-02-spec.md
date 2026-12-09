@@ -1,17 +1,19 @@
 # UC-02 · Đăng nhập
 
-**Đặc tả 0.2 · Chờ duyệt**
+**Đặc tả 0.3 · Chờ duyệt · 08/12/2026**
 
 ## Mục tiêu, phạm vi và nguồn
 
 Khách và Admin đăng nhập bằng email và mật khẩu. Core cấp phiên theo tài khoản và xác định quyền trên từng thao tác. Trước khi nhận phiên, cả hai đều là người dùng chưa đăng nhập.
 
-- **Phạm vi.** Đăng nhập trực tiếp, điều kiện cấp phiên, khóa đăng nhập tạm và quay lại thao tác đã chọn trên bài từ UC13. UC01 sở hữu đăng ký, xác thực và gửi lại email. UC27 sở hữu quyền và thao tác mở khóa. UC15 và UC17 sở hữu biểu mẫu và việc gửi tương tác. Thu hồi phiên và chi tiết các màn đích thuộc bàn giao Core và các UC tương ứng.
+- **Phạm vi.** Đăng nhập trực tiếp, điều kiện cấp phiên, khóa đăng nhập tạm và quay lại thao tác đã chọn trên bài từ UC13. UC01 sở hữu đăng ký, xác thực và gửi lại email. UC27 hiện có API tra cứu tài khoản. UC15 sở hữu biểu mẫu và việc gửi tương tác. Thu hồi phiên và chi tiết các màn đích thuộc bàn giao Core và các UC tương ứng.
 - **Nghiệp vụ.** Yêu cầu “review và chỉnh sửa uc-02” trong hội thoại, gồm bốn bước chính, năm ngoại lệ và sáu tiêu chí chấp nhận. Đặc tả này giữ thứ tự tiêu chí nguồn trong mục nghiệm thu. Các quyết định trước khi soạn nằm trong [ghi chú rà soát UC02](../../../api/core/v1-notes.md#uc02-login).
 - **Hợp đồng.** [Core REST v1](../../../api/core/v1/openapi.yaml) tại `/api/v1`, `info.version` 1.0.0, OpenAPI 3.1.0, commit nền fbc3973 cùng diff rà soát UC02. Dấu vân tay các tệp đầu vào nằm trong [bản ghi soạn đặc tả](../../runs/uc-02-0.2/verification.md). Ranh giới lớp theo [bối cảnh dự án](../../../../.agents/lost-and-found-context.md) và [phạm vi Core](../../../core-api/scope.md).
-- **Giao diện.** [UC02 UI 0.1](uc-02-ui.md), theo [hướng dẫn UI 0.2](../../../design/ui-guidelines.md), cả hai đang chờ duyệt. Điểm vào từ UC01 là [email đã xác thực](../uc-01/uc-01-ui.md#xac-thuc-thanh-cong).
+- **Giao diện.** [UC02 UI 0.2](uc-02-ui.md), theo [hướng dẫn UI 0.2](../../../design/ui-guidelines.md), cả hai đang chờ duyệt. Điểm vào từ UC01 là [email đã xác thực](../uc-01/uc-01-ui.md#xac-thuc-thanh-cong).
 
 <a name="main-flow"></a>
+**Môi trường.** Mobile đăng nhập qua Core HTTPS. Core kiểm trạng thái xác thực email và áp dụng cửa sổ khóa đăng nhập 15 phút. [Client Identity](../../../../apps/mobile/src/features/identity/identity-api.ts)
+
 ## Luồng chính
 
 **Kích hoạt.** Người dùng chọn “Đăng nhập” trực tiếp hoặc từ UC01. Với điểm vào từ chi tiết bài UC13, đi theo [A1](#a1-tu-chi-tiet-bai). **Điều kiện thành công.** Chưa đăng nhập, tài khoản đã xác thực email, hoạt động, không còn khóa và thông tin đăng nhập đúng.
@@ -29,9 +31,9 @@ Khách và Admin đăng nhập bằng email và mật khẩu. Core cấp phiên 
 <a name="a1-tu-chi-tiet-bai"></a>
 ### A1 · Đăng nhập từ chi tiết bài
 
-1. **Trước bước 1.** Khách đang xem [chi tiết bài công khai](uc-02-ui.md#chi-tiet-can-dang-nhap) và chọn một thao tác cần định danh. Mobile giữ ID bài và thao tác ở ngữ cảnh điều hướng và mở [màn đăng nhập có ngữ cảnh quay lại](uc-02-ui.md#dang-nhap-tu-bai).
+1. **Trước bước 1.** Khách đang xem [chi tiết bài công khai](uc-02-ui.md#chi-tiet-can-dang-nhap) và chọn một thao tác cần định danh. Mobile giữ ID bài ở ngữ cảnh điều hướng và mở [màn đăng nhập có ngữ cảnh quay lại](uc-02-ui.md#dang-nhap-tu-bai).
 2. **Sau bước 3.** Mobile nhận phiên và [tải lại chi tiết](uc-02-ui.md#tai-lai-bai) qua getPublicPost. Điều kiện công khai vẫn là Open và Visible. Nếu bài không còn truy cập được hoặc tải lại lỗi, đi theo E6.
-3. **Mobile và Core.** Dùng loại bài hiện hành và phiên vừa cấp để quay lại [luồng claim của bài Found](uc-02-ui.md#tiep-tuc-found) hoặc [luồng phản hồi bài Lost](uc-02-ui.md#tiep-tuc-lost) khi phù hợp. Core đánh giá quyền, loại và trạng thái bài ở operation được bảo vệ. Với thao tác ghi, người dùng xác nhận tại luồng đích. Nếu thao tác không còn phù hợp hoặc bị từ chối, đi theo E6.
+3. **Mobile và Core.** Người dùng quay về chi tiết bài Found. Tác giả có thể mở danh sách UC16. Thành viên khác chọn **Gửi yêu cầu nhận đồ** để mở UC15, nơi Core kiểm điều kiện khi tải câu hỏi và khi gửi. [UC13 A2](../uc-13/uc-13-spec.md#luồng-thay-thế)
 
 **Điều kiện sau.** Người dùng có phiên và tới được luồng đích khi đủ quyền. Khi không tiếp tục được thao tác, phiên vừa cấp vẫn có thể dùng theo quyền của tài khoản. [SCN-UC02-05](#scn-uc02-05).
 
@@ -56,7 +58,7 @@ Mobile áp dụng phản hồi cho lần gửi, màn, email chuẩn hóa và đ�
 
 ## Giao diện đi kèm
 
-[UC02 UI 0.1 · Chờ duyệt](uc-02-ui.md) ghi màn đăng nhập, các trạng thái lỗi, hai điểm vào sau đăng nhập và đường quay lại chi tiết bài. A2 bàn giao sang UC01 và có thể dẫn sang ứng dụng email theo UC01. Các điểm vào thành viên, Admin và biểu mẫu đích chỉ minh họa điểm chuyển sang phần việc của UC đích.
+[UC02 UI 0.2 · Chờ duyệt](uc-02-ui.md) ghi màn đăng nhập, các trạng thái lỗi, hai điểm vào sau đăng nhập và đường quay lại chi tiết bài. A2 bàn giao sang UC01 và có thể dẫn sang ứng dụng email theo UC01. Các điểm vào thành viên, Admin và biểu mẫu đích chỉ minh họa điểm chuyển sang phần việc của UC đích.
 
 ## Bàn giao triển khai
 
@@ -65,7 +67,7 @@ Mobile áp dụng phản hồi cho lần gửi, màn, email chuẩn hóa và đ�
 | Mobile | Thu credential, quản lý trạng thái form và điều hướng, xử lý 200, 400, 401, 403, 429, 503 và mất kết nối. Tính thời gian chờ từ `Retry-After` của yêu cầu tương ứng. Dùng phiên Bearer cho operation cần định danh, bỏ mật khẩu khỏi điều hướng và log. |
 | Core · Cấp phiên | `createPasswordSession` (POST /auth/sessions) không yêu cầu Bearer đầu vào. Dùng [EmailAndPassword](../../../api/core/v1/components/schemas/EmailAndPassword.yaml), trả [Session](../../../api/core/v1/components/schemas/Session.yaml), lỗi theo [Problem](../../../api/core/v1/components/schemas/Problem.yaml). Lưu chuỗi sai và khóa nhất quán. Xem [operation và ví dụ](../../../api/core/v1/paths/accounts.yaml). |
 | Core · Phiên và quyền | `getCurrentSession` (GET /auth/sessions/current) dùng [`CoreSession`](../../../api/core/v1/components/security-schemes.yaml), trả [SessionView](../../../api/core/v1/components/schemas/SessionView.yaml) để xác minh phiên khi cần. Core kiểm quyền chi tiết ở operation đích. Giữ `revokeCurrentSession` cho vòng đời phiên. |
-| Core · UC13 | `getPublicPost` giữ bản công khai đã che. `getClaimQuestions`, `submitClaim` và `submitFinderResponse` kiểm `CoreSession` và điều kiện áp dụng theo tài nguyên. [Chi tiết bài](../../../api/core/v1/paths/posts.yaml) · [Tương tác](../../../api/core/v1/paths/interactions.yaml) |
+| Core · UC13 | `getPublicPost` giữ bản công khai đã che. `getClaimQuestions` và `submitClaim` kiểm `CoreSession` và điều kiện áp dụng theo tài nguyên. [Chi tiết bài](../../../api/core/v1/paths/posts.yaml) · [Tương tác](../../../api/core/v1/paths/interactions.yaml) |
 | Core · UC27 | `moderateAccount` cần phiên Admin và thẩm quyền theo loại khóa. Mở khóa tạm theo [AccountModerationWrite](../../../api/core/v1/components/schemas/AccountModerationWrite.yaml) và lưu audit. [Operation và ví dụ](../../../api/core/v1/paths/moderation.yaml) |
 | Gateway và Worker | Gateway giữ `/api/v1` qua HTTPS. Thông báo khóa trong phạm vi này xuất hiện đồng bộ trên Mobile từ 429. Gửi lại email theo A2 bàn giao sang Core và Worker của UC01. |
 
@@ -79,7 +81,7 @@ Các số “tiêu chí” bên dưới trỏ tới sáu tiêu chí trong yêu c
 | <a name="scn-uc02-02"></a>SCN-UC02-02 · Tiêu chí 2, E2 | Khách thử sai mật khẩu của email đã có tài khoản và thử email chưa đăng ký với body hợp lệ. | `createPasswordSession` trả 401 và cùng mã lỗi công khai trước ngưỡng. Core ghi đúng một lượt cho mỗi lần sai và không tạo tài khoản mới. Mobile hiện cùng lỗi. SEC phản hồi chung và chuẩn hóa. |
 | <a name="scn-uc02-03"></a>SCN-UC02-03 · Tiêu chí 3, E3 | Khách sai năm lần liên tiếp trong 15 phút. Dùng đồng hồ kiểm soát thử lại với lượt cũ đã đủ 15 phút. | Bốn lần đầu 401, lần thứ năm trong cửa sổ trả 429 với `Retry-After` bằng 900 khi khóa vừa bắt đầu. Lượt đủ 15 phút rời cửa sổ trước khi tính lần mới. Mobile báo khóa và thời gian chờ đúng email. SEC cửa sổ và phản hồi chung. |
 | <a name="scn-uc02-04"></a>SCN-UC02-04 · Tiêu chí 4, E3–E4 | Khách bị khóa tạm nhập đúng trước, đúng tại và sau hạn. Admin có và thiếu thẩm quyền thử mở khóa. Có fixture vừa khóa tạm vừa khóa quản trị. | Trước hạn trả 429, không dời mốc. Tại và sau hạn Core xét điều kiện lại. Admin đủ quyền chỉ mở đúng loại, có audit và xóa chuỗi sai tương ứng. Admin thiếu quyền bị từ chối. Khóa quản trị còn hiệu lực tiếp tục chặn cấp phiên. SEC quyền theo loại khóa và audit. |
-| <a name="scn-uc02-05"></a>SCN-UC02-05 · Tiêu chí 5, A1, E6 | Khách từ chi tiết bài chọn thao tác cần phiên. Thử Found và Lost, bài bị đóng hoặc ẩn trong lúc đăng nhập, thao tác không phù hợp hoặc thiếu quyền. | Mobile quay lại đúng bài và đọc lại getPublicPost. Chỉ đi tiếp theo thao tác phù hợp. Bài không còn công khai nhận 404. Thao tác bị từ chối không tạo thay đổi. Core kiểm quyền và điều kiện ở endpoint đích. SEC quyền theo đối tượng. PERF đo từ khi nhận phiên đến khi có kết quả tải lại bài. |
+| <a name="scn-uc02-05"></a>SCN-UC02-05 · Tiêu chí 5, A1, E6 | Khách chọn gửi yêu cầu từ chi tiết Found trên staging. Thử tài khoản tác giả, thành viên khác và bài bị đóng hoặc ẩn trong lúc đăng nhập. | Mobile quay lại đúng bài. Tác giả mở UC16. Thành viên khác mở UC15 bằng thao tác chủ động. Bài mất quyền công khai dùng trạng thái không khả dụng. SEC kiểm lại theo phiên và tài nguyên. |
 | <a name="scn-uc02-06"></a>SCN-UC02-06 · Tiêu chí 6, A2, E4 | Khách nhập đúng mật khẩu trước khi xác thực, rồi hoàn tất UC01 và thử lại. Thử 403 của khóa quản trị để so sánh. | Trước xác thực, 403 chung, không cấp phiên và thao tác cần Bearer bị từ chối. Mobile có lựa chọn gửi lại theo UC01. Sau xác thực, khi đủ điều kiện UC02, Core cấp phiên. SEC điều kiện tài khoản và phản hồi chung 403. |
 | <a name="scn-uc02-07"></a>SCN-UC02-07 · Tiêu chí 2–4, E2–E3 | Nhiều thiết bị gửi tại ngưỡng khóa cho cùng email với khác biệt hoa/thường. Thử chuỗi mới sau lần đăng nhập thành công. | Core dùng cùng khóa đếm, chỉ đặt một mốc bắt đầu khóa, không kéo dài khi có yêu cầu đến sau. Đăng nhập thành công cắt chuỗi trước đó. SEC tính nhất quán khi đồng thời. |
 | <a name="scn-uc02-08"></a>SCN-UC02-08 · E1, E5, E6 và hợp đồng lỗi | Mobile gửi body lỗi, gặp 503 hoặc mất mạng, đổi email hay rời màn khi có phản hồi chậm. Sau khi nhận phiên, làm tải lại bài thất bại rồi thử lại. | 400 không tính lần sai. Mobile cho sửa hoặc thử đúng thao tác, bỏ kết quả cũ và không gửi đăng nhập lại khi chỉ lỗi tải bài. SEC đúng ngữ cảnh và bảo vệ credential. |

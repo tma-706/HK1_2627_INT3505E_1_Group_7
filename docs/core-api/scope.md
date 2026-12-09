@@ -1,16 +1,16 @@
 # Phạm vi triển khai Core API
 
-Xem [các use case hiện hành](../project-overview.md#use-case) và [điểm đăng ký route Core](../../apps/core/src/api.ts). [OpenAPI v1.0.0](../api/core/v1/openapi.yaml) là hợp đồng REST dưới `/api/v1` và còn mô tả operation dự kiến hoặc kế thừa. [Ghi chú đăng ký operation](../api/core/v1-notes.md#trạng-thái-đăng-ký-operation)
+Xem [các use case hiện hành](../project-overview.md#use-case) và [điểm đăng ký route Core](../../apps/core/src/api.ts). [OpenAPI v1.0.0](../api/core/v1/openapi.yaml) ghi các operation nghiệp vụ đã triển khai dưới `/api/v1`. [Ghi chú đăng ký operation](../api/core/v1-notes.md#trạng-thái-đăng-ký-operation)
 
 <a name="pham-vi-danh-muc"></a>
 
 ## Quyết định phạm vi · Danh mục đồ vật
 
-Ngày 01/12/2026, nhóm xác nhận bỏ tính năng danh mục đồ vật khỏi dự án. Phạm vi này áp dụng cho UC, giao diện và tiêu chí nghiệm thu. Các operation danh mục cùng trường `categoryId` trong OpenAPI v1 là bề mặt hợp đồng kế thừa. Khi trường vắng lúc lưu nháp mới, Core có giá trị mặc định `uncategorized`. Mã khu vực `areaId` thuộc GEO và tiếp tục được dùng để mô tả và lọc vị trí.
+Ngày 01/12/2026, nhóm xác nhận bỏ tính năng danh mục đồ vật khỏi dự án. Phạm vi này áp dụng cho UC, giao diện và tiêu chí nghiệm thu. Trường `categoryId` trong các operation bài đăng hỗ trợ dữ liệu và client v1 hiện có. Khi trường vắng lúc lưu nháp mới, Core có giá trị mặc định `uncategorized`. Mã khu vực `areaId` thuộc GEO và tiếp tục được dùng để mô tả và lọc vị trí.
 
 ## Trạng thái triển khai tại checkout
 
-- **Tài khoản, bài đăng và khám phá.** Core có xác thực, hồ sơ, nháp và xuất bản Found/Lost, câu hỏi xác minh, bài chính chủ, bảng tin, tìm kiếm, chi tiết và trang web chia sẻ. Core và Mobile có luồng che văn bản khi đăng bài Found. Gợi ý câu hỏi dùng câu mẫu chung trong Core hiện hành. APK offline dùng SQLite và chia sẻ ảnh hoặc văn bản qua Android. [UC14](../use-cases/detail/uc-14/uc-14-spec.md#apk-android-offline)
+- **Tài khoản, bài đăng và khám phá.** Core có xác thực, hồ sơ, nháp và xuất bản Found/Lost, câu hỏi xác minh, bài chính chủ, bảng tin, tìm kiếm, chi tiết và trang web chia sẻ. Core và Mobile có luồng che văn bản khi đăng bài Found. Gợi ý câu hỏi dùng câu mẫu chung trong Core hiện hành. [UC14](../use-cases/detail/uc-14/uc-14-spec.md#liên-kết-công-khai-trên-core)
 - **Nhận đồ, chat và trao trả.** Core và Mobile staging có luồng gửi và duyệt claim Found, hội thoại REST, báo cáo tin nhắn, đóng/mở lại bài và xác nhận trao trả song phương. Core nhận báo cáo tranh chấp trao trả và cho Admin được cấp quyền đọc hàng đợi xét duyệt. Việc rút hoặc gửi lại claim vẫn thuộc thiết kế API. [Runbook staging](render-staging.md)
 - **UC18, UC20 và UC27 triển khai một phần.** Core đọc và duyệt phản hồi Lost đã có ID, với dữ liệu kiểm thử được tạo qua fixture. Luồng gửi phản hồi mới, danh sách phản hồi và màn duyệt trên Mobile còn thiếu. Core trả thông báo tin mới và nhắc trao trả. Mobile staging chỉ hiển thị nhắc trao trả ở màn thông báo. Đánh dấu đã đọc, tùy chọn gửi và giao thông báo quyết định claim còn thiếu. Quản trị tài khoản hiện có tra cứu qua Core, với các thao tác xử lý vi phạm và thay đổi trạng thái tài khoản còn thiếu.
 
@@ -22,7 +22,7 @@ UC05–06 áp dụng GEO khi lưu nháp và xuất bản. UC08 đọc vị trí 
 
 ## Ánh xạ UC sang operationId
 
-Bảng ghi operation đã đăng ký trong Core theo use case. Một operation có thể phục vụ nhiều UC. Tra các operation theo thiết kế và bề mặt kế thừa qua `x-use-cases` trong OpenAPI.
+Bảng ghi operation đã đăng ký trong Core theo use case. Một operation có thể phục vụ nhiều UC. Trường `x-use-cases` trong OpenAPI ghi các use case liên quan.
 
 | Use case | Operation |
 | --- | --- |

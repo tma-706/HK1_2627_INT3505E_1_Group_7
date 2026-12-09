@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { pathToFileURL } from 'node:url';
-import { identity, drafts, profile, images, photoUri, native, expoForm, expoEncoder } from '../shared/mobile-fixtures.mjs';
+import { gateway, drafts, profile, images, photoUri, native, expoForm, expoEncoder } from '../shared/mobile-fixtures.mjs';
 
 test('Android staging · tải ảnh bài và avatar theo grant, kể cả khi mất phản hồi xác nhận', async t => {
   const apiOrigin = 'https://api.example.test';
@@ -35,11 +35,10 @@ test('Android staging · tải ảnh bài và avatar theo grant, kể cả khi m
   globalThis.FormData = expoForm.installFormDataPatch(class { _parts = []; });
   t.after(() => {
     globalThis.FormData = originalFormData;
-    identity.configureGateway('offline');
     native.clearPickedFiles();
     rmSync(folder, { recursive: true, force: true });
   });
-  identity.configureGateway('https', apiOrigin);
+  gateway.configureGateway(apiOrigin);
   t.mock.method(globalThis, 'fetch', async (url, options) => {
     assert.equal(options.signal, signal);
     if (url === target) {

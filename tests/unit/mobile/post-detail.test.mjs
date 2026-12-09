@@ -1,13 +1,25 @@
 import assert from 'node:assert/strict';
+import { registerHooks } from 'node:module';
 import { test } from 'node:test';
 import { setImmediate as settle } from 'node:timers/promises';
-import { displayLocation, foundTimeLabel } from '../../../apps/mobile/feed-post.ts';
-import { configureGateway, gateway, gatewayFetch, loadPost, localGateway, login, registerLocalGateway } from '../../../apps/mobile/identity-api.ts';
-import { readWithTimeout } from '../../../apps/mobile/post-detail-requests.ts';
+import { displayLocation, foundTimeLabel } from '../../../apps/mobile/src/features/discovery/feed-post.ts';
+import { configureGateway, gateway, gatewayFetch } from '../../../apps/mobile/src/shared/api/gateway.ts';
+import { readWithTimeout } from '../../../apps/mobile/src/shared/api/read-with-timeout.ts';
+
+const identityApi = new URL('../../../apps/mobile/src/features/identity/identity-api.ts', import.meta.url).href;
+const publicPostApi = new URL('../../../apps/mobile/src/features/discovery/public-post-api.ts', import.meta.url).href;
+const metroImports = registerHooks({ resolve(specifier, context, next) {
+  const usesGateway = (context.parentURL === identityApi || context.parentURL === publicPostApi)
+    && specifier === '../../shared/api/gateway';
+  return next(usesGateway ? specifier + '.ts' : specifier, context);
+} });
+const [{ login }, { loadPost }] = await Promise.all([import(identityApi), import(publicPostApi)])
+  .finally(() => metroImports.deregister());
 
 const postId = 'found/wallet #1';
 const token = 'm'.repeat(43);
-const detailUrl = localGateway + '/api/v1/posts/found%2Fwallet%20%231';
+const origin = 'https://staging.example';
+const detailUrl = origin + '/api/v1/posts/found%2Fwallet%20%231';
 const publicPost = {
   postId, type: 'found', status: 'open', visibility: 'visible', title: 'Ví xanh',
   occurredAt: '2026-12-01T18:05:00.000Z', publishedAt: '2026-12-03T09:00:00.000Z',
@@ -15,10 +27,8 @@ const publicPost = {
 };
 
 function mockTransport(t, respond) {
-  const transport = t.mock.fn(respond);
-  registerLocalGateway(transport);
-  t.after(() => registerLocalGateway(undefined));
-  return transport;
+  configureGateway(origin);
+  return t.mock.method(globalThis, 'fetch', respond);
 }
 
 test('UC-13 Mobile reads the same public detail for guest and member with no cache', async t => {
@@ -27,8 +37,8 @@ test('UC-13 Mobile reads the same public detail for guest and member with no cac
   assert.deepEqual(await loadPost(postId, undefined, signal), publicPost);
   assert.deepEqual(await loadPost(postId, token, signal), publicPost);
   assert.deepEqual(fetch.mock.calls.map(call => call.arguments), [
-    [detailUrl, { cache: 'no-store', headers: { Accept: 'application/json' }, signal }],
-    [detailUrl, { cache: 'no-store', headers: { Accept: 'application/json', Authorization: `Bearer ${token}` }, signal }],
+    [detailUrl, { redirect: 'error', cache: 'no-store', headers: { Accept: 'application/json' }, signal }],
+    [detailUrl, { redirect: 'error', cache: 'no-store', headers: { Accept: 'application/json', Authorization: `Bearer ${token}` }, signal }],
   ]);
 });
 
@@ -54,9 +64,7 @@ test('UC-13 Mobile distinguishes missing detail from temporary HTTP and network 
   await assert.rejects(read, error => error === offline);
 });
 
-test('Staging Mobile routes sign-in and detail to HTTPS and never retries through SQLite', async t => {
-  const offline = mockTransport(t, async () => Response.json(publicPost));
-  const origin = 'https://staging.example';
+test('Mobile sign-in and detail use the configured HTTPS origin and surface network failures', async t => {
   const serverSession = {
     accountId: 'demo-member', role: 'member', accessToken: token, tokenType: 'Bearer',
     expiresAt: new Date(Date.now() + 60_000).toISOString(),
@@ -67,16 +75,16 @@ test('Staging Mobile routes sign-in and detail to HTTPS and never retries throug
     if (url === `${origin}/api/v1/posts/found%2Fwallet%20%231`) return Response.json(publicPost);
     throw outage;
   });
-  configureGateway('https', `${origin}/`);
-  t.after(() => configureGateway('offline'));
+  assert.throws(() => configureGateway(), /HTTPS/u);
+  assert.throws(() => configureGateway('http://staging.example'), /HTTPS/u);
+  configureGateway(`${origin}/`);
   const signal = new AbortController().signal;
   const issued = await login({ email: 'demo@example.test', password: 'demo-password' }, signal);
   assert.deepEqual(issued.session, serverSession);
   assert.deepEqual(await loadPost(postId, issued.session.accessToken, signal), publicPost);
   await assert.rejects(gatewayFetch(gateway('posts'), { signal }), error => error === outage);
-  await assert.rejects(gatewayFetch(detailUrl, { signal }), /Địa chỉ API không hợp lệ/u);
+  await assert.rejects(gatewayFetch('https://other.example/api/v1/posts', { signal }), /Địa chỉ API không hợp lệ/u);
   assert.equal(fetch.mock.callCount(), 3);
-  assert.equal(offline.mock.callCount(), 0);
 });
 
 test('UC-13 Mobile rejects detail for a different post or outside the public Found state', async t => {

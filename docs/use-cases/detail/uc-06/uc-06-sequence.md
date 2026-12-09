@@ -89,7 +89,7 @@ sequenceDiagram
 
 - Core yêu cầu `kind=point` trong khuôn viên khi đăng. Dữ liệu công khai dùng `areaId`. Vị trí chính xác thuộc phạm vi của tác giả. Ghi chú riêng và câu hỏi tách khỏi payload công khai.
 - Rà soát chữ chạy ngay trong Core bằng quy tắc cục bộ. Cảnh báo câu hỏi dễ đoán được tính từ nội dung công khai và không chặn đăng. Khi lưu câu hỏi, Core sao chép review hiện có sang revision mới với ID mới. Sau khi chỉnh dữ liệu nháp hoặc danh sách ảnh, có thể phải gọi lại `POST /text-redaction-reviews` cho revision hiện hành trước khi đăng.
-- **Xem trước** tải toàn bộ ảnh đã xử lý theo thứ tự nháp. Điểm kích hoạt che tự động sau này theo [UC24](../uc-24/uc-24-sequence.md). Core ghi sự kiện đối sánh trong giao dịch đăng bài. Checkout này chưa chạy consumer đối sánh.
+- **Xem trước** tải toàn bộ ảnh đã xử lý theo thứ tự nháp. Core ghi sự kiện đối sánh trong giao dịch đăng bài. Checkout này chưa chạy consumer đối sánh.
 - Luồng sản phẩm đã bỏ danh mục, trong khi `categoryId` vẫn là trường tùy chọn của nháp và dùng `uncategorized` mặc định.
 
 ## Ghi chú đối chiếu ngày 03/12/2026

@@ -56,7 +56,7 @@ def configure():
 def mail(path):
     status, _, data = wire(http.client.HTTPConnection("mailbox", 8025, timeout=5), "GET", path)
     if status != 200:
-        raise RuntimeError("Mailpit API error")
+        raise RuntimeError("Resend fixture API error")
     return json.loads(data)
 
 

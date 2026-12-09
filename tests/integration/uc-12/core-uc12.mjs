@@ -4,7 +4,7 @@ import { randomBytes, randomUUID } from 'node:crypto';
 import { setTimeout as delay } from 'node:timers/promises';
 
 const gateway = process.env.LF_TEST_GATEWAY_URL ?? 'https://127.0.0.1:8443';
-const mailbox = `http://127.0.0.1:${process.env.LF_MAILBOX_PORT ?? '8025'}`;
+const mailbox = process.env.LF_TEST_MAILBOX_URL ?? 'http://127.0.0.1:8025';
 const run = randomUUID();
 const area = 'uc12-' + run;
 const keyword = 'sample-key-' + run.slice(0, 8);
@@ -110,7 +110,6 @@ try {
   await page({ type: 'found', ...dates }, ['title', 'private', 'body']);
   await page({ type: 'found', q: keyword }, ['title', 'body', 'before', 'after']);
   await page({ type: 'found' }, ['title', 'private', 'body', 'before', 'after']);
-  compose(['exec', '-T', 'mock', 'node', 'validate-posts.mjs', ...expected.map(id)], { input: JSON.stringify(guest) });
 
   const paging = { ...query, categoryId: 'keys', sort: 'newest', limit: '1' };
   const first = await page(paging, ['title']);

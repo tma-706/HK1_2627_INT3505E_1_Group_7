@@ -2,7 +2,7 @@
 
 Mục tiêu: Giúp tác giả bài nhặt thiết lập câu hỏi để kiểm chứng quyền sở hữu của người gửi claim
 Người thực hiện: Người dùng đã đăng nhập (tác giả bài nhặt)
-Tiền điều kiện: Đang tạo hoặc sửa bài Found; bài chưa nhận claim đầu tiên
+Tiền điều kiện: Đang tạo nháp Found hoặc sửa câu hỏi trên bài Found của mình trước claim đầu tiên
 Sự kiện kích hoạt: Bước tạo câu hỏi trong UC06 (UC06 «include» UC07)
 Luồng chính
 Tác giả nhập 1–3 câu hỏi tự luận, mỗi câu tối đa 200 ký tự, về đặc điểm có thể kiểm chứng trực tiếp trên đồ vật

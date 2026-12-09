@@ -13,6 +13,8 @@ on:
       - 'infra/**'
       - 'compose.yaml'
       - 'compose.core.yaml'
+      - 'compose.test-mail.yaml'
+      - 'tests/support/resend-*.mjs'
   push:
     branches: [staging/sprint-2]
     paths:
@@ -47,7 +49,7 @@ jobs:
       run:
         shell: bash
     env:
-      COMPOSE_FILE: compose.yaml:compose.core.yaml
+      COMPOSE_FILE: compose.yaml:compose.core.yaml:compose.test-mail.yaml
       COMPOSE_PROJECT_NAME: lf-perf-locust-${{ github.run_id }}-${{ github.run_attempt }}-${{ matrix.profile }}
       LOCUST_PROFILE: ${{ matrix.profile }}
       LOCUST_RESULTS: performance-results/locust

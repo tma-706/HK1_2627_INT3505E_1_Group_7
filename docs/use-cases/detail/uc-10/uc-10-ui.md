@@ -1,10 +1,10 @@
 # UI UC10 · Đóng bài và xác nhận trao trả
 
-**Giao diện 0.2 · Pending approval · 07/12/2026** · [Đặc tả 0.2](uc-10-spec.md)
+**Giao diện 0.3 · Chờ duyệt · 08/12/2026** · [Đặc tả 0.3](uc-10-spec.md)
 
 ## Cơ sở thiết kế
 
-Theo hướng dẫn Lost & Found **0.3 · Chờ duyệt**. Đối chiếu mã Mobile tại `1d6274d`: điểm vào **Bài của tôi** và chi tiết trong `MyPostsFlow`, hội thoại trong `ConversationScreen`, cùng `Screen`, `Header` và `Button` của `MobileUI`. Giữ lề 18, tiêu đề 20, nút cao tối thiểu 50, vùng chạm tối thiểu 48 × 48, màu tím hồng cho thao tác chính và nhãn chữ cho trạng thái. Mỗi màn hoặc trạng thái có ảnh và anchor riêng. Các màn nền phù hợp dùng ảnh từ UC08 và UC19. Các ảnh tạm UC10 dựng cục bộ bằng dữ liệu mẫu, rộng 390 đơn vị logic. Bố cục, chữ lớn và TalkBack cần kiểm trên Android. Các màn UC10 chưa có ID SCR trong nguồn rà soát, nên dùng anchor theo chức năng. [Hướng dẫn UI](../../../design/ui-guidelines.md) · [Bài của tôi](../../../../apps/mobile/MyPostsFlow.tsx) · [Hội thoại](../../../../apps/mobile/claims/ConversationScreen.tsx) · [Thành phần dùng chung](../../../../apps/mobile/MobileUI.tsx)
+Theo hướng dẫn Lost & Found **0.3 · Chờ duyệt**. Đối chiếu mã Mobile tại `1d6274d`: điểm vào **Bài của tôi** và chi tiết trong `MyPostsFlow`, hội thoại trong `ConversationScreen`, cùng `Screen`, `Header` và `Button` của `MobileUI`. Giữ lề 18, tiêu đề 20, nút cao tối thiểu 50, vùng chạm tối thiểu 48 × 48, màu tím hồng cho thao tác chính và nhãn chữ cho trạng thái. Mỗi màn hoặc trạng thái có ảnh và anchor riêng. Các màn nền phù hợp dùng ảnh từ UC08 và UC19. Các ảnh tạm UC10 dựng cục bộ bằng dữ liệu mẫu, rộng 390 đơn vị logic. Bố cục, chữ lớn và TalkBack cần kiểm trên Android. Các màn UC10 chưa có ID SCR trong nguồn rà soát, nên dùng anchor theo chức năng. [Hướng dẫn UI](../../../design/ui-guidelines.md) · [Bài của tôi](../../../../apps/mobile/src/features/posts/MyPostsFlow.tsx) · [Hội thoại](../../../../apps/mobile/src/features/claims/ConversationScreen.tsx) · [Thành phần dùng chung](../../../../apps/mobile/src/shared/ui/MobileUI.tsx)
 
 ## Kịch bản UX
 
@@ -202,7 +202,7 @@ Minh họa tạm cho UC10.
 
 Minh họa tạm cho UC10.
 
-**A4 · SCN-UC10-08.** Dùng luồng Báo cáo với ngữ cảnh tranh chấp, ghi chú tùy chọn. Gửi thành công mới hiện biên nhận và quay về yêu cầu. Chỉ Admin có quyền đọc danh sách cần xem xét. Khung danh sách minh họa dữ liệu API; giao diện và quyết định xử lý của Admin chờ đặc tả riêng.
+**A4 · SCN-UC10-08.** Dùng luồng Báo cáo với ngữ cảnh tranh chấp, ghi chú tùy chọn. Gửi thành công mới hiện biên nhận và quay về yêu cầu. Chỉ Admin có quyền đọc danh sách cần xem xét. Khung danh sách minh họa dữ liệu API. Màn Mobile Admin hiện chỉ xác nhận phiên. Giao diện hàng đợi và quyết định xử lý cuối thuộc thiết kế.
 
 <a name="phuc-hoi"></a>
 ### Đang tải, lỗi truy cập và vuốt xuống để làm mới

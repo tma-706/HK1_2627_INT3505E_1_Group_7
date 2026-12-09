@@ -5,7 +5,7 @@
 ## Mục tiêu, phạm vi và nguồn
 
 - Tác giả bài Found đặt câu hỏi về đặc điểm có thể kiểm chứng trực tiếp trên đồ vật. Người gửi yêu cầu nhận đồ trả lời ở UC15. Tác giả tự đối chiếu câu trả lời ở UC16.
-- UC07 bao gồm đọc và lưu câu hỏi trong UC06 hoặc UC09, cùng nhánh tùy chọn UC25. UC06 sở hữu cảnh báo câu hỏi dễ và xuất bản. UC09 sở hữu lưu các trường khác của bài. Core chỉ nhận nội dung câu hỏi ở UC07. Giữ quyết định bỏ danh mục đồ vật.
+- UC07 bao gồm đọc và lưu câu hỏi trong nháp UC06 hoặc bài Found đã đăng, cùng nhánh tùy chọn UC25. UC06 sở hữu cảnh báo câu hỏi dễ và xuất bản. Core chỉ nhận nội dung câu hỏi ở UC07. Giữ quyết định bỏ danh mục đồ vật.
 - Nguồn nghiệp vụ là yêu cầu rà soát UC-07 ngày 01/12/2026, bước 1–3, nhánh UC25 và ba tiêu chí về đáp án, quyền riêng và khóa sau claim đầu tiên. Bản rà soát trước khi soạn có blob `1b325eac22069f5320b5eb26548aba14605eccca`.
 - Nguồn kỹ thuật là [Core REST 1.0.0 · OpenAPI 3.1.0](../../../api/core/v1/openapi.yaml) từ `87508c370c4a96a61d0a8105557d3ebcf0bb2f4c` cùng diff rà soát UC07. Blob tham chiếu là `e0d006167fcffa4ccbce6a27880457d522992519` cho OpenAPI, `a01b5a35b0ee188cb47afef46ccc1b72e3e9a7c5` cho Posts, `09f941abcb40fb09203168a05c5f858b2a6a695a` cho AI, `d42703dd88537cd7c8648fb4132fe23629787377` cho Interactions và `f7d89bbc0c06c966de04787b72c019dc7a5b4d2b` cho schema ghi. [Bàn giao API](../../../api/core/v1-notes.md#uc07) · [Phạm vi nhóm](../../../core-api/scope.md#pham-vi-danh-muc)
 
@@ -13,10 +13,10 @@
 
 ## Luồng chính
 
-1. **M1 · Mobile.** UC06 mở bước xác minh sau khi có `draftId`. UC09 mở từ bài Found chính chủ đang sửa. Hiện [Đang tải](uc-07-ui.md#dang-tai) nếu cần đọc `getMyPostDraft` hoặc `getPostVerificationQuestions`, rồi mở [Câu hỏi trong nháp](uc-07-ui.md#cau-hoi-nhap) hoặc [Câu hỏi trong bài đã đăng](uc-07-ui.md#cau-hoi-da-dang). [SCN-UC07-02](#scn-uc07-02)
+1. **M1 · Mobile.** UC06 mở bước xác minh sau khi có `draftId`. Với bài Found đã đăng, tác giả mở **Sửa câu hỏi xác minh** từ chi tiết trong Bài của tôi. Hiện [Đang tải](uc-07-ui.md#dang-tai) nếu cần đọc `getMyPostDraft` hoặc `getPostVerificationQuestions`, rồi mở [Câu hỏi trong nháp](uc-07-ui.md#cau-hoi-nhap) hoặc [Câu hỏi trong bài đã đăng](uc-07-ui.md#cau-hoi-da-dang). [SCN-UC07-02](#scn-uc07-02)
 2. **M2 · Tác giả.** Nhập, thêm hoặc bỏ câu tại [biểu mẫu](uc-07-ui.md#cau-hoi-nhap). Giữ 1–3 câu tự luận, mỗi câu tối đa 200 ký tự Unicode. Ưu tiên dấu hiệu riêng có thể kiểm tra trực tiếp. Có thể mở UC25 qua **Gợi ý câu hỏi**. [SCN-UC07-01](#scn-uc07-01)
-3. **M3 · Mobile và Core.** Chọn **Xem trước** trong UC06 hoặc **Lưu câu hỏi** trong UC09. Mobile hiện [Đang lưu](uc-07-ui.md#dang-luu), gửi toàn bộ danh sách bằng đúng PUT và chặn gửi lặp tại màn. Core kiểm quyền tác giả, loại bài, dữ liệu và khóa trước khi ghi. [SCN-UC07-01](#scn-uc07-01) · [SCN-UC07-04](#scn-uc07-04)
-4. **M4 · Mobile.** Sau `200`, giữ danh sách và ID vừa trả theo đúng tài nguyên. Nháp chuyển sang [kiểm bản xem trước UC06](uc-07-ui.md#tiep-tuc-xem-truoc). Bài đã đăng hiện [Đã lưu câu hỏi](uc-07-ui.md#da-luu) rồi cho quay lại ngữ cảnh sửa UC09. [SCN-UC07-01](#scn-uc07-01)
+3. **M3 · Mobile và Core.** Chọn **Xem trước** trong UC06 hoặc **Lưu câu hỏi** trên bài đã đăng. Mobile hiện [Đang lưu](uc-07-ui.md#dang-luu), gửi toàn bộ danh sách bằng đúng PUT và chặn gửi lặp tại màn. Core kiểm quyền tác giả, loại bài, dữ liệu và khóa trước khi ghi. [SCN-UC07-01](#scn-uc07-01) · [SCN-UC07-04](#scn-uc07-04)
+4. **M4 · Mobile.** Sau `200`, giữ danh sách và ID vừa trả theo đúng tài nguyên. Nháp chuyển sang [kiểm bản xem trước UC06](uc-07-ui.md#tiep-tuc-xem-truoc). Bài đã đăng hiện [Đã lưu câu hỏi](uc-07-ui.md#da-luu) rồi cho quay lại chi tiết bài Found chính chủ. [SCN-UC07-01](#scn-uc07-01)
 
 **Hậu điều kiện.** Nháp hoặc bài có danh sách riêng tư vừa lưu. Người đủ điều kiện gửi claim đọc qua UC15. Feed, tìm kiếm và chi tiết công khai bỏ câu hỏi. UC06 vẫn kiểm đủ 1–3 câu hợp lệ khi xuất bản.
 
@@ -25,7 +25,7 @@
 | ID | Điểm rẽ | Kết quả và bước tiếp theo |
 | --- | --- | --- |
 | A1 | M2. Chọn **Gợi ý câu hỏi**. | [Đang lấy gợi ý](uc-07-ui.md#goi-y-dang-tai) rồi mở [Chọn câu gợi ý](uc-07-ui.md#chon-goi-y). Chọn 1 hoặc nhiều câu trong số chỗ còn trống, hoặc đóng để giữ nguyên danh sách. **Thêm câu đã chọn** đưa câu vào biểu mẫu M2 để tác giả chỉnh và lưu. Lựa chọn này chưa ghi vào Core. AI không khả dụng có thể trả [câu mẫu chung](uc-07-ui.md#cau-mau-chung). [SCN-UC07-05](#scn-uc07-05) |
-| A2 | M4. Bản xem trước UC06 có cảnh báo câu hỏi dễ. | Từ [cảnh báo UC06](../uc-06/uc-06-ui.md#xem-truoc-canh-bao), chọn **Sửa câu hỏi** để quay lại [biểu mẫu nháp](uc-07-ui.md#cau-hoi-nhap) và tập trung vào câu có cảnh báo theo `questionId`. Sau khi lưu, kiểm lại bản xem trước. [SCN-UC07-08](#scn-uc07-08) |
+| A2 | M4. Bản xem trước UC06 có cảnh báo câu hỏi dễ. | Từ [cảnh báo UC06](../uc-06/uc-06-ui.md#xem-truoc-canh-bao), chọn **Sửa câu hỏi xác minh** để quay lại [biểu mẫu nháp](uc-07-ui.md#cau-hoi-nhap) và tập trung vào câu có cảnh báo theo `questionId`. Sau khi lưu, kiểm lại bản xem trước. [SCN-UC07-08](#scn-uc07-08) |
 
 ## Luồng ngoại lệ
 
@@ -68,10 +68,10 @@
 
 - **Nhóm sản phẩm và API.** GET chính chủ hiện trả danh sách câu hỏi, chưa có chỉ báo khóa. Thiết kế 0.1 chỉ xác nhận khóa khi Core trả mã khóa hoặc Mobile đã xác nhận mã đó trong ngữ cảnh hiện hành. Nếu cần chỉ đọc ngay lần mở đầu, cần chốt tín hiệu API cho M1 và SCN-UC07-03.
 - **Nhóm Mobile.** Hành vi chọn gợi ý theo số chỗ còn trống và đối chiếu bản đã lưu khi mất phản hồi là thiết kế 0.1 chờ duyệt, áp dụng A1, E4 và SCN-UC07-05/07.
-- **Nhóm Core và QA.** Các SCN đã đủ điều kiện thiết kế kiểm thử. Nghiệm thu thao tác sửa bài đã đăng, UC25, quyền và tranh chấp claim phụ thuộc bản triển khai. Chưa có SLO được chốt cho đọc, lưu hoặc gợi ý. Phiên bản này kiểm tài liệu, liên kết và minh họa tĩnh.
+- **Nhóm Core và QA.** Các SCN đã đủ điều kiện thiết kế kiểm thử. Nghiệm thu thao tác sửa câu hỏi trên bài đã đăng, UC25, quyền và tranh chấp claim phụ thuộc bản triển khai. Chưa có SLO được chốt cho đọc, lưu hoặc gợi ý. Phiên bản này kiểm tài liệu, liên kết và minh họa tĩnh.
 
 [Kịch bản Core UC07](../../../core-api/acceptance-tests.md#uc07)
 
 ## Nhãn địa điểm và cảnh báo trước công bố
 
-UC06 dùng nhãn địa điểm đã che làm một nguồn của cảnh báo `VERIFICATION_QUESTION_TOO_EASY`. Chỉ tác giả thấy mã cảnh báo và trường liên quan. Kiểm cùng revision ở [SCN-UC06-13](../uc-06/uc-06-spec.md#scn-uc06-13) và ca Found có nhãn làm lộ đặc điểm. Route đọc và thay câu hỏi sau khi đăng đã có. Luồng chỉnh nội dung bài UC09 vẫn thuộc thiết kế. UC25 hiện trả gợi ý dự phòng trong cấu hình Core mặc định.
+UC06 dùng nhãn địa điểm đã che làm một nguồn của cảnh báo `VERIFICATION_QUESTION_TOO_EASY`. Chỉ tác giả thấy mã cảnh báo và trường liên quan. Kiểm cùng revision ở [SCN-UC06-13](../uc-06/uc-06-spec.md#scn-uc06-13) và ca Found có nhãn làm lộ đặc điểm. Route đọc và thay câu hỏi sau khi đăng đã có. UC25 hiện trả gợi ý dự phòng trong cấu hình Core mặc định.

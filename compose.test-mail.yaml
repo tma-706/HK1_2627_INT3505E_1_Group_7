@@ -1,0 +1,25 @@
+services:
+  mailbox:
+    image: node:22-bookworm-slim
+    user: node
+    command: ["node", "/fixtures/resend-fixture.mjs"]
+    volumes:
+      - ./tests/support/resend-fixture.mjs:/fixtures/resend-fixture.mjs:ro
+    ports:
+      - "127.0.0.1:${LF_MAILBOX_PORT:-8025}:8025"
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8025/health').then(r => { if (!r.ok) process.exit(1); })"]
+      interval: 2s
+      timeout: 3s
+      retries: 15
+
+  worker:
+    depends_on:
+      mailbox:
+        condition: service_healthy
+    environment:
+      LF_RESEND_API_KEY: re_test_fixture
+      LF_RESEND_FROM_EMAIL: no-reply@example.test
+      NODE_OPTIONS: --import=/fixtures/resend-intercept.mjs
+    volumes:
+      - ./tests/support/resend-intercept.mjs:/fixtures/resend-intercept.mjs:ro

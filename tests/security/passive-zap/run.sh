@@ -54,7 +54,7 @@ stack() {
   shift
   timeout --kill-after=10s "$limit" docker compose --env-file /dev/null --project-name "$project" \
     --project-directory "$checkout" -f "$checkout/compose.yaml" -f "$checkout/compose.core.yaml" \
-    -f "$suite/compose.yaml" "$@"
+    -f "$checkout/compose.test-mail.yaml" -f "$suite/compose.yaml" "$@"
 }
 project="lf-zap-$(openssl rand -hex 6)"
 phase=build

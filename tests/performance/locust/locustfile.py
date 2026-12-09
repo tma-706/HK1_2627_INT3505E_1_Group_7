@@ -235,7 +235,8 @@ def git(*args):
 
 
 def revision():
-    paths = ("apps/core", "packages", "infra", "db", "compose.yaml", "compose.core.yaml",
+    paths = ("apps/core", "packages", "infra", "db", "compose.yaml", "compose.core.yaml", "compose.test-mail.yaml",
+             "tests/support/resend-intercept.mjs", "tests/support/resend-fixture.mjs",
              "tests/performance/locust", ".github/workflows/performance-locust.yml")
     tracked = set(git("ls-files", "-z", "--cached", "--others", "--exclude-standard", "--", *paths)
                   .decode().split("\0")) - {""}
@@ -314,7 +315,7 @@ def run(args):
     metadata = {
         "profile": args.profile, "target_roles": roles, "spawn_rate": spawn_rate,
         "target_measurement_seconds": hold, "revision": revision(), "started_at_unix": time(),
-        "environment": {"gateway": GATEWAY, "media": MEDIA, "mailpit": MAILBOX,
+        "environment": {"gateway": GATEWAY, "media": MEDIA, "mailbox": MAILBOX,
                         "compose_project": os.getenv("COMPOSE_PROJECT_NAME"), "platform": platform.platform(),
                         "python": platform.python_version(), "locust": version("locust")},
         "phase_seconds": {}, "target_sustained": False, "smoke": smoke, "errors": [],

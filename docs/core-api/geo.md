@@ -34,7 +34,7 @@ Trên checkout rà soát ngày 03/12/2026, Core và Mobile đã hỗ trợ bộ 
 - Android dùng MapLibre để đọc nền OpenFreeMap đã đóng gói cho cơ sở 144 Xuân Thủy. Nền bên ngoài đường bao được che. Có thể kéo, dùng cử chỉ zoom hoặc dùng các nút phóng to, thu nhỏ và về khung mặc định. Tâm và bán kính giữ nguyên khi đổi khung nhìn. [Nguồn và phạm vi nền](../../apps/mobile/assets/campus-map/SOURCES.md)
 - Đường bao tham khảo là OpenStreetMap way 1582527687 v1, đối chiếu địa chỉ và các lối vào với thông tin ĐHQGHN. Mobile, bộ lọc và Core dùng cùng đường bao phiên bản `geo-v1-osm-1` để kiểm vị trí. Sơ đồ công khai của trường dùng để đối chiếu địa điểm. [Địa chỉ ĐHQGHN](https://vnu.edu.vn/cap-nhat-dia-chi-hanh-chinh-cac-co-so-cua-dai-hoc-quoc-gia-ha-noi-theo-nghi-quyet-1656-nq-ubtvqh15-post38332.html) · [Sơ đồ ULIS](https://ulis.vnu.edu.vn/files/uploads/2025/05/SDTong_2025.pdf) · [Phiên bản đường bao OpenStreetMap](https://www.openstreetmap.org/way/1582527687/history/1)
 - APK đọc style, phông chữ và PMTiles trong tài nguyên cục bộ. Cả luồng ghi trên thiết bị và Core API dùng quy tắc campus có phiên bản để kiểm vị trí.
-- Nếu lỗi tải nền hoặc sau 30 giây chưa sẵn sàng, Mobile hiện nút **Thử lại bản đồ**. Điểm, tâm và bán kính đang chọn được giữ khi thử lại. Expo Go và nền tảng thiếu module native hiện thông báo yêu cầu bản Android có MapLibre. [Điểm vào bản đồ](../../apps/mobile/geo/LocationMap.tsx)
+- Nếu lỗi tải nền hoặc sau 30 giây chưa sẵn sàng, Mobile hiện nút **Thử lại bản đồ**. Điểm, tâm và bán kính đang chọn được giữ khi thử lại. Expo Go và nền tảng thiếu module native hiện thông báo yêu cầu bản Android có MapLibre. [Điểm vào bản đồ](../../apps/mobile/src/features/geo/LocationMap.tsx)
 - Nút **Đưa bản đồ đến vị trí GPS** hiện ở bộ lọc tìm bài Found (UC12). `expo-location` chỉ yêu cầu quyền foreground sau khi người dùng bấm. Sau khi có quyền, Mobile chờ tối đa 5 giây để lấy một mẫu có tùy chọn độ chính xác cao và dừng lấy mẫu khi hoàn tất hoặc đóng màn. GPS trong campus dời camera. Người dùng vẫn cần chạm để chọn tâm và áp dụng bộ lọc. Khi GPS bị từ chối, hết thời gian, lỗi hoặc ngoài campus, giữ khung hiện tại và cho chọn thủ công khi nền sẵn sàng. UC05 và UC06 mô tả GPS khi đăng bài, còn checkout hiện chỉ chọn tay trên hai màn này. [UC05](../use-cases/detail/uc-05/uc-05-spec.md) · [UC06](../use-cases/detail/uc-06/uc-06-spec.md)
 
 ## Quyền riêng tư, lưu giữ và Matching
@@ -61,13 +61,14 @@ Cài dependency bằng `npm ci` ở gốc repo. Checkout dùng Expo 58, React Na
 
 ```sh
 cd apps/mobile
+export EXPO_PUBLIC_GATEWAY_URL=https://core.example.com # Thay bằng origin HTTPS của Core
 EXPO_PUBLIC_GEO_DEV=1 npx expo prebuild --clean --platform android --no-install
 EXPO_PUBLIC_GEO_DEV=1 npx expo run:android
 ```
 
 Trong PowerShell, đặt `$env:EXPO_PUBLIC_GEO_DEV = '1'` rồi chạy hai lệnh `npx` trên. Bỏ biến này khi chạy màn ứng dụng thông thường.
 
-Màn thử mở nền OpenFreeMap quanh VNU Xuân Thủy. Chạm trong viền xanh để đặt ghim Found hoặc tâm vùng Lost. Đổi bán kính, kéo và thu phóng. Mẫu chỉ đọc hiển thị vị trí đã xác nhận. Dùng **Lọc Found** với nguồn GPS **Thiết bị** hoặc chọn mẫu trong vùng, bị từ chối, ngoài vùng, hết thời gian và lỗi. Để nghiệm thu APK, tắt toàn bộ kết nối thiết bị rồi mở bản đồ và thử chọn điểm hoặc vùng. [Cách build APK offline](../../README.md#apk-android-chạy-offline)
+Màn thử mở nền OpenFreeMap quanh VNU Xuân Thủy. Chạm trong viền xanh để đặt ghim Found hoặc tâm vùng Lost. Đổi bán kính, kéo và thu phóng. Mẫu chỉ đọc hiển thị vị trí đã xác nhận. Dùng **Lọc Found** với nguồn GPS **Thiết bị** hoặc chọn mẫu trong vùng, bị từ chối, ngoài vùng, hết thời gian và lỗi. Để nghiệm thu APK, tắt toàn bộ kết nối thiết bị rồi mở bản đồ và thử chọn điểm hoặc vùng. [Cách build APK](../../README.md#apk-android-kết-nối-core)
 
 ### Lệnh kiểm tra
 

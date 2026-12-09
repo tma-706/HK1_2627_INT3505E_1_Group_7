@@ -11,12 +11,12 @@
 ## Khi sửa
 
 - Theo [quy ước tổ chức code](docs/project-overview.md#tổ-chức-codebase) và đặt thay đổi trong module đang sở hữu hành vi. Ưu tiên sửa qua điểm vào hiện có, dùng lại quy tắc chung và giữ diff đủ nhỏ để review theo UC.
-- APK Android hiện dùng adapter SQLite cục bộ. Core phục vụ HTTP và được kiểm thử độc lập. Quy tắc thuần dùng chung phải đi qua package có `exports`, ví dụ `@lost-found/post-rules/geo`. Mọi đường dẫn import từ Mobile vào `apps/core/` đều vi phạm ranh giới này.
+- APK Android gọi Core REST qua HTTPS. Core được kiểm thử độc lập. Quy tắc thuần dùng chung phải đi qua package có `exports`, ví dụ `@lost-found/post-rules/geo`. Mọi đường dẫn import từ Mobile vào `apps/core/` đều vi phạm ranh giới này.
 - Rà quyền và dữ liệu được trả về khi thay đổi route hoặc bản chiếu. Khi thay đổi thao tác ghi, xác định transaction, dữ liệu cũ, gọi lặp và các cập nhật đồng thời bị ảnh hưởng. Nếu đổi hợp đồng hoặc schema, cập nhật nguồn khai báo, consumer và kiểm thử tương ứng.
 
 ## Trước khi bàn giao
 
-- Chạy kiểm tra theo phạm vi. Dùng `npm run check:clients` cho kiểu client và `npm run test:qa:fast` cho build Core và hồi quy nhanh. Kiểm test còn đi qua code mà ứng dụng đang gọi. Khi thay đổi quyền, transaction, migration hoặc hành vi qua nhiều thành phần, chạy thêm kịch bản tích hợp phù hợp với Core hoặc APK offline. [Hướng dẫn kiểm thử](docs/testing-and-delivery.md#chiến-lược-kiểm-thử)
+- Chạy kiểm tra theo phạm vi. Dùng `npm run check:clients` cho kiểu client và `npm run test:qa:fast` cho build Core và hồi quy nhanh. Kiểm test còn đi qua code mà ứng dụng đang gọi. Khi thay đổi quyền, transaction, migration hoặc hành vi qua nhiều thành phần, chạy thêm kịch bản tích hợp phù hợp với Core hoặc APK kết nối Core. [Hướng dẫn kiểm thử](docs/testing-and-delivery.md#chiến-lược-kiểm-thử)
 - Ghi UC hoặc hành vi được sửa, file và hàm nên đọc trước, kết quả kiểm tra và phần chưa xác minh. Gắn từng tuyên bố với lớp và môi trường đã kiểm.
 
 ## Push GitHub

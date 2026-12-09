@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict';
 import { registerHooks } from 'node:module';
 import { test } from 'node:test';
-import { configureGateway } from '../../../apps/mobile/identity-api.ts';
+import { configureGateway } from '../../../apps/mobile/src/shared/api/gateway.ts';
 
-const claimApi = new URL('../../../apps/mobile/claim-chat-api.ts', import.meta.url).href;
+const claimApi = new URL('../../../apps/mobile/src/features/claims/claim-chat-api.ts', import.meta.url).href;
 const metroImports = registerHooks({ resolve(specifier, context, next) {
-  return next(context.parentURL === claimApi && specifier === './identity-api' ? './identity-api.ts' : specifier, context);
+  return next(context.parentURL === claimApi && specifier === '../../shared/api/gateway' ? specifier + '.ts' : specifier, context);
 } });
 const { decideClaim, getClaim, getVerificationQuestions, listMyClaims, submitClaim } = await import(claimApi);
 metroImports.deregister();
@@ -17,8 +17,7 @@ const claimId = 'claim #1';
 const answers = [{ questionId: 'question-1', answer: 'Đường chỉ màu xanh.' }];
 
 function mockGateway(t, respond) {
-  configureGateway('https', origin);
-  t.after(() => configureGateway('offline'));
+  configureGateway(origin);
   return t.mock.method(globalThis, 'fetch', respond);
 }
 

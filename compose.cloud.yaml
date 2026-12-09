@@ -41,9 +41,6 @@ services:
       LF_S3_PUBLIC_ENDPOINT: *media-origin
       PGPASSWORD: ${LF_IDENTITY_WORKER_DB_PASSWORD:?Set LF_IDENTITY_WORKER_DB_PASSWORD}
 
-  mailbox:
-    <<: *cloud-restart
-
   nginx:
     <<: *cloud-restart
     image: nginx:1.30-alpine

@@ -1,13 +1,13 @@
 # UC-13 · Giao diện chi tiết bài nhặt
 
-**Giao diện 0.5 · Chờ duyệt · 03/12/2026** · [Đặc tả 0.5](uc-13-spec.md) · [Hướng dẫn UI 0.3, chờ duyệt](../../../design/ui-guidelines.md)
+**Giao diện 0.6 · Chờ duyệt · 08/12/2026** · [Đặc tả 0.6](uc-13-spec.md) · [Hướng dẫn UI 0.3, chờ duyệt](../../../design/ui-guidelines.md)
 
 Các trạng thái UC13 dùng chung màn **Chi tiết bài**. SCR ID chưa được cấp. Nút quay lại có vùng chạm 48 × 48 và nhãn theo điểm vào. Các thông báo tải, lỗi và quyền có nhãn đọc được bằng trình đọc màn hình. Minh họa dùng dữ liệu mẫu và ảnh vật phẩm từ bản thử UC11, dựng trong [HTML cục bộ](../../ui/uc-13/preview.html) và xuất PNG bằng Chrome ở khung 390 × 820. Đây là hình thiết kế tĩnh. Đăng nhập dùng minh họa hiện có của UC02.
 
 ## Kịch bản giao diện
 
 - **M1–M3.** Chọn thẻ từ UC11 hoặc UC12 → [đang tải](#dang-tai) → [chi tiết Bảng tin](#chi-tiet) hoặc [chi tiết Tìm bài đăng](#chi-tiet-tim-kiem). Các ảnh hợp lệ xếp dọc theo thứ tự. Khi không còn ảnh hiển thị, dùng [bố cục phục hồi](#khong-co-anh). Kết quả đến muộn bị bỏ khi ngữ cảnh đã đổi.
-- **A1–A2.** Từ chi tiết, khách chọn nhận đồ → [đăng nhập UC02](#sau-dang-nhap) → tải lại bài → [kiểm quyền](#kiem-quyen). Thành viên có phiên đi thẳng đến kiểm quyền. Kết quả cho phép → [bàn giao UC15](#tiep-tuc-uc15). Tài khoản không đủ quyền trên bài còn công khai → [thông báo tại chi tiết](#khong-du-quyen).
+- **A1–A2 · Staging.** Khách chọn **Gửi yêu cầu nhận đồ**, [đăng nhập](#sau-dang-nhap), rồi quay về bài. Tác giả mở danh sách duyệt. Thành viên khác chọn **Gửi yêu cầu nhận đồ** để sang [màn UC15](../uc-15/uc-15-ui.md#dang-tai), nơi tải câu hỏi và kiểm điều kiện gửi. Các hình kiểm quyền dưới đây thuộc phương án 0.5. [Luồng hiện tại](uc-13-spec.md#luồng-thay-thế)
 - **E1–E3.** Bài ngoài phạm vi → [không còn khả dụng](#khong-kha-dung). Lỗi đọc bài → [tải lại bài](#tai-lai). Lỗi riêng ở bước kiểm quyền → [thử lại kiểm quyền](#loi-kiem-quyen). Các trạng thái chi tiết đều giữ đường quay lại điểm vào.
 
 <a name="chi-tiet"></a>
@@ -15,7 +15,7 @@ Các trạng thái UC13 dùng chung màn **Chi tiết bài**. SCR ID chưa đư�
 
 ![Chi tiết Bảng tin với ảnh, tiêu đề, nơi và giờ nhặt](../../ui/uc-13/chi-tiet.png)
 
-Bốn nội dung theo UC11 A4. Mũi tên về trang đầu Bảng tin. Nút **Yêu cầu nhận đồ** dẫn đến đăng nhập hoặc kiểm quyền theo phiên. [M3](uc-13-spec.md#luồng-chính) · [SCN-UC13-01](uc-13-spec.md#scn-uc13-01)
+Bốn nội dung theo UC11 A4. Mũi tên về trang đầu Bảng tin. Nút **Yêu cầu nhận đồ** dẫn đến đăng nhập hoặc màn gửi UC15 trên staging. [M3](uc-13-spec.md#luồng-chính) · [SCN-UC13-01](uc-13-spec.md#scn-uc13-01)
 
 <a name="chi-tiet-tim-kiem"></a>
 ## Chi tiết từ Tìm bài đăng
@@ -57,7 +57,7 @@ Khi lỗi mạng hoặc `503`, **Tải lại bài** mở lượt đọc mới ch
 
 ![Màn đăng nhập UC02 mở từ chi tiết bài](../uc-02/ui/dang-nhap-tu-bai.svg)
 
-Minh họa tái sử dụng từ UC02, SCR ID chưa được cấp. Mobile giữ ngữ cảnh bài và hành động khi chuyển màn. Hủy đăng nhập thì quay lại chi tiết. Sau đăng nhập thành công, đọc lại bài và chuyển sang kiểm quyền nếu bài vẫn công khai. [Bàn giao UC02](../uc-02/uc-02-ui.md#dang-nhap-tu-bai) · [A1](uc-13-spec.md#luồng-thay-thế) · [SCN-UC13-03](uc-13-spec.md#scn-uc13-03)
+Minh họa tái sử dụng từ UC02, SCR ID chưa được cấp. Mobile giữ ngữ cảnh bài và hành động khi chuyển màn. Hủy đăng nhập thì quay lại chi tiết. Sau đăng nhập thành công, quay về chi tiết và tải bài bằng phiên mới. [Bàn giao UC02](../uc-02/uc-02-ui.md#dang-nhap-tu-bai) · [A1](uc-13-spec.md#luồng-thay-thế) · [SCN-UC13-03](uc-13-spec.md#scn-uc13-03)
 
 <a name="kiem-quyen"></a>
 ## Đang kiểm tra quyền nhận đồ

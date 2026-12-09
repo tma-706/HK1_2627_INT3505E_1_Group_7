@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type { Pool } from 'pg';
 import sharp from 'sharp';
+import type { resendDelivery } from '../identity/email-jobs.js';
 import { formats, sourceKey, type AvatarStorage } from './media.js';
 
 type Lease = { lease_id: string; attempts: number };
@@ -98,7 +99,7 @@ export function createAvatarCleanup(db: Pool, storage: AvatarStorage, hours: num
     return 'expired';
   };
 }
-export function createPasswordChangeMailer(db: Pool, mailUrl: URL) {
+export function createPasswordChangeMailer(db: Pool, deliver: ReturnType<typeof resendDelivery>) {
   return async () => {
     await db.query(`WITH stale AS (
       SELECT event_id FROM public.password_change_mail_jobs WHERE state = 'SENDING'
@@ -120,18 +121,12 @@ export function createPasswordChangeMailer(db: Pool, mailUrl: URL) {
     let state = 'SENT';
     try {
       if (!account) throw new Error('Missing notification recipient');
-      const response = await fetch(new URL('/api/v1/send', mailUrl), {
-        method: 'POST', headers: { 'Content-Type': 'application/json' }, redirect: 'error',
-        signal: AbortSignal.timeout(5000),
-        body: JSON.stringify({
-          From: { Email: 'no-reply@campus-lost-found.test', Name: 'Campus Lost & Found' },
-          To: [{ Email: account.email_normalized }], Subject: 'Mật khẩu của bạn đã được đổi',
-          Text: 'Mật khẩu tài khoản Campus Lost & Found của bạn đã được đổi. Các phiên đăng nhập khác đã kết thúc.',
-          Headers: { 'Message-ID': `<${job.event_id}@campus-lost-found.test>` },
-        }),
+      await deliver({
+        email: account.email_normalized,
+        subject: 'Mật khẩu của bạn đã được đổi',
+        text: 'Mật khẩu tài khoản Campus Lost & Found của bạn đã được đổi. Các phiên đăng nhập khác đã kết thúc.',
+        idempotencyKey: `identity/passwordChange/${job.event_id}`,
       });
-      await response.body?.cancel();
-      if (!response.ok) throw new Error('Notification could not be delivered');
     } catch {
       state = job.attempts >= 4 ? 'DEAD' : 'PENDING';
     }

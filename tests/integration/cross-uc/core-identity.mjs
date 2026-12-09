@@ -202,4 +202,4 @@ assert.ok(listed.ok);
 const { messages } = await listed.json();
 assert.ok(!messages.some(message => message.To.some(recipient => recipient.Address === unknownEmail)));
 
-console.log(`UC03 Gateway checks passed: receipt, Mailpit, quota, reset, token purpose, concurrency and sessions. Sample 202=${acceptedMs} ms, mail observed=${deliveredMs} ms.`);
+console.log(`UC03 Gateway checks passed: receipt, Resend fixture, quota, reset, token purpose, concurrency and sessions. Sample 202=${acceptedMs} ms, mail observed=${deliveredMs} ms.`);

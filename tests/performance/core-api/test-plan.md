@@ -1,6 +1,6 @@
 # Kiểm thử hiệu năng hộp đen Core API · Sprint 1
 
-Bộ test lấy phạm vi từ [Core API](../../../docs/core-api/scope.md#thứ-tự-bàn-giao-dự-kiến) và [tiêu chí nghiệm thu Core](../../../docs/core-api/acceptance-tests.md), đối chiếu [Core REST 1.0.0](../../../docs/api/core/v1/openapi.yaml) tại nền `802513bf`. Mỗi job tự build Core và Worker của đúng commit CI rồi tạo dữ liệu tổng hợp qua HTTPS Nginx. Runner gọi Core, luồng upload được Core cấp và hộp thư Mailpit qua HTTP. Dữ liệu lưu trong PostgreSQL và object storage của job. Runner quan sát kết quả qua các giao diện này, dùng chứng chỉ CA local và không phụ thuộc vào module, trạng thái DB hay log nội bộ.
+Bộ test lấy phạm vi từ [Core API](../../../docs/core-api/scope.md#trạng-thái-triển-khai-tại-checkout) và [tiêu chí nghiệm thu Core](../../../docs/core-api/acceptance-tests.md), đối chiếu [Core REST 1.0.0](../../../docs/api/core/v1/openapi.yaml) tại nền `802513bf`. Mỗi job tự build Core và Worker của đúng commit CI rồi tạo dữ liệu tổng hợp qua HTTPS Nginx. Runner gọi Core, luồng upload được Core cấp và hộp thư hộp thư kiểm thử Resend qua HTTP. Dữ liệu lưu trong PostgreSQL và object storage của job. Runner quan sát kết quả qua các giao diện này, dùng chứng chỉ CA local và không phụ thuộc vào module, trạng thái DB hay log nội bộ.
 
 ## Tầng 1 · Từng use case
 
@@ -55,7 +55,7 @@ Mỗi lượt đối chứng đóng góp trung vị của ba p95. Ngưỡng so s
 ## Đọc kết quả
 
 - Tải là số **hành trình bắt đầu mỗi giây**, với thứ tự case và trọng số xác định trong `workloads.mjs`. Từ số hành trình và số lần gọi mỗi operation có thể suy ra RPS dự kiến, riêng polling có số lần gọi phụ thuộc tốc độ Worker. Đây là tải thăm dò trên dữ liệu nhỏ, chưa có số liệu nhu cầu để chọn tải đại diện.
-- Mỗi profile provision fixture riêng rồi chạy smoke từng hành trình. Lượt smoke nằm trong CSV và được loại khỏi gate, các lượt load đi theo pha lúc bắt đầu và chờ mọi lượt đang chạy trước khi kết luận. Thời gian HTTP gồm gửi request, đọc hết body và kiểm dữ liệu. Email lấy mốc từ lúc gửi yêu cầu đến lúc thấy thư trong Mailpit, kiểm mỗi 250 ms. Ảnh lấy mốc từ confirm đến khi nhận trạng thái tương ứng, poll 250 ms. Mỗi HTTP có timeout 5 s, cửa sổ đợi thư và trạng thái ảnh 15 s. Thời gian chạy toàn hành trình UC03, UC04 có avatar và UC20 bao gồm provision tài khoản riêng, chỉ số từng operation và outcome được tách riêng.
+- Mỗi profile provision fixture riêng rồi chạy smoke từng hành trình. Lượt smoke nằm trong CSV và được loại khỏi gate, các lượt load đi theo pha lúc bắt đầu và chờ mọi lượt đang chạy trước khi kết luận. Thời gian HTTP gồm gửi request, đọc hết body và kiểm dữ liệu. Email lấy mốc từ lúc gửi yêu cầu đến lúc thấy thư trong hộp thư kiểm thử Resend, kiểm mỗi 250 ms. Ảnh lấy mốc từ confirm đến khi nhận trạng thái tương ứng, poll 250 ms. Mỗi HTTP có timeout 5 s, cửa sổ đợi thư và trạng thái ảnh 15 s. Thời gian chạy toàn hành trình UC03, UC04 có avatar và UC20 bao gồm provision tài khoản riêng, chỉ số từng operation và outcome được tách riêng.
 - Mỗi pha yêu cầu bắt đầu ≥95% lượt dự kiến, ≥3 lượt thành công mỗi case theo mặc định, đủ tín hiệu bắt buộc, không lỗi hành trình. Một lỗi hoặc thiếu mẫu đều làm CI đỏ và có mã kết quả riêng. Lỗi tính theo số lượt lỗi / số lượt bắt đầu, gồm trạng thái bất ngờ, sai dữ liệu, lỗi mạng và timeout. Phân vị p50/p95/p99 dùng thứ hạng gần nhất trên mẫu thành công. RPS API tính từ số lần gọi Core chia thời gian quan sát, gồm hết cửa sổ phát tải và thời gian chờ các lượt đang chạy. Khi dừng áp lực sớm, dùng thời gian thực tế đến khi lượt cuối hoàn tất. Báo số lượt bỏ vì giới hạn đồng thời/trễ scheduler và p95 trễ scheduler.
 - Spike/stress/soak/breakpoint dùng trần 24 lượt/s và 24 hành trình đang chạy. Dừng phát tải khi cửa sổ 5 s gần nhất có ≥10 lượt hoàn tất và ≥20% lỗi. Giữ dữ liệu các lượt đang chạy và chạy pha phục hồi nếu profile có pha đó. Ngưỡng dừng là giới hạn vận hành cho stack CI.
 - Báo cáo đo thư đến và trạng thái ảnh quan sát được để phát hiện việc chưa hoàn tất ở biên API. Độ sâu hàng đợi, retry, DEAD, CPU/RAM và DB pool cần telemetry riêng của stack. Trình kiểm thử hộp đen chưa có các tín hiệu đó. Kết quả cũng chưa bao gồm thời gian Mobile, chuyển hệ điều hành/mạng xã hội, UC21 Matching hay UC08 lịch sử tương tác thuộc Sprint 2.
@@ -69,7 +69,7 @@ Mỗi job gửi artifact `core-perf-<suite>-<sha>-<attempt>` lên trang Actions.
 Chạy trên checkout riêng với các cổng Compose local còn trống.
 
 ```sh
-export COMPOSE_FILE=compose.yaml:compose.core.yaml
+export COMPOSE_FILE=compose.yaml:compose.core.yaml:compose.test-mail.yaml
 export COMPOSE_PROJECT_NAME="lf-perf-local-$$"
 export LF_IDENTITY_OUTBOX_KEY="$(openssl rand -hex 32)"
 sh infra/nginx/generate-local-tls.sh
