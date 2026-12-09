@@ -22,7 +22,8 @@
     "check:clients": "npm run check --workspaces --if-present",
     "test:contract": "node tests/contract/check-core-contract.mjs",
     "test:integration:core": "node tests/integration/run.mjs",
-    "test:integration:mobile": "node --test tests/integration/uc-*/mobile.test.mjs tests/integration/cross-uc/mobile-upload.test.mjs"
+    "test:integration:mobile": "node --test tests/integration/uc-*/mobile.test.mjs tests/integration/cross-uc/mobile-upload.test.mjs",
+    "test:deployment": "node tests/deployment/staging.mjs"
   },
   "devDependencies": {
     "newman": "6.2.1",

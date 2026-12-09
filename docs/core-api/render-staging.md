@@ -160,3 +160,5 @@ Sau diễn tập, chọn **Manual Deploy → Restart service** trong Render. Ch�
 UC19 còn luồng chat bắt đầu khi chấp nhận phản hồi Lost, báo cáo tin nhắn, xem biên nhận báo cáo và tác vụ xóa vật lý dữ liệu đã hết hạn. Core ghi sự kiện vào outbox. Worker giao thông báo và màn hình thông báo UC20 nằm ngoài diễn tập này.
 
 Ghi SHA, URL, mã lần chạy, thiết bị, trạng thái từng mốc, thời gian cold start và thời gian diễn tập. Gỡ các biến mật khẩu khỏi shell sau khi hoàn tất.
+
+Sau khi kiểm tra release đang chạy, dùng [bộ deployment smoke](../../tests/deployment/README.md) để xác nhận Core HTTPS, Supabase Storage, Resend và thông báo qua Worker.

@@ -5,7 +5,7 @@
 - `integration/`: mỗi UC có thư mục riêng cho Core và SQLite khi áp dụng. Thư mục `shared` chứa fixture và `cross-uc` chứa hành trình nhiều UC. `npm run test:integration:core` chạy Newman trên stack HTTPS; `npm run test:integration:mobile` dùng fixture Mobile.
 - `integration/migration/`: kiểm migration PostgreSQL trên stack riêng.
 - `e2e/android/`: kịch bản chi tiết, nhận đồ, duyệt, trao trả và mở nhắc trên APK, emulator và Core thử nghiệm.
-- `deployment/`: smoke APK kết nối môi trường đã triển khai. Kiểm Resend và thông báo chưa được bổ sung.
+- [`deployment/`](deployment/README.md): smoke Render HTTPS, Supabase, Resend, thông báo qua Worker và kết nối APK với môi trường đã triển khai.
 - `performance/`: kế hoạch và runner Core API, identity local và Android; giữ điều kiện đo trong tài liệu từng bộ.
 - `security/passive-zap/`: passive scan và kiểm verdict. Semgrep hiện cấu hình trong workflow staging.
 
