@@ -1,6 +1,6 @@
 # UC-02 · Đăng nhập
 
-**Đặc tả 0.3 · Chờ duyệt · 08/12/2026**
+**Đặc tả 0.4 · Chờ duyệt · 11/12/2026**
 
 ## Mục tiêu, phạm vi và nguồn
 
@@ -9,14 +9,14 @@ Khách và Admin đăng nhập bằng email và mật khẩu. Core cấp phiên 
 - **Phạm vi.** Đăng nhập trực tiếp, điều kiện cấp phiên, khóa đăng nhập tạm và quay lại thao tác đã chọn trên bài từ UC13. UC01 sở hữu đăng ký, xác thực và gửi lại email. UC27 hiện có API tra cứu tài khoản. UC15 sở hữu biểu mẫu và việc gửi tương tác. Thu hồi phiên và chi tiết các màn đích thuộc bàn giao Core và các UC tương ứng.
 - **Nghiệp vụ.** Yêu cầu “review và chỉnh sửa uc-02” trong hội thoại, gồm bốn bước chính, năm ngoại lệ và sáu tiêu chí chấp nhận. Đặc tả này giữ thứ tự tiêu chí nguồn trong mục nghiệm thu. Các quyết định trước khi soạn nằm trong [ghi chú rà soát UC02](../../../api/core/v1-notes.md#uc02-login).
 - **Hợp đồng.** [Core REST v1](../../../api/core/v1/openapi.yaml) tại `/api/v1`, `info.version` 1.0.0, OpenAPI 3.1.0, commit nền fbc3973 cùng diff rà soát UC02. Dấu vân tay các tệp đầu vào nằm trong [bản ghi soạn đặc tả](../../runs/uc-02-0.2/verification.md). Ranh giới lớp theo [bối cảnh dự án](../../../../.agents/lost-and-found-context.md) và [phạm vi Core](../../../core-api/scope.md).
-- **Giao diện.** [UC02 UI 0.2](uc-02-ui.md), theo [hướng dẫn UI 0.2](../../../design/ui-guidelines.md), cả hai đang chờ duyệt. Điểm vào từ UC01 là [email đã xác thực](../uc-01/uc-01-ui.md#xac-thuc-thanh-cong).
+- **Giao diện.** [UC02 UI 0.3](uc-02-ui.md) ghi ba lối từ Bảng tin theo mã Mobile ở `3fd9a99` cùng thay đổi cục bộ. Điểm vào từ UC01 là [email đã xác thực](../uc-01/uc-01-ui.md#xac-thuc-thanh-cong). [Điều hướng Bảng tin](../../../../apps/mobile/src/features/discovery/Feed.tsx#L189)
 
 <a name="main-flow"></a>
 **Môi trường.** Mobile đăng nhập qua Core HTTPS. Core kiểm trạng thái xác thực email và áp dụng cửa sổ khóa đăng nhập 15 phút. [Client Identity](../../../../apps/mobile/src/features/identity/identity-api.ts)
 
 ## Luồng chính
 
-**Kích hoạt.** Người dùng chọn “Đăng nhập” trực tiếp hoặc từ UC01. Với điểm vào từ chi tiết bài UC13, đi theo [A1](#a1-tu-chi-tiet-bai). **Điều kiện thành công.** Chưa đăng nhập, tài khoản đã xác thực email, hoạt động, không còn khóa và thông tin đăng nhập đúng.
+**Kích hoạt.** Người dùng chọn **Đăng nhập** trực tiếp hoặc từ UC01. Trên Bảng tin, khi chưa có phiên, bấm **Đăng bài**, **Tin nhắn** hoặc **Hồ sơ** đều mở cùng [màn đăng nhập ban đầu](uc-02-ui.md#dang-nhap). Với điểm vào từ chi tiết bài UC13, đi theo [A1](#a1-tu-chi-tiet-bai). **Điều kiện thành công.** Chưa đăng nhập, tài khoản đã xác thực email, hoạt động, không còn khóa và thông tin đăng nhập đúng.
 
 1. **Người dùng và Mobile.** Nhập thông tin ở [màn đăng nhập](uc-02-ui.md#dang-nhap), bấm “Đăng nhập”. Mobile gửi email và mật khẩu trong body của `createPasswordSession`, hiện [đang đăng nhập](uc-02-ui.md#dang-nhap-dang-gui) và chặn gửi lặp khi đang chờ.
 2. **Core.** Chuẩn hóa email theo UC01, kiểm khóa tạm, xác minh thông tin đăng nhập và kiểm trạng thái xác thực email, khóa quản trị. Core áp dụng các nhánh [E1–E5](#exception-flows) nếu yêu cầu bị từ chối hoặc chưa thể hoàn tất.
@@ -58,7 +58,7 @@ Mobile áp dụng phản hồi cho lần gửi, màn, email chuẩn hóa và đ�
 
 ## Giao diện đi kèm
 
-[UC02 UI 0.2 · Chờ duyệt](uc-02-ui.md) ghi màn đăng nhập, các trạng thái lỗi, hai điểm vào sau đăng nhập và đường quay lại chi tiết bài. A2 bàn giao sang UC01 và có thể dẫn sang ứng dụng email theo UC01. Các điểm vào thành viên, Admin và biểu mẫu đích chỉ minh họa điểm chuyển sang phần việc của UC đích.
+[UC02 UI 0.3 · Chờ duyệt](uc-02-ui.md) ghi ba lối từ Bảng tin, màn đăng nhập, các trạng thái lỗi và đường quay lại chi tiết bài. Mobile chỉ hiện **Gửi lại email xác thực** trên màn đăng nhập sau phản hồi `403` theo A2. **Nhập liên kết xác thực** thuộc màn [Kiểm tra email của UC01](../uc-01/uc-01-ui.md#kiem-tra-email). [Quên mật khẩu?](../uc-03/uc-03-ui.md#diem-vao-dang-nhap) dẫn sang UC03.
 
 ## Bàn giao triển khai
 
@@ -68,12 +68,15 @@ Mobile áp dụng phản hồi cho lần gửi, màn, email chuẩn hóa và đ�
 | Core · Cấp phiên | `createPasswordSession` (POST /auth/sessions) không yêu cầu Bearer đầu vào. Dùng [EmailAndPassword](../../../api/core/v1/components/schemas/EmailAndPassword.yaml), trả [Session](../../../api/core/v1/components/schemas/Session.yaml), lỗi theo [Problem](../../../api/core/v1/components/schemas/Problem.yaml). Lưu chuỗi sai và khóa nhất quán. Xem [operation và ví dụ](../../../api/core/v1/paths/accounts.yaml). |
 | Core · Phiên và quyền | `getCurrentSession` (GET /auth/sessions/current) dùng [`CoreSession`](../../../api/core/v1/components/security-schemes.yaml), trả [SessionView](../../../api/core/v1/components/schemas/SessionView.yaml) để xác minh phiên khi cần. Core kiểm quyền chi tiết ở operation đích. Giữ `revokeCurrentSession` cho vòng đời phiên. |
 | Core · UC13 | `getPublicPost` giữ bản công khai đã che. `getClaimQuestions` và `submitClaim` kiểm `CoreSession` và điều kiện áp dụng theo tài nguyên. [Chi tiết bài](../../../api/core/v1/paths/posts.yaml) · [Tương tác](../../../api/core/v1/paths/interactions.yaml) |
-| Core · UC27 | `moderateAccount` cần phiên Admin và thẩm quyền theo loại khóa. Mở khóa tạm theo [AccountModerationWrite](../../../api/core/v1/components/schemas/AccountModerationWrite.yaml) và lưu audit. [Operation và ví dụ](../../../api/core/v1/paths/moderation.yaml) |
+| Core · UC27 | Yêu cầu thiết kế `moderateAccount` quy định phiên Admin, thẩm quyền theo loại khóa và audit khi mở khóa tạm. Checkout hiện có tra cứu tài khoản. [Ghi chú hợp đồng UC02](../../../api/core/v1-notes.md#uc02-login) · [Phạm vi Core](../../../core-api/scope.md) |
 | Gateway và Worker | Gateway giữ `/api/v1` qua HTTPS. Thông báo khóa trong phạm vi này xuất hiện đồng bộ trên Mobile từ 429. Gửi lại email theo A2 bàn giao sang Core và Worker của UC01. |
 
 ## Kịch bản nghiệm thu
 
 Các số “tiêu chí” bên dưới trỏ tới sáu tiêu chí trong yêu cầu UC02. SEC bám nghĩa vụ trong [quy tắc nghiệp vụ](../../../core-api/domain-rules.md) và [ghi chú hợp đồng](../../../api/core/v1-notes.md#uc02-login). Các mốc PERF đề xuất đo ở Mobile. [Nghiệm thu Core](../../../core-api/acceptance-tests.md#uc02).
+
+<a name="hoi-quy-ba-loi-vao"></a>
+**Hồi quy ba lối từ Bảng tin · Mobile.** Khi chưa đăng nhập, lần lượt bấm **Đăng bài**, **Tin nhắn** và **Hồ sơ**. Mỗi lối phải mở cùng màn đăng nhập ban đầu, với hai nút xác thực được ẩn. Gửi thông tin đăng nhập của tài khoản thử chưa xác thực. Sau `403`, chọn **Gửi lại email xác thực** để sang UC01, rồi kiểm **Nhập liên kết xác thực** trên màn Kiểm tra email sau `202`. Thoát màn từ chối và mở lại đăng nhập qua một lối khác để kiểm trạng thái `403` cũ đã được xóa. [SCN-UC02-06](#scn-uc02-06) · [Ca Android](../../../../tests/e2e/android/support/android-uc.py#L161)
 
 | SCN và nguồn | Người thực hiện, điều kiện và hành động | Kết quả đạt, lớp và tiêu chí áp dụng |
 | --- | --- | --- |

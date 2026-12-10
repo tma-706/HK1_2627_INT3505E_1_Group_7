@@ -5,7 +5,7 @@ import { createEmailWorker, identitySender, resendDelivery } from './modules/ide
 import { normalizeEmail } from './modules/identity/service.js';
 import { createMediaStorage } from './modules/media/storage.js';
 import { createAvatarCleanup, createAvatarWorker, createPasswordChangeMailer } from './modules/profile/worker.js';
-import { deliverMessageNotifications, deliverReturnReminders } from './modules/conversations/message-notifications.js';
+import { deliverClaimNotifications, deliverMessageNotifications, deliverReturnReminders } from './modules/conversations/message-notifications.js';
 import { createDraftImageWorker } from './modules/posts/draft-image-worker.js';
 
 const key = loadOutboxKey(process.env.LF_IDENTITY_OUTBOX_KEY);
@@ -44,7 +44,8 @@ try {
   while (!stopping) {
     try {
       const outcomes = await Promise.allSettled([...emailTasks.map(run => run()),
-        deliverMessageNotifications(db), deliverReturnReminders(db), ...(processAvatar ? [processAvatar()] : []), ...(cleanupAvatar ? [cleanupAvatar()] : []),
+        deliverClaimNotifications(db), deliverMessageNotifications(db), deliverReturnReminders(db),
+        ...(processAvatar ? [processAvatar()] : []), ...(cleanupAvatar ? [cleanupAvatar()] : []),
         ...(processDraftImage ? [processDraftImage()] : [])]);
       for (const result of outcomes) {
         if (result.status === 'rejected') console.error('Worker could not process a job');

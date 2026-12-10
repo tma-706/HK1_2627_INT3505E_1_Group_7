@@ -1,14 +1,15 @@
 # UC-02 · Giao diện đăng nhập
 
-**UI 0.2 · Chờ duyệt · 08/12/2026**
+**UI 0.3 · Chờ duyệt · 11/12/2026**
 
-Giao diện theo [hướng dẫn Lost & Found 0.2 · Chờ duyệt](../../../design/ui-guidelines.md), [đặc tả UC02 0.2](uc-02-spec.md) và [hợp đồng REST v1](../../../api/core/v1-notes.md#uc02-login). Chưa tìm thấy SCR ID cho các màn và điểm đích trong phạm vi này. Các biến thể đăng nhập dùng chung màn cha, mỗi trạng thái có neo ASCII ổn định.
+Các minh họa có sẵn dùng mẫu UI 0.2. Phần ba lối từ Bảng tin đối chiếu mã Mobile ở `3fd9a99` cùng thay đổi cục bộ. Chưa tìm thấy SCR ID cho các màn và điểm đích trong phạm vi này. [Hướng dẫn Lost & Found 0.3 · Chờ duyệt](../../../design/ui-guidelines.md) · [Đặc tả UC02 0.4](uc-02-spec.md) · [Hợp đồng REST v1](../../../api/core/v1-notes.md#uc02-login) · [Bảng tin](../../../../apps/mobile/src/features/discovery/Feed.tsx#L189) · [Màn xác thực](../../../../apps/mobile/src/features/identity/IdentityScreen.tsx#L127)
 
 Bộ hình gồm 16 khung SVG chỉnh sửa được dựng tại repo và một hình từ UC01. Các khung tĩnh 390 × 760 dùng dữ liệu mẫu, phong cách đăng nhập và màu của hướng dẫn nhóm. Cần kiểm cách cuộn khi bàn phím mở, cỡ chữ động, trình đọc màn hình và điều hướng thực tế trên thiết bị sau khi có bản chạy.
 
 ## Kịch bản UX
 
 - **Đăng nhập trực tiếp hoặc từ UC01.** [Đăng nhập](#dang-nhap) → [đang gửi](#dang-nhap-dang-gui) → [bảng tin](#vao-bang-tin) hoặc [điểm vào Admin](#vao-quan-tri) khi nhận phiên. Với 400, 401, 403, 429 và 503 hoặc mất kết nối, dùng các trạng thái tương ứng bên dưới. Thông báo form áp dụng cho lần gửi còn hiện hành.
+- **Từ Bảng tin khi chưa đăng nhập.** **Đăng bài**, **Tin nhắn** và **Hồ sơ** cùng mở [màn đăng nhập ban đầu](#dang-nhap), với hai nút xác thực được ẩn. Sau `403`, dùng **Gửi lại email xác thực** để sang UC01. Thoát rồi mở lại đăng nhập qua một trong ba lối để về trạng thái ban đầu. [Ca hồi quy](uc-02-spec.md#hoi-quy-ba-loi-vao)
 - **Từ UC13.** [Chi tiết công khai](#chi-tiet-can-dang-nhap) → [đăng nhập có ngữ cảnh bài](#dang-nhap-tu-bai) → [tải lại bài](#tai-lai-bai) → tiếp tục [Found](#tiep-tuc-found) hoặc [Lost](#tiep-tuc-lost), hay dừng với [thao tác bị từ chối](#thao-tac-bi-tu-choi), [bài không còn khả dụng](#bai-khong-kha-dung) hoặc [tải lại lỗi](#bai-thu-tai-lai). UI dùng loại và trạng thái bài hiện hành để điều hướng. Quyền với thao tác được Core kiểm ở endpoint đích.
 - **Từ chối chung và quay lại UC01.** [403](#dang-nhap-bi-tu-choi) → nếu người dùng chọn gửi lại, mở [gửi lại email xác thực](../uc-01/uc-01-ui.md#gui-lai-email). UC01 sở hữu đường mở hộp thư, xác thực và [điểm quay lại đăng nhập](../uc-01/uc-01-ui.md#xac-thuc-thanh-cong).
 - **Cần duyệt.** Nhóm sản phẩm và Mobile duyệt tên/điểm đến, trạng thái quay lại UC13 qua UC01 và cách trình bày nút thử lại sau khi Admin mở khóa sớm. Các quyết định này liên quan SCN-UC02-01, 04, 05 và 06. Với lỗi tải chi tiết, chỉ tải lại bài. Với yêu cầu ghi, biểu mẫu đích giữ bước xác nhận của người dùng.
@@ -20,7 +21,7 @@ Bộ hình gồm 16 khung SVG chỉnh sửa được dựng tại repo và một
 
 ![Màn đăng nhập](ui/dang-nhap.svg)
 
-**SCR ID chưa được cấp.** Điểm vào trực tiếp hoặc từ UC01. Nhập email, mật khẩu rồi chọn Đăng nhập. [Về đặc tả](uc-02-spec.md#main-flow). [SCN-UC02-01](uc-02-spec.md#scn-uc02-01) · [SCN-UC02-02](uc-02-spec.md#scn-uc02-02).
+**SCR ID chưa được cấp.** Điểm vào trực tiếp, từ UC01 hoặc từ ba mục trên Bảng tin. Nhập email, mật khẩu rồi chọn **Đăng nhập**. Với **Quên mật khẩu?**, Mobile mở màn yêu cầu của UC03. [Về đặc tả](uc-02-spec.md#main-flow) · [Minh họa nút Quên mật khẩu?](../uc-03/uc-03-ui.md#diem-vao-dang-nhap)
 
 <a name="dang-nhap-tu-bai"></a>
 ### Đăng nhập từ chi tiết bài

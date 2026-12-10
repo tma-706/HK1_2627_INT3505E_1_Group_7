@@ -22,7 +22,7 @@ Job **CI / Test results** tổng hợp trạng thái từng lớp, gồm các jo
 
 ## Chạy E2E Android
 
-CI mặc định chạy UC05, UC06/UC07, UC11 và UC20. Lượt chạy thủ công của workflow Staging có tùy chọn `android_full_suite` để chạy thêm UC10/UC16, UC19 và UC12/UC13/UC15 đang được xác minh.
+CI mặc định chạy UC02, UC03, UC05, UC06/UC07, UC11 và UC20. Lượt chạy thủ công của workflow Staging có tùy chọn `android_full_suite` để chạy thêm UC10/UC16, UC19 và UC12/UC13/UC15 đang được xác minh.
 
 Chạy riêng nhóm đăng bài trên emulator đã bật, với stack HTTPS theo workflow staging và APK nghiệm thu đã build bằng `tests/e2e/android/support/build-android-uc.sh`.
 

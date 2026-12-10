@@ -10,6 +10,9 @@ import sys
 import time
 import xml.etree.ElementTree as ET
 from pathlib import Path
+from urllib.parse import quote, urlsplit
+from urllib.request import urlopen
+from uuid import uuid4
 
 
 PACKAGE = 'vn.campus.lostfound.staging'
@@ -155,6 +158,122 @@ def login(email, password):
     find('Yêu cầu của tôi')
 
 
+def check_guest_login_and_resend(fixtures):
+    resend = 'Gửi lại email xác thực'
+    open_link = 'Nhập liên kết xác thực'
+
+    def check_login_entry(label):
+        tap(label)
+        find('Email', editable=True)
+        find('Mật khẩu', editable=True)
+        swipe(True)
+        find('Đăng nhập', clickable=True)
+        assert locate(resend) is None, f'{label} showed resend before login was refused'
+        assert locate(open_link) is None, f'{label} showed the verification link entry on login'
+
+    open_as_guest()
+    for label in ('Đăng bài', 'Tin nhắn', 'Hồ sơ'):
+        check_login_entry(label)
+        tap('Về bảng tin')
+
+    tap('Đăng ký', clickable=True)
+    input_text('Email', f'android-{uuid4().hex}@example.test')
+    input_text('Mật khẩu', fixtures['password'])
+    back()
+    tap_visible('Đăng ký', clickable=True)
+    find('Kiểm tra email')
+    find(open_link, clickable=True)
+    tap('Về bảng tin')
+
+    for label in ('Hồ sơ', 'Tin nhắn'):
+        check_login_entry(label)
+        swipe(False)
+        input_text('Mật khẩu', fixtures['password'])
+        back()
+        tap_visible('Đăng nhập', clickable=True)
+        find('Chưa thể đăng nhập. Kiểm tra thông tin hoặc thử lại.')
+        swipe(True)
+        find(resend, clickable=True)
+        assert locate(open_link) is None, 'Login refusal showed the verification link entry'
+        if label == 'Hồ sơ':
+            tap('Về bảng tin')
+
+    tap(resend, clickable=True)
+    find('Email', editable=True)
+    assert locate('Mật khẩu', editable=True) is None, 'Resend form retained the password field'
+    tap_visible('Gửi lại email', clickable=True)
+    find('Kiểm tra email')
+    tap_visible(open_link, clickable=True)
+    find('Liên kết xác thực', editable=True)
+
+
+def reset_link_from_mailbox(email):
+    mailbox = os.getenv('LF_TEST_MAILBOX_URL', 'http://127.0.0.1:8025').rstrip('/')
+    parsed = urlsplit(mailbox)
+    assert parsed.scheme == 'http' and parsed.hostname == '127.0.0.1' and not parsed.path, 'Expected a local test mailbox'
+
+    def read_json(path):
+        with urlopen(mailbox + path, timeout=5) as response:
+            return json.load(response)
+
+    deadline = time.monotonic() + 20
+    while time.monotonic() < deadline:
+        for message in read_json('/api/v1/messages?limit=100')['messages']:
+            if message['Subject'] != 'Đặt lại mật khẩu Campus Lost & Found':
+                continue
+            if not any(recipient['Address'] == email for recipient in message['To']):
+                continue
+            body = read_json('/api/v1/message/' + quote(message['ID'], safe=''))['Text']
+            link = re.search(r'(?m)^campus-lost-found(?:-staging)?://reset-password/?#token=[A-Za-z0-9_-]{43}$', body)
+            assert link, 'The test email did not contain an Android reset link'
+            return link.group()
+        time.sleep(.25)
+    raise AssertionError('Password reset email did not arrive in the test mailbox')
+
+
+def open_reset_link(link):
+    # Keep the one-time link out of assertion output and captured command lines in test reports.
+    try:
+        launched = subprocess.run(['adb', 'shell', 'am', 'start', '-W', '-a', 'android.intent.action.VIEW',
+                                   '-c', 'android.intent.category.BROWSABLE', '-d', link, '-p', PACKAGE],
+                                  capture_output=True, text=True, encoding='utf-8', timeout=35)
+    except subprocess.TimeoutExpired:
+        raise AssertionError('Android timed out opening the reset link') from None
+    assert launched.returncode == 0 and 'Error' not in launched.stdout, 'Android could not open the reset link'
+
+
+def check_password_reset(fixtures):
+    email = fixtures['resetMember']
+    new_password = 'synthetic-android-reset-password'
+    open_as_guest()
+    tap('Hồ sơ')
+    tap_visible('Quên mật khẩu?', clickable=True)
+    input_text('Email', email)
+    back()
+    tap('Gửi yêu cầu', clickable=True)
+    find('Kiểm tra email đặt lại mật khẩu')
+    link = reset_link_from_mailbox(email)
+
+    open_reset_link(link)
+    find('Mật khẩu mới', editable=True)
+    adb('shell', 'am', 'force-stop', PACKAGE)
+    open_reset_link(link)
+    input_text('Mật khẩu mới', new_password)
+    input_text('Xác nhận mật khẩu mới', new_password)
+    back()
+    tap_visible('Đặt lại mật khẩu', clickable=True)
+    find('Đã đặt lại mật khẩu')
+    tap('Đăng nhập', clickable=True)
+    enter_credentials(email, fixtures['password'])
+    find('Email hoặc mật khẩu không đúng.')
+    tap('Về bảng tin')
+    tap('Hồ sơ')
+    input_text('Mật khẩu', new_password)
+    back()
+    tap('Đăng nhập', clickable=True)
+    find('Yêu cầu của tôi')
+
+
 def review(post, answer):
     tap_in_list(post['title'])
     tap_in_list('Yêu cầu nhận đồ')
@@ -230,9 +349,33 @@ def check_review_and_return(directory, fixtures):
 
 
 def check_notifications(fixtures):
+    login(fixtures['owner'], fixtures['password'])
+    tap('Tin nhắn')
+    tap('Thông báo')
+    prefix = 'Yêu cầu nhận đồ mới · '
+    find(prefix, prefix=True)
+    for _ in range(10):
+        labels = list(dict.fromkeys(
+            label for node in hierarchy() if node.get('package') == PACKAGE and center(node)
+            for label in (node.get('content-desc', ''), node.get('text', '')) if label.startswith(prefix)
+        ))
+        if len(labels) >= 2:
+            break
+        swipe(False)
+    else:
+        raise AssertionError('The two claim notifications did not appear')
+
+    for label, answer in zip(labels[:2], (fixtures['secondNoticeAnswer'], fixtures['answer'])):
+        tap(label)
+        find('Chi tiết yêu cầu')
+        find(answer)
+        find('Chấp nhận', clickable=True)
+        back()
+        find('Thông báo')
+
     login(fixtures['partner'], fixtures['password'])
     tap('Tin nhắn')
-    tap('Thông báo trao trả')
+    tap('Thông báo')
     tap('Nhắc xác nhận trao trả', prefix=True)
     find('Chờ xác nhận trao trả')
     find('Xác nhận đã nhận hoặc trao đồ', clickable=True)
@@ -422,9 +565,12 @@ def save_failure_screenshot(report_path, test_id):
 def main(directory, report_path=None):
     fixtures = json.loads((directory / 'fixtures.json').read_text(encoding='utf-8'))
     cases = [
+        (('UC02',), 'Đăng nhập từ ba lối của khách và gửi lại email sau 403',
+         lambda: check_guest_login_and_resend(fixtures)),
+        (('UC03',), 'Nhận email, mở liên kết và đăng nhập bằng mật khẩu mới', lambda: check_password_reset(fixtures)),
         (('UC11',), 'Phục hồi lỗi tải bảng tin', lambda: check_feed_recovery(directory, fixtures)),
         (('UC10', 'UC16'), 'Duyệt và trao trả', lambda: check_review_and_return(directory, fixtures)),
-        (('UC20',), 'Mở nhắc trao trả', lambda: check_notifications(fixtures)),
+        (('UC20',), 'Mở đúng yêu cầu nhận đồ và nhắc trao trả', lambda: check_notifications(fixtures)),
         (('UC19',), 'Báo cáo và đối chiếu tin đã gửi', lambda: check_chat(directory, fixtures)),
         (('UC12', 'UC13', 'UC15'), 'Tìm bài và gửi yêu cầu', lambda: check_discovery_and_claim(directory, fixtures)),
         (('UC05',), 'Đăng bài Lost riêng tư có ảnh và vị trí', lambda: check_publication(directory, fixtures, 'lost')),

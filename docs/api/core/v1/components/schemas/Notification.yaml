@@ -29,6 +29,7 @@ properties:
   resourceId:
     type: string
     minLength: 1
+    description: ID của claim đối với newClaim, hoặc ID yêu cầu trao trả đối với returnReminder.
     examples:
       - item-123
   createdAt:
@@ -44,6 +45,6 @@ properties:
 if:
   properties:
     event:
-      const: returnReminder
+      enum: [newClaim, returnReminder]
 then:
   required: [postId]

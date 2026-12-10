@@ -1,7 +1,7 @@
-import { bodyCheck, check, eq, get, read, request, save, write } from '../postman.mjs';
-import { approveClaim, claimActors, claimPost, seedClaimPosts } from '../shared/claim-requests.mjs';
+import { bodyCheck, check, eq, get, read, request, same, save, write } from '../postman.mjs';
+import { approveClaim, claimActors, claimPath, claimPost, seedClaimPosts, submitClaim } from '../shared/claim-requests.mjs';
 
-export const seed = (run, password) => seedClaimPosts(run, password, ['main'], {
+export const seed = (run, password) => seedClaimPosts(run, password, ['main', 'claimNotice'], {
   agedReturns: { firstDue: { hours: 25 }, bothDue: { hours: 49 }, early: { hours: 1 }, finished: { hours: 49, finished: true } },
 });
 export const setup = () => claimActors;
@@ -10,21 +10,39 @@ const inbox = 'me/notifications';
 const matches = (key, event = 'returnReminder') =>
   'body.items.filter(item => item.event === ' + JSON.stringify(event) + ' && item.resourceId === ' + get(key) + ')';
 const counts = [['firstDueReturn', 1], ['bothDueReturn', 2], ['earlyReturn', 0], ['finishedReturn', 0]];
-const arrived = check(
+const waitForInbox = (token, ready) => check(
   'function wait(remaining) {',
   '  pm.sendRequest({ url: pm.variables.replaceIn("{{gateway}}/api/v1/me/notifications"),',
-  '    header: { Authorization: "Bearer " + pm.variables.get("first") } }, (error, response) => {',
+  '    header: { Authorization: "Bearer " + pm.variables.get(' + JSON.stringify(token) + ') } }, (error, response) => {',
   '    if (error || response.code !== 200) throw new Error("Notification inbox unavailable");',
   '    const body = response.json();',
-  '    if (' + matches('newMessage', 'newMessage') + '.length === 1 && ' + matches('bothDueReturn') + '.length === 2) return;',
+  '    if (' + ready + ') return;',
   '    if (remaining === 0) throw new Error("Worker did not deliver expected notifications");',
   '    setTimeout(() => wait(remaining - 1), 500);',
   '  });',
   '}',
   'wait(30);',
 );
+const arrived = waitForInbox('first', matches('newMessage', 'newMessage') + '.length === 1 && ' + matches('bothDueReturn') + '.length === 2');
+const claimNotices = ['firstNoticeClaim', 'secondNoticeClaim'];
 
 export const cases = {
+  'Tác giả nhận và mở đúng từng yêu cầu trên cùng bài': [
+    ...submitClaim('claimNotice', 'first', claimNotices[0]),
+    ...submitClaim('claimNotice', 'second', claimNotices[1]),
+    request('Tác giả nhận một thông báo cho mỗi yêu cầu', 'GET', inbox, 200, {
+      token: 'owner', before: waitForInbox('owner', claimNotices.map(key => matches(key, 'newClaim') + '.length === 1').join(' && ')),
+      test: bodyCheck(...claimNotices.flatMap(key => {
+        const rows = matches(key, 'newClaim');
+        return [eq(rows + '.length', 1), same(rows + '[0].postId', 'claimNoticePost'), eq(rows + '[0].read', false)];
+      })),
+    }),
+    ...claimNotices.map(key => read('Tác giả mở chi tiết đúng yêu cầu', claimPath('claimNotice', key), 200, 'owner',
+      bodyCheck(same('body.claimId', key)))),
+    ...['first', 'second', 'outsider'].map(token => read('Thông báo chỉ đến tác giả', inbox, 200, token,
+      bodyCheck(...claimNotices.map(key => eq(matches(key, 'newClaim') + '.length', 0))))),
+    read('Người ngoài không xem được chi tiết yêu cầu', claimPath('claimNotice', claimNotices[0]), 404, 'outsider'),
+  ],
   'Chat và nhắc trao trả đến đúng người qua Worker': [
     ...approveClaim('main', 'first', 'mainClaim', 'mainChat'),
     write('Tác giả gửi tin nhắn', 'POST', 'conversations/{{mainChat}}/messages', 201,

@@ -7,6 +7,7 @@ export type Claim = Schemas['Claim'];
 export type ClaimSummary = Schemas['ClaimSummary'];
 export type Conversation = Schemas['Conversation'];
 export type Message = Schemas['Message'];
+export type Notification = Schemas['Notification'];
 
 export class ClaimChatError extends Error {
   readonly status: number;
@@ -80,6 +81,10 @@ export function decideClaim(token: string, postId: string, claimId: string, body
 
 export function listConversations(token: string, cursor: string | null, signal: AbortSignal) {
   return request<Schemas['ConversationPage']>(token, pagePath('conversations', cursor), signal, 200);
+}
+
+export function listNotifications(token: string, cursor: string | null, signal: AbortSignal) {
+  return request<Schemas['NotificationPage']>(token, pagePath('me/notifications', cursor), signal, 200);
 }
 
 export function getConversation(token: string, conversationId: string, signal: AbortSignal) {

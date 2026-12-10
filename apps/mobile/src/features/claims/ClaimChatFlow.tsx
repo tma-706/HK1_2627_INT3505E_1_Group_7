@@ -3,13 +3,13 @@ import { ActivityIndicator, Alert, FlatList, Pressable, StyleSheet, Text, TextIn
 import { Button, colors, Header, Icon, Screen } from '../../shared/ui/MobileUI';
 import {
   ClaimChatError, decideClaim, getClaim, getVerificationQuestions, listConversations, listMyClaims,
-  listPostClaims, submitClaim, type ClaimSummary, type Conversation,
+  listNotifications, listPostClaims, submitClaim, type ClaimSummary, type Conversation, type Notification,
 } from './claim-chat-api';
 import { gatewayReadTimeoutMs } from '../../shared/api/gateway';
 import type { LocalSession } from '../identity/identity-api';
 import { deniedStatus, displayTime, Page, ReadStatus, requestError, styles, useHardwareBack, useRead, useWrite, withRequestTimeout } from './ClaimChatUI';
 import ConversationScreen from './ConversationScreen';
-import PostReturnScreen, { requestReturn, type Reminder } from '../returns/PostReturnScreen';
+import PostReturnScreen from '../returns/PostReturnScreen';
 
 export type ClaimChatTarget =
   | { screen: 'claim' | 'review'; postId: string }
@@ -63,7 +63,7 @@ export default function ClaimChatFlow({ target, session, onBack, onLogin, initia
   if (selected) return <ClaimDetail key={selected.claimId} {...selected} token={token} open={setConversationId}
     onBack={() => setSelected(undefined)} onLogin={onLogin} />;
   if (target.screen === 'inbox') return notifications
-    ? <ReturnReminders token={token} onBack={() => setNotifications(false)} onLogin={onLogin} />
+    ? <Notifications token={token} onBack={() => setNotifications(false)} onLogin={onLogin} selectClaim={setSelected} />
     : <Inbox key={token} token={token} onBack={onBack} open={setConversationId}
         openNotifications={() => setNotifications(true)} />;
   return target.screen === 'review' ? <ClaimReviewList token={token} postId={target.postId}
@@ -395,7 +395,7 @@ function ClaimDetail({ token, postId, claimId, review, open, onBack, onLogin }: 
       : { pending: data.loading && (!review || Boolean(claim)), disabled: request.pending, run: refresh }}>
     <ReadStatus {...data} loading={data.loading && (!review || !claim)} refresh={refresh} retryButton={false}
       fallback="Chưa tải được yêu cầu. Vuốt xuống để thử lại." />
-    {!review && deniedStatus(data.error) === 401 && <Button title="Đăng nhập lại" onPress={onLogin} />}
+    {deniedStatus(data.error) === 401 && <Button title="Đăng nhập lại" onPress={onLogin} />}
     {!!notice && <Text accessibilityRole="alert" style={styles.error}>{notice}</Text>}
     {claim && (review || !data.loading) && <>
       <View style={styles.card}>
@@ -470,7 +470,7 @@ function Inbox({ token, onBack, open, openNotifications }: {
   const refresh = () => load(failed?.cursor ?? null, 'refresh');
   return <Screen>
     <Header title="Tin nhắn" onBack={onBack} />
-    <Button title="Thông báo trao trả" onPress={openNotifications} />
+    <Button title="Thông báo" onPress={openNotifications} />
     <FlatList data={items} keyExtractor={item => item.conversationId}
       alwaysBounceVertical contentContainerStyle={inboxStyles.content}
       accessibilityActions={[{ name: 'refresh', label: 'Làm mới danh sách' }]}
@@ -521,27 +521,31 @@ const flowStyles = StyleSheet.create({
   screen: { flex: 1 },
   hidden: { ...StyleSheet.absoluteFill, opacity: 0 },
 });
-function ReturnReminders({ token, onBack, onLogin }: { token: string; onBack: () => void; onLogin: () => void }) {
-  const [target, setTarget] = useState<Reminder>();
-  const [items, setItems] = useState<Reminder[]>([]);
+function Notifications({ token, onBack, onLogin, selectClaim }: {
+  token: string; onBack: () => void; onLogin: () => void; selectClaim: (claim: ClaimSelection) => void;
+}) {
+  const [target, setTarget] = useState<{ postId: string; requestId: string }>();
+  const [items, setItems] = useState<Notification[]>([]);
   const [cursor, setCursor] = useState<string | null>(null);
-  const [failed, setFailed] = useState(false);
+  const [error, setError] = useState<{ cause: unknown }>();
   const [busy, setBusy] = useState(false);
   const request = useRef<AbortController | null>(null);
-  const load = useCallback((after?: string) => {
+  const load = useCallback((after: string | null = null) => {
     if (request.current) return;
     const controller = new AbortController();
     request.current = controller;
     setBusy(true);
-    setFailed(false);
-    void withRequestTimeout(controller, gatewayReadTimeoutMs, signal =>
-      requestReturn<{ items: Reminder[]; nextCursor: string | null }>(
-        token, 'me/notifications' + (after ? '?cursor=' + encodeURIComponent(after) : ''), signal))
+    setError(undefined);
+    void withRequestTimeout(controller, gatewayReadTimeoutMs, signal => listNotifications(token, after, signal))
       .then(page => {
         if (request.current !== controller) return;
         setItems(previous => after ? [...previous, ...page.items] : page.items);
         setCursor(page.nextCursor);
-      }, () => { if (request.current === controller) setFailed(true); })
+      }, cause => {
+        if (request.current !== controller) return;
+        if (deniedStatus(cause)) { setItems([]); setCursor(null); }
+        setError({ cause });
+      })
       .finally(() => {
         if (request.current !== controller) return;
         request.current = null;
@@ -553,15 +557,25 @@ function ReturnReminders({ token, onBack, onLogin }: { token: string; onBack: ()
     return () => { request.current?.abort(); request.current = null; };
   }, [load]);
   useHardwareBack(() => target ? setTarget(undefined) : onBack());
-  if (target?.postId) return <PostReturnScreen key={target.resourceId} token={token} postId={target.postId}
-    initialRequestId={target.resourceId} onBack={() => setTarget(undefined)} onLogin={onLogin} />;
+  if (target) return <PostReturnScreen key={target.requestId} token={token} postId={target.postId}
+    initialRequestId={target.requestId} onBack={() => setTarget(undefined)} onLogin={onLogin} />;
   return <Screen>
-    <Header title="Thông báo trao trả" onBack={onBack} />
+    <Header title="Thông báo" onBack={onBack} />
     <FlatList data={items} keyExtractor={item => item.notificationId}
       alwaysBounceVertical contentContainerStyle={inboxStyles.content}
-      refreshing={busy} onRefresh={() => load()} onEndReached={() => { if (cursor && !failed) load(cursor); }}
-      ListFooterComponent={failed ? <Text accessibilityRole="alert">Vuốt xuống để làm mới.</Text> : undefined}
-      renderItem={({ item }) => item.event === 'returnReminder' && item.postId
-        ? <Button title={`Nhắc xác nhận trao trả · ${displayTime(item.createdAt)}`} onPress={() => setTarget(item)} /> : null} />
+      refreshing={busy} onRefresh={() => load()} onEndReached={() => { if (cursor && !error) load(cursor); }}
+      ListFooterComponent={error && <>
+        <Text accessibilityRole="alert">{requestError(error.cause, 'Chưa tải được thông báo. Vuốt xuống để thử lại.')}</Text>
+        {deniedStatus(error.cause) === 401 && <Button title="Đăng nhập lại" onPress={onLogin} />}
+      </>}
+      renderItem={({ item }) => {
+        const postId = item.postId;
+        if (!postId) return null;
+        if (item.event === 'newClaim') return <Button title={`Yêu cầu nhận đồ mới · ${displayTime(item.createdAt, 'medium')}`}
+          onPress={() => selectClaim({ postId, claimId: item.resourceId, review: true })} />;
+        if (item.event === 'returnReminder') return <Button title={`Nhắc xác nhận trao trả · ${displayTime(item.createdAt)}`}
+          onPress={() => setTarget({ postId, requestId: item.resourceId })} />;
+        return null;
+      }} />
   </Screen>;
 }

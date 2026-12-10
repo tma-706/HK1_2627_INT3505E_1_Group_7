@@ -15,6 +15,10 @@ export async function listMyNotifications(context: DraftContext, query: { cursor
       SELECT notification_id, 'newMessage' AS event, message_id AS resource_id, created_at, NULL::text AS post_id
       FROM public.message_notifications WHERE recipient_account_id = $1
       UNION ALL
+      SELECT n.notification_id, 'newClaim', n.claim_id, n.created_at, c.post_id
+      FROM public.claim_notifications n JOIN public.claim_submissions c USING (claim_id)
+      WHERE n.recipient_account_id = $1
+      UNION ALL
       SELECT notification_id, 'returnReminder', request_id, created_at, post_id
       FROM public.return_reminders WHERE recipient_id = $1
     ) notifications WHERE true
@@ -26,6 +30,23 @@ export async function listMyNotifications(context: DraftContext, query: { cursor
 
 export async function deliverReturnReminders(pool: Pool) {
   await pool.query('SELECT public.deliver_return_reminders()');
+}
+
+export async function deliverClaimNotifications(pool: Pool) {
+  const { rowCount } = await pool.query(`
+    WITH pending AS (
+      SELECT resource_id, recipient_account_id
+      FROM public.activity_notification_outbox WHERE event = 'newClaim'
+      ORDER BY created_at, resource_id, recipient_account_id LIMIT 50
+    ), drained AS (
+      DELETE FROM public.activity_notification_outbox o USING pending p
+      WHERE o.event = 'newClaim' AND (o.resource_id, o.recipient_account_id) = (p.resource_id, p.recipient_account_id)
+      RETURNING o.resource_id, o.recipient_account_id, o.created_at
+    )
+    INSERT INTO public.claim_notifications (notification_id, claim_id, recipient_account_id, created_at)
+    SELECT gen_random_uuid()::text, resource_id, recipient_account_id, created_at FROM drained
+    ON CONFLICT (claim_id, recipient_account_id) DO NOTHING`);
+  return rowCount ? 'delivered' : 'idle';
 }
 
 export async function deliverMessageNotifications(pool: Pool) {

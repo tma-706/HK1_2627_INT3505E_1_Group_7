@@ -447,7 +447,7 @@ jobs:
         run: bash tests/e2e/android/support/build-android-uc.sh
       - name: Run Android E2E on the emulator
         env:
-          LF_ANDROID_TEST_CASES: ${{ github.event_name == 'workflow_dispatch' && inputs.android_full_suite && 'UC05 UC06 UC10 UC11 UC12 UC19 UC20' || 'UC05 UC06 UC11 UC20' }}
+          LF_ANDROID_TEST_CASES: ${{ github.event_name == 'workflow_dispatch' && inputs.android_full_suite && 'UC02 UC03 UC05 UC06 UC10 UC11 UC12 UC19 UC20' || 'UC02 UC03 UC05 UC06 UC11 UC20' }}
         uses: ReactiveCircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
         with:
           api-level: 35

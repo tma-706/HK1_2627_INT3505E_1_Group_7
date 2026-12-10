@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="390" height="760" viewBox="0 0 390 760" role="img" aria-labelledby="title">
-  <title id="title">Đăng nhập</title>
+  <title id="title">Đăng nhập với nút Quên mật khẩu?</title>
   <g font-family="Inter, Roboto, Segoe UI, Arial, sans-serif">
     <rect x="0" y="0" width="390" height="760" rx="0" fill="#FFFFFF" stroke="none"/>
     <defs><clipPath id="hero"><rect width="390" height="236"/></clipPath></defs>
@@ -17,6 +17,6 @@
     <text x="40" y="410" font-size="16" font-weight="400" fill="#10192C" text-anchor="start">••••••••••••</text>
     <rect x="24" y="452" width="342" height="48" rx="11" fill="#1E4BDD" stroke="none"/>
     <text x="195" y="482" font-size="16" font-weight="700" fill="#FFFFFF" text-anchor="middle">Đăng nhập</text>
-    <text x="195" y="542" font-size="15" font-weight="600" fill="#1E4BDD" text-anchor="middle">Đặt lại mật khẩu</text>
+    <text x="195" y="542" font-size="15" font-weight="600" fill="#1E4BDD" text-anchor="middle">Quên mật khẩu?</text>
   </g>
 </svg>

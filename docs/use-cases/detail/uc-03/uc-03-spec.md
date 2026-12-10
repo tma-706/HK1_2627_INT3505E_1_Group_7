@@ -9,13 +9,13 @@
 - **Nguồn nghiệp vụ.** Yêu cầu “review và chỉnh sửa uc-03” trong hội thoại. M1–M5 bên dưới bám Luồng chính bước 1–5. TC1–TC6 chỉ sáu tiêu chí chấp nhận theo thứ tự trong yêu cầu. Các nhánh dẫn chiếu Luồng phụ và ngoại lệ.
 - **Nguồn kỹ thuật.** [Core REST v1](../../../api/core/v1/openapi.yaml), `/api/v1`, phiên bản `1.0.0`, OpenAPI `3.1.0`, checkout tại `c5822ea` cùng [hợp đồng tài khoản sau duyệt](../../../api/core/v1/paths/accounts.yaml). Các bản đầu vào được ghim trong [run record](../../runs/uc-03-0.1/run.json). Áp dụng [ghi chú API UC03](../../../api/core/v1-notes.md#uc03), [bối cảnh dự án](../../../../.agents/lost-and-found-context.md) tại `c5822ea` và [kịch bản Core](../../../core-api/acceptance-tests.md#uc03).
 
-**Triển khai hiện tại.** Core nhận yêu cầu và đổi mật khẩu qua REST. Worker gửi thư khi được chạy với cấu hình email phù hợp. Có thể nghiệm thu từ HTTP đến hộp thư kiểm thử, sau đó dùng token để gọi API đặt lại mật khẩu. Điểm vào trên màn đăng nhập, đích mở liên kết và biểu mẫu Mobile bên dưới là thiết kế. [Các route tài khoản](../../../api/core/v1/paths/accounts.yaml) · [Runbook staging](../../../core-api/render-staging.md#kiểm-tra-luồng-vận-hành)
+**Triển khai hiện tại.** Từ **Quên mật khẩu?** trên màn đăng nhập, Mobile gọi Core qua HTTPS và mở biểu mẫu khi nhận liên kết reset từ thư. Worker gửi thư khi có cấu hình email phù hợp. Suite Android Staging dùng hộp thư kiểm thử và mở liên kết khi ứng dụng đang chạy hoặc đã đóng. [Các route tài khoản](../../../api/core/v1/paths/accounts.yaml) · [Runbook staging](../../../core-api/render-staging.md#kiểm-tra-luồng-vận-hành)
 
 <a name="main-flow"></a>
 <a name="luồng-chính"></a>
-## Luồng chính dự kiến trên Mobile
+## Luồng chính trên Mobile
 
-**Kích hoạt.** Khách chọn “Đặt lại mật khẩu”. Điểm vào đề xuất là [màn đăng nhập UC02](uc-03-ui.md#diem-vao-dang-nhap). **Điều kiện thành công.** Khách chưa đăng nhập, có tài khoản đủ điều kiện và truy cập được hộp thư đã đăng ký.
+**Kích hoạt.** Khách chọn **Quên mật khẩu?** từ [màn đăng nhập UC02](uc-03-ui.md#diem-vao-dang-nhap). **Điều kiện thành công.** Khách chưa đăng nhập, có tài khoản đủ điều kiện và truy cập được hộp thư đã đăng ký.
 
 1. **M1 · Khách và Mobile.** Nhập email trên [màn yêu cầu](uc-03-ui.md#yeu-cau), chọn “Gửi yêu cầu”. Mobile gọi `requestPasswordReset` với email trong body và hiện [đang gửi](uc-03-ui.md#yeu-cau-dang-gui).
 2. **M2 · Core, Mobile và Worker.** Core kiểm hạn mức theo email chuẩn hóa. Core ghi biên nhận và lượt tiếp nhận trong cùng giao dịch. Với tài khoản đủ điều kiện, giao dịch đồng thời cấp token và lưu việc gửi thư. Nhận `202` với trạng thái `received`, Mobile hiện [kiểm tra email](uc-03-ui.md#kiem-tra-email). Worker email gửi thư. Liên kết chứa token dùng một lần, có hiệu lực 30 phút kể từ lúc Core cấp. [SCN‑UC03‑01](#scn-uc03-01).
@@ -44,7 +44,7 @@ Mobile chặn gửi lặp khi một thao tác đang chờ. Phản hồi chỉ đ
 
 ## Giao diện
 
-[UI UC‑03 phiên bản 0.2 · Phạm vi local đã duyệt](uc-03-ui.md) áp dụng [hướng dẫn UI Lost & Found 0.2 · Chờ duyệt](../../../design/ui-guidelines.md), SHA‑256 `776541b35a1d4016c771fa6f763bebb45789c180c19ceb0bdad67e892cc59372`. Hộp thư là điểm bàn giao ra ngoài ứng dụng. Trở lại Mobile qua đích nhận liên kết tương ứng với môi trường.
+[UI UC‑03 phiên bản 0.3 · Chờ duyệt](uc-03-ui.md) ghi nhãn **Quên mật khẩu?** trên màn đăng nhập. Các minh họa dùng bố cục của phiên bản 0.2 đã duyệt cho phạm vi local. Hộp thư là điểm bàn giao ra ngoài ứng dụng. Người dùng trở lại Mobile qua đích nhận liên kết tương ứng với môi trường.
 
 ## Bàn giao triển khai
 

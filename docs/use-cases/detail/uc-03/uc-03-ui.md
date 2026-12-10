@@ -1,14 +1,14 @@
 # UC‑03 · Giao diện đặt lại mật khẩu
 
-**UI 0.2 · Phạm vi local đã duyệt ngày 28/11/2026**
+**UI 0.3 · Chờ duyệt · 11/12/2026**
 
-Áp dụng [hướng dẫn UI Lost & Found 0.2 · Chờ duyệt](../../../design/ui-guidelines.md) và [đặc tả UC03 0.1](uc-03-spec.md). Chưa tìm thấy SCR ID trong phạm vi này. Các trạng thái dùng chung màn cha và có neo ASCII riêng.
+Phạm vi local đã duyệt ngày 28/11/2026. Lần cập nhật này đối chiếu nhãn nút với mã Mobile ở `3fd9a99` cùng thay đổi cục bộ và giữ bố cục minh họa của UI 0.2. Chưa tìm thấy SCR ID trong phạm vi này. [Hướng dẫn Lost & Found 0.3 · Chờ duyệt](../../../design/ui-guidelines.md) · [Đặc tả UC03 0.2](uc-03-spec.md) · [Màn xác thực](../../../../apps/mobile/src/features/identity/IdentityScreen.tsx#L129)
 
 Bộ hình dùng SVG chỉnh sửa được tại repo, tỉ lệ 390 × 760, phông Inter và dự phòng theo hướng dẫn. Bố cục xác thực dùng mẫu đầu trang xanh, biểu mẫu một cột và kích thước điều khiển của UC01. Hộp thư ngoài ứng dụng là khung minh họa với dữ liệu giả định. Cần kiểm trên thiết bị về điều hướng từ email, bàn phím, cỡ chữ động, trình đọc màn hình và thời gian chờ.
 
 ## Kịch bản UX
 
-- **Gửi lần đầu.** [Đăng nhập](#diem-vao-dang-nhap) → [yêu cầu đặt lại](#yeu-cau) → [đang gửi](#yeu-cau-dang-gui) → [kiểm tra email](#kiem-tra-email) khi nhận 202. Nếu dữ liệu sai, dùng [email cần kiểm tra](#email-can-sua). Khi gián đoạn hoặc chưa nhận phản hồi, dùng [thử lại yêu cầu](#thu-lai-yeu-cau). Nếu nhận 429, dùng [chờ gửi lại](#cho-gui-lai).
+- **Gửi lần đầu.** Chọn [**Quên mật khẩu?** trên màn đăng nhập](#diem-vao-dang-nhap) → [yêu cầu đặt lại](#yeu-cau) → [đang gửi](#yeu-cau-dang-gui) → [kiểm tra email](#kiem-tra-email) khi nhận 202. Nếu dữ liệu sai, dùng [email cần kiểm tra](#email-can-sua). Khi gián đoạn hoặc chưa nhận phản hồi, dùng [thử lại yêu cầu](#thu-lai-yeu-cau). Nếu nhận 429, dùng [chờ gửi lại](#cho-gui-lai).
 - **Gửi lại.** Từ kiểm tra email, chọn Gửi lại email → [đang gửi lại](#dang-gui-lai) → quay về kiểm tra email khi nhận 202. Dùng cùng trạng thái sửa hoặc thử lại khi gặp lỗi tương ứng. Khi có 429, hiện thời gian chờ cho địa chỉ đang dùng. Sau khi hết chờ, thao tác gửi khả dụng trở lại theo ngữ cảnh gửi hiện hành.
 - **Mở thư và hoàn tất.** [Ứng dụng email](#mo-thu) → [mật khẩu mới](#mat-khau-moi) → [đang đặt lại](#mat-khau-moi-dang-gui) → [thành công](#dat-lai-thanh-cong) sau 204 → [đăng nhập UC02](../uc-02/uc-02-ui.md#dang-nhap). Nếu nhận 410, dùng [liên kết không còn hiệu lực](#lien-ket-khong-hieu-luc) và cho tạo yêu cầu mới. Với dữ liệu sai hoặc link thiếu token đọc được, dùng [dữ liệu đặt lại cần kiểm tra](#du-lieu-dat-lai-khong-hop-le). Dùng [chưa xác nhận được kết quả](#chua-ro-ket-qua) khi có 503 hoặc mất kết nối.
 - **Quyết định local.** Điểm vào UC02 và đích link Expo đã được duyệt trong phạm vi local. Khi mở link với phiên hiện hành, Mobile yêu cầu người dùng chủ động đăng xuất rồi mới hiển thị biểu mẫu đặt lại. Trường mật khẩu mới hướng dẫn nhập 15–128 ký tự. Tên miền và trang đích trên môi trường thật cần nghiệm thu riêng. [Quyết định đã duyệt](uc-03-spec.md#diem-can-duyet)
@@ -18,9 +18,9 @@ Bộ hình dùng SVG chỉnh sửa được tại repo, tỉ lệ 390 × 760, ph
 <a name="diem-vao-dang-nhap"></a>
 ### Điểm vào từ đăng nhập
 
-![Điểm vào từ đăng nhập](ui/diem-vao-dang-nhap.svg)
+![Màn đăng nhập với nút Quên mật khẩu? bên dưới nút Đăng nhập](ui/diem-vao-dang-nhap.svg)
 
-**SCR ID chưa được cấp.** Liên quan M1, Q1. Đề xuất thêm “Đặt lại mật khẩu” trên màn UC02. Khi mở biểu mẫu, không mang theo mật khẩu từ màn đăng nhập. [SCN‑UC03‑01](uc-03-spec.md#scn-uc03-01).
+**SCR ID chưa được cấp.** Liên quan M1 và Q1. Chọn **Quên mật khẩu?** bên dưới nút **Đăng nhập** để mở màn nhập email. Mobile xóa mật khẩu đã nhập trên màn đăng nhập khi chuyển sang UC03. [SCN‑UC03‑01](uc-03-spec.md#scn-uc03-01)
 
 <a name="yeu-cau"></a>
 ### Yêu cầu đặt lại mật khẩu

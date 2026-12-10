@@ -12,7 +12,7 @@ Ngày 01/12/2026, nhóm xác nhận bỏ tính năng danh mục đồ vật kh�
 
 - **Tài khoản, bài đăng và khám phá.** Core có xác thực, hồ sơ, nháp và xuất bản Found/Lost, câu hỏi xác minh, bài chính chủ, bảng tin, tìm kiếm, chi tiết và trang web chia sẻ. Core và Mobile có luồng che văn bản khi đăng bài Found. Gợi ý câu hỏi dùng câu mẫu chung trong Core hiện hành. [UC14](../use-cases/detail/uc-14/uc-14-spec.md#liên-kết-công-khai-trên-core)
 - **Nhận đồ, chat và trao trả.** Core và Mobile staging có luồng gửi và duyệt claim Found, hội thoại REST, báo cáo tin nhắn, đóng/mở lại bài và xác nhận trao trả song phương. Core nhận báo cáo tranh chấp trao trả và cho Admin được cấp quyền đọc hàng đợi xét duyệt. Việc rút hoặc gửi lại claim vẫn thuộc thiết kế API. [Runbook staging](render-staging.md)
-- **UC18, UC20 và UC27 triển khai một phần.** Core đọc và duyệt phản hồi Lost đã có ID, với dữ liệu kiểm thử được tạo qua fixture. Luồng gửi phản hồi mới, danh sách phản hồi và màn duyệt trên Mobile còn thiếu. Core trả thông báo tin mới và nhắc trao trả. Mobile staging chỉ hiển thị nhắc trao trả ở màn thông báo. Đánh dấu đã đọc, tùy chọn gửi và giao thông báo quyết định claim còn thiếu. Quản trị tài khoản hiện có tra cứu qua Core, với các thao tác xử lý vi phạm và thay đổi trạng thái tài khoản còn thiếu.
+- **UC18, UC20 và UC27 triển khai một phần.** Core đọc và duyệt phản hồi Lost đã có ID, với dữ liệu kiểm thử được tạo qua fixture. Luồng gửi phản hồi mới, danh sách phản hồi và màn duyệt trên Mobile còn thiếu. Core trả thông báo yêu cầu nhận đồ mới, tin mới và nhắc trao trả. Mobile mở chi tiết yêu cầu nhận đồ và yêu cầu trao trả từ màn Thông báo. Đánh dấu đã đọc, tùy chọn gửi và giao thông báo quyết định claim còn thiếu. Quản trị tài khoản hiện có tra cứu qua Core, với các thao tác xử lý vi phạm và thay đổi trạng thái tài khoản còn thiếu.
 
 <a name="quy-tac-vi-tri-vnu-xuan-thuy"></a>
 
@@ -43,7 +43,7 @@ Bảng ghi operation đã đăng ký trong Core theo use case. Một operation c
 | [UC16 · Duyệt yêu cầu nhận đồ](../use-cases/detail/uc-16/uc-16-spec.md) | `listPostClaims`, `listMyClaims`, `getClaim`, `decideClaim` |
 | [UC18 · Duyệt phản hồi bài mất](../use-cases/detail/uc-18/uc-18-sequence.md) | `getFinderResponse`, `decideFinderResponse`. Core xử lý phản hồi đã có ID. |
 | [UC19 · Trò chuyện với đối tác](../use-cases/detail/uc-19/uc-19-spec.md) | `listConversations`, `getConversation`, `getConversationVerification`, `listMessages`, `sendMessage`, `getMessage`, `reportMessage`, `getMyReportReceipt`. |
-| [UC20 · Xem thông báo](../use-cases/detail/uc-20/uc-20-sequence.md) | `listMyNotifications` đọc tin nhắn mới và nhắc trao trả. Mobile staging hiển thị nhắc trao trả. |
+| [UC20 · Xem thông báo](../use-cases/detail/uc-20/uc-20-sequence.md) | `listMyNotifications` đọc yêu cầu nhận đồ mới, tin nhắn mới và nhắc trao trả. Mobile gọi `getClaim` của UC16 khi tác giả mở yêu cầu nhận đồ từ thông báo. |
 | [UC23 · Che văn bản nhạy cảm](../use-cases/detail/uc-23/uc-23-sequence.md) | `createDraftTextRedactionReview`, `getDraftTextRedactionReview`, `setDraftManualRedaction`, `getDraftOriginalText`, `publishPostDraft`. |
 | [UC25 · Gợi ý câu hỏi xác minh](../use-cases/detail/uc-25/uc-25-sequence.md) | `suggestVerificationQuestions`, `suggestPostVerificationQuestions`. Core hiện dùng bộ câu mẫu chung. |
 | [UC27 · Quản lý tài khoản người dùng](../use-cases/detail/uc-27/uc-27-sequence.md) | `listAdminAccounts` cho Admin được cấp quyền tra cứu. Core ghi audit cho lượt tra cứu thành công. |

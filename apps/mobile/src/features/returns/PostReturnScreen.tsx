@@ -22,13 +22,12 @@ type ReturnDetails = {
   myDisputeReceipt: { reportId: string } | null;
 };
 
-export type Reminder = { notificationId: string; resourceId: string; postId?: string; event: string; createdAt: string };
 
 export class PostReturnError extends Error {
   constructor(readonly status: number) { super('Post return request failed'); }
 }
 
-export async function requestReturn<T>(token: string, path: string, signal: AbortSignal, method = 'GET', body?: unknown): Promise<T> {
+async function requestReturn<T>(token: string, path: string, signal: AbortSignal, method = 'GET', body?: unknown): Promise<T> {
   const response = await gatewayFetch(gateway(path), {
     signal, method, headers: { Authorization: `Bearer ${token}`, Accept: 'application/json',
       ...(body === undefined ? {} : { 'Content-Type': 'application/json' }) },

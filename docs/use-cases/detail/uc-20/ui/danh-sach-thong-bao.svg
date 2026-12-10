@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="390" height="226" viewBox="0 0 390 226" role="img" aria-labelledby="title">
+  <title id="title">Danh sách thông báo với hai yêu cầu nhận đồ mới</title>
+  <rect width="390" height="226" fill="#FBF8F7"/>
+  <g font-family="Roboto, Segoe UI, Arial, sans-serif">
+    <circle cx="42" cy="32" r="24" fill="#F4EBEF"/>
+    <path d="m45 27-5 5 5 5" fill="none" stroke="#291E2C" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+    <text x="78" y="39" fill="#291E2C" font-size="20" font-weight="800">Thông báo</text>
+    <g fill="#F4EBEF">
+      <rect y="64" width="390" height="50" rx="18"/>
+      <rect y="114" width="390" height="50" rx="18"/>
+      <rect y="164" width="390" height="50" rx="18"/>
+    </g>
+    <g fill="#92294C" font-size="15" font-weight="700" text-anchor="middle">
+      <text x="195" y="94">Yêu cầu nhận đồ mới · 09:42:13 11/12/26</text>
+      <text x="195" y="144">Yêu cầu nhận đồ mới · 09:40:06 11/12/26</text>
+      <text x="195" y="194">Nhắc xác nhận trao trả · 09:30 11/12/26</text>
+    </g>
+  </g>
+</svg>

@@ -1,12 +1,14 @@
 import assert from 'node:assert/strict';
 import { randomBytes } from 'node:crypto';
 import { writeFile } from 'node:fs/promises';
+import { setTimeout as delay } from 'node:timers/promises';
 import { sql } from '../../../integration/fixtures.mjs';
 import { client, endpoints } from '../../../performance/core-api/journeys.mjs';
 
 const target = client(endpoints());
 const owner = await target.signup();
 const partner = await target.signup();
+const resetMember = await target.signup();
 const ownerSession = await target.login(owner);
 const partnerSession = await target.login(partner);
 const answer = 'Duong chi xanh trong vi.';
@@ -65,9 +67,28 @@ sql(`WITH historical_claims AS (
 INSERT INTO public.claim_submissions (claim_id, post_id, created_at)
 SELECT interaction_id, post_id, clock_timestamp() - CASE WHEN status = 'withdrawn'
   THEN interval '2 days' ELSE interval '1 day' END FROM historical_claims`);
+
+const claimNotice = await prepare('Ví thử thông báo ' + suffix);
+const secondNoticeAnswer = 'Khoa keo mau vang.';
+const noticePath = 'posts/' + claimNotice.postId;
+const noticeQuestions = await target.api('getClaimQuestions', noticePath + '/claim-questions', 200, { token: chatPartnerSession.accessToken });
+await delay(1100);
+const secondNotice = await target.api('submitClaim', noticePath + '/claims', 201, {
+  token: chatPartnerSession.accessToken, method: 'POST',
+  body: { answers: noticeQuestions.questions.map(({ questionId }) => ({ questionId, answer: secondNoticeAnswer })) },
+});
+const noticeIds = [claimNotice.claimId, secondNotice.claimId];
+let delivered = false;
+for (let attempt = 0; attempt < 30 && !delivered; attempt += 1) {
+  const { items } = await target.api('listMyNotifications', 'me/notifications', 200, { token: ownerSession.accessToken });
+  delivered = noticeIds.every(id => items.some(item => item.event === 'newClaim' && item.resourceId === id));
+  if (!delivered) await delay(500);
+}
+assert.ok(delivered, 'The Worker did not deliver both claim notifications to the author');
+
 await writeFile(process.argv[2], JSON.stringify({
-  owner, partner, approved, rejected, answer, claimTitle, claimPostId, searchTerm: 'gui yeu cau ' + suffix,
+  owner, partner, resetMember, approved, rejected, answer, claimTitle, claimPostId, searchTerm: 'gui yeu cau ' + suffix,
   claimQuestions: claimQuestions.questions.map(question => question.text),
   lostTitle: 'E2E bao mat ' + suffix, foundTitle: 'E2E bao nhat ' + suffix,
-  chatPartner, chatId, chatMessage, password: 'synthetic-perf-password-01',
+  chatPartner, chatId, chatMessage, secondNoticeAnswer, password: 'synthetic-perf-password-01',
 }), { mode: 0o600 });

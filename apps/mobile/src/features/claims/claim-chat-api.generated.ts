@@ -75,6 +75,7 @@ export interface components {
              * @example 2026-11-24T05:00:00Z
              */
             updatedAt: string;
+            returnActions?: components["schemas"]["ReturnActions"];
         };
         ConversationPage: {
             items: components["schemas"]["Conversation"][];
@@ -129,6 +130,28 @@ export interface components {
              */
             createdAt: string;
         };
+        Notification: {
+            /** @example item-123 */
+            notificationId: string;
+            /** @enum {string} */
+            event: "newClaim" | "newFinderResponse" | "claimDecision" | "finderResponseDecision" | "newMessage" | "matchSuggestion" | "reportDecision" | "postHidden" | "postRemoved" | "returnReminder" | "appealDecision";
+            /**
+             * @description ID của claim đối với newClaim, hoặc ID yêu cầu trao trả đối với returnReminder.
+             * @example item-123
+             */
+            resourceId: string;
+            /**
+             * Format: date-time
+             * @example 2026-11-24T05:00:00Z
+             */
+            createdAt: string;
+            read: boolean;
+            postId?: string;
+        };
+        NotificationPage: {
+            items: components["schemas"]["Notification"][];
+            nextCursor: string | null;
+        };
         ClaimAnswer: {
             /** @example item-123 */
             questionId: string;
@@ -160,6 +183,13 @@ export interface components {
             questionId: string;
             /** @example Khóa kéo của chiếc ví có đặc điểm gì? */
             text: string;
+        };
+        ReturnActions: {
+            isAuthor: boolean;
+            canClose: boolean;
+            canStartReturn: boolean;
+            canReopen: boolean;
+            activeReturnRequestId: string | null;
         };
     };
     responses: never;
