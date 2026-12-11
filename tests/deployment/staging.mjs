@@ -136,15 +136,11 @@ async function checkNotifications(api, sender, recipient) {
     return inbox.items.filter(item => item.event === 'newMessage' && item.resourceId === message.messageId);
   }
 
-  const found = await poll('Worker giao thông báo tin mới', async () => {
-    const matches = await notifications(recipient);
-    return matches.length ? matches : null;
-  });
-  check(found.length === 1 && found[0].notificationId, 'Cần đúng một thông báo cho tin thử nghiệm');
-  check((await notifications(sender)).length === 0, 'Người gửi nhận thông báo dành cho người nhận');
-  const read = await api('Mở tin nhắn từ mã trong thông báo',
-    messages + '/' + encodeURIComponent(found[0].resourceId), { token: recipient });
-  check(read.messageId === message.messageId && read.text === message.text, 'Thông báo trỏ sai tin nhắn');
+  check((await notifications(recipient)).length === 0, 'Tin nhắn mới xuất hiện trong danh sách thông báo');
+  check((await notifications(sender)).length === 0, 'Người gửi nhận thông báo tin nhắn mới');
+  const read = await api('Mở tin nhắn trong hội thoại',
+    messages + '/' + encodeURIComponent(message.messageId), { token: recipient });
+  check(read.messageId === message.messageId && read.text === message.text, 'Hội thoại trả sai tin nhắn');
 }
 
 async function checkResend(api) {

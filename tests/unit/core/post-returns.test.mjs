@@ -6,7 +6,7 @@ import {
   changeReturn, closePost, getReturnRequest, listReturnReviews, reopenPost, reportReturn, returnActions,
 } from '../../../apps/core/dist/modules/posts/post-returns.js';
 import {
-  deliverMessageNotifications, deliverReturnReminders, listMyNotifications,
+  deliverReturnReminders, listMyNotifications,
 } from '../../../apps/core/dist/modules/conversations/message-notifications.js';
 import { getMyReportReceipt } from '../../../apps/core/dist/modules/conversations/message-reports.js';
 import { scriptedDb } from '../../support/scripted-db.mjs';
@@ -410,30 +410,24 @@ test('listReturnReviews requires granted Admin access and pages by queue timesta
 
 test('listMyNotifications scopes reminders to the recipient and keeps postId for navigation', async () => {
   const reminder = { notificationId: 'n2', event: 'returnReminder', resourceId: requestId, createdAt: dueAt, read: false, postId };
-  const message = { notificationId: 'n1', event: 'newMessage', resourceId: 'message-1', createdAt: beforeDue, read: false };
-  const sql = /FROM public.message_notifications WHERE recipient_account_id = \$1 UNION ALL .*FROM public.return_reminders WHERE recipient_id = \$1 .*ORDER BY created_at DESC, notification_id DESC LIMIT \$4$/;
+  const response = { notificationId: 'response:r1', event: 'newFinderResponse', resourceId: 'r1',
+    createdAt: beforeDue, read: false, postId, postTitle: 'Ví da' };
+  const sql = /FROM public.claim_notifications.*WHERE n.recipient_account_id = \$1 AND p.author_account_id = \$1.*FROM public.finder_response_details.*WHERE p.author_account_id = \$1 AND i.author_readable.*FROM public.return_reminders r.*WHERE r.recipient_id = \$1.*ORDER BY created_at DESC, notification_id DESC LIMIT \$4$/;
   const db = scriptedDb(
-    step(sql, [partner, undefined, undefined, 2], [reminder, { ...message, postId: null }]),
-    step(sql, [partner, dueAt.toISOString(), reminder.notificationId, 2], [{ ...message, postId: null }]),
+    step(sql, [partner, undefined, undefined, 2], [reminder, response]),
+    step(sql, [partner, dueAt.toISOString(), reminder.notificationId, 2], [response]),
   );
   const first = await listMyNotifications(context(db, partner), { limit: '1' }, secret);
   assert.deepEqual(first.items, [reminder]);
   assert.ok(first.nextCursor);
   const next = { limit: '1', cursor: first.nextCursor };
-  assert.deepEqual(await listMyNotifications(context(db, partner), next, secret), { items: [message], nextCursor: null });
+  assert.deepEqual(await listMyNotifications(context(db, partner), next, secret), { items: [response], nextCursor: null });
   await assert.rejects(listMyNotifications(context(db, author), next, secret), { status: 400 });
   db.assertDone();
 });
 
-test('notification workers invoke the reminder routine and report message delivery status', async () => {
-  const messageDelivery = /^WITH pending AS .*INSERT INTO public.message_notifications/;
-  const db = scriptedDb(
-    step(/^SELECT public.deliver_return_reminders\(\)$/, []),
-    { sql: messageDelivery, rowCount: 1 },
-    { sql: messageDelivery, rowCount: 0 },
-  );
+test('notification worker invokes the reminder routine', async () => {
+  const db = scriptedDb(step(/^SELECT public.deliver_return_reminders\(\)$/, []));
   await deliverReturnReminders(db);
-  assert.equal(await deliverMessageNotifications(db), 'delivered');
-  assert.equal(await deliverMessageNotifications(db), 'idle');
   db.assertDone();
 });

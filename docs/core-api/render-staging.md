@@ -129,16 +129,9 @@ Từ gốc repo, build APK với cùng cấu hình HTTPS ở cả prebuild và G
 
 ```bash
 npm ci
-(
-  set -e
-  cd apps/mobile
-  export EXPO_NO_DOTENV=1
-  export EXPO_PUBLIC_GATEWAY_URL="$LF_PUBLIC_GATEWAY_ORIGIN"
-  npx expo prebuild --clean --platform android --no-install
-  cd android
-  ./gradlew :app:assembleRelease -PreactNativeArchitectures=arm64-v8a,armeabi-v7a,x86_64 \
-    -Pandroid.enableMinifyInReleaseBuilds=false
-)
+EXPO_PUBLIC_GATEWAY_URL="$LF_PUBLIC_GATEWAY_ORIGIN" \
+  LF_ANDROID_ARCH=arm64-v8a,armeabi-v7a,x86_64 \
+  ./infra/android/build-staging-apk.sh
 mkdir -p .local
 cp apps/mobile/android/app/build/outputs/apk/release/app-release.apk .local/campus-staging.apk
 adb devices -l

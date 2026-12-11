@@ -155,7 +155,7 @@ def login(email, password):
     open_as_guest()
     tap('Hồ sơ')
     enter_credentials(email, password)
-    find('Yêu cầu của tôi')
+    find('Bảng tin')
 
 
 def check_guest_login_and_resend(fixtures):
@@ -271,7 +271,7 @@ def check_password_reset(fixtures):
     input_text('Mật khẩu', new_password)
     back()
     tap('Đăng nhập', clickable=True)
-    find('Yêu cầu của tôi')
+    find('Bảng tin')
 
 
 def review(post, answer):

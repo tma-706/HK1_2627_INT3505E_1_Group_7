@@ -5,7 +5,7 @@ import { gateway, gatewayFetch } from '../../shared/api/gateway';
 import type { components } from '../claims/claim-chat-api.generated';
 
 type ReturnActions = components['schemas']['ReturnActions'];
-type ReturnDetails = components['schemas']['ParticipantReturnRequest'];
+export type ReturnDetails = components['schemas']['ParticipantReturnRequest'];
 
 const returnCopy = {
   owner: {
@@ -27,7 +27,7 @@ export class PostReturnError extends Error {
   constructor(readonly status: number) { super('Post return request failed'); }
 }
 
-async function requestReturn<T>(token: string, path: string, signal: AbortSignal, method = 'GET', body?: unknown): Promise<T> {
+export async function requestReturn<T>(token: string, path: string, signal: AbortSignal, method = 'GET', body?: unknown): Promise<T> {
   const response = await gatewayFetch(gateway(path), {
     signal, method, headers: { Authorization: `Bearer ${token}`, Accept: 'application/json',
       ...(body === undefined ? {} : { 'Content-Type': 'application/json' }) },

@@ -219,19 +219,24 @@ export async function runScenarios(call, { mailbox, media, project, errorCase })
   // A pending Lost response is pre-seeded because submitFinderResponse is not implemented.
   const lostId = randomUUID();
   const responseId = randomUUID();
+  const cancelPostId = randomUUID();
+  const cancelResponseId = randomUUID();
   for (const { accountId } of [owner, member]) assert.match(accountId, /^[a-f0-9-]{36}$/i);
   execFileSync('docker', ['exec', '-i', project + '-db-1', 'psql', '-Xq', '-v', 'ON_ERROR_STOP=1',
     '-U', 'campus_admin', '-d', 'campus'], {
     input: `BEGIN;
       INSERT INTO public.posts (post_id, type, title, description, category_id, area_id,
         occurred_at, published_at, status, visibility, author_display_name, author_account_id, share_url)
-      VALUES ('${lostId}', 'lost', 'Bài mất tổng hợp', 'Ví bị mất ở thư viện.', 'accessories', 'vnu-xuan-thuy',
-        now(), now(), 'open', 'visible', 'Người đăng thử nghiệm', '${owner.accountId}', '/posts/${lostId}');
+      SELECT id, 'lost', 'Bài mất tổng hợp', 'Ví bị mất ở thư viện.', 'accessories', 'vnu-xuan-thuy',
+        now(), now(), 'open', 'visible', 'Người đăng thử nghiệm', '${owner.accountId}', '/posts/' || id
+      FROM (VALUES ('${lostId}'), ('${cancelPostId}')) AS fixtures(id);
       INSERT INTO public.post_interactions (interaction_kind, interaction_id, post_id, post_type,
         sender_account_id, status, author_readable)
-      VALUES ('response', '${responseId}', '${lostId}', 'lost', '${member.accountId}', 'pending', true);
+      VALUES ('response', '${responseId}', '${lostId}', 'lost', '${member.accountId}', 'pending', true),
+        ('response', '${cancelResponseId}', '${cancelPostId}', 'lost', '${member.accountId}', 'pending', true);
       INSERT INTO public.finder_response_details (response_id, post_id, description, created_at, updated_at)
-      VALUES ('${responseId}', '${lostId}', 'Đã tìm được ví.', now(), now());
+      VALUES ('${responseId}', '${lostId}', 'Đã tìm được ví.', now(), now()),
+        ('${cancelResponseId}', '${cancelPostId}', 'Đã tìm được ví.', now(), now());
       COMMIT;`,
     stdio: ['pipe', 'ignore', 'inherit'],
   });
@@ -239,9 +244,25 @@ export async function runScenarios(call, { mailbox, media, project, errorCase })
   await call('closePost', 200, { token, params: { postId: lostId }, body: { reason: 'postedByMistake' } });
   await call('reopenPost', 200, { token, params: { postId: lostId } });
   await call('getFinderResponse', 200, { token: memberToken, params: responseParams });
-  await call('decideFinderResponse', 200, { token, params: responseParams, body: { decision: 'accept' } });
-
+  const accepted = await call('decideFinderResponse', 200, { token, params: responseParams, body: { decision: 'accept' } });
   await checkError('decideFinderResponse', 409, { token, params: responseParams, body: { decision: 'decline' } });
+  const acceptedChat = { conversationId: accepted.conversationId };
+  const first = await call('agreeConversationHandover', 200, { token: memberToken, params: acceptedChat });
+  assert.equal(first.myHandoverAgreement, true);
+  const other = await call('getConversation', 200, { token, params: acceptedChat });
+  assert.equal(other.awaitingMyHandoverAgreement, true);
+  const done = await call('agreeConversationHandover', 200, { token, params: acceptedChat });
+  assert.equal(done.handoverCompleted, true);
+  assert.equal(done.mode, 'readWrite');
+  await call('sendMessage', 201, { token: memberToken, params: acceptedChat, body: { text: 'Cảm ơn bạn!' } });
+
+  const declineMatch = await call('decideFinderResponse', 200, {
+    token, params: { postId: cancelPostId, responseId: cancelResponseId }, body: { decision: 'accept' },
+  });
+  const cancelled = await call('cancelConversationMatch', 200, {
+    token: memberToken, params: { conversationId: declineMatch.conversationId },
+  });
+  assert.equal(cancelled.readOnlyReason, 'matchCancelled');
 
   await call('listAdminAccounts', 403, { token: memberToken });
   assert.match(member.accountId, /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i);

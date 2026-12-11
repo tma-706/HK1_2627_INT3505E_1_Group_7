@@ -89,24 +89,25 @@ export function Button({ title, onPress, disabled, testID, accessibilityLabel, t
   return <Pressable accessibilityRole="button" accessibilityState={{ disabled }} disabled={disabled}
     onPress={onPress} testID={testID} accessibilityLabel={accessibilityLabel}
     style={({ pressed }) => [styles.button, styles[tone], compact && styles.compactButton, pressed && styles.pressed, disabled && styles.disabled]}>
-    <Text style={[styles.buttonTitle, tone === 'primary' && styles.primaryTitle]}>{title}</Text>
+    <Text style={[styles.buttonTitle, compact && styles.compactButtonTitle, tone === 'primary' && styles.primaryTitle]}>{title}</Text>
   </Pressable>;
 }
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.canvas },
   header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 18, paddingVertical: 8, gap: 12 },
-  borderedHeader: { backgroundColor: colors.surface, paddingHorizontal: 14, gap: 9,
+  borderedHeader: { backgroundColor: colors.surface, paddingLeft: 12, paddingRight: 16, gap: 9,
     borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border },
   borderedHeaderTitle: { fontSize: 18 },
   headerTitle: { flex: 1, color: colors.ink, fontSize: 20, fontWeight: '800', letterSpacing: -0.35 },
   back: { width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.soft },
   button: { minHeight: 50, alignItems: 'center', justifyContent: 'center', borderRadius: 18, paddingHorizontal: 16, paddingVertical: 11 },
-  compactButton: { minHeight: 48, borderRadius: 14, paddingHorizontal: 12, paddingVertical: 8 },
+  compactButton: { minHeight: 48, minWidth: 48, borderRadius: 14, paddingHorizontal: 8, paddingVertical: 4 },
   primary: { backgroundColor: colors.accent },
   secondary: { backgroundColor: colors.soft },
   plain: { backgroundColor: 'transparent' },
   buttonTitle: { color: colors.accent, fontSize: 15, fontWeight: '700', textAlign: 'center' },
+  compactButtonTitle: { fontSize: 13 },
   primaryTitle: { color: colors.surface },
   disabled: { opacity: 0.5 },
   pressed: { opacity: 0.75 },

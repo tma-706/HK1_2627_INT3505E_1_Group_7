@@ -6,6 +6,10 @@ import { gateway, gatewayFetch } from '../../shared/api/gateway';
 import { displayLocation, foundTimeLabel } from './feed-post';
 import { loadPost } from './public-post-api';
 
+type V101PostShare = { open(shareId: string, photoCount: number, text: string): Promise<void> };
+
+const useV101ShareProvider = process.env.EXPO_PUBLIC_V101_NATIVE_SHELL === '1';
+
 type NativePostShare = { open(text: string, photoUri: string | null): Promise<void> };
 
 async function readPhoto(postId: string, imageId: string, signal: AbortSignal) {
@@ -34,6 +38,8 @@ export async function sharePublicPost(postId: string, signal: AbortSignal) {
   if (!post) return 'missing';
 
   let attachment: File | undefined;
+  const shareId = randomUUID();
+  let shareDirectory: Directory | undefined;
   let photoUri: string | null = null;
   let handedOff = false;
   try {
@@ -47,11 +53,18 @@ export async function sharePublicPost(postId: string, signal: AbortSignal) {
           cache.create({ idempotent: true });
           const expired = Date.now() - 24 * 60 * 60 * 1_000;
           for (const entry of cache.list()) {
-            if (entry instanceof File && (entry.modificationTime ?? Infinity) < expired) entry.delete();
+            const modifiedAt = entry instanceof Directory ? entry.info().modificationTime : entry.modificationTime;
+            if ((modifiedAt ?? Infinity) < expired) entry.delete();
           }
-          attachment = new File(cache, randomUUID() + '.webp');
-          attachment.write(bytes);
-          photoUri = await getContentUriAsync(attachment.uri);
+          if (useV101ShareProvider) {
+            shareDirectory = new Directory(cache, shareId);
+            shareDirectory.create();
+            attachment = new File(shareDirectory, 'photo-1.webp');
+          } else {
+            attachment = new File(cache, shareId + '.webp');
+          }
+          await attachment.write(bytes);
+          photoUri = useV101ShareProvider ? attachment.uri : await getContentUriAsync(attachment.uri);
         } catch {
           // The public text and link can still be shared if the attachment could not be prepared.
         }
@@ -66,10 +79,17 @@ export async function sharePublicPost(postId: string, signal: AbortSignal) {
     const location = post.areaId ? displayLocation(post.areaId, post.publicLocationLabel) : post.publicLocationLabel;
     const message = [post.title, location && `Vị trí nhặt ${location}`,
       post.occurredAt && `Thời gian nhặt ${foundTimeLabel(post.occurredAt)}`, post.shareUrl].filter(Boolean).join('\n');
-    await requireNativeModule<NativePostShare>('PostShareModule').open(message, photoUri);
+    if (useV101ShareProvider) {
+      await requireNativeModule<V101PostShare>('PostShareModule').open(shareId, photoUri ? 1 : 0, message);
+    } else {
+      await requireNativeModule<NativePostShare>('PostShareModule').open(message, photoUri);
+    }
     handedOff = photoUri !== null;
     return 'opened';
   } finally {
-    if (!handedOff && attachment?.exists) attachment.delete();
+    if (!handedOff) {
+      if (shareDirectory?.exists) shareDirectory.delete();
+      else if (attachment?.exists) attachment.delete();
+    }
   }
 }

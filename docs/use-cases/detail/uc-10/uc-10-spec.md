@@ -14,6 +14,16 @@ Kết thúc vòng đời bài Lost hoặc Found khi tác giả đóng bài hoặ
 
 **Môi trường.** APK staging dùng Core HTTPS cho luồng Found. Nhánh Lost kiểm qua API với phản hồi được tạo sẵn. [Runbook staging](../../../core-api/render-staging.md#kiểm-tra-luồng-vận-hành)
 
+## Trao trả trực tiếp trong chat
+
+Thiết kế ngày 12/12/2026 bổ sung luồng qua biểu tượng trong hội thoại. Người mất chọn **Đồ của tôi** hoặc **Không phải đồ của tôi**. Người nhặt chọn **Đồng ý** hoặc **Từ chối**. Cả hai đều có thể trả lời trước.
+
+1. Lựa chọn đồng ý đầu tiên được lưu qua `agreeConversationHandover`. Bài tiếp tục mở và bên còn lại thấy **!** trên biểu tượng chat.
+2. Lựa chọn từ chối mở cảnh báo. Đóng cảnh báo giữ cặp hiện tại. Xác nhận **Huỷ ghép cặp** dùng `cancelConversationMatch` và chuyển chat sang chỉ đọc.
+3. Khi cả hai đồng ý, Core chuyển bài sang `returned`, gỡ khỏi bảng tin và kết thúc các cặp khác của bài trong cùng giao dịch. Cặp đã trao trả vẫn gửi và đọc tin nhắn.
+
+Các mốc 24/48/72 giờ, nhắc và tranh chấp bên dưới áp dụng cho yêu cầu tạo từ màn quản lý bài.
+
 ## Luồng chính
 
 **Tiền điều kiện.** Phiên còn hiệu lực, email đã xác thực, tài khoản đủ quyền theo chính sách khóa. Bài đang `open` và có tương tác đã chấp nhận. Người thao tác là tác giả hoặc đối tác của chính tương tác đó.

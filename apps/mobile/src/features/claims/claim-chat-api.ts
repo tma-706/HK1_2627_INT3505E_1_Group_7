@@ -24,14 +24,14 @@ export class ClaimChatError extends Error {
   }
 }
 
-async function request<T>(token: string, path: string, signal: AbortSignal, expected: number, body?: object): Promise<T> {
+async function request<T>(token: string, path: string, signal: AbortSignal, expected: number, body?: object, method = body ? 'POST' : 'GET'): Promise<T> {
   const headers: Record<string, string> = {
     Accept: 'application/json, application/problem+json',
     Authorization: `Bearer ${token}`,
   };
   if (body) headers['Content-Type'] = 'application/json';
   const response = await gatewayFetch(gateway(path), {
-    method: body ? 'POST' : 'GET', headers, cache: 'no-store', signal, body: body && JSON.stringify(body),
+    method, headers, cache: 'no-store', signal, body: body && JSON.stringify(body),
   });
   if (response.status !== expected) {
     const problem: Partial<profileComponents['schemas']['Problem']> | undefined = await response.json().catch(() => undefined);
@@ -91,6 +91,14 @@ export function getConversation(token: string, conversationId: string, signal: A
   return request<Conversation>(token, conversationPath(conversationId), signal, 200);
 }
 
+export function agreeConversationHandover(token: string, conversationId: string, signal: AbortSignal) {
+  return request<Conversation>(token, `${conversationPath(conversationId)}/handover-agreement`, signal, 200, undefined, 'PUT');
+}
+
+export function cancelConversationMatch(token: string, conversationId: string, signal: AbortSignal) {
+  return request<Conversation>(token, `${conversationPath(conversationId)}/match-cancellation`, signal, 200, undefined, 'PUT');
+}
+
 export function getConversationVerification(token: string, conversationId: string, signal: AbortSignal) {
   return request<Schemas['ConversationVerification']>(token, `${conversationPath(conversationId)}/verification`, signal, 200);
 }
@@ -99,6 +107,18 @@ export function listMessages(token: string, conversationId: string, cursor: stri
   return request<Schemas['MessagePage']>(token, pagePath(`${conversationPath(conversationId)}/messages`, cursor), signal, 200);
 }
 
+export async function getMessagePreview(token: string, conversationId: string, signal: AbortSignal) {
+  const path = `${conversationPath(conversationId)}/messages?limit=1`;
+  const page = await request<Schemas['MessagePage']>(token, path, signal, 200);
+  return page.items[0]?.text;
+}
+
 export function sendMessage(token: string, conversationId: string, body: Schemas['MessageWrite'], signal: AbortSignal) {
   return request<Message>(token, `${conversationPath(conversationId)}/messages`, signal, 201, body);
+}
+
+
+export function getFinderResponse(token: string, postId: string, responseId: string, signal: AbortSignal) {
+  return request<Schemas['FinderResponse']>(token,
+    `${postPath(postId)}/finder-responses/${encodeURIComponent(responseId)}`, signal, 200);
 }

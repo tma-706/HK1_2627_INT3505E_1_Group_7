@@ -20,7 +20,7 @@ export interface components {
              * @example 2026-11-24T05:00:00Z
              */
             createdAt: string;
-            answers: components["schemas"]["ClaimAnswer"][];
+            answers: components["schemas"]["ClaimAnswerDetail"][];
             conversationId: string | null;
         };
         ClaimPage: {
@@ -75,7 +75,24 @@ export interface components {
              * @example 2026-11-24T05:00:00Z
              */
             updatedAt: string;
+            /** @description Quyền hủy cặp hiện tại của người gọi. Core hỗ trợ UC31 trả trường này ở danh sách và chi tiết. Nếu vắng, client ẩn thao tác hủy. */
+            canCancelMatch?: boolean;
+            /**
+             * @description Có mặt khi cặp đã bị hủy theo UC31, luôn đi cùng mode readOnly và canCancelMatch false. Các trạng thái chỉ đọc theo bài có thể không có trường này.
+             * @constant
+             */
+            readOnlyReason?: "matchCancelled";
             returnActions?: components["schemas"]["ReturnActions"];
+            /** @description Có giá trị true khi người gọi có thể gửi lựa chọn đồng ý trong chat. */
+            canAgreeHandover?: boolean;
+            /** @description Có giá trị true khi người gọi đã đồng ý trong chat. */
+            myHandoverAgreement?: boolean;
+            /** @description Có giá trị true khi bên kia đã đồng ý và đang chờ người gọi, dùng để hiện dấu chấm than. */
+            awaitingMyHandoverAgreement?: boolean;
+            /** @description Có giá trị true cho đúng hội thoại đã được cả hai bên xác nhận trao trả và vẫn có thể gửi tin. */
+            handoverCompleted?: boolean;
+            /** @description Tiêu đề bài Found đang có visibility visible sau khi chính hội thoại này hoàn tất trao trả. */
+            postTitle?: string;
         };
         ConversationPage: {
             items: components["schemas"]["Conversation"][];
@@ -130,13 +147,35 @@ export interface components {
              */
             createdAt: string;
         };
+        FinderResponse: {
+            /** @example item-123 */
+            responseId: string;
+            /** @example item-123 */
+            postId: string;
+            /** @enum {string} */
+            status: "pending" | "accepted" | "declined" | "withdrawn" | "superseded";
+            /** @example Mình đang giữ món đồ tìm được ở thư viện. */
+            description: string;
+            photos: components["schemas"]["PublicPhoto"][];
+            /**
+             * Format: date-time
+             * @example 2026-11-24T05:00:00Z
+             */
+            createdAt: string;
+            /**
+             * Format: date-time
+             * @example 2026-11-24T05:00:00Z
+             */
+            updatedAt: string;
+            conversationId: string | null;
+        };
         Notification: {
             /** @example item-123 */
             notificationId: string;
             /** @enum {string} */
-            event: "newClaim" | "newFinderResponse" | "claimDecision" | "finderResponseDecision" | "newMessage" | "matchSuggestion" | "reportDecision" | "postHidden" | "postRemoved" | "returnReminder" | "appealDecision";
+            event: "newClaim" | "newFinderResponse" | "claimDecision" | "finderResponseDecision" | "matchSuggestion" | "reportDecision" | "postHidden" | "postRemoved" | "returnReminder" | "appealDecision";
             /**
-             * @description ID của claim đối với newClaim, hoặc ID yêu cầu trao trả đối với returnReminder.
+             * @description ID yêu cầu nhận đồ, phản hồi tìm đồ hoặc yêu cầu trao trả tương ứng.
              * @example item-123
              */
             resourceId: string;
@@ -147,6 +186,9 @@ export interface components {
             createdAt: string;
             read: boolean;
             postId?: string;
+            postTitle?: string;
+            /** @enum {integer} */
+            reminderHours?: 24 | 48;
         };
         NotificationPage: {
             items: components["schemas"]["Notification"][];
@@ -194,11 +236,13 @@ export interface components {
             confirmationExpired: boolean;
             needsReview: boolean;
         };
-        ClaimAnswer: {
+        ClaimAnswerDetail: {
             /** @example item-123 */
             questionId: string;
             /** @example Khóa kéo có móc bằng vải tối màu. */
             answer: string;
+            /** @description Nội dung câu hỏi gắn với questionId của câu trả lời đã gửi. */
+            questionText?: string;
         };
         MyClaim: {
             /** @example item-123 */
@@ -220,6 +264,12 @@ export interface components {
             /** @enum {string} */
             role: "sent" | "received";
         };
+        ClaimAnswer: {
+            /** @example item-123 */
+            questionId: string;
+            /** @example Khóa kéo có móc bằng vải tối màu. */
+            answer: string;
+        };
         VerificationQuestion: {
             /** @example item-123 */
             questionId: string;
@@ -232,6 +282,17 @@ export interface components {
             canStartReturn: boolean;
             canReopen: boolean;
             activeReturnRequestId: string | null;
+        };
+        PublicPhoto: {
+            /** @example item-123 */
+            imageId: string;
+            /**
+             * Format: uri
+             * @example https://example.test/resource
+             */
+            url: string;
+            /** @example Ảnh đã xử lý của đồ vật */
+            altText?: string;
         };
     };
     responses: never;

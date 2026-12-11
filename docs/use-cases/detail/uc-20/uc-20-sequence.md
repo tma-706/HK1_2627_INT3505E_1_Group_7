@@ -12,9 +12,9 @@
 
 ## Tạo và đọc thông báo trong Core
 
-- Worker xử lý yêu cầu nhận đồ mới, tin nhắn mới và nhắc trao trả. Nhắc đủ điều kiện từ mốc 24 hoặc 48 giờ nếu yêu cầu còn chờ tại mốc đó. Thời điểm xuất hiện phụ thuộc lúc Worker xử lý. Core giữ tối đa một nhắc cho mỗi yêu cầu và mốc. [Worker](../../../../apps/core/src/worker.ts#L45) · [Migration 020](../../../../db/migrations/020_post_returns.sql#L54)
+- Worker xử lý yêu cầu nhận đồ mới và nhắc trao trả. Nhắc đủ điều kiện từ mốc 24 hoặc 48 giờ nếu yêu cầu còn chờ tại mốc đó. Thời điểm xuất hiện phụ thuộc lúc Worker xử lý. Core giữ tối đa một nhắc cho mỗi yêu cầu và mốc. [Worker](../../../../apps/core/src/worker.ts#L45) · [Migration 020](../../../../db/migrations/020_post_returns.sql#L54)
 - Worker dựa vào ràng buộc duy nhất theo yêu cầu và người nhận để tránh giao trùng `newClaim` khi xử lý lại. [Migration 021](../../../../db/migrations/021_claim_notifications.sql) · [Xử lý thông báo Core](../../../../apps/core/src/modules/conversations/message-notifications.ts)
-- Tin nhắn mới có trong phản hồi API khi Worker đã xử lý. Nội dung tin đọc trong hội thoại. Core hiện trả `read: false`. Đánh dấu đã đọc, tùy chọn gửi và giao thông báo kết quả duyệt còn thiếu. Người gửi xem kết quả duyệt bằng cách làm mới **Yêu cầu của tôi**. [API](../../../api/core/v1/paths/communication.yaml)
+- Tin nhắn mới xuất hiện trong hội thoại và tăng số tin chưa đọc ở tab Tin nhắn. Chuông đếm yêu cầu mới và nhắc trao trả chưa xem. Android lưu vị trí đã đọc và ID đã xem theo tài khoản trên thiết bị. Core hiện trả `read: false`. Người gửi xem kết quả duyệt bằng cách làm mới **Yêu cầu của tôi**. [API](../../../api/core/v1/paths/communication.yaml)
 - Với Render, kiểm riêng Worker trước khi nghiệm thu giao thông báo. [Runbook](../../../core-api/render-staging.md#kiểm-tra-luồng-vận-hành)
 
 ## Nghiệm thu

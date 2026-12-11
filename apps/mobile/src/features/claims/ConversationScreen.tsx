@@ -1,24 +1,43 @@
+import { markConversationRead } from './message-read-state';
 import PostReturnScreen from '../returns/PostReturnScreen';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, AppState, FlatList, KeyboardAvoidingView, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
-import { Button, colors, Header, Icon, Screen } from '../../shared/ui/MobileUI';
+import { Button, colors, Icon, Screen } from '../../shared/ui/MobileUI';
 import {
-  ClaimChatError, getConversation, getConversationVerification, listMessages, sendMessage, type Message,
+  agreeConversationHandover, cancelConversationMatch, ClaimChatError, getConversation, getConversationVerification, listMessages, sendMessage, type Message,
 } from './claim-chat-api';
 import { gatewayReadTimeoutMs } from '../../shared/api/gateway';
 import type { LocalSession } from '../identity/identity-api';
 import { conversationDate, displayTime, requestError, styles, useHardwareBack, useWrite, withRequestTimeout } from './ClaimChatUI';
 import { latestHistory, type History } from './conversation-history';
-import { ItemThumbnail, useConversationItem } from './ConversationItem';
+import { useConversationItem } from './ConversationItem';
+
+import {
+  ConversationHeader, ConversationIconButton, ConversationPopover, HandoverDeclineConfirmation,
+  HandoverIcon, HandoverOption, conversationColors,
+} from './ConversationDesign';
 
 const refreshMs = 4_000;
 const maximumMessageLength = 2_000;
+
+const handoverCopy = {
+  owner: { question: 'Đó là đồ của bạn?', yes: 'Đồ của tôi', no: 'Không phải đồ của tôi' },
+  finder: { question: 'Bạn đồng ý trả món đồ?', yes: 'Đồng ý', no: 'Từ chối' },
+};
 
 export default function ConversationScreen({ conversationId, session, onBack }: {
   conversationId: string; session: LocalSession; onBack: () => void;
 }) {
   const [showReturn, setShowReturn] = useState(false);
-  useHardwareBack(() => showReturn ? setShowReturn(false) : onBack());
+  const [panelOpen, setPanelOpen] = useState(false);
+  const [confirmCancel, setConfirmCancel] = useState(false);
+  const [cancelError, setCancelError] = useState<string>();
+  const [refreshingHandover, setRefreshingHandover] = useState(false);
+  useHardwareBack(() => {
+    if (showReturn) { setShowReturn(false); return; }
+    if (panelOpen) { setPanelOpen(false); return; }
+    onBack();
+  });
   const token = session.accessToken;
   const [history, setHistory] = useState<History>();
   const [readError, setReadError] = useState<Error>();
@@ -59,10 +78,12 @@ export default function ConversationScreen({ conversationId, session, onBack }: 
       retryPage.current = null;
       setReadError(undefined);
       if (conversation) {
+        if (page.items[0] && AppState.currentState === 'active') markConversationRead(session.accountId, page.items[0]);
         setHistory(previous => latestHistory(previous, conversation, page));
         setVerification(verification?.value);
         setVerificationError(!verification?.value || verification.value.state === 'unavailable');
         setLastRead(version);
+        setRefreshingHandover(false);
       } else {
         setHistory(previous => {
           if (!previous) return previous;
@@ -88,7 +109,7 @@ export default function ConversationScreen({ conversationId, session, onBack }: 
       setLoading(false);
       setLoadingOlder(false);
     });
-  }, [token, conversationId]);
+  }, [token, conversationId, session.accountId]);
 
   useEffect(() => {
     read();
@@ -106,9 +127,16 @@ export default function ConversationScreen({ conversationId, session, onBack }: 
     };
   }, [read]);
 
+  const conversation = history?.conversation;
+  const returnActions = conversation?.returnActions;
+  const handoverCompleted = Boolean(conversation?.handoverCompleted);
+  const matchCancelled = conversation?.readOnlyReason === 'matchCancelled';
+  useEffect(() => {
+    if (handoverCompleted || matchCancelled) setConfirmCancel(false);
+  }, [handoverCompleted, matchCancelled]);
   const text = draft.trim();
   const tooLong = Array.from(text).length > maximumMessageLength;
-  const writable = history?.conversation.mode === 'readWrite' && !readError;
+  const writable = conversation?.mode === 'readWrite' && !readError;
 
   function send() {
     if (!text || tooLong || !writable || uncertainAfter !== undefined) return;
@@ -129,13 +157,34 @@ export default function ConversationScreen({ conversationId, session, onBack }: 
     });
   }
 
+  function reloadAfterDecision() {
+    readRequest.current?.abort();
+    readRequest.current = null;
+    setLoadingOlder(false);
+    read();
+  }
+
+  function cancelMatch() {
+    if (!canCancel || request.pending) return;
+    setCancelError(undefined);
+    request.write(signal => cancelConversationMatch(token, conversationId, signal), updatedConversation => {
+      setHistory(previous => previous && { ...previous, conversation: updatedConversation });
+      setDraft('');
+      setConfirmCancel(false);
+      setWriteNotice('');
+      reloadAfterDecision();
+    }, error => {
+      setCancelError(requestError(error, 'Chưa xác nhận được việc huỷ. Hãy thử lại.'));
+      reloadAfterDecision();
+    });
+  }
+
   function startNewMessage() {
     setWriteNotice('');
     setDraft('');
     setUncertainAfter(undefined);
   }
 
-  const returnActions = history?.conversation.returnActions;
   const item = useConversationItem(history?.conversation.postId, token, history?.conversation.mode);
   const messages = history?.messages ?? [];
   const sendDisabled = request.pending || !text || tooLong;
@@ -143,6 +192,36 @@ export default function ConversationScreen({ conversationId, session, onBack }: 
   function loadOlder() {
     if (history?.olderCursor && !readError && !loading && !loadingOlder) read(history.olderCursor);
   }
+  const awaitingHandoverAgreement = Boolean(conversation?.awaitingMyHandoverAgreement);
+  const canCancel = Boolean(conversation?.canCancelMatch && !readError);
+  const isLostOwner = returnActions && (conversation?.interactionType === 'claim' ? !returnActions.isAuthor : returnActions.isAuthor);
+  const copy = isLostOwner ? handoverCopy.owner : handoverCopy.finder;
+  const canAgree = Boolean(conversation?.canAgreeHandover && returnActions && !readError);
+  const waitingForCounterpart = Boolean(conversation?.myHandoverAgreement && !handoverCompleted && !readError);
+  const hasLegacyReturn = Boolean(returnActions?.activeReturnRequestId && !readError);
+  const canOpenPanel = !handoverCompleted && (canAgree || waitingForCounterpart || canCancel || hasLegacyReturn);
+  const showPanel = canOpenPanel && panelOpen;
+
+  function agree() {
+    if (!canAgree || request.pending || refreshingHandover) return;
+    setWriteNotice('');
+    request.write(signal => agreeConversationHandover(token, conversationId, signal), updatedConversation => {
+      setPanelOpen(false);
+      setHistory(previous => previous && { ...previous, conversation: updatedConversation });
+      reloadAfterDecision();
+    }, error => {
+      setWriteNotice(requestError(error, 'Chưa xác nhận được ý kiến. Hãy tải lại hội thoại rồi thử lại.'));
+      setRefreshingHandover(true);
+      reloadAfterDecision();
+    });
+  }
+
+  function showCancellation() {
+    setPanelOpen(false);
+    setCancelError(undefined);
+    setConfirmCancel(true);
+  }
+
   if (showReturn && history && returnActions) return <PostReturnScreen key={conversationId} token={token}
     postId={history.conversation.postId} initialActions={returnActions}
     postType={history.conversation.interactionType === 'claim' ? 'found' : 'lost'}
@@ -150,15 +229,43 @@ export default function ConversationScreen({ conversationId, session, onBack }: 
     onLogin={() => { setHistory(undefined); setShowReturn(false); onBack(); }}
     onBack={() => { setShowReturn(false); void read(); }} />;
 
-  return <Screen>
-    <Header title={item?.title ?? 'Món đồ'} onBack={onBack} bordered leading={<ItemThumbnail url={item?.photoUrl} size={40} />}
-      action={(returnActions?.canStartReturn || returnActions?.activeReturnRequestId) &&
-        <Button title="Trao trả" compact onPress={() => setShowReturn(true)} />} />
+  return <Screen style={chatStyles.screen}>
+    <ConversationHeader title={item?.title ?? conversation?.postTitle ?? 'Món đồ'} photo={conversation && { uri: item?.photoUrl }} onBack={onBack}>
+      {canOpenPanel && <ConversationIconButton
+        label={awaitingHandoverAgreement ? 'Trao trả. Bên kia đã đồng ý' : 'Trao trả'}
+        disabled={request.pending} onPress={() => setPanelOpen(!showPanel)}>
+        <HandoverIcon awaiting={awaitingHandoverAgreement} />
+      </ConversationIconButton>}
+      {handoverCompleted && <View style={chatStyles.finishedIcon}><HandoverIcon /></View>}
+    </ConversationHeader>
+    {showPanel && <ConversationPopover>
+      {canAgree ? <>
+        <Text accessibilityRole="header" style={chatStyles.panelTitle}>{copy.question}</Text>
+        <HandoverOption label={copy.yes} positive disabled={request.pending || refreshingHandover} onPress={agree} />
+        {canCancel && <HandoverOption label={copy.no} disabled={request.pending} onPress={showCancellation} />}
+      </> : <>
+        {waitingForCounterpart && <Text style={chatStyles.waiting}>Đang chờ bên còn lại xác nhận.</Text>}
+        {canCancel && <HandoverOption label="Huỷ ghép cặp" disabled={request.pending} onPress={showCancellation} />}
+        {hasLegacyReturn && <Button tone="plain" title="Chi tiết trao trả" onPress={() => setShowReturn(true)} />}
+      </>}
+    </ConversationPopover>}
+    <HandoverDeclineConfirmation visible={confirmCancel} onClose={() => setConfirmCancel(false)}
+      onConfirm={cancelMatch} pending={request.pending} disabled={!canCancel} error={cancelError ?? (confirmCancel && !canCancel
+        ? 'Cặp này không còn khả dụng để huỷ.' : undefined)} />
+    {handoverCompleted && <View accessibilityLiveRegion="polite" style={chatStyles.success}>
+      <View style={chatStyles.successTitle}>
+        <Text accessible={false} style={chatStyles.successCheck}>✓</Text>
+        <Text accessibilityRole="header" style={chatStyles.panelTitle}>Trao trả thành công</Text>
+      </View>
+      <Text style={chatStyles.successCopy}>Bài đã ẩn khỏi bảng tin.</Text>
+      <Text style={chatStyles.successCopy}>Đã huỷ các ghép cặp khác.</Text>
+    </View>}
     <KeyboardAvoidingView style={chatStyles.body} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
       {readError && <Text accessibilityRole="alert" style={chatStyles.readNotice}>
         {requestError(readError, 'Chưa tải được tin nhắn. Vuốt xuống để thử lại.')}
       </Text>}
-      {history?.conversation.mode === 'readOnly' && <Text style={chatStyles.readOnly}>Hội thoại chỉ đọc.</Text>}
+      {conversation?.mode === 'readOnly' && <Text style={chatStyles.readOnly}>{matchCancelled
+        ? 'Đã hủy ghép cặp. Hội thoại chỉ đọc.' : 'Hội thoại chỉ đọc.'}</Text>}
       <FlatList ref={list} inverted data={messages} keyExtractor={message => message.messageId}
         refreshing={loading} onRefresh={() => read(retryPage.current)}
         maintainVisibleContentPosition={{ minIndexForVisible: 0, autoscrollToTopThreshold: 72 }}
@@ -194,7 +301,6 @@ export default function ConversationScreen({ conversationId, session, onBack }: 
               <Text style={styles.heading}>Câu trả lời</Text><Text style={styles.body}>{pair.answerText}</Text>
             </View>
           </View>)}
-          {history?.messages.length === 0 && <Text style={styles.muted}>Chưa có tin nhắn trao đổi.</Text>}
         </>}
         renderItem={({ item: message, index }) => {
           const own = message.senderId === session.accountId;
@@ -227,7 +333,7 @@ export default function ConversationScreen({ conversationId, session, onBack }: 
               accessibilityState={{ disabled: sendDisabled, busy: request.pending }} disabled={sendDisabled}
               onPress={send} style={({ pressed }) => [chatStyles.send, sendDisabled && chatStyles.sendDisabled, pressed && chatStyles.sendPressed]}>
               {request.pending ? <ActivityIndicator size="small" color={colors.accent} />
-                : <Icon name="send" color={sendDisabled ? colors.muted : colors.surface} />}
+                : <Icon name="send" color={colors.surface} />}
             </Pressable>
           </View>
         </>}
@@ -237,6 +343,15 @@ export default function ConversationScreen({ conversationId, session, onBack }: 
 }
 
 const chatStyles = StyleSheet.create({
+  screen: { backgroundColor: conversationColors.canvas },
+  panelTitle: { color: conversationColors.ink, fontWeight: '800', fontSize: 20, textAlign: 'center' },
+  finishedIcon: { width: 48, minHeight: 48, alignItems: 'center', justifyContent: 'center' },
+  waiting: { color: conversationColors.muted, fontSize: 15, textAlign: 'center' },
+  success: { marginHorizontal: 18, marginTop: 10, borderRadius: 18, padding: 15,
+    backgroundColor: conversationColors.card, alignItems: 'center', gap: 5 },
+  successTitle: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', justifyContent: 'center', gap: 8 },
+  successCheck: { color: conversationColors.wine, fontSize: 23, fontWeight: '800' },
+  successCopy: { color: conversationColors.ink, fontSize: 15, textAlign: 'center' },
   body: { flex: 1 },
   history: { flexGrow: 1, paddingHorizontal: 16, paddingVertical: 12, gap: 8 },
   readNotice: { padding: 16, color: colors.error },
@@ -249,13 +364,13 @@ const chatStyles = StyleSheet.create({
   outgoingText: { color: colors.surface },
   own: { alignSelf: 'flex-end', backgroundColor: colors.soft, borderBottomRightRadius: 5 },
   other: { alignSelf: 'flex-start', backgroundColor: colors.soft, borderBottomLeftRadius: 5 },
-  composer: { paddingHorizontal: 13, paddingVertical: 9, gap: 6, backgroundColor: colors.surface,
-    borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
+  composer: { paddingHorizontal: 13, paddingVertical: 9, gap: 6, backgroundColor: conversationColors.canvas },
   composerRow: { flexDirection: 'row', alignItems: 'flex-end', gap: 8 },
   input: { flex: 1, minHeight: 48, maxHeight: 132, borderRadius: 22, color: colors.ink,
-    backgroundColor: colors.soft, paddingHorizontal: 15, paddingVertical: 10, fontSize: 15, lineHeight: 21, textAlignVertical: 'center' },
+    borderWidth: 1, borderColor: conversationColors.wine, backgroundColor: conversationColors.canvas,
+    paddingHorizontal: 15, paddingVertical: 10, fontSize: 15, lineHeight: 21, textAlignVertical: 'center' },
   send: { width: 48, height: 48, alignItems: 'center', justifyContent: 'center', borderRadius: 24,
-    backgroundColor: colors.accent },
-  sendDisabled: { backgroundColor: colors.soft },
+    backgroundColor: conversationColors.wine },
+  sendDisabled: { backgroundColor: conversationColors.wine, opacity: 0.72 },
   sendPressed: { opacity: 0.72 },
 });

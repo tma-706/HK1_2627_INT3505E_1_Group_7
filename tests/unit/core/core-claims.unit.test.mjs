@@ -172,17 +172,20 @@ test('readVerificationClaim scopes reads to the sender or authorized finder', as
   db.assertDone();
 });
 
-test('readVerificationClaim returns ordered answers and a null conversation for the author while pending', async () => {
+test('readVerificationClaim returns ordered question and answer pairs and a null conversation for the author while pending', async () => {
   const author = 'post-author';
   const claim = { claimId: 'claim-1', postId, status: 'pending', createdAt: at, updatedAt: at, conversationId: null };
+  const answers = threeAnswers.map((answer, index) => ({
+    ...answer, questionText: `Câu hỏi ${index + 1}`,
+  }));
   const db = scriptedDb(
     { sql: /LEFT JOIN public.claim_conversations chat ON chat.claim_id = c.claim_id AND i.status = 'approved' WHERE c.claim_id = \$1 AND c.post_id = \$2 AND \(i.sender_account_id = \$3 OR \(p.author_account_id = \$3 AND i.author_readable\)\)$/,
       rows: [claim], check: args => assert.deepEqual(args, [claim.claimId, postId, author]) },
-    { sql: /WHERE a.claim_id = \$1 AND a.post_id = \$2 ORDER BY q.position$/,
-      rows: threeAnswers, check: args => assert.deepEqual(args, [claim.claimId, postId]) },
+    { sql: /q.text AS "questionText".*WHERE a.claim_id = \$1 AND a.post_id = \$2 ORDER BY q.position$/,
+      rows: answers, check: args => assert.deepEqual(args, [claim.claimId, postId]) },
   );
   assert.deepEqual(await readVerificationClaim({ ...context(db), accountId: author }, postId, claim.claimId),
-    { ...claim, answers: threeAnswers });
+    { ...claim, answers });
   db.assertDone();
 });
 

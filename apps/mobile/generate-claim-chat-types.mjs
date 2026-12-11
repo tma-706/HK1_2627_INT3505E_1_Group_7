@@ -8,7 +8,7 @@ const spec = parse(await readFile(source, 'utf8'));
 const keys = [
   'Claim', 'ClaimPage', 'ClaimSummary', 'MyClaimPage', 'ClaimAnswerSubmission', 'ClaimDecision',
   'VerificationQuestions', 'Conversation', 'ConversationPage', 'ConversationVerification', 'Message', 'MessagePage', 'MessageWrite', 'ReportWrite', 'ReportReceipt',
-  'Notification', 'NotificationPage', 'ParticipantReturnRequest',
+  'FinderResponse', 'Notification', 'NotificationPage', 'ParticipantReturnRequest',
 ];
 const schemas = Object.fromEntries(keys.map(key => [key, {
   $ref: fileURLToPath(new URL(spec.components.schemas[key].$ref, source)),

@@ -14,6 +14,8 @@ Campus Lost & Found giúp người mất và người nhặt được đồ tạ
 
 ## APK Android kết nối Core
 
+Build APK staging bằng `infra/android/build-staging-apk.sh` từ checkout chứa giao diện Android đã duyệt. Script từ chối checkout cũ thiếu commit `13b4fdd0`.
+
 APK gọi Core qua HTTPS. Đặt `EXPO_PUBLIC_GATEWAY_URL` thành origin của Core, bỏ phần `/api/v1`. Android dùng application ID `vn.campus.lostfound.staging`. MapLibre đọc nền OpenFreeMap đóng gói cho cơ sở 144 Xuân Thủy. [Quy trình build và kiểm APK](docs/core-api/render-staging.md#4-diễn-tập-15-phút) · [Nguồn dữ liệu bản đồ](apps/mobile/assets/campus-map/SOURCES.md)
 
 ## Chạy kiểm thử UC-01 qua Gateway

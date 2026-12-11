@@ -23,7 +23,7 @@ const waitForInbox = (token, ready) => check(
   '}',
   'wait(30);',
 );
-const arrived = waitForInbox('first', matches('newMessage', 'newMessage') + '.length === 1 && ' + matches('bothDueReturn') + '.length === 2');
+const arrived = waitForInbox('first', matches('bothDueReturn') + '.length === 2');
 const claimNotices = ['firstNoticeClaim', 'secondNoticeClaim'];
 
 export const cases = {
@@ -43,17 +43,18 @@ export const cases = {
       bodyCheck(...claimNotices.map(key => eq(matches(key, 'newClaim') + '.length', 0))))),
     read('Người ngoài không xem được chi tiết yêu cầu', claimPath('claimNotice', claimNotices[0]), 404, 'outsider'),
   ],
-  'Chat và nhắc trao trả đến đúng người qua Worker': [
+  'Nhắc trao trả đến đúng người và tin nhắn nằm trong hội thoại': [
     ...approveClaim('main', 'first', 'mainClaim', 'mainChat'),
     write('Tác giả gửi tin nhắn', 'POST', 'conversations/{{mainChat}}/messages', 201,
       { text: 'Hẹn trả ví.' }, 'owner', bodyCheck(save('newMessage', 'body.messageId'))),
     write('Tác giả bắt đầu một lượt trao trả mới', 'POST', claimPost('main') + '/closures', 200,
       { reason: 'returnedViaApp' }, 'owner', bodyCheck(save('freshReturn', 'body.returnRequest.requestId'))),
-    request('Đối tác nhận đúng tin và số nhắc ở từng mốc', 'GET', inbox, 200, {
+    request('Đối tác chỉ nhận đúng số nhắc ở từng mốc', 'GET', inbox, 200, {
       token: 'first', before: arrived, test: bodyCheck(
-        eq(matches('newMessage', 'newMessage') + '[0].read', false),
+        eq(matches('newMessage', 'newMessage') + '.length', 0),
         ...counts.map(([key, count]) => eq(matches(key) + '.length', count)),
         eq(matches('freshReturn') + '.length', 0),
+        'pm.expect(' + matches('bothDueReturn') + '.map(item => item.reminderHours).sort()).to.eql([24, 48]);',
         'pm.expect(' + matches('bothDueReturn') + '.every(item => item.postId === ' + get('bothDuePost') + ')).to.eql(true);'),
     }),
     ...['owner', 'outsider'].map(token => read('Người khác không nhận tin và nhắc của đối tác', inbox, 200, token,

@@ -24,6 +24,10 @@ function readIds(accountId: string) {
   return ids;
 }
 
+export function isInboxNotification(item: Notification) {
+  return Boolean(item.postId) && ['newClaim', 'newFinderResponse', 'returnReminder'].includes(item.event);
+}
+
 export function isNotificationRead(accountId: string, item: Notification) {
   return item.read || readIds(accountId).has(item.notificationId);
 }
@@ -50,7 +54,7 @@ export async function countUnreadNotifications(accountId: string, token: string,
     if (signal.aborted) throw new Error('Đã hủy tải thông báo.');
     const page = await listNotifications(token, cursor, signal);
     for (const item of page.items) {
-      if (!seen.has(item.notificationId) && !isNotificationRead(accountId, item)) unread++;
+      if (isInboxNotification(item) && !seen.has(item.notificationId) && !isNotificationRead(accountId, item)) unread++;
       seen.add(item.notificationId);
     }
     cursor = page.nextCursor;

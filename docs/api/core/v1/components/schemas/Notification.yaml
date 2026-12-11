@@ -19,7 +19,6 @@ properties:
       - newFinderResponse
       - claimDecision
       - finderResponseDecision
-      - newMessage
       - matchSuggestion
       - reportDecision
       - postHidden
@@ -29,7 +28,7 @@ properties:
   resourceId:
     type: string
     minLength: 1
-    description: ID của claim đối với newClaim, hoặc ID yêu cầu trao trả đối với returnReminder.
+    description: ID yêu cầu nhận đồ, phản hồi tìm đồ hoặc yêu cầu trao trả tương ứng.
     examples:
       - item-123
   createdAt:
@@ -42,9 +41,14 @@ properties:
   postId:
     type: string
     minLength: 1
+  postTitle:
+    type: string
+  reminderHours:
+    type: integer
+    enum: [24, 48]
 if:
   properties:
     event:
-      enum: [newClaim, returnReminder]
+      enum: [newClaim, newFinderResponse, returnReminder]
 then:
   required: [postId]

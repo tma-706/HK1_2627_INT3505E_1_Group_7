@@ -7,7 +7,8 @@ const claimApi = new URL('../../../apps/mobile/src/features/claims/claim-chat-ap
 const metroImports = registerHooks({ resolve(specifier, context, next) {
   return next(context.parentURL === claimApi && specifier === '../../shared/api/gateway' ? specifier + '.ts' : specifier, context);
 } });
-const { decideClaim, getClaim, getVerificationQuestions, listMyClaims, submitClaim } = await import(claimApi);
+const { agreeConversationHandover, cancelConversationMatch, decideClaim, getClaim, getConversation,
+  getVerificationQuestions, listMyClaims, submitClaim } = await import(claimApi);
 metroImports.deregister();
 
 const origin = 'https://staging.example';
@@ -86,4 +87,28 @@ test('UC-16 does not retry a decision after a lost response and allows a read of
   assert.equal(fetch.mock.callCount(), 1);
   assert.deepEqual(await getClaim(token, postId, claimId, readSignal), receipt);
   assert.equal(fetch.mock.callCount(), 2);
+});
+
+
+test('chat sends agreement and explicit cancellation to distinct conversation operations', async t => {
+  const conversationId = 'chat/đồ #1';
+  const signal = new AbortController().signal;
+  const otherToken = 'n'.repeat(43);
+  const base = { conversationId, postId, interactionId: claimId, interactionType: 'claim' };
+  const awaiting = { ...base, mode: 'readWrite', canAgreeHandover: true, awaitingMyHandoverAgreement: true };
+  const completed = { ...base, mode: 'readWrite', myHandoverAgreement: true, handoverCompleted: true };
+  const cancelled = { ...base, mode: 'readOnly', canCancelMatch: false, readOnlyReason: 'matchCancelled' };
+  const responses = [awaiting, completed, cancelled];
+  const fetch = mockGateway(t, async () => Response.json(responses.shift()));
+  const url = `${origin}/api/v1/conversations/chat%2F%C4%91%E1%BB%93%20%231`;
+
+  assert.deepEqual(await getConversation(otherToken, conversationId, signal), awaiting);
+  assert.deepEqual(await agreeConversationHandover(otherToken, conversationId, signal), completed);
+  assert.deepEqual(await cancelConversationMatch(token, conversationId, signal), cancelled);
+  assert.deepEqual(fetch.mock.calls.map(({ arguments: [path, options] }) =>
+    [path, options.method, options.body, options.signal, options.headers.Authorization]), [
+    [url, 'GET', undefined, signal, `Bearer ${otherToken}`],
+    [url + '/handover-agreement', 'PUT', undefined, signal, `Bearer ${otherToken}`],
+    [url + '/match-cancellation', 'PUT', undefined, signal, `Bearer ${token}`],
+  ]);
 });

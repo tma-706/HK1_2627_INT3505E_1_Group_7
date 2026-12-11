@@ -1,6 +1,8 @@
+import { loadUnreadMessages, subscribeMessageReads, type CachedCount, type UnreadMessages } from '../features/claims/message-read-state';
+import MainTabs, { type MainTab } from '../shared/ui/MainTabs';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import {
-  ActivityIndicator, BackHandler, Linking, Pressable, StyleSheet, Text, View,
+  ActivityIndicator, AppState, BackHandler, Linking, Pressable, StyleSheet, Text, View,
 } from 'react-native';
 import { Button, colors, Header, Icon, Screen as MobileScreen } from '../shared/ui/MobileUI';
 import {
@@ -40,6 +42,30 @@ export default function AppRouter({ feed }: { feed: (actions: FeedActions) => Re
   const [loginRetryByEmail, setLoginRetryByEmail] = useState<Record<string, number>>({});
   const [resetRetryByEmail, setResetRetryByEmail] = useState<Record<string, number>>({});
   const [session, setSession] = useState<LocalSession>();
+  const [messageCounts, setMessageCounts] = useState<{ accountId: string; counts: UnreadMessages }>();
+  const accountId = session?.accountId;
+  const messageToken = session?.accessToken;
+  const unreadMessages = messageCounts && messageCounts.accountId === accountId ? messageCounts.counts : undefined;
+  useEffect(() => {
+    if (!accountId || !messageToken) return;
+    const cache = new Map<string, CachedCount>();
+    let request: AbortController | undefined;
+    function refresh() {
+      if (AppState.currentState !== 'active' || !accountId || !messageToken) return;
+      request?.abort();
+      const controller = new AbortController();
+      request = controller;
+      const deadline = setTimeout(() => controller.abort(), gatewayReadTimeoutMs);
+      void loadUnreadMessages(accountId, messageToken, controller.signal, cache).then(counts => {
+        if (!controller.signal.aborted) setMessageCounts({ accountId, counts });
+      }).catch(() => {}).finally(() => clearTimeout(deadline));
+    }
+    refresh();
+    const timer = setInterval(refresh, 25_000);
+    const foreground = AppState.addEventListener('change', state => { if (state === 'active') refresh(); });
+    const unsubscribe = subscribeMessageReads(refresh);
+    return () => { request?.abort(); clearInterval(timer); foreground.remove(); unsubscribe(); };
+  }, [accountId, messageToken]);
   const [startup, setStartup] = useState<'loading' | 'ready' | 'failed'>('loading');
   const [postId, setPostId] = useState<string>();
   const [claimTarget, setClaimTarget] = useState<ClaimChatTarget>();
@@ -444,6 +470,23 @@ export default function AppRouter({ feed }: { feed: (actions: FeedActions) => Re
     {screen !== 'search' && renderScreen(screen)}
   </View>;
 
+  function renderTabs(selected: MainTab, refresh?: () => void) {
+    return <MainTabs unreadMessages={Object.values(unreadMessages ?? {}).reduce((sum, count) => sum + count, 0)} selected={selected} pending={pending} onSelect={tab => {
+      if (tab === selected) {
+        refresh?.();
+      } else if (tab === 'feed') {
+        openFeed();
+      } else if (!session) {
+        navigate('login');
+      } else if (tab === 'inbox') {
+        openClaimChat({ screen: 'inbox' });
+      } else {
+        if (tab === 'postMenu') resumePost.current = null;
+        navigate(tab);
+      }
+    }} />;
+  }
+
   function renderScreen(screen: Exclude<Screen, 'search'>) {
     if (screen === 'feed') return feed({
       openRegistration: () => navigate('register'),
@@ -454,10 +497,7 @@ export default function AppRouter({ feed }: { feed: (actions: FeedActions) => Re
         navigate('detail');
       },
       openAdmin: session?.role === 'admin' ? () => navigate('admin') : undefined,
-      openProfile: session ? () => navigate('profile') : undefined,
-      openPostMenu: session ? () => { resumePost.current = null; navigate('postMenu'); } : undefined,
-      openInbox: session ? () => openClaimChat({ screen: 'inbox' }) : undefined,
-      openMyClaims: session ? () => openClaimChat({ screen: 'myClaims' }) : undefined,
+      renderTabs: refresh => renderTabs('feed', refresh),
       signedIn: Boolean(session),
       pending,
       message: feedback?.message,
@@ -467,7 +507,9 @@ export default function AppRouter({ feed }: { feed: (actions: FeedActions) => Re
       const targetPostId = 'postId' in claimTarget ? claimTarget.postId : undefined;
       const claimKey = JSON.stringify([session.accountId, targetPostId]);
       return <ClaimChatFlow key={JSON.stringify([session.accessToken, claimTarget.screen, targetPostId])}
-        session={session} target={claimTarget} initiallyUncertain={uncertainClaims.current.has(claimKey)}
+        session={session} target={claimTarget}
+        unreadMessages={unreadMessages} inboxTabs={renderTabs('inbox')} onOpenMyClaims={() => openClaimChat({ screen: 'myClaims' })}
+        initiallyUncertain={uncertainClaims.current.has(claimKey)}
         onUncertainChange={uncertain => {
           if (uncertain) uncertainClaims.current.add(claimKey);
           else uncertainClaims.current.delete(claimKey);
@@ -476,6 +518,7 @@ export default function AppRouter({ feed }: { feed: (actions: FeedActions) => Re
           invalidateSession();
         }} onBack={() => {
           if (targetPostId) navigate('detail');
+          else if (claimTarget.screen === 'myClaims') openClaimChat({ screen: 'inbox' });
           else openFeed();
         }} />;
     }
@@ -498,6 +541,7 @@ export default function AppRouter({ feed }: { feed: (actions: FeedActions) => Re
           <Icon name="next" color={colors.muted} />
         </Pressable>)}
       </View>
+      {renderTabs('postMenu')}
     </MobileScreen> : null;
 
     if (screen === 'foundPost' || screen === 'lostPost') {
@@ -544,8 +588,8 @@ export default function AppRouter({ feed }: { feed: (actions: FeedActions) => Re
 
     if (screen === 'profile') return session ? <ProfileFlow key={session.accessToken} token={session.accessToken}
       onBack={openFeed} onLogout={logout} logoutPending={pending} logoutMessage={feedback?.message}
-      renderPosts={(identity, openSettings) => <MyPostsFlow token={session.accessToken}
-        profileHeader={identity} onSettings={openSettings} onBack={openFeed}
+      renderPosts={identity => <MyPostsFlow token={session.accessToken}
+        profileHeader={identity} profileTabs={renderTabs('profile')} onBack={openFeed}
         onLogin={() => loginForPosts('profile')} onQuestionLogin={id => loginForQuestions(id, true)} />}
       onLogin={invalidateSession} /> : null;
     if (screen === 'detail' && postId) {
@@ -580,7 +624,7 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   content: { flexGrow: 1, alignItems: 'center', paddingHorizontal: 18, paddingBottom: 32, gap: 16 },
   body: { fontSize: 15, lineHeight: 22, color: colors.muted, flexShrink: 1 },
-  postChoices: { padding: 18, gap: 12 },
+  postChoices: { flex: 1, padding: 18, gap: 12 },
   postChoice: { flexDirection: 'row', alignItems: 'center', backgroundColor: colors.surface,
     borderWidth: 1, borderColor: colors.border, borderRadius: 23, padding: 14, gap: 12 },
   postChoicePressed: { backgroundColor: colors.soft },

@@ -1,7 +1,7 @@
 import { displayablePhoto } from '../media/photo-uri';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
-import { ActivityIndicator, Alert, BackHandler, Image, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
-import { Button, colors, Header, Screen as MobileScreen } from '../../shared/ui/MobileUI';
+import { ActivityIndicator, Alert, BackHandler, Image, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Button, colors, Header, Icon, Screen as MobileScreen } from '../../shared/ui/MobileUI';
 import { launchImageLibraryAsync } from 'expo-image-picker';
 import { selectPhoto, type PendingPhoto } from '../media/image-upload';
 import { changePassword, loadProfile, prepareAvatar, ProfileError, saveProfile, type Profile, type ProfileUpdate } from './profile-api';
@@ -31,7 +31,7 @@ export function AuthorAvatar({ uri, name, small = false }: { uri?: string | null
 }
 
 export default function ProfileFlow({ token, onBack, onLogin, renderPosts, onLogout, logoutPending, logoutMessage }: {
-  token: string; onBack: () => void; onLogin: () => void; renderPosts: (identity: ReactNode, openSettings: () => void) => ReactNode; onLogout: () => void; logoutPending: boolean; logoutMessage?: string;
+  token: string; onBack: () => void; onLogin: () => void; renderPosts: (identity: ReactNode) => ReactNode; onLogout: () => void; logoutPending: boolean; logoutMessage?: string;
 }) {
   const [screen, setScreen] = useState<Screen>('profile');
   const [profile, setProfile] = useState<Profile>();
@@ -292,16 +292,19 @@ export default function ProfileFlow({ token, onBack, onLogin, renderPosts, onLog
 
   if (showPosts) return renderPosts(
     <>
-      <View style={style.identity}>
+      <Pressable accessibilityRole="button" accessibilityLabel={`${profile.displayName}, ${profile.email}`}
+        accessibilityHint="Mở Cài đặt"
+        onPress={() => { setNotice(undefined); setScreen('settings'); }}
+        style={({ pressed }) => [style.identity, pressed && style.identityPressed]}>
         <AuthorAvatar uri={profile.avatarUrl} name={profile.displayName} />
         <View style={style.identityText}>
           <Text style={style.heading}>{profile.displayName}</Text>
           <Text style={style.identityEmail}>{profile.email}</Text>
         </View>
-      </View>
+        <Icon name="next" color={colors.paper} />
+      </Pressable>
       {notice && <Text accessibilityRole="alert" style={[style.notice, style.profileNotice]}>{notice.message}</Text>}
     </>,
-    () => { setNotice(undefined); setScreen('settings'); },
   );
 
   const heading = screen === 'edit' ? 'Chỉnh sửa hồ sơ' : screen === 'password' ? 'Đổi mật khẩu'
@@ -366,6 +369,7 @@ export default function ProfileFlow({ token, onBack, onLogin, renderPosts, onLog
 const style = StyleSheet.create({
   content: { paddingHorizontal: 18, paddingTop: 12, paddingBottom: 28, gap: 12 },
   identity: { backgroundColor: colors.dark, padding: 16, borderRadius: 24, flexDirection: 'row', alignItems: 'center', gap: 14, margin: 16, marginTop: 6 },
+  identityPressed: { opacity: 0.85 },
   identityText: { flex: 1, gap: 4 },
   heading: { color: colors.surface, fontSize: 23, fontWeight: '800' },
   identityEmail: { color: colors.paper, fontSize: 14 },
