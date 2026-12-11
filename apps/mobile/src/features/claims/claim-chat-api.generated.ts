@@ -169,6 +169,10 @@ export interface components {
             updatedAt: string;
             conversationId: string | null;
         };
+        InteractionItem: {
+            title: string;
+            photo?: components["schemas"]["PublicPhoto"];
+        };
         Notification: {
             /** @example item-123 */
             notificationId: string;

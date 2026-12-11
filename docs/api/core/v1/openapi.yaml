@@ -83,6 +83,8 @@ paths:
     $ref: ./paths/posts.yaml#/~1posts~1{postId}~1return-requests~1{requestId}~1my-cancellation
   /posts:
     $ref: ./paths/posts.yaml#/~1posts
+  /posts/{postId}/interaction-item:
+    $ref: ./paths/interactions.yaml#/~1posts~1{postId}~1interaction-item
   /posts/{postId}/claim-questions:
     $ref: ./paths/interactions.yaml#/~1posts~1{postId}~1claim-questions
   /posts/{postId}/claims:
@@ -258,6 +260,8 @@ components:
       $ref: ./components/schemas/ClaimAnswer.yaml
     ClaimAnswerSubmission:
       $ref: ./components/schemas/ClaimAnswerSubmission.yaml
+    InteractionItem:
+      $ref: ./components/schemas/InteractionItem.yaml
     ClaimSummary:
       $ref: ./components/schemas/ClaimSummary.yaml
     Claim:

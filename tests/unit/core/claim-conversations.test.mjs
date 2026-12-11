@@ -211,7 +211,7 @@ test('getMyReportReceipt returns only an unexpired receipt scoped to the reporte
   db.assertDone();
 });
 
-function conversationApi(t, db, expectedSessionModes) {
+function conversationApi(t, db, expectedSessionModes, storage) {
   const token = 'a'.repeat(43);
   const modes = [];
   const app = Fastify();
@@ -226,7 +226,7 @@ function conversationApi(t, db, expectedSessionModes) {
       if (actualToken !== token) return { status: 'invalidSession' };
       return { status: 'allowed', value: await run(db, { account_id: accountId }, { expires_at: at }, at) };
     },
-  }, secret));
+  }, secret, 'https://core.example', storage));
   return (url, payload, authenticated = true) => app.inject({
     url, method: payload ? 'POST' : 'GET', payload,
     headers: authenticated ? { authorization: 'Bearer ' + token } : {},
@@ -316,4 +316,30 @@ test('UC-19 HTTP lists private chat, verification and notifications through thei
   const unavailable = await inject(base + '/' + conversationId);
   assert.equal(unavailable.statusCode, 404, unavailable.body);
   assert.equal(unavailable.json().code, 'RESOURCE_NOT_FOUND');
+});
+
+
+test('interaction item exposes only the first authorized image and signs nonpublic renditions', async t => {
+  const sql = /ORDER BY position LIMIT 1.*p.type = 'lost' AND p.author_account_id = \$1.*p.type = 'found' AND p.visibility = 'visible'.*i.sender_account_id = \$1/;
+  const item = { title: 'Gấu bông', imageId: 'first', key: 'renditions/posts/first.webp', publicPhoto: true };
+  const lookup = (rows) => ({ sql, rows, check: args => assert.deepEqual(args, [accountId, conversation.postId]) });
+  const db = scriptedDb(lookup([item]), lookup([{ ...item, publicPhoto: false }]), lookup([]));
+  const privateUrl = 'https://core.example/_media/preview?token=signed';
+  const inject = conversationApi(t, db, [false, false, false, false], {
+    async signPostPreview(key, type, expiresAt) {
+      assert.deepEqual([key, type, expiresAt], [item.key, 'image/webp', at]);
+      return privateUrl;
+    },
+  });
+  const path = '/api/v1/posts/' + conversation.postId + '/interaction-item';
+  assert.equal((await inject(path, undefined, false)).statusCode, 401);
+  const publicItem = await inject(path);
+  assert.equal(publicItem.statusCode, 200);
+  assert.equal(publicItem.headers['cache-control'], 'no-store');
+  assert.deepEqual(publicItem.json(), { title: item.title,
+    photo: { imageId: item.imageId, url: 'https://core.example/api/v1/posts/found-post/photos/first' } });
+  const privateItem = await inject(path);
+  assert.equal(privateItem.statusCode, 200);
+  assert.deepEqual(privateItem.json(), { title: item.title, photo: { imageId: item.imageId, url: privateUrl } });
+  assert.equal((await inject(path)).statusCode, 404);
 });

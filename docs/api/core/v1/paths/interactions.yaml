@@ -686,3 +686,42 @@
             required: true
       '503':
         $ref: ../components/responses.yaml#/unavailable
+
+/posts/{postId}/interaction-item:
+  get:
+    tags:
+      - Chat và thông báo
+    summary: Đọc tên và ảnh đầu của món đồ trong mục tương tác
+    description: >-
+      Bài Lost chỉ dành cho tác giả. Bài Found còn visible dành cho tác giả và người đã
+      gửi claim cho bài, kể cả sau khi đóng hoặc trao trả. Ảnh riêng được cấp URL có hạn.
+      Bài không có ảnh trả tên món đồ.
+    operationId: getInteractionItem
+    x-use-cases: [UC16, UC19, UC20]
+    x-access: member
+    security:
+      - CoreSession: []
+    parameters:
+      - name: postId
+        in: path
+        required: true
+        schema:
+          type: string
+          minLength: 1
+    responses:
+      '200':
+        description: Món đồ trong mục tương tác.
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas/InteractionItem.yaml
+      '400':
+        $ref: ../components/responses.yaml#/invalidRequest
+      '401':
+        $ref: ../components/responses.yaml#/unauthorized
+      '403':
+        $ref: ../components/responses.yaml#/forbidden
+      '404':
+        $ref: ../components/responses.yaml#/concealed
+      '503':
+        $ref: ../components/responses.yaml#/unavailable

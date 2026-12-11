@@ -102,7 +102,7 @@ if (identityDb && identity) {
   app.register(scope => registerPostReturns(scope, identity, cursorSecret));
   app.register(scope => registerPostDrafts(scope, identity, origin.origin, media));
   app.register(scope => registerVerificationRoutes(scope, identity, undefined, media));
-  app.register(scope => registerClaimConversationRoutes(scope, identity, cursorSecret));
+  app.register(scope => registerClaimConversationRoutes(scope, identity, cursorSecret, origin.origin, media));
 }
 
 const mediaDb = media && process.env.LF_MEDIA_LEGACY_FIXTURES === '1' && new pg.Pool({

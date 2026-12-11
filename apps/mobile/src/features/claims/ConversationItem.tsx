@@ -2,9 +2,8 @@ import { useEffect, useState } from 'react';
 import { Image, StyleSheet } from 'react-native';
 import { gatewayReadTimeoutMs } from '../../shared/api/gateway';
 import { readWithTimeout } from '../../shared/api/read-with-timeout';
-import { loadPost } from '../discovery/public-post-api';
+import { getInteractionItem } from './claim-chat-api';
 import { displayablePhoto } from '../media/photo-uri';
-import { getMyPost } from '../posts/my-posts-api';
 
 export function useConversationItem(postId: string | undefined, token: string, revision?: number | string) {
   const [item, setItem] = useState<{ postId: string; token: string; revision?: number | string; title: string; photoUrl?: string }>();
@@ -15,9 +14,8 @@ export function useConversationItem(postId: string | undefined, token: string, r
       return;
     }
     return readWithTimeout(async signal => {
-      const post = await loadPost(postId, token, signal) ?? await getMyPost(token, postId, signal);
-      if (post.postId !== postId) return undefined;
-      return { postId, token, revision, title: post.title, photoUrl: post.photos[0]?.url };
+      const post = await getInteractionItem(token, postId, signal);
+      return { postId, token, revision, title: post.title, photoUrl: post.photo?.url };
     }, setItem, () => setItem(undefined), gatewayReadTimeoutMs);
   }, [postId, token, revision]);
 

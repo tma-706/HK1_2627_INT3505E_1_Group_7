@@ -13,7 +13,7 @@ import type { LocalSession } from '../identity/identity-api';
 import { conversationDate, deniedStatus, displayTime, Page, ReadStatus, requestError, styles, useHardwareBack, useRead, useWrite, withRequestTimeout } from './ClaimChatUI';
 import { ConversationHeader, ConversationIconButton, ConversationPhoto, MatchConfirmation, conversationColors } from './ConversationDesign';
 import ConversationScreen from './ConversationScreen';
-import { ItemThumbnail, useConversationItem } from './ConversationItem';
+import { useConversationItem } from './ConversationItem';
 import PostReturnScreen from '../returns/PostReturnScreen';
 
 export type ClaimChatTarget =
@@ -277,11 +277,7 @@ function SentClaimSummary({ item, token, fallback = 'Bài nhận đồ' }: {
   const parts = sentTime.formatToParts(new Date(item.createdAt));
   const field = (type: Intl.DateTimeFormatPartTypes) => parts.find(part => part.type === type)?.value;
   return <View style={sentClaimStyles.summary}>
-    <View style={sentClaimStyles.photo}>
-      {post?.photoUrl
-        ? <ItemThumbnail url={post.photoUrl} size={60} />
-        : <Icon name="item" color={colors.accent} />}
-    </View>
+    <ConversationPhoto uri={post?.photoUrl} size={60} />
     <View style={sentClaimStyles.copy}>
       <Text style={styles.heading}>{post?.title ?? fallback}</Text>
       <Text style={styles.muted}>Gửi {field('day')}/{field('month')} lúc {field('hour')}:{field('minute')}</Text>
@@ -295,7 +291,6 @@ const sentClaimStyles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: 8, padding: 12,
     backgroundColor: colors.surface, borderRadius: 17, borderWidth: 1, borderColor: colors.border },
   summary: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 12 },
-  photo: { width: 60, height: 60, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.soft },
   copy: { flex: 1, gap: 4 },
   badge: { alignSelf: 'flex-start', color: colors.accent, backgroundColor: colors.soft,
     paddingHorizontal: 8, paddingVertical: 3, borderRadius: 12 },
@@ -565,6 +560,9 @@ function Inbox({ token, onBack, open, openNotifications, tabs, onOpenMyClaims, a
         {unseen > 0 && <CountBadge count={unseen} />}
       </ConversationIconButton>
     </ConversationHeader>
+    {onOpenMyClaims && <View style={inboxStyles.claimShortcut}>
+      <Button title="Yêu cầu của tôi" onPress={onOpenMyClaims} />
+    </View>}
     {!!cancelError && <Text accessibilityRole="alert" style={styles.error}>{cancelError}</Text>}
     <FlatList data={items} keyExtractor={item => item.conversationId}
       alwaysBounceVertical keyboardShouldPersistTaps="handled" contentContainerStyle={inboxStyles.content}
@@ -579,7 +577,6 @@ function Inbox({ token, onBack, open, openNotifications, tabs, onOpenMyClaims, a
         : failed ? <Text accessibilityRole="alert" style={[inboxStyles.status, styles.error]}>
           {requestError(failed.error, 'Chưa tải được hội thoại. Vuốt xuống để thử lại.')}
         </Text> : undefined}
-        {onOpenMyClaims && <Button title="Yêu cầu của tôi" tone="plain" onPress={onOpenMyClaims} />}
       </>}
       renderItem={({ item }) => <ConversationRow conversation={item} token={token} unread={unreadMessages?.[item.conversationId] ?? 0} revision={revision}
         selected={menu?.id === item.conversationId} onOpen={() => open(item.conversationId)}
@@ -649,6 +646,7 @@ function ConversationRow({ conversation, token, unread, revision, selected, onOp
 
 const inboxStyles = StyleSheet.create({
   screen: { backgroundColor: conversationColors.canvas },
+  claimShortcut: { paddingHorizontal: 11 },
   content: { flexGrow: 1, paddingHorizontal: 11, paddingTop: 19, paddingBottom: 18, gap: 13 },
   status: { padding: 18 },
   row: { minHeight: 92, padding: 10, borderRadius: 20, gap: 11, flexDirection: 'row',
@@ -689,6 +687,7 @@ function Notifications({ token, accountId, tabs, onBack, onLogin, selectClaim }:
 }) {
   const [target, setTarget] = useState<{ postId: string; requestId: string; response?: boolean }>();
   const [items, setItems] = useState<Notification[]>([]);
+  const [photoRevision, setPhotoRevision] = useState(0);
   const [cursor, setCursor] = useState<string | null>(null);
   const [error, setError] = useState<{ cause: unknown }>();
   const [busy, setBusy] = useState(false);
@@ -705,6 +704,7 @@ function Notifications({ token, accountId, tabs, onBack, onLogin, selectClaim }:
         setItems(previous => [...new Map([...(after ? previous : []), ...page.items.filter(isInboxNotification)]
           .map(item => [item.notificationId, item])).values()]);
         setCursor(page.nextCursor === after ? null : page.nextCursor);
+        if (!after) setPhotoRevision(value => value + 1);
       }, cause => {
         if (request.current !== controller) return;
         if (deniedStatus(cause)) { setItems([]); setCursor(null); }
@@ -751,9 +751,7 @@ function Notifications({ token, accountId, tabs, onBack, onLogin, selectClaim }:
             else setTarget({ postId, requestId: item.resourceId, response });
           }}
           style={({ pressed }) => [notificationStyles.row, unseen && notificationStyles.unseen, pressed && claimListStyles.pressed]}>
-          <View style={notificationStyles.icon}>
-            <Icon name={claim || response ? 'item' : 'notifications'} color={colors.accent} size={22} />
-          </View>
+          <NotificationPhoto postId={postId} token={token} revision={photoRevision} />
           <View style={notificationStyles.copy}>
             <View style={notificationStyles.titleLine}>
               {unseen && <View style={notificationStyles.dot} />}
@@ -768,6 +766,11 @@ function Notifications({ token, accountId, tabs, onBack, onLogin, selectClaim }:
       }} />
     {tabs}
   </Screen>;
+}
+
+function NotificationPhoto({ postId, token, revision }: { postId: string; token: string; revision: number }) {
+  const post = useConversationItem(postId, token, revision);
+  return <ConversationPhoto uri={post?.photoUrl} size={52} />;
 }
 
 function FinderResponseDetail({ token, postId, requestId, onBack }: {
@@ -789,7 +792,6 @@ const notificationStyles = StyleSheet.create({
   list: { flexGrow: 1, padding: 16, gap: 10 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, backgroundColor: conversationColors.card,
     borderColor: colors.border, borderWidth: 1, borderRadius: 17 },
-  icon: { width: 40, height: 40, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.soft },
   copy: { flex: 1, gap: 5 },
   unseen: { backgroundColor: conversationColors.selected },
   titleLine: { flexDirection: 'row', alignItems: 'center', gap: 6 },

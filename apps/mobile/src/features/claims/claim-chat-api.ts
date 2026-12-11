@@ -122,3 +122,8 @@ export function getFinderResponse(token: string, postId: string, responseId: str
   return request<Schemas['FinderResponse']>(token,
     `${postPath(postId)}/finder-responses/${encodeURIComponent(responseId)}`, signal, 200);
 }
+
+
+export function getInteractionItem(token: string, postId: string, signal: AbortSignal) {
+  return request<Schemas['InteractionItem']>(token, `${postPath(postId)}/interaction-item`, signal, 200);
+}

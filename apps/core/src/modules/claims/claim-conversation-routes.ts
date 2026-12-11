@@ -1,3 +1,4 @@
+import { readInteractionItem, type PostStorage } from '../posts/post-photos.js';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { agreeConversationHandover, cancelConversationMatch, getConversation, getConversationVerification, getMessage, listConversations, listMessages, sendMessage } from '../conversations/claim-conversations.js';
 import { decideFinderResponse, readFinderResponse } from './finder-response-decisions.js';
@@ -15,8 +16,10 @@ const messages = conversation + '/messages';
 const params = (request: FastifyRequest) => request.params as { postId: string; claimId: string; id: string; messageId: string };
 const query = (request: FastifyRequest) => request.query as { cursor?: unknown; limit?: unknown; role?: unknown };
 
-export async function registerClaimConversationRoutes(app: FastifyInstance, identity: IdentityService, secret: string) {
+export async function registerClaimConversationRoutes(app: FastifyInstance, identity: IdentityService, secret: string, origin?: string, storage?: PostStorage) {
   registerDraftErrors(app);
+  if (origin) app.get(api + '/posts/:postId/interaction-item', draftHandler(identity, false, async (request, context) =>
+    ({ body: await readInteractionItem(context, params(request).postId, origin, storage) })));
   app.get(claims, draftHandler(identity, false, async (request, context) =>
     ({ body: await listPostClaims(context, params(request).postId, query(request), secret) })));
   app.get(api + '/me/claims', draftHandler(identity, false, async (request, context) =>
