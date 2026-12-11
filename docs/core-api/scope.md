@@ -43,6 +43,7 @@ Bảng ghi operation đã đăng ký trong Core theo use case. Một operation c
 | [UC16 · Duyệt yêu cầu nhận đồ](../use-cases/detail/uc-16/uc-16-spec.md) | `listPostClaims`, `listMyClaims`, `getClaim`, `decideClaim` |
 | [UC18 · Duyệt phản hồi bài mất](../use-cases/detail/uc-18/uc-18-sequence.md) | `getFinderResponse`, `decideFinderResponse`. Core xử lý phản hồi đã có ID. |
 | [UC19 · Trò chuyện với đối tác](../use-cases/detail/uc-19/uc-19-spec.md) | `listConversations`, `getConversation`, `getConversationVerification`, `listMessages`, `sendMessage`, `getMessage`, `reportMessage`, `getMyReportReceipt`. |
+| [UC31 · Hủy ghép cặp](../use-cases/detail/uc-31/uc-31-spec.md) | `cancelConversationMatch`, quyền hủy trong `listConversations` và `getConversation`, giới hạn ghi và lịch sử theo UC19. |
 | [UC20 · Xem thông báo](../use-cases/detail/uc-20/uc-20-sequence.md) | `listMyNotifications` đọc tin nhắn mới và nhắc trao trả. Mobile staging hiển thị nhắc trao trả. |
 | [UC23 · Che văn bản nhạy cảm](../use-cases/detail/uc-23/uc-23-sequence.md) | `createDraftTextRedactionReview`, `getDraftTextRedactionReview`, `setDraftManualRedaction`, `getDraftOriginalText`, `publishPostDraft`. |
 | [UC25 · Gợi ý câu hỏi xác minh](../use-cases/detail/uc-25/uc-25-sequence.md) | `suggestVerificationQuestions`, `suggestPostVerificationQuestions`. Core hiện dùng bộ câu mẫu chung. |

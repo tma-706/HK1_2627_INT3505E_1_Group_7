@@ -2,12 +2,12 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react
 import { ActivityIndicator, Alert, FlatList, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Button, colors, Header, Icon, Screen } from '../../shared/ui/MobileUI';
 import {
-  ClaimChatError, decideClaim, getClaim, getVerificationQuestions, listConversations, listMyClaims,
+  cancelConversationMatch, ClaimChatError, decideClaim, getClaim, getVerificationQuestions, listConversations, listMyClaims,
   listPostClaims, submitClaim, type ClaimSummary, type Conversation,
 } from './claim-chat-api';
 import { gatewayReadTimeoutMs } from '../../shared/api/gateway';
 import type { LocalSession } from '../identity/identity-api';
-import { deniedStatus, displayTime, Page, ReadStatus, requestError, styles, useHardwareBack, useRead, useWrite, withRequestTimeout } from './ClaimChatUI';
+import { deniedStatus, displayTime, Page, ReadStatus, requestError, showConversationActions, styles, useHardwareBack, useRead, useWrite, withRequestTimeout } from './ClaimChatUI';
 import ConversationScreen from './ConversationScreen';
 import PostReturnScreen, { requestReturn, type Reminder } from '../returns/PostReturnScreen';
 
@@ -426,6 +426,8 @@ function Inbox({ token, onBack, open, openNotifications }: {
   const [failed, setFailed] = useState<{ cursor: string | null; error: Error }>();
   const [loading, setLoading] = useState<'first' | 'more' | 'refresh' | null>('first');
   const request = useRef<AbortController | null>(null);
+  const cancellation = useWrite();
+  const [cancelError, setCancelError] = useState('');
 
   const load = useCallback((next: string | null, mode: 'first' | 'more' | 'refresh') => {
     if (request.current) return;
@@ -468,9 +470,24 @@ function Inbox({ token, onBack, open, openNotifications }: {
   }, [load]);
 
   const refresh = () => load(failed?.cursor ?? null, 'refresh');
+  function cancelMatch(id: string) {
+    setCancelError('');
+    cancellation.write(signal => cancelConversationMatch(token, id, signal), conversation => {
+      request.current?.abort();
+      request.current = null;
+      setItems(previous => [conversation, ...previous.filter(item => item.conversationId !== id)]);
+      load(null, 'refresh');
+    }, error => {
+      setCancelError(requestError(error, 'Chưa xác nhận được việc hủy. Hãy tải lại danh sách hoặc thử lại.'));
+      request.current?.abort();
+      request.current = null;
+      load(null, 'refresh');
+    });
+  }
   return <Screen>
     <Header title="Tin nhắn" onBack={onBack} />
     <Button title="Thông báo trao trả" onPress={openNotifications} />
+    {!!cancelError && <Text accessibilityRole="alert" style={styles.error}>{cancelError}</Text>}
     <FlatList data={items} keyExtractor={item => item.conversationId}
       alwaysBounceVertical contentContainerStyle={inboxStyles.content}
       accessibilityActions={[{ name: 'refresh', label: 'Làm mới danh sách' }]}
@@ -484,19 +501,28 @@ function Inbox({ token, onBack, open, openNotifications }: {
         : failed ? <Text accessibilityRole="alert" style={[inboxStyles.status, styles.error]}>
           {requestError(failed.error, 'Chưa tải được hội thoại. Vuốt xuống để thử lại.')}
         </Text> : undefined}
-      renderItem={({ item }) => <ConversationRow conversation={item} onOpen={() => open(item.conversationId)} />} />
+      renderItem={({ item }) => <ConversationRow conversation={item} onOpen={() => open(item.conversationId)}
+        onActions={item.canCancelMatch && !cancellation.pending
+          ? () => showConversationActions(() => cancelMatch(item.conversationId)) : undefined} />} />
   </Screen>;
 }
 
-function ConversationRow({ conversation, onOpen }: { conversation: Conversation; onOpen: () => void }) {
+function ConversationRow({ conversation, onOpen, onActions }: {
+  conversation: Conversation; onOpen: () => void; onActions?: () => void;
+}) {
   const title = conversation.interactionType === 'claim' ? 'Yêu cầu nhận đồ' : 'Phản hồi tìm đồ';
   const time = displayTime(conversation.updatedAt);
   const readOnly = conversation.mode === 'readOnly';
-  return <Pressable onPress={onOpen} accessibilityRole="button"
+  return <Pressable onPress={onOpen} onLongPress={onActions} accessibilityRole="button"
+    accessibilityActions={onActions ? [{ name: 'conversationActions', label: 'Thao tác hội thoại' }] : undefined}
+    onAccessibilityAction={event => { if (event.nativeEvent.actionName === 'conversationActions') onActions?.(); }}
     accessibilityLabel={`Mở hội thoại, ${title}, ${time}${readOnly ? ', Chỉ đọc' : ''}`}
     style={({ pressed }) => [inboxStyles.row, pressed && inboxStyles.pressed]}>
     <View style={inboxStyles.avatar}><Icon name="profile" color={colors.accent} /></View>
-    <Text style={[styles.heading, inboxStyles.title]}>{title}</Text>
+    <View style={inboxStyles.title}>
+      <Text style={styles.heading}>{title}</Text>
+      {conversation.readOnlyReason === 'matchCancelled' && <Text style={styles.muted}>Đã hủy ghép cặp</Text>}
+    </View>
     <View style={inboxStyles.metadata}>
       <Text style={styles.muted}>{time}</Text>
       {readOnly && <Text style={inboxStyles.badge}>Chỉ đọc</Text>}

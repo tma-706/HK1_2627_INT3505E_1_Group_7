@@ -3,11 +3,11 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, AppState, FlatList, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Button, colors, Header, Screen } from '../../shared/ui/MobileUI';
 import {
-  ClaimChatError, getConversation, getConversationVerification, listMessages, reportMessage, sendMessage, type ReportReason, type ReportReceipt, type Conversation, type Message,
+  cancelConversationMatch, ClaimChatError, getConversation, getConversationVerification, listMessages, reportMessage, sendMessage, type ReportReason, type ReportReceipt, type Conversation, type Message,
 } from './claim-chat-api';
 import { gatewayReadTimeoutMs } from '../../shared/api/gateway';
 import type { LocalSession } from '../identity/identity-api';
-import { displayTime, Page, requestError, styles, useHardwareBack, useWrite, withRequestTimeout } from './ClaimChatUI';
+import { displayTime, Page, requestError, showConversationActions, styles, useHardwareBack, useWrite, withRequestTimeout } from './ClaimChatUI';
 import { latestHistory, type History } from './conversation-history';
 
 const refreshMs = 4_000;
@@ -131,6 +131,21 @@ export default function ConversationScreen({ conversationId, session, onBack }: 
     });
   }
 
+  function cancelMatch() {
+    setWriteNotice('');
+    request.write(signal => cancelConversationMatch(token, conversationId, signal), conversation => {
+      readRequest.current?.abort();
+      readRequest.current = null;
+      setReadError(undefined);
+      setHistory(previous => previous && { ...previous, conversation });
+      setDraft('');
+      read();
+    }, error => {
+      setWriteNotice(requestError(error, 'Chưa xác nhận được việc hủy. Hãy tải lại hội thoại hoặc thử lại.'));
+      read();
+    });
+  }
+
   function startNewMessage() {
     setWriteNotice('');
     setDraft('');
@@ -157,7 +172,9 @@ export default function ConversationScreen({ conversationId, session, onBack }: 
       }} />;
   }
   return <Screen>
-    <Header title="Trò chuyện" onBack={onBack} />
+    <Header title="Trò chuyện" onBack={onBack} action={history?.conversation.canCancelMatch && !readError
+      ? <Button title="⋯" accessibilityLabel="Thao tác hội thoại" disabled={request.pending}
+        onPress={() => showConversationActions(cancelMatch)} /> : undefined} />
     <FlatList ref={list} data={history ? [...history.messages].reverse() : []} keyExtractor={message => message.messageId}
       refreshing={loading} onRefresh={() => read(retryPage.current)}
       maintainVisibleContentPosition={{ minIndexForVisible: 1 }}
@@ -178,7 +195,8 @@ export default function ConversationScreen({ conversationId, session, onBack }: 
         {readError && <Text accessibilityRole="alert" style={styles.error}>
           {requestError(readError, 'Chưa tải được tin nhắn. Vuốt xuống để thử lại.')}
         </Text>}
-        {history?.conversation.mode === 'readOnly' && <Text style={styles.muted}>Hội thoại chỉ đọc.</Text>}
+        {history?.conversation.mode === 'readOnly' && <Text style={styles.muted}>{history.conversation.readOnlyReason === 'matchCancelled'
+          ? 'Đã hủy ghép cặp. Hội thoại chỉ đọc.' : 'Hội thoại chỉ đọc.'}</Text>}
         {loadingOlder && <ActivityIndicator accessibilityLabel="Đang tải tin cũ" color={colors.accent} />}
         {history?.olderCursor && !readError && !loadingOlder && <Button title="Xem tin nhắn cũ hơn"
           disabled={loading} onPress={() => read(history.olderCursor)} />}

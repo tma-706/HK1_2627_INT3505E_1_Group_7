@@ -23,14 +23,14 @@ export class ClaimChatError extends Error {
   }
 }
 
-async function request<T>(token: string, path: string, signal: AbortSignal, expected: number, body?: object): Promise<T> {
+async function request<T>(token: string, path: string, signal: AbortSignal, expected: number, body?: object, method = body ? 'POST' : 'GET'): Promise<T> {
   const headers: Record<string, string> = {
     Accept: 'application/json, application/problem+json',
     Authorization: `Bearer ${token}`,
   };
   if (body) headers['Content-Type'] = 'application/json';
   const response = await gatewayFetch(gateway(path), {
-    method: body ? 'POST' : 'GET', headers, cache: 'no-store', signal, body: body && JSON.stringify(body),
+    method, headers, cache: 'no-store', signal, body: body && JSON.stringify(body),
   });
   if (response.status !== expected) {
     const problem: Partial<profileComponents['schemas']['Problem']> | undefined = await response.json().catch(() => undefined);
@@ -84,6 +84,10 @@ export function listConversations(token: string, cursor: string | null, signal: 
 
 export function getConversation(token: string, conversationId: string, signal: AbortSignal) {
   return request<Conversation>(token, conversationPath(conversationId), signal, 200);
+}
+
+export function cancelConversationMatch(token: string, conversationId: string, signal: AbortSignal) {
+  return request<Conversation>(token, `${conversationPath(conversationId)}/match-cancellation`, signal, 200, undefined, 'PUT');
 }
 
 export function getConversationVerification(token: string, conversationId: string, signal: AbortSignal) {

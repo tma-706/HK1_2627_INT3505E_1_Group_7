@@ -75,6 +75,14 @@ export interface components {
              * @example 2026-11-24T05:00:00Z
              */
             updatedAt: string;
+            /** @description Quyền hủy cặp hiện tại của người gọi. Core hỗ trợ UC31 trả trường này ở danh sách và chi tiết. Nếu vắng, client ẩn thao tác hủy. */
+            canCancelMatch?: boolean;
+            /**
+             * @description Có mặt khi cặp đã bị hủy theo UC31, luôn đi cùng mode readOnly và canCancelMatch false. Các trạng thái chỉ đọc theo bài có thể không có trường này.
+             * @constant
+             */
+            readOnlyReason?: "matchCancelled";
+            returnActions?: components["schemas"]["ReturnActions"];
         };
         ConversationPage: {
             items: components["schemas"]["Conversation"][];
@@ -160,6 +168,13 @@ export interface components {
             questionId: string;
             /** @example Khóa kéo của chiếc ví có đặc điểm gì? */
             text: string;
+        };
+        ReturnActions: {
+            isAuthor: boolean;
+            canClose: boolean;
+            canStartReturn: boolean;
+            canReopen: boolean;
+            activeReturnRequestId: string | null;
         };
     };
     responses: never;

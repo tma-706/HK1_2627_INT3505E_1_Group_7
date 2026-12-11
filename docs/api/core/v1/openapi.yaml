@@ -101,6 +101,8 @@ paths:
     $ref: ./paths/communication.yaml#/~1conversations
   /conversations/{conversationId}:
     $ref: ./paths/communication.yaml#/~1conversations~1{conversationId}
+  /conversations/{conversationId}/match-cancellation:
+    $ref: ./paths/communication.yaml#/~1conversations~1{conversationId}~1match-cancellation
   /conversations/{conversationId}/verification:
     $ref: ./paths/communication.yaml#/~1conversations~1{conversationId}~1verification
   /conversations/{conversationId}/messages:

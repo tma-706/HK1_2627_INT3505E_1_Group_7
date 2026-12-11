@@ -2,6 +2,8 @@
 
 **Đặc tả 0.3 · Chờ duyệt · 08/12/2026** · [UI 0.3](uc-10-ui.md) · [Bản ghi kiểm tra](../../runs/uc-10-0.1/verification.md)
 
+Thiết kế [UC31 · Hủy ghép cặp](../uc-31/uc-31-spec.md) cho phép một bên chủ động kết thúc cặp. Yêu cầu trao trả đang chờ của cặp đó hết hiệu lực và không còn được xác nhận. Luồng A3 bên dưới vẫn mô tả thao tác hủy yêu cầu trao trả hiện có.
+
 ## Mục tiêu, phạm vi và nguồn
 
 Kết thúc vòng đời bài Lost hoặc Found khi tác giả đóng bài hoặc hai bên xác nhận đã trao trả. Tác giả và đối tác đã được chấp nhận trong đúng tương tác Lost (UC18) hoặc Found (UC16) là hai bên trao trả. Tác giả có thêm quyền đóng bài thông thường và mở lại. Admin có quyền xem danh sách cần xử lý theo phân quyền của Core.

@@ -75,7 +75,7 @@ export function parallel(requests) {
     'requests.forEach(({ path, method, token, body }, index) => {',
     '  pm.sendRequest({',
     '    url: expand("{{gateway}}/api/v1/" + path), method,',
-    '    header: { ...(token && { Authorization: "Bearer " + pm.variables.get(token) }), "Content-Type": "application/json" },',
+    '    header: { ...(token && { Authorization: "Bearer " + pm.variables.get(token) }), ...(body !== undefined && { "Content-Type": "application/json" }) },',
     '    ...(body !== undefined && { body: { mode: "raw", raw: expand(JSON.stringify(body)) } }),',
     '  }, (error, response) => {',
     '    if (error) throw error;',

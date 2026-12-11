@@ -1,5 +1,5 @@
 import type { FastifyInstance, FastifyRequest } from 'fastify';
-import { getConversation, getConversationVerification, getMessage, listConversations, listMessages, sendMessage } from '../conversations/claim-conversations.js';
+import { cancelConversationMatch, getConversation, getConversationVerification, getMessage, listConversations, listMessages, sendMessage } from '../conversations/claim-conversations.js';
 import { decideFinderResponse, readFinderResponse } from './finder-response-decisions.js';
 import { reportMessage, getMyReportReceipt } from '../conversations/message-reports.js';
 import { listMyNotifications } from '../conversations/message-notifications.js';
@@ -37,6 +37,8 @@ export async function registerClaimConversationRoutes(app: FastifyInstance, iden
     ({ body: await listConversations(context, query(request), secret) })));
   app.get(conversation, draftHandler(identity, false, async (request, context) =>
     ({ body: await getConversation(context, params(request).id) })));
+  app.put(conversation + '/match-cancellation', draftHandler(identity, true, async (request, context) =>
+    ({ body: await cancelConversationMatch(context, params(request).id) })));
   app.get(conversation + '/verification', draftHandler(identity, false, async (request, context) =>
     ({ body: await getConversationVerification(context, params(request).id) })));
   app.get(messages, draftHandler(identity, false, async (request, context) =>

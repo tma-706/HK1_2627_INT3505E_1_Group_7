@@ -14,7 +14,7 @@ const counterpart = 'claimant';
 const secret = 'test-cursor-secret';
 const conversation = {
   conversationId: 'chat-1', postId: 'found-post', interactionId: 'claim-1',
-  interactionType: 'claim', mode: 'readWrite', updatedAt: at,
+  interactionType: 'claim', mode: 'readWrite', updatedAt: at, canCancelMatch: true,
 };
 const { conversationId } = conversation;
 const participant = { ...conversation, author: accountId, counterpart, historyBefore: null, historyExpired: false };
@@ -24,7 +24,7 @@ const context = (client, viewer = accountId) => ({ client, accountId: viewer, at
 function participantLookup(rows = [participant], { lock = true, viewer = accountId } = {}) {
   return {
     sql: lock
-      ? /i.status IN \('approved', 'accepted'\).*\(\$1 = p.author_account_id OR \$1 = i.sender_account_id\).*FOR SHARE OF p, i$/
+      ? /i.status IN \('approved', 'accepted'\).*\(\$1 = p.author_account_id OR \$1 = i.sender_account_id\).*FOR SHARE OF p$/
       : /i.status IN \('approved', 'accepted'\).*\(\$1 = p.author_account_id OR \$1 = i.sender_account_id\).*c.conversation_id = \$2$/,
     rows,
     check: args => assert.deepEqual(args, [viewer, conversationId]),
@@ -50,13 +50,13 @@ test('listConversations scopes the inbox to participants and pages using the las
 test('getConversation exposes the public view and handles invalid or inaccessible IDs', async () => {
   const returnActions = { isAuthor: true, canClose: false, canStartReturn: false, canReopen: false, activeReturnRequestId: null };
   const db = scriptedDb(
-    participantLookup([{ ...participant, mode: 'readOnly' }], { lock: false }),
+    participantLookup([{ ...participant, mode: 'readOnly', canCancelMatch: false }], { lock: false }),
     { sql: /FROM public.posts p WHERE p.post_id = \$1$/, rows: [returnActions],
       check: args => assert.deepEqual(args, [conversation.postId, accountId]) },
     participantLookup([], { lock: false }),
   );
   await assert.rejects(getConversation(context(db), 'chat\0'), { status: 400 });
-  assert.deepEqual(await getConversation(context(db), conversationId), { ...conversation, mode: 'readOnly', returnActions });
+  assert.deepEqual(await getConversation(context(db), conversationId), { ...conversation, mode: 'readOnly', canCancelMatch: false, returnActions });
   await assert.rejects(getConversation(context(db), conversationId), { status: 404 });
   db.assertDone();
 });
@@ -149,6 +149,7 @@ test('sendMessage saves Unicode text and queues newMessage for the counterpart',
   const saved = { ...message, text, senderId: accountId };
   const db = scriptedDb(
     participantLookup(),
+    participantLookup([participant], { lock: false }),
     { sql: /^INSERT INTO public.conversation_messages/, rows: [saved], check: ([id, ...args]) => {
       assert.match(id, /^[0-9a-f-]{36}$/);
       saved.messageId = id;
@@ -164,12 +165,12 @@ test('sendMessage saves Unicode text and queues newMessage for the counterpart',
 });
 
 test('sendMessage rejects read-only conversations and invalid payloads before writing', async () => {
-  const readOnly = scriptedDb(participantLookup([{ ...participant, mode: 'readOnly' }]));
+  const readOnly = scriptedDb(participantLookup(), participantLookup([{ ...participant, mode: 'readOnly' }], { lock: false }));
   await assert.rejects(sendMessage(context(readOnly), conversationId, { text: 'Xin chào' }), { status: 409 });
   readOnly.assertDone();
 
   for (const body of [{ text: '  ' }, { text: 'x\0' }, { text: '💬'.repeat(2001) }, { text: 'Hi', senderId: counterpart }]) {
-    const db = scriptedDb(participantLookup());
+    const db = scriptedDb(participantLookup(), participantLookup([participant], { lock: false }));
     await assert.rejects(sendMessage(context(db), conversationId, body), { status: 400 });
     db.assertDone();
   }
@@ -239,6 +240,7 @@ test('UC-19 HTTP sends and reads a message and exposes only the reporter receipt
   const receipt = { reportId: '', createdAt: at };
   const db = scriptedDb(
     participantLookup(),
+    participantLookup([participant], { lock: false }),
     { sql: /^INSERT INTO public.conversation_messages/, rows: [saved], check: ([id, ...args]) => {
       saved.messageId = id;
       assert.deepEqual(args, [conversationId, accountId, saved.text]);

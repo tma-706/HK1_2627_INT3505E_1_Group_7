@@ -1,3 +1,4 @@
+import { Alert } from 'react-native';
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { ActivityIndicator, BackHandler, RefreshControl, ScrollView, StyleSheet, Text } from 'react-native';
 import { Button, colors, Header, Screen } from '../../shared/ui/MobileUI';
@@ -145,3 +146,15 @@ export const styles = StyleSheet.create({
   input: { color: colors.ink, minHeight: 64, textAlignVertical: 'top', backgroundColor: colors.surface,
     borderRadius: 13, borderWidth: 1, borderColor: colors.border, padding: 12, fontSize: 16 },
 });
+
+export function showConversationActions(onCancelMatch: () => void) {
+  Alert.alert('Thao tác hội thoại', undefined, [
+    { text: 'Quay lại', style: 'cancel' },
+    { text: 'Hủy ghép cặp', style: 'destructive', onPress: () => {
+      Alert.alert('Hủy ghép cặp?', 'Hai bên vẫn đọc được tin nhắn cũ. Bài đăng vẫn mở.', [
+        { text: 'Quay lại', style: 'cancel' },
+        { text: 'Hủy ghép cặp', style: 'destructive', onPress: onCancelMatch },
+      ], { cancelable: true });
+    } },
+  ], { cancelable: true });
+}

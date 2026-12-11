@@ -12,21 +12,27 @@ type Conversation = {
   interactionType: 'claim' | 'finderResponse';
   mode: 'readOnly' | 'readWrite';
   updatedAt: Date;
+  canCancelMatch: boolean;
+  readOnlyReason?: 'matchCancelled' | null;
 };
 type Message = { messageId: string; conversationId: string; senderId: string; text: string; sentAt: Date };
 
-const updatedAt = 'GREATEST(c.updated_at, p.chat_read_only_since)';
+const updatedAt = 'COALESCE(c.match_cancelled_at, GREATEST(c.updated_at, p.chat_read_only_since))';
 const conversationColumns = `c.conversation_id AS "conversationId", c.post_id AS "postId",
   COALESCE(c.claim_id, c.response_id) AS "interactionId",
   CASE WHEN c.claim_id IS NOT NULL THEN 'claim' ELSE 'finderResponse' END AS "interactionType",
-  CASE WHEN p.status IN ('closed', 'returned') THEN 'readOnly' ELSE 'readWrite' END AS mode,
+  CASE WHEN c.match_cancelled_at IS NOT NULL OR p.status IN ('closed', 'returned')
+    THEN 'readOnly' ELSE 'readWrite' END AS mode,
+  (c.match_cancelled_at IS NULL AND p.status IN ('open', 'pendingReturnConfirmation')) AS "canCancelMatch",
+  CASE WHEN c.match_cancelled_at IS NOT NULL THEN 'matchCancelled' END AS "readOnlyReason",
   ${updatedAt} AS "updatedAt"`;
 const conversations = `public.claim_conversations c
   JOIN public.posts p ON p.post_id = c.post_id
   JOIN public.post_interactions i
     ON (i.interaction_kind, i.interaction_id, i.post_id) = (CASE WHEN c.claim_id IS NOT NULL THEN 'claim' ELSE 'response' END,
       COALESCE(c.claim_id, c.response_id), c.post_id)
-  WHERE i.status IN ('approved', 'accepted') AND ($1 = p.author_account_id OR $1 = i.sender_account_id)`;
+  WHERE (i.status IN ('approved', 'accepted') OR (i.status = 'withdrawn' AND c.match_cancelled_at IS NOT NULL))
+    AND ($1 = p.author_account_id OR $1 = i.sender_account_id)`;
 const messageColumns = `message_id AS "messageId", conversation_id AS "conversationId",
   sender_account_id AS "senderId", text, sent_at AS "sentAt"`;
 
@@ -34,16 +40,18 @@ function requirePathId(id: string) {
   if (!id || id.includes('\0')) throw new DraftError(400);
 }
 
-async function participantConversation({ client, accountId }: DraftContext, id: string, lock: boolean) {
+async function participantConversation({ client, accountId }: DraftContext, id: string, lock: false | true | 'write') {
   requirePathId(id);
   const { rows: [chat] } = await client.query<Conversation & {
-    counterpart: string; author: string; historyBefore: Date | null; historyExpired: boolean;
+    counterpart: string; author: string; historyBefore: Date | null; historyExpired: boolean; postStatus: string;
   }>(`SELECT ${conversationColumns},
       CASE WHEN $1 = p.author_account_id THEN i.sender_account_id ELSE p.author_account_id END AS counterpart,
       p.author_account_id AS author, p.chat_history_before AS "historyBefore",
-      COALESCE(p.chat_read_only_since + interval '12 months' <= clock_timestamp(), false) AS "historyExpired"
+      p.status AS "postStatus",
+      COALESCE(COALESCE(c.match_cancelled_at, p.chat_read_only_since) + interval '12 months' <= clock_timestamp(),
+        false) AS "historyExpired"
     FROM ${conversations} AND c.conversation_id = $2
-    ${lock ? 'FOR SHARE OF p, i' : ''}`, [accountId, id]);
+    ${lock === 'write' ? 'FOR UPDATE OF p' : lock ? 'FOR SHARE OF p' : ''}`, [accountId, id]);
   if (!chat) throw new DraftError(404);
   return chat;
 }
@@ -57,14 +65,47 @@ export async function listConversations(context: DraftContext, query: ChatQuery,
     SELECT ${conversationColumns} FROM ${conversations}
       AND ($2::timestamptz IS NULL OR (${updatedAt}, c.conversation_id) < ($2, $3::text))
     ORDER BY "updatedAt" DESC, c.conversation_id DESC LIMIT $4`, [accountId, after?.[0], after?.[1], limit + 1]);
-  return page(rows, limit, row => row, row => encode(row.updatedAt, row.conversationId));
+  return page(rows, limit, conversationSummary, row => encode(row.updatedAt, row.conversationId));
+}
+
+function conversationSummary({ conversationId, postId, interactionId, interactionType, mode, updatedAt,
+  canCancelMatch, readOnlyReason }: Conversation) {
+  return { conversationId, postId, interactionId, interactionType, mode, updatedAt,
+    canCancelMatch, ...(readOnlyReason && { readOnlyReason }) };
 }
 
 export async function getConversation(context: DraftContext, id: string) {
-  const { conversationId, postId, interactionId, interactionType, mode, updatedAt } =
-    await participantConversation(context, id, false);
-  return { conversationId, postId, interactionId, interactionType, mode, updatedAt,
-    returnActions: await returnActions(context.client, postId, context.accountId) };
+  const chat = await participantConversation(context, id, false);
+  return { ...conversationSummary(chat),
+    returnActions: chat.readOnlyReason ? undefined : await returnActions(context.client, chat.postId, context.accountId) };
+}
+
+export async function cancelConversationMatch(context: DraftContext, id: string) {
+  // The post lock serializes cancellation, sending, new match decisions and return completion.
+  await participantConversation(context, id, 'write');
+  const chat = await participantConversation(context, id, false);
+  if (chat.readOnlyReason === 'matchCancelled') return conversationSummary(chat);
+  if (!chat.canCancelMatch) throw new DraftError(409);
+
+  const { client } = context;
+  const kind = chat.interactionType === 'claim' ? 'claim' : 'response';
+  const { rows: [{ at }] } = await client.query<{ at: Date }>(
+    'SELECT clock_timestamp()::timestamptz(3) AS at');
+  const { rowCount: cancelledReturns } = await client.query(`
+    UPDATE public.post_returns SET status = 'cancelled', finished_at = $4
+    WHERE post_id = $1 AND interaction_kind = $2 AND interaction_id = $3 AND status = 'pending'`,
+  [chat.postId, kind, chat.interactionId, at]);
+  if (chat.postStatus === 'pendingReturnConfirmation') {
+    if (!cancelledReturns) throw new DraftError(409);
+    await client.query(`
+      UPDATE public.posts SET status = 'open', lifecycle_changed_at = $2 WHERE post_id = $1`, [chat.postId, at]);
+  }
+  await client.query(`
+    UPDATE public.post_interactions SET status = 'withdrawn'
+    WHERE post_id = $1 AND interaction_kind = $2 AND interaction_id = $3`, [chat.postId, kind, chat.interactionId]);
+  await client.query(`
+    UPDATE public.claim_conversations SET match_cancelled_at = $2 WHERE conversation_id = $1`, [id, at]);
+  return conversationSummary(await participantConversation(context, id, false));
 }
 
 export async function getConversationVerification(context: DraftContext, id: string) {
@@ -121,7 +162,8 @@ export async function getMessage(context: DraftContext, id: string, messageId: s
 
 export async function sendMessage(context: DraftContext, id: string, body: unknown) {
   const { client, accountId } = context;
-  const { mode, counterpart } = await participantConversation(context, id, true);
+  await participantConversation(context, id, true);
+  const { mode, counterpart } = await participantConversation(context, id, false);
   if (mode === 'readOnly') throw new DraftError(409);
   const text = requiredText(bodyRecord(body, ['text']).text, 'text', 1, 2000);
   const { rows: [message] } = await client.query<Message>(`

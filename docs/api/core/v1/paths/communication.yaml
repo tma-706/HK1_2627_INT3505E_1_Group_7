@@ -5,11 +5,14 @@
     summary: Liệt kê hội thoại của tôi
     description: >-
       Tài khoản đã xác thực email, có phiên hiệu lực. Core kiểm lại chính sách khóa và quyền theo tài nguyên.
-      Chỉ trả hội thoại mà người gọi là tác giả bài hoặc người gửi tương tác đã được chấp nhận.
+      Chỉ trả hội thoại của người tham gia hợp lệ, kể cả cặp đã hủy theo UC31.
+      Hội thoại của cặp đã hủy vẫn có trong danh sách với mode readOnly, readOnlyReason matchCancelled
+      và canCancelMatch false. Hội thoại còn quyền hủy trả canCancelMatch true.
       Sắp xếp theo updatedAt và conversationId giảm dần. Cursor gắn với tài khoản đang gọi.
     operationId: listConversations
     x-use-cases:
       - UC19
+      - UC31
     x-access: member
     security:
       - CoreSession: []
@@ -64,11 +67,13 @@
     summary: Xem thông tin hội thoại
     description: >-
       Tài khoản đã xác thực email, có phiên hiệu lực. Core kiểm lại chính sách khóa và quyền theo tài nguyên.
-      Chỉ tác giả bài và người gửi tương tác đã được chấp nhận. Lượt đọc dùng conversationId của hội thoại
-      đã tạo khi duyệt claim hoặc chấp nhận phản hồi. mode là readOnly khi bài có trạng thái closed hoặc returned.
+      Chỉ hai bên của hội thoại, kể cả sau khi cặp đã bị hủy. Dùng conversationId được cấp
+      khi tạo hội thoại. mode là readOnly khi bài closed, returned hoặc cặp đã hủy.
+      Cặp đã hủy trả readOnlyReason matchCancelled và canCancelMatch false.
     operationId: getConversation
     x-use-cases:
       - UC19
+      - UC31
     x-access: member
     security:
       - CoreSession: []
@@ -103,6 +108,68 @@
         $ref: ../components/responses.yaml#/concealed
       '503':
         $ref: ../components/responses.yaml#/unavailable
+/conversations/{conversationId}/match-cancellation:
+  parameters:
+    - name: conversationId
+      in: path
+      required: true
+      schema: {type: string, minLength: 1}
+  put:
+    tags: [Chat và thông báo]
+    summary: Hủy ghép cặp của hội thoại
+    operationId: cancelConversationMatch
+    x-use-cases: [UC31]
+    x-access: member
+    security:
+      - CoreSession: []
+    description: >-
+      Một trong hai người tham gia có thể hủy cặp đang hoạt động. Core kiểm lại quyền theo tài nguyên
+      và trạng thái tại thời điểm ghi. Trong cùng giao dịch, Core kết thúc đúng cặp này, làm hết hiệu lực
+      yêu cầu trao trả đang chờ của cặp nếu có và chuyển hội thoại sang chỉ đọc. Bài vẫn mở hoặc trở
+      về open nếu đang chờ xác nhận trao trả của chính cặp này. Các cặp khác giữ trạng thái hiện có.
+      Giữ hội thoại và lịch sử cho hai bên theo thời hạn đọc của UC19.
+      Gọi lại khi cặp đã hủy trả 200 với trạng thái hiện tại, không ghi thêm lần hủy.
+      Nếu bài đã đóng hoặc trao trả thành công trước khi hủy và cặp chưa hủy, trả 409 STATE_CONFLICT.
+      Hủy và hoàn tất trao trả cạnh tranh chỉ có một kết quả được ghi.
+    responses:
+      '200':
+        description: Cặp đã hủy. Phản hồi là hội thoại với mode readOnly, readOnlyReason matchCancelled và canCancelMatch false.
+        headers:
+          Cache-Control:
+            required: true
+            schema: {type: string, const: no-store}
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: ../components/schemas/Conversation.yaml
+                - type: object
+                  required: [readOnlyReason, canCancelMatch]
+                  properties:
+                    mode: {const: readOnly}
+                    readOnlyReason: {const: matchCancelled}
+                    canCancelMatch: {const: false}
+            example:
+              conversationId: conversation-123
+              postId: post-123
+              interactionId: claim-123
+              interactionType: claim
+              mode: readOnly
+              readOnlyReason: matchCancelled
+              canCancelMatch: false
+              updatedAt: '2026-12-12T05:00:00Z'
+      '400':
+        $ref: ../components/responses.yaml#/invalidRequest
+      '401':
+        $ref: ../components/responses.yaml#/unauthorized
+      '403':
+        $ref: ../components/responses.yaml#/forbidden
+      '404':
+        $ref: ../components/responses.yaml#/concealed
+      '409':
+        $ref: ../components/responses.yaml#/conflict
+      '503':
+        $ref: ../components/responses.yaml#/unavailable
 /conversations/{conversationId}/verification:
   parameters:
     - name: conversationId
@@ -114,7 +181,7 @@
     summary: Đọc cặp xác minh của claim đã duyệt
     description: Chỉ hai bên của hội thoại còn quyền đọc. Cặp xác minh có cùng hạn hiển thị với lịch sử.
     operationId: getConversationVerification
-    x-use-cases: [UC19]
+    x-use-cases: [UC19, UC31]
     x-access: member
     security:
       - CoreSession: []
@@ -156,12 +223,14 @@
     summary: Xem tin nhắn hội thoại
     description: >-
       Tài khoản đã xác thực email, có phiên hiệu lực. Core kiểm lại chính sách khóa và quyền theo tài nguyên.
-      Chỉ hai bên của tương tác đã được chấp nhận. Lấy trang mới nhất trước theo sentAt và messageId giảm dần.
+      Chỉ hai bên của hội thoại, kể cả sau khi cặp bị hủy. Lấy trang mới nhất trước theo sentAt và messageId giảm dần.
       Cursor gắn với tài khoản và hội thoại hiện tại. Hai bên còn quyền đọc được lịch sử khi hội thoại chỉ đọc.
-      Từ mốc 12 tháng kể từ khi bài chuyển sang closed hoặc returned, trả 200 với items rỗng và nextCursor null.
+      Từ mốc 12 tháng kể từ khi hội thoại chuyển sang chỉ đọc vì bài closed, returned hoặc cặp đã hủy,
+      trả 200 với items rỗng và nextCursor null.
     operationId: listMessages
     x-use-cases:
       - UC19
+      - UC31
     x-access: member
     security:
       - CoreSession: []
@@ -206,14 +275,15 @@
     summary: Gửi tin nhắn văn bản
     description: >-
       Tài khoản đã xác thực email, có phiên hiệu lực. Core kiểm lại chính sách khóa và quyền theo tài nguyên.
-      Chỉ hai bên của tương tác đã được chấp nhận khi hội thoại còn cho ghi. Hội thoại chỉ đọc trả
-      409 STATE_CONFLICT. Chỉ nhận trường text dài từ 1 đến 2.000 điểm mã Unicode, có ký tự khác khoảng trắng
+      Chỉ hai bên được gửi khi hội thoại còn cho ghi. Nếu cặp đã hủy hoặc bài closed hoặc returned,
+      trả 409 STATE_CONFLICT, không ghi tin nhắn hay sự kiện. Chỉ nhận trường text dài từ 1 đến 2.000 điểm mã Unicode, có ký tự khác khoảng trắng
       và không chứa NUL. Tin đã gửi giữ nguyên nội dung. Core lưu tin nhắn và ghi sự kiện newMessage cho đối tác
       trong cùng giao dịch. Kết quả 201 xác nhận giao dịch đã hoàn tất. UC20 xử lý thông báo bất đồng bộ.
     operationId: sendMessage
     x-use-cases:
       - UC19
       - UC20
+      - UC31
     x-access: member
     security:
       - CoreSession: []
@@ -289,11 +359,12 @@
     summary: Đọc một tin nhắn
     description: >-
       Tài khoản đã xác thực email, có phiên hiệu lực. Core kiểm lại chính sách khóa và quyền theo tài nguyên.
-      Chỉ hai bên của tương tác đã được chấp nhận. Tin nhắn phải thuộc đúng hội thoại và còn trong lịch sử
+      Chỉ hai bên của hội thoại, kể cả sau khi cặp bị hủy. Tin nhắn phải thuộc đúng hội thoại và còn trong lịch sử
       được phép đọc. Trả cùng 404 cho tin đã hết hạn, tài nguyên không tồn tại hoặc ngoài phạm vi của người gọi.
     operationId: getMessage
     x-use-cases:
       - UC19
+      - UC31
     x-access: member
     security:
       - CoreSession: []
@@ -359,6 +430,7 @@
     operationId: reportMessage
     x-use-cases:
       - UC19
+      - UC31
     x-access: member
     security:
       - CoreSession: []
