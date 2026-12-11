@@ -61,6 +61,10 @@ properties:
   viewerRole:
     type: string
     enum: [initiator, counterpart]
+  viewerItemRole:
+    type: string
+    enum: [finder, owner]
+    description: Vai của người xem đối với đồ vật, với finder là người nhặt và owner là người mất.
   myCancellationConsent:
     type: [boolean, 'null']
   otherCancellationConsent:

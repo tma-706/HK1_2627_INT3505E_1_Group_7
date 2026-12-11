@@ -26,14 +26,19 @@ async function participantView(context: DraftContext, row: ReturnRow) {
   const isInitiator = row.initiator_id === context.accountId;
   const at = +(await now(context));
   const confirmationExpired = at >= +row.started_at + 72 * hour;
-  const { rows: [receipt] } = await context.client.query(`
-    SELECT report_id AS "reportId", created_at AS "createdAt" FROM public.return_dispute_reports
-    WHERE request_id = $1 AND reporter_id = $2`, [row.request_id, context.accountId]);
+  const { rows: [post] } = await context.client.query<{
+    type: 'found' | 'lost'; author_account_id: string | null; report_id: string | null; created_at: Date | null;
+  }>(`
+    SELECT p.type, p.author_account_id, d.report_id, d.created_at
+    FROM public.posts p LEFT JOIN public.return_dispute_reports d ON d.request_id = $1 AND d.reporter_id = $2
+    WHERE p.post_id = $3`, [row.request_id, context.accountId, row.post_id]);
+  const isFinder = (post.type === 'found') === (post.author_account_id === context.accountId);
   return {
     ...summary(row), viewerRole: isInitiator ? 'initiator' : 'counterpart',
+    viewerItemRole: isFinder ? 'finder' : 'owner',
     myCancellationConsent: isInitiator ? row.initiator_consent : row.counterpart_consent,
     otherCancellationConsent: isInitiator ? row.counterpart_consent : row.initiator_consent,
-    myDisputeReceipt: receipt ?? null,
+    myDisputeReceipt: post.report_id ? { reportId: post.report_id, createdAt: post.created_at } : null,
     canConfirm: !isInitiator && row.status === 'pending' && !confirmationExpired,
     confirmationExpired,
     needsReview: row.status === 'pending' && at >= +row.started_at + week,

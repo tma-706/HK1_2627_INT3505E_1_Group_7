@@ -325,10 +325,12 @@ def check_review_and_return(directory, fixtures):
     tap('Trò chuyện')
     find(fixtures['answer'])
     tap('Trao trả')
-    tap('Đã trao trả')
-    find('Bạn đã trao hoặc nhận đồ?')
+    tap('Tôi đã trả đồ')
+    find('Bạn đã trả đồ cho người mất?')
     tap('Xác nhận')
     find('Chờ xác nhận trao trả')
+    find('Đang chờ người mất xác nhận đã nhận đồ.')
+    assert locate('Xác nhận tôi đã trả đồ', clickable=True) is None
     print('UC16 recovered the committed approval after network loss and opened its conversation.', flush=True)
 
     login(fixtures['partner'], fixtures['password'])
@@ -338,7 +340,7 @@ def check_review_and_return(directory, fixtures):
     find(fixtures['answer'])
     tap('Trao trả')
     drop_next_response(directory, f"/api/v1/posts/{approved['postId']}/return-confirmations")
-    tap('Xác nhận đã nhận hoặc trao đồ')
+    tap('Xác nhận tôi đã nhận lại đồ')
     find('Chưa xác định được kết quả. Vuốt xuống để làm mới.')
     assert (directory / 'response-dropped').is_file(), 'Return confirmation response was not dropped after Core committed'
     swipe(False)
@@ -378,7 +380,7 @@ def check_notifications(fixtures):
     tap('Thông báo')
     tap('Nhắc xác nhận trao trả', prefix=True)
     find('Chờ xác nhận trao trả')
-    find('Xác nhận đã nhận hoặc trao đồ', clickable=True)
+    find('Xác nhận tôi đã nhận lại đồ', clickable=True)
     print('UC20 opened the pending request from the recipient notification list.', flush=True)
 
 

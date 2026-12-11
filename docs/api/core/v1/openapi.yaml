@@ -286,6 +286,8 @@ components:
       $ref: ./components/schemas/ReportWrite.yaml
     ReportReceipt:
       $ref: ./components/schemas/ReportReceipt.yaml
+    ParticipantReturnRequest:
+      $ref: ./components/schemas/ParticipantReturnRequest.yaml
     Notification:
       $ref: ./components/schemas/Notification.yaml
     NotificationPage:

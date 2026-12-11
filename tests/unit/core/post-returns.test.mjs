@@ -41,8 +41,11 @@ function lookup(viewer, rows = [pending]) {
 }
 
 const clock = at => step(/^SELECT clock_timestamp\(\) AS at$/, [], [{ at }]);
-const receiptQuery = (id, viewer, rows = []) => step(/FROM public.return_dispute_reports WHERE request_id = \$1 AND reporter_id = \$2$/,
-  [id, viewer], rows);
+const participantPost = (id, viewer, report, type = 'found') => step(
+  /LEFT JOIN public.return_dispute_reports d ON d.request_id = \$1 AND d.reporter_id = \$2 WHERE p.post_id = \$3$/,
+  [id, viewer, postId],
+  [{ type, author_account_id: author, report_id: report?.reportId ?? null, created_at: report?.createdAt ?? null }],
+);
 const postView = (status, updatedAt) => ({ postId, status, visibility: 'visible', updatedAt });
 const savePost = (status, at) => step(/^UPDATE public.posts SET status = \$2, lifecycle_changed_at = \$3/,
   [postId, status, at], [postView(status, at)]);
@@ -76,7 +79,7 @@ function returnApi(t, db, viewer, expectedModes) {
 test('UC-10 HTTP keeps cancellation false distinct from confirmation and enforces its deadline', async t => {
   const pendingStatus = 'pendingReturnConfirmation';
   const db = scriptedDb(
-    lookup(partner), clock(dueAt), receiptQuery(requestId, partner),
+    lookup(partner), clock(dueAt), participantPost(requestId, partner),
     lookup(partner), lockedPost(pendingStatus), lookup(partner), clock(dueAt),
     lookup(partner), lockedPost(pendingStatus), lookup(partner), clock(dueAt),
     step(/^UPDATE public.post_returns SET initiator_consent/, [requestId, null, false, 'pending', null]),
@@ -91,6 +94,7 @@ test('UC-10 HTTP keeps cancellation false distinct from confirmation and enforce
   assert.equal(read.statusCode, 200, read.body);
   assert.equal(read.headers['cache-control'], 'no-store');
   assert.equal(read.json().viewerRole, 'counterpart');
+  assert.equal(read.json().viewerItemRole, 'owner');
   assert.equal(read.json().canConfirm, false);
 
   const confirm = await inject({ method: 'POST', url: post + '/return-confirmations', payload: { requestId } });
@@ -186,7 +190,9 @@ test('closePost starts a return for either participant in a Found claim or Lost 
   for (const kind of ['claim', 'response']) {
     for (const [initiator, counterpart] of [[author, partner], [partner, author]]) {
       const row = { ...pending, initiator_id: initiator, counterpart_id: counterpart };
-      const receiptRead = receiptQuery(requestId, initiator);
+      const type = kind === 'claim' ? 'found' : 'lost';
+      const viewerItemRole = (type === 'found') === (initiator === author) ? 'finder' : 'owner';
+      const postRead = participantPost(requestId, initiator, undefined, type);
       const db = scriptedDb(
         lockedPost('open'), clock(startedAt), interactionQuery([acceptedInteraction(kind)]),
         { sql: /^INSERT INTO public.post_returns .*VALUES .*'pending'\) RETURNING \*$/, rows: [row],
@@ -196,12 +202,12 @@ test('closePost starts a return for either participant in a Found claim or Lost 
             assert.deepEqual(args, [postId, kind, pending.interaction_id, initiator, counterpart, startedAt]);
           } },
         savePost('pendingReturnConfirmation', startedAt), clock(startedAt),
-        { ...receiptRead, check: args => assert.deepEqual(args, [row.request_id, initiator]) },
+        { ...postRead, check: args => assert.deepEqual(args, [row.request_id, initiator, postId]) },
       );
       assert.deepEqual(await closePost(context(db, initiator), postId, { reason: 'returnedViaApp' }), {
         ...postView('pendingReturnConfirmation', startedAt),
         returnRequest: {
-          ...summary(row), viewerRole: 'initiator', myCancellationConsent: null, otherCancellationConsent: null,
+          ...summary(row), viewerRole: 'initiator', viewerItemRole, myCancellationConsent: null, otherCancellationConsent: null,
           myDisputeReceipt: null, canConfirm: false, confirmationExpired: false, needsReview: false,
         },
       });
@@ -237,9 +243,10 @@ test('getReturnRequest scopes the lookup and projects role, consent, receipt and
     [partner, confirmed, reviewAt, [], 'counterpart', false, true, false, true, false],
   ];
   for (const [viewer, request, at, receipts, viewerRole, myConsent, otherConsent, canConfirm, expired, needsReview] of cases) {
-    const db = scriptedDb(lookup(viewer, [request]), clock(at), receiptQuery(requestId, viewer, receipts));
+    const db = scriptedDb(lookup(viewer, [request]), clock(at), participantPost(requestId, viewer, receipts[0]));
     assert.deepEqual(await getReturnRequest(context(db, viewer), postId, requestId), {
-      ...summary(request), viewerRole, myCancellationConsent: myConsent, otherCancellationConsent: otherConsent,
+      ...summary(request), viewerRole, viewerItemRole: viewer === author ? 'finder' : 'owner',
+      myCancellationConsent: myConsent, otherCancellationConsent: otherConsent,
       myDisputeReceipt: receipts[0] ?? null, canConfirm, confirmationExpired: expired, needsReview,
     });
     db.assertDone();

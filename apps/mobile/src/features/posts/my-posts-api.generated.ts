@@ -4,6 +4,7 @@ export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
         MyPost: {
+            returnActions?: components["schemas"]["ReturnActions"];
             /** @example item-123 */
             postId: string;
             type: components["schemas"]["PostType"];
@@ -75,6 +76,13 @@ export interface components {
              * @example 2026-11-24T05:00:00Z
              */
             occurredAt: string;
+        };
+        ReturnActions: {
+            isAuthor: boolean;
+            canClose: boolean;
+            canStartReturn: boolean;
+            canReopen: boolean;
+            activeReturnRequestId: string | null;
         };
         /** @enum {string} */
         PostType: "lost" | "found";

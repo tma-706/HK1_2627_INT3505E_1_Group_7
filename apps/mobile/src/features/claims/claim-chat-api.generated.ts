@@ -152,6 +152,48 @@ export interface components {
             items: components["schemas"]["Notification"][];
             nextCursor: string | null;
         };
+        ParticipantReturnRequest: {
+            /** @example item-123 */
+            requestId: string;
+            /** @example item-123 */
+            postId: string;
+            /** @example item-123 */
+            interactionId: string;
+            /** @enum {string} */
+            status: "pending" | "confirmed" | "cancelled";
+            /**
+             * Format: date-time
+             * @example 2026-11-24T05:00:00Z
+             */
+            startedAt: string;
+            /**
+             * Format: date-time
+             * @description Mốc bắt đầu từ chối xác nhận, bằng startedAt cộng 72 giờ.
+             * @example 2026-11-27T05:00:00Z
+             */
+            confirmationDueAt: string;
+            /**
+             * Format: date-time
+             * @description Mốc đưa yêu cầu còn chờ vào danh sách Admin, bằng startedAt cộng 7 ngày.
+             * @example 2026-12-01T05:00:00Z
+             */
+            needsReviewAt: string;
+            /** @description Bên còn lại so với người khởi tạo đã xác nhận hay chưa. */
+            counterpartConfirmed: boolean;
+            /** @enum {string} */
+            viewerRole: "initiator" | "counterpart";
+            /**
+             * @description Vai của người xem đối với đồ vật, với finder là người nhặt và owner là người mất.
+             * @enum {string}
+             */
+            viewerItemRole?: "finder" | "owner";
+            myCancellationConsent: boolean | null;
+            otherCancellationConsent: boolean | null;
+            myDisputeReceipt: components["schemas"]["ReportReceipt"] | null;
+            canConfirm: boolean;
+            confirmationExpired: boolean;
+            needsReview: boolean;
+        };
         ClaimAnswer: {
             /** @example item-123 */
             questionId: string;

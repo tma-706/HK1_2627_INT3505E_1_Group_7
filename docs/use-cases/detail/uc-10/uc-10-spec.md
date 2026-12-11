@@ -18,9 +18,9 @@ Kết thúc vòng đời bài Lost hoặc Found khi tác giả đóng bài hoặ
 
 **Tiền điều kiện.** Phiên còn hiệu lực, email đã xác thực, tài khoản đủ quyền theo chính sách khóa. Bài đang `open` và có tương tác đã chấp nhận. Người thao tác là tác giả hoặc đối tác của chính tương tác đó.
 
-1. **M1.** Tác giả mở chi tiết từ **Bài của tôi** hoặc một trong hai bên vào từ hội thoại của tương tác. Người thao tác chọn **Đã trao trả** và xác nhận khởi tạo. [Điểm vào và xác nhận](uc-10-ui.md#bat-dau)
+1. **M1.** Tác giả mở chi tiết từ **Bài của tôi** hoặc một trong hai bên vào từ hội thoại của tương tác. Người nhặt chọn **Tôi đã trả đồ** hoặc người mất chọn **Tôi đã nhận lại đồ** rồi xác nhận khởi tạo. [Điểm vào và xác nhận](uc-10-ui.md#bat-dau)
 2. **M2.** Core kiểm lại quyền và trạng thái. `closePost` với `returnedViaApp` lưu xác nhận đầu tiên và chuyển bài sang `pendingReturnConfirmation` trong cùng thao tác. Trả yêu cầu kèm `startedAt`, `confirmationDueAt` và `needsReviewAt`. Người khởi tạo thấy đang chờ bên kia. [Đang chờ](uc-10-ui.md#cho-xac-nhan)
-3. **M3.** Bên còn lại mở yêu cầu từ hội thoại, xem hạn rồi chọn **Xác nhận đã nhận hoặc trao đồ**. Khi Worker chạy, các mốc 24 và 48 giờ tính từ `startedAt` là thời điểm đủ điều kiện tạo nhắc nếu yêu cầu còn chờ ở mốc tương ứng. Nhắc có thể đến muộn và mở đúng yêu cầu từ **Tin nhắn → Thông báo**. Nếu chưa thấy nhắc, vẫn mở yêu cầu từ hội thoại. [Nhắc và xác nhận](uc-10-ui.md#cho-xac-nhan)
+3. **M3.** Bên còn lại mở yêu cầu từ hội thoại, xem hạn rồi xác nhận hành động theo vai trò. Người mất xác nhận đã nhận lại đồ và người nhặt xác nhận đã trả đồ. Core trả vai trò này qua `viewerItemRole`, đồng thời dùng `viewerRole` và `canConfirm` cho bước xác nhận. Khi Worker chạy, các mốc 24 và 48 giờ tính từ `startedAt` là thời điểm đủ điều kiện tạo nhắc nếu yêu cầu còn chờ ở mốc tương ứng. Nhắc có thể đến muộn và mở đúng yêu cầu từ **Tin nhắn → Thông báo**. Nếu chưa thấy nhắc, vẫn mở yêu cầu từ hội thoại. [Nhắc và xác nhận](uc-10-ui.md#cho-xac-nhan)
 4. **M4.** Trước mốc 72 giờ, `confirmPostReturn` chấp nhận xác nhận của bên còn lại trên đúng yêu cầu đang chờ. Core chuyển yêu cầu sang `confirmed` và bài sang `returned`, trả bài đã trao trả và `activeReturnRequestId: null`. Mobile cập nhật màn đang xem theo kết quả Core; UC19 chuyển sang chỉ đọc. [Hoàn tất và chat](uc-10-ui.md#ket-qua)
 
 ## Luồng thay thế

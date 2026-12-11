@@ -1055,6 +1055,7 @@
                     needsReviewAt: '2026-12-01T05:00:00Z'
                     counterpartConfirmed: false
                     viewerRole: initiator
+                    viewerItemRole: finder
                     myCancellationConsent: null
                     otherCancellationConsent: null
                     myDisputeReceipt: null
@@ -1196,6 +1197,7 @@
               needsReviewAt: '2026-12-01T05:00:00Z'
               counterpartConfirmed: false
               viewerRole: initiator
+              viewerItemRole: finder
               myCancellationConsent: null
               otherCancellationConsent: null
               myDisputeReceipt: null
