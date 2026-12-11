@@ -281,8 +281,8 @@ test('UC-19 HTTP sends and reads a message and exposes only the reporter receipt
 
 test('UC-19 HTTP lists private chat, verification and notifications through their read routes', async t => {
   const pairs = [{ questionId: 'q1', questionText: 'Có dấu gì?', answerText: 'Có vết xước' }];
-  const reminder = { notificationId: 'reminder-1', event: 'returnReminder', postId: conversation.postId,
-    resourceId: 'return-1', createdAt: at, read: false };
+  const reminder = { event: 'returnReminder', postId: conversation.postId,
+    resourceId: 'return-1', createdAt: at, read: false, previousNotificationId: 'reminder-1' };
   const returnActions = { canStartReturn: true };
   const db = scriptedDb(
     { sql: /ORDER BY "updatedAt" DESC, c.conversation_id DESC/, rows: [conversation],
@@ -297,7 +297,8 @@ test('UC-19 HTTP lists private chat, verification and notifications through thei
     { sql: /FROM public.conversation_messages .*ORDER BY sent_at DESC/, rows: [message],
       check: args => assert.deepEqual(args, [conversationId, null, undefined, undefined, 2]) },
     { sql: /FROM public.message_notifications WHERE recipient_account_id = \$1.*FROM public.return_reminders WHERE recipient_id = \$1/,
-      rows: [reminder], check: args => assert.deepEqual(args, [accountId, undefined, undefined, 2]) },
+      rows: [{ ...reminder, rawId: 'reminder-1', source: 'r' }],
+      check: args => assert.deepEqual(args, [accountId, undefined, undefined, 2, '']) },
     participantLookup([], { lock: false }),
   );
   const inject = conversationApi(t, db, [false, false, false, false, false, false]);
@@ -307,7 +308,9 @@ test('UC-19 HTTP lists private chat, verification and notifications through thei
     [base + '/' + conversationId, { ...conversation, updatedAt: at.toISOString(), returnActions }],
     [base + '/' + conversationId + '/verification', { viewerRole: 'postAuthor', state: 'available', pairs }],
     [base + '/' + conversationId + '/messages?limit=1', { items: [{ ...message, sentAt: at.toISOString() }], nextCursor: null }],
-    ['/api/v1/me/notifications?limit=1', { items: [{ ...reminder, createdAt: at.toISOString() }], nextCursor: null }],
+    ['/api/v1/me/notifications?limit=1', { items: [{
+      ...reminder, notificationId: 'r:reminder-1', createdAt: at.toISOString(),
+    }], nextCursor: null }],
   ]) {
     const response = await inject(path);
     assert.equal(response.statusCode, 200, response.body);

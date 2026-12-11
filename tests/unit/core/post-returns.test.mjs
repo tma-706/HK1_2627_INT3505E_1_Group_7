@@ -6,9 +6,10 @@ import {
   changeReturn, closePost, getReturnRequest, listReturnReviews, reopenPost, reportReturn, returnActions,
 } from '../../../apps/core/dist/modules/posts/post-returns.js';
 import {
-  deliverMessageNotifications, deliverReturnReminders, listMyNotifications,
+  deliverClaimNotifications, deliverMessageNotifications, deliverReturnReminders, listMyNotifications,
 } from '../../../apps/core/dist/modules/conversations/message-notifications.js';
 import { getMyReportReceipt } from '../../../apps/core/dist/modules/conversations/message-reports.js';
+import { cursorCodec } from '../../../apps/core/dist/modules/pagination.js';
 import { scriptedDb } from '../../support/scripted-db.mjs';
 
 const postId = 'post-1';
@@ -409,30 +410,59 @@ test('listReturnReviews requires granted Admin access and pages by queue timesta
 });
 
 test('listMyNotifications scopes reminders to the recipient and keeps postId for navigation', async () => {
-  const reminder = { notificationId: 'n2', event: 'returnReminder', resourceId: requestId, createdAt: dueAt, read: false, postId };
-  const message = { notificationId: 'n1', event: 'newMessage', resourceId: 'message-1', createdAt: beforeDue, read: false };
-  const sql = /FROM public.message_notifications WHERE recipient_account_id = \$1 UNION ALL .*FROM public.return_reminders WHERE recipient_id = \$1 .*ORDER BY created_at DESC, notification_id DESC LIMIT \$4$/;
+  const reminder = { event: 'returnReminder', resourceId: requestId, createdAt: dueAt, read: false, postId, previousNotificationId: 'n2' };
+  const message = { event: 'newMessage', resourceId: 'message-1', createdAt: beforeDue, read: false, previousNotificationId: 'n1' };
+  const sql = /FROM public.message_notifications WHERE recipient_account_id = \$1 UNION ALL .*FROM public.return_reminders WHERE recipient_id = \$1 UNION ALL .*FROM public.return_activity WHERE recipient_id = \$1 .*ORDER BY created_at DESC, notification_id DESC, source DESC LIMIT \$4/;
+  const messageRow = { ...message, rawId: 'n1', postId: null, source: 'm' };
   const db = scriptedDb(
-    step(sql, [partner, undefined, undefined, 2], [reminder, { ...message, postId: null }]),
-    step(sql, [partner, dueAt.toISOString(), reminder.notificationId, 2], [{ ...message, postId: null }]),
+    step(sql, [partner, undefined, undefined, 2, ''], [{ ...reminder, rawId: 'n2', source: 'r' }, messageRow]),
+    step(sql, [partner, dueAt.toISOString(), 'n2', 2, 'r'], [messageRow]),
   );
   const first = await listMyNotifications(context(db, partner), { limit: '1' }, secret);
-  assert.deepEqual(first.items, [reminder]);
+  assert.deepEqual(first.items, [{ ...reminder, notificationId: 'r:n2' }]);
   assert.ok(first.nextCursor);
   const next = { limit: '1', cursor: first.nextCursor };
-  assert.deepEqual(await listMyNotifications(context(db, partner), next, secret), { items: [message], nextCursor: null });
+  assert.deepEqual(await listMyNotifications(context(db, partner), next, secret), {
+    items: [{ ...message, notificationId: 'm:n1' }], nextCursor: null,
+  });
   await assert.rejects(listMyNotifications(context(db, author), next, secret), { status: 400 });
   db.assertDone();
 });
 
-test('notification workers invoke the reminder routine and report message delivery status', async () => {
+test('legacy cursor accepts an ID beginning with the new cursor prefix', async () => {
+  const old = cursorCodec(secret, ['listMyNotifications', partner, 'createdAt:notificationId:desc', 1]);
+  const db = scriptedDb(step(/FROM public.return_activity WHERE recipient_id = \$1/,
+    [partner, dueAt.toISOString(), 'lf1:old-id', 2, ''], []));
+  assert.deepEqual(await listMyNotifications(context(db, partner), { limit: '1', cursor: old.encode(dueAt, 'lf1:old-id') }, secret),
+    { items: [], nextCursor: null });
+  db.assertDone();
+});
+
+test('listMyNotifications rejects invalid limits and malformed source cursor positions', async () => {
+  const db = scriptedDb();
+  const inbox = context(db, partner);
+  const codec = cursorCodec(secret, ['listMyNotifications', partner, 'createdAt:notificationId:desc', 1, 'source-v3']);
+  await assert.rejects(listMyNotifications(inbox, { limit: '0' }, secret), { status: 400 });
+  for (const position of ['bad-json', JSON.stringify(['n1', 'unknown'])]) {
+    const cursor = codec.encode(dueAt, Buffer.from(position).toString('base64url'));
+    await assert.rejects(listMyNotifications(inbox, { limit: '1', cursor }, secret), { status: 400 });
+  }
+  db.assertDone();
+});
+
+test('notification workers invoke the reminder routine and report claim and message delivery status', async () => {
+  const claimDelivery = /^WITH pending AS .*WHERE event = 'newClaim'.*INSERT INTO public.claim_notifications/;
   const messageDelivery = /^WITH pending AS .*INSERT INTO public.message_notifications/;
   const db = scriptedDb(
     step(/^SELECT public.deliver_return_reminders\(\)$/, []),
+    { sql: claimDelivery, rowCount: 1 },
+    { sql: claimDelivery, rowCount: 0 },
     { sql: messageDelivery, rowCount: 1 },
     { sql: messageDelivery, rowCount: 0 },
   );
   await deliverReturnReminders(db);
+  assert.equal(await deliverClaimNotifications(db), 'delivered');
+  assert.equal(await deliverClaimNotifications(db), 'idle');
   assert.equal(await deliverMessageNotifications(db), 'delivered');
   assert.equal(await deliverMessageNotifications(db), 'idle');
   db.assertDone();

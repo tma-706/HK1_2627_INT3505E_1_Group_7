@@ -10,6 +10,7 @@ properties:
   notificationId:
     type: string
     minLength: 1
+    description: ID định danh thông báo theo nguồn, dùng làm khóa cho từng mục trong hộp thư.
     examples:
       - item-123
   event:
@@ -25,6 +26,7 @@ properties:
       - postHidden
       - postRemoved
       - returnReminder
+      - legacyReturnActivity
       - appealDecision
   resourceId:
     type: string
@@ -39,9 +41,17 @@ properties:
       - '2026-11-24T05:00:00Z'
   read:
     type: boolean
+  previousNotificationId:
+    type: [string, 'null']
+    minLength: 1
+    description: ID cũ để khôi phục trạng thái đã đọc trên thiết bị. Giá trị null khi nhiều nguồn của cùng người nhận có chung ID cũ.
   postId:
     type: string
     minLength: 1
+  legacyEvent:
+    type: string
+    description: Loại sự kiện trao trả lịch sử; giá trị other đại diện cho loại chưa nhận diện.
+    enum: [returnSelected, returnInvitation, returnReminder24, returnReminder12, returnCompleted, returnExpired, returnCancelledByFinder, returnCancelledByOwner, itemHeld, itemReviewResumed, itemReturned, itemReturnExpired, itemClosed, claimDecision, finderResponseDecision, other]
 if:
   properties:
     event:

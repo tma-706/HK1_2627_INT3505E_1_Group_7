@@ -131,10 +131,13 @@ export interface components {
             createdAt: string;
         };
         Notification: {
-            /** @example item-123 */
+            /**
+             * @description ID định danh thông báo theo nguồn, dùng làm khóa cho từng mục trong hộp thư.
+             * @example item-123
+             */
             notificationId: string;
             /** @enum {string} */
-            event: "newClaim" | "newFinderResponse" | "claimDecision" | "finderResponseDecision" | "newMessage" | "matchSuggestion" | "reportDecision" | "postHidden" | "postRemoved" | "returnReminder" | "appealDecision";
+            event: "newClaim" | "newFinderResponse" | "claimDecision" | "finderResponseDecision" | "newMessage" | "matchSuggestion" | "reportDecision" | "postHidden" | "postRemoved" | "returnReminder" | "legacyReturnActivity" | "appealDecision";
             /**
              * @description ID của claim đối với newClaim, hoặc ID yêu cầu trao trả đối với returnReminder.
              * @example item-123
@@ -146,7 +149,14 @@ export interface components {
              */
             createdAt: string;
             read: boolean;
+            /** @description ID cũ để khôi phục trạng thái đã đọc trên thiết bị. Giá trị null khi nhiều nguồn của cùng người nhận có chung ID cũ. */
+            previousNotificationId?: string | null;
             postId?: string;
+            /**
+             * @description Loại sự kiện trao trả lịch sử; giá trị other đại diện cho loại chưa nhận diện.
+             * @enum {string}
+             */
+            legacyEvent?: "returnSelected" | "returnInvitation" | "returnReminder24" | "returnReminder12" | "returnCompleted" | "returnExpired" | "returnCancelledByFinder" | "returnCancelledByOwner" | "itemHeld" | "itemReviewResumed" | "itemReturned" | "itemReturnExpired" | "itemClosed" | "claimDecision" | "finderResponseDecision" | "other";
         };
         NotificationPage: {
             items: components["schemas"]["Notification"][];

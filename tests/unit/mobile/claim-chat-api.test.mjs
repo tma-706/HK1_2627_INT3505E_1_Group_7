@@ -4,10 +4,29 @@ import { test } from 'node:test';
 import { configureGateway } from '../../../apps/mobile/src/shared/api/gateway.ts';
 
 const claimApi = new URL('../../../apps/mobile/src/features/claims/claim-chat-api.ts', import.meta.url).href;
+const readStateModule = new URL('../../../apps/mobile/src/features/claims/notification-read-state.ts', import.meta.url).href;
+const stubFileSystem = 'data:text/javascript,' + encodeURIComponent(`
+  export const files = new Map();
+  export const Paths = { document: '/test' };
+  export class File {
+    constructor(dir, name) { this.key = dir + '/' + name; }
+    get exists() { return files.has(this.key); }
+    textSync() { return files.get(this.key); }
+    create() { files.set(this.key, ''); }
+    write(value) { files.set(this.key, value); }
+  }
+`);
 const metroImports = registerHooks({ resolve(specifier, context, next) {
+  if (context.parentURL === readStateModule || context.parentURL?.startsWith(readStateModule + '?')) {
+    if (specifier === 'expo-file-system') return next(stubFileSystem, context);
+    if (specifier === './claim-chat-api') return next(claimApi, context);
+  }
   return next(context.parentURL === claimApi && specifier === '../../shared/api/gateway' ? specifier + '.ts' : specifier, context);
 } });
 const { decideClaim, getClaim, getVerificationQuestions, listMyClaims, submitClaim } = await import(claimApi);
+const { isNotificationRead, markNotificationRead, countUnreadNotifications } = await import(readStateModule);
+const { isNotificationRead: reopenedIsRead } = await import(readStateModule + '?reopened');
+const { files } = await import(stubFileSystem);
 metroImports.deregister();
 
 const origin = 'https://staging.example';
@@ -20,6 +39,34 @@ function mockGateway(t, respond) {
   configureGateway(origin);
   return t.mock.method(globalThis, 'fetch', respond);
 }
+
+test('UC-20 preserves unambiguous old marks and handles collisions per item across pages and app restarts', async t => {
+  const oldFile = '/test/notification-read-reader.json';
+  const oldSaved = JSON.stringify(['shared', 'bare-legacy-id', JSON.stringify(['newMessage', 'm:shared'])]);
+  files.set(oldFile, oldSaved);
+  const history = { event: 'legacyReturnActivity', notificationId: 'l:shared', previousNotificationId: null, read: false };
+  const message = { event: 'newMessage', notificationId: 'm:shared', previousNotificationId: null, read: false };
+  const previous = { ...history, notificationId: 'l:bare-legacy-id', previousNotificationId: 'bare-legacy-id' };
+  assert.equal(isNotificationRead('reader', previous), true);
+  assert.equal(isNotificationRead('other-account', previous), false);
+  assert.equal(isNotificationRead('reader', history), false);
+  assert.equal(isNotificationRead('reader', message), false);
+  const signal = new AbortController().signal;
+  const count = () => countUnreadNotifications('reader', token, signal);
+  mockGateway(t, async (url, request) => {
+    assert.equal(request.headers.Authorization, `Bearer ${token}`);
+    return new URL(url).searchParams.has('cursor')
+      ? Response.json({ items: [message, previous], nextCursor: null })
+      : Response.json({ items: [history], nextCursor: 'second' });
+  });
+  assert.equal(await count(), 2);
+  markNotificationRead('reader', history);
+  assert.equal(await count(), 1);
+  assert.equal(reopenedIsRead('reader', history), true);
+  assert.equal(reopenedIsRead('reader', message), false);
+  assert.equal(reopenedIsRead('other-account', history), false);
+  assert.equal(files.get(oldFile), oldSaved);
+});
 
 test('UC-15 sends the claim once and surfaces a lost HTTP response', async t => {
   const outage = new TypeError('Network request failed');

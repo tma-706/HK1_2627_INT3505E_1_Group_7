@@ -410,7 +410,9 @@
     summary: Xem thông báo
     description: >-
       Tài khoản đã xác thực email, có phiên hiệu lực. Core kiểm lại chính sách khóa và quyền theo tài nguyên.
-      Chỉ thông báo của tài khoản hiện tại, mới nhất trước rồi ID giảm dần. Với newClaim, tác giả bài nhận
+      Chỉ thông báo của tài khoản hiện tại, mới nhất trước. Các mục cùng thời điểm được sắp xếp theo ID cũ và nguồn giảm dần.
+      legacyReturnActivity mang loại sự kiện gốc trong legacyEvent và không đại diện cho thời hạn đang có hiệu lực.
+      Với newClaim, tác giả bài nhận
       resourceId là ID yêu cầu nhận đồ kèm postId để mở chi tiết theo getClaim. Với UC10, returnReminder dùng
       resourceId là ID yêu cầu trao trả. Hệ thống tạo một thông báo cho bên cần xác nhận ở mỗi mốc
       24 và 48 giờ nếu yêu cầu còn chờ tại mốc đó. Trạng thái email và gửi lại thuộc Worker.
@@ -440,11 +442,12 @@
               $ref: ../components/schemas/NotificationPage.yaml
             example:
               items:
-                - notificationId: item-123
+                - notificationId: m:item-123
                   event: newMessage
                   resourceId: item-123
                   createdAt: '2026-11-24T05:00:00Z'
-                  read: true
+                  read: false
+                  previousNotificationId: item-123
               nextCursor: null
       '400':
         $ref: ../components/responses.yaml#/invalidRequest

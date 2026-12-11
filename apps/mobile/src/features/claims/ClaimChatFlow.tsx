@@ -7,6 +7,7 @@ import {
 } from './claim-chat-api';
 import { gatewayReadTimeoutMs } from '../../shared/api/gateway';
 import type { LocalSession } from '../identity/identity-api';
+import { isNotificationRead, markNotificationRead } from './notification-read-state';
 import { deniedStatus, displayTime, Page, ReadStatus, requestError, styles, useHardwareBack, useRead, useWrite, withRequestTimeout } from './ClaimChatUI';
 import ConversationScreen from './ConversationScreen';
 import PostReturnScreen from '../returns/PostReturnScreen';
@@ -63,7 +64,8 @@ export default function ClaimChatFlow({ target, session, onBack, onLogin, initia
   if (selected) return <ClaimDetail key={selected.claimId} {...selected} token={token} open={setConversationId}
     onBack={() => setSelected(undefined)} onLogin={onLogin} />;
   if (target.screen === 'inbox') return notifications
-    ? <Notifications token={token} onBack={() => setNotifications(false)} onLogin={onLogin} selectClaim={setSelected} />
+    ? <Notifications key={token} token={token} accountId={session.accountId}
+        onBack={() => setNotifications(false)} onLogin={onLogin} selectClaim={setSelected} />
     : <Inbox key={token} token={token} onBack={onBack} open={setConversationId}
         openNotifications={() => setNotifications(true)} />;
   return target.screen === 'review' ? <ClaimReviewList token={token} postId={target.postId}
@@ -521,14 +523,15 @@ const flowStyles = StyleSheet.create({
   screen: { flex: 1 },
   hidden: { ...StyleSheet.absoluteFill, opacity: 0 },
 });
-function Notifications({ token, onBack, onLogin, selectClaim }: {
-  token: string; onBack: () => void; onLogin: () => void; selectClaim: (claim: ClaimSelection) => void;
+function Notifications({ token, accountId, onBack, onLogin, selectClaim }: {
+  token: string; accountId: string; onBack: () => void; onLogin: () => void; selectClaim: (claim: ClaimSelection) => void;
 }) {
   const [target, setTarget] = useState<{ postId: string; requestId: string }>();
   const [items, setItems] = useState<Notification[]>([]);
   const [cursor, setCursor] = useState<string | null>(null);
   const [error, setError] = useState<{ cause: unknown }>();
   const [busy, setBusy] = useState(false);
+  const [markedRead, setMarkedRead] = useState(0);
   const request = useRef<AbortController | null>(null);
   const load = useCallback((after: string | null = null) => {
     if (request.current) return;
@@ -561,7 +564,7 @@ function Notifications({ token, onBack, onLogin, selectClaim }: {
     initialRequestId={target.requestId} onBack={() => setTarget(undefined)} onLogin={onLogin} />;
   return <Screen>
     <Header title="Thông báo" onBack={onBack} />
-    <FlatList data={items} keyExtractor={item => item.notificationId}
+    <FlatList data={items} extraData={markedRead} keyExtractor={item => `${item.event}:${item.notificationId}`}
       alwaysBounceVertical contentContainerStyle={inboxStyles.content}
       refreshing={busy} onRefresh={() => load()} onEndReached={() => { if (cursor && !error) load(cursor); }}
       ListFooterComponent={error && <>
@@ -569,13 +572,46 @@ function Notifications({ token, onBack, onLogin, selectClaim }: {
         {deniedStatus(error.cause) === 401 && <Button title="Đăng nhập lại" onPress={onLogin} />}
       </>}
       renderItem={({ item }) => {
+        const read = isNotificationRead(accountId, item);
+        const markRead = () => {
+          markNotificationRead(accountId, item);
+          setMarkedRead(count => count + 1);
+        };
+        const suffix = read ? 'Đã đọc' : 'Chưa đọc';
+        if (item.event === 'newMessage' || item.event === 'legacyReturnActivity') return <View style={inboxStyles.status}>
+          <Text>{item.event === 'newMessage' ? 'Tin nhắn mới' : legacyReturnLabel(item.legacyEvent)}
+            {' · '}{displayTime(item.createdAt)}</Text>
+          <Text style={styles.muted}>{suffix}</Text>
+          {!read && <Button title="Đánh dấu đã đọc" onPress={markRead} />}
+        </View>;
         const postId = item.postId;
         if (!postId) return null;
-        if (item.event === 'newClaim') return <Button title={`Yêu cầu nhận đồ mới · ${displayTime(item.createdAt, 'medium')}`}
-          onPress={() => selectClaim({ postId, claimId: item.resourceId, review: true })} />;
-        if (item.event === 'returnReminder') return <Button title={`Nhắc xác nhận trao trả · ${displayTime(item.createdAt)}`}
-          onPress={() => setTarget({ postId, requestId: item.resourceId })} />;
+        if (item.event === 'newClaim') return <Button title={`Yêu cầu nhận đồ mới · ${displayTime(item.createdAt, 'medium')} · ${suffix}`}
+          onPress={() => { markRead(); selectClaim({ postId, claimId: item.resourceId, review: true }); }} />;
+        if (item.event === 'returnReminder') return <Button title={`Nhắc xác nhận trao trả · ${displayTime(item.createdAt)} · ${suffix}`}
+          onPress={() => { markRead(); setTarget({ postId, requestId: item.resourceId }); }} />;
         return null;
       }} />
   </Screen>;
+}
+
+function legacyReturnLabel(event: Notification['legacyEvent']) {
+  const labels: Partial<Record<NonNullable<Notification['legacyEvent']>, string>> = {
+    returnSelected: 'Trước đây: bạn được chọn để trao đổi',
+    returnInvitation: 'Trước đây: có lời mời xác nhận trao trả',
+    returnReminder24: 'Trước đây: nhắc xác nhận trao trả',
+    returnReminder12: 'Trước đây: nhắc xác nhận trao trả',
+    returnCompleted: 'Trước đây: đã hoàn tất trao trả',
+    returnExpired: 'Trước đây: yêu cầu trao trả hết hạn',
+    returnCancelledByFinder: 'Trước đây: người nhặt đã hủy trao trả',
+    returnCancelledByOwner: 'Trước đây: người mất đã hủy trao trả',
+    itemHeld: 'Trước đây: tương tác chờ kết quả trao trả',
+    itemReviewResumed: 'Trước đây: tương tác trở về chờ duyệt',
+    itemReturned: 'Trước đây: món đồ đã được trao trả',
+    itemReturnExpired: 'Trước đây: hết thời gian chờ trao trả',
+    itemClosed: 'Trước đây: bài đã đóng',
+    claimDecision: 'Trước đây: yêu cầu nhận đồ có kết quả',
+    finderResponseDecision: 'Trước đây: phản hồi có kết quả',
+  };
+  return (event && labels[event]) || 'Cập nhật trao trả trước đây';
 }
