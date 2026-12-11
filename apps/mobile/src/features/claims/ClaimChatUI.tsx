@@ -89,6 +89,15 @@ export function displayTime(value: string, timeStyle: 'short' | 'medium' = 'shor
   return new Date(value).toLocaleString('vi-VN', { dateStyle: 'short', timeStyle });
 }
 
+export function conversationDate(value: string, now = new Date()) {
+  const date = new Date(value);
+  return date.toDateString() === now.toDateString()
+    ? date.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit', hour12: false })
+    : date.toLocaleDateString('vi-VN', {
+      day: '2-digit', month: '2-digit', ...(date.getFullYear() !== now.getFullYear() && { year: 'numeric' }),
+    });
+}
+
 export function useHardwareBack(onBack: () => void, enabled = true) {
   useEffect(() => {
     if (!enabled) return;

@@ -7,8 +7,9 @@ import {
 } from './claim-chat-api';
 import { gatewayReadTimeoutMs } from '../../shared/api/gateway';
 import type { LocalSession } from '../identity/identity-api';
-import { deniedStatus, displayTime, Page, ReadStatus, requestError, styles, useHardwareBack, useRead, useWrite, withRequestTimeout } from './ClaimChatUI';
+import { conversationDate, deniedStatus, displayTime, Page, ReadStatus, requestError, styles, useHardwareBack, useRead, useWrite, withRequestTimeout } from './ClaimChatUI';
 import ConversationScreen from './ConversationScreen';
+import { ItemThumbnail, useConversationItem } from './ConversationItem';
 import PostReturnScreen from '../returns/PostReturnScreen';
 
 export type ClaimChatTarget =
@@ -425,6 +426,7 @@ function Inbox({ token, onBack, open, openNotifications }: {
   const [cursor, setCursor] = useState<string | null>(null);
   const [failed, setFailed] = useState<{ cursor: string | null; error: Error }>();
   const [loading, setLoading] = useState<'first' | 'more' | 'refresh' | null>('first');
+  const [revision, setRevision] = useState(0);
   const request = useRef<AbortController | null>(null);
 
   const load = useCallback((next: string | null, mode: 'first' | 'more' | 'refresh') => {
@@ -443,6 +445,7 @@ function Inbox({ token, onBack, open, openNotifications }: {
         });
         setCursor(page.nextCursor === next ? null : page.nextCursor);
         setFailed(undefined);
+        if (!next) setRevision(value => value + 1);
       }, (error: Error) => {
         if (request.current !== controller) return;
         const status = error instanceof ClaimChatError ? error.status : undefined;
@@ -469,10 +472,15 @@ function Inbox({ token, onBack, open, openNotifications }: {
 
   const refresh = () => load(failed?.cursor ?? null, 'refresh');
   return <Screen>
-    <Header title="Tin nhắn" onBack={onBack} />
-    <Button title="Thông báo" onPress={openNotifications} />
+    <Header title="Tin nhắn" onBack={onBack} bordered />
+    <Pressable accessibilityRole="button" accessibilityLabel="Thông báo" onPress={openNotifications}
+      style={({ pressed }) => [inboxStyles.notice, pressed && inboxStyles.pressed]}>
+      <Icon name="notifications" color={colors.accent} size={20} />
+      <Text style={inboxStyles.noticeTitle}>Thông báo</Text>
+      <Icon name="next" color={colors.accent} size={18} />
+    </Pressable>
     <FlatList data={items} keyExtractor={item => item.conversationId}
-      alwaysBounceVertical contentContainerStyle={inboxStyles.content}
+      initialNumToRender={8} alwaysBounceVertical contentContainerStyle={inboxStyles.content}
       accessibilityActions={[{ name: 'refresh', label: 'Làm mới danh sách' }]}
       onAccessibilityAction={event => { if (event.nativeEvent.actionName === 'refresh') refresh(); }}
       refreshing={loading === 'refresh'} onRefresh={refresh}
@@ -484,18 +492,23 @@ function Inbox({ token, onBack, open, openNotifications }: {
         : failed ? <Text accessibilityRole="alert" style={[inboxStyles.status, styles.error]}>
           {requestError(failed.error, 'Chưa tải được hội thoại. Vuốt xuống để thử lại.')}
         </Text> : undefined}
-      renderItem={({ item }) => <ConversationRow conversation={item} onOpen={() => open(item.conversationId)} />} />
+      renderItem={({ item, index }) => <ConversationRow conversation={item} token={token} revision={revision}
+        first={index === 0} last={index === items.length - 1} onOpen={() => open(item.conversationId)} />} />
   </Screen>;
 }
 
-function ConversationRow({ conversation, onOpen }: { conversation: Conversation; onOpen: () => void }) {
-  const title = conversation.interactionType === 'claim' ? 'Yêu cầu nhận đồ' : 'Phản hồi tìm đồ';
-  const time = displayTime(conversation.updatedAt);
+function ConversationRow({ conversation, token, revision, first, last, onOpen }: {
+  conversation: Conversation; token: string; revision: number; first: boolean; last: boolean; onOpen: () => void;
+}) {
+  const item = useConversationItem(conversation.postId, token, revision);
+  const title = item?.title ?? 'Món đồ';
+  const time = conversationDate(conversation.updatedAt);
   const readOnly = conversation.mode === 'readOnly';
   return <Pressable onPress={onOpen} accessibilityRole="button"
     accessibilityLabel={`Mở hội thoại, ${title}, ${time}${readOnly ? ', Chỉ đọc' : ''}`}
-    style={({ pressed }) => [inboxStyles.row, pressed && inboxStyles.pressed]}>
-    <View style={inboxStyles.avatar}><Icon name="profile" color={colors.accent} /></View>
+    style={({ pressed }) => [inboxStyles.row, inboxStyles.conversationRow, first && inboxStyles.first,
+      last && inboxStyles.last, pressed && inboxStyles.pressed]}>
+    <ItemThumbnail url={item?.photoUrl} size={54} />
     <Text style={[styles.heading, inboxStyles.title]}>{title}</Text>
     <View style={inboxStyles.metadata}>
       <Text style={styles.muted}>{time}</Text>
@@ -509,6 +522,12 @@ const inboxStyles = StyleSheet.create({
   status: { padding: 18 },
   row: { minHeight: 80, padding: 18, gap: 12, flexDirection: 'row', alignItems: 'center',
     backgroundColor: colors.surface, borderBottomWidth: StyleSheet.hairlineWidth, borderColor: colors.border },
+  conversationRow: { marginHorizontal: 16, padding: 12, borderWidth: 1, borderTopWidth: 0 },
+  first: { borderTopWidth: 1, borderTopLeftRadius: 17, borderTopRightRadius: 17 },
+  last: { borderBottomLeftRadius: 17, borderBottomRightRadius: 17 },
+  notice: { margin: 16, minHeight: 50, paddingHorizontal: 14, gap: 10, borderRadius: 14,
+    flexDirection: 'row', alignItems: 'center', backgroundColor: colors.soft },
+  noticeTitle: { flex: 1, color: colors.accent, fontSize: 15, fontWeight: '700' },
   pressed: { backgroundColor: colors.soft },
   title: { flex: 1 },
   avatar: { width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center',
@@ -560,9 +579,9 @@ function Notifications({ token, onBack, onLogin, selectClaim }: {
   if (target) return <PostReturnScreen key={target.requestId} token={token} postId={target.postId}
     initialRequestId={target.requestId} onBack={() => setTarget(undefined)} onLogin={onLogin} />;
   return <Screen>
-    <Header title="Thông báo" onBack={onBack} />
+    <Header title="Thông báo" onBack={onBack} bordered />
     <FlatList data={items} keyExtractor={item => item.notificationId}
-      alwaysBounceVertical contentContainerStyle={inboxStyles.content}
+      alwaysBounceVertical contentContainerStyle={notificationStyles.list}
       refreshing={busy} onRefresh={() => load()} onEndReached={() => { if (cursor && !error) load(cursor); }}
       ListFooterComponent={error && <>
         <Text accessibilityRole="alert">{requestError(error.cause, 'Chưa tải được thông báo. Vuốt xuống để thử lại.')}</Text>
@@ -571,11 +590,32 @@ function Notifications({ token, onBack, onLogin, selectClaim }: {
       renderItem={({ item }) => {
         const postId = item.postId;
         if (!postId) return null;
-        if (item.event === 'newClaim') return <Button title={`Yêu cầu nhận đồ mới · ${displayTime(item.createdAt, 'medium')}`}
-          onPress={() => selectClaim({ postId, claimId: item.resourceId, review: true })} />;
-        if (item.event === 'returnReminder') return <Button title={`Nhắc xác nhận trao trả · ${displayTime(item.createdAt)}`}
-          onPress={() => setTarget({ postId, requestId: item.resourceId })} />;
-        return null;
+        const claim = item.event === 'newClaim';
+        if (!claim && item.event !== 'returnReminder') return null;
+        const title = claim ? 'Yêu cầu nhận đồ mới' : 'Nhắc xác nhận trao trả';
+        const time = displayTime(item.createdAt, claim ? 'medium' : 'short');
+        return <Pressable accessibilityRole="button" accessibilityLabel={`${title} · ${time}`}
+          onPress={() => claim ? selectClaim({ postId, claimId: item.resourceId, review: true })
+            : setTarget({ postId, requestId: item.resourceId })}
+          style={({ pressed }) => [notificationStyles.row, pressed && inboxStyles.pressed]}>
+          <View style={notificationStyles.icon}>
+            <Icon name={claim ? 'item' : 'notifications'} color={colors.accent} size={20} />
+          </View>
+          <View style={notificationStyles.copy}>
+            <Text style={styles.heading}>{title}</Text>
+            {!claim && <Text style={styles.muted}>Mở yêu cầu để xem hạn và xác nhận.</Text>}
+            <Text style={styles.muted}>{time}</Text>
+          </View>
+          <Icon name="next" color={colors.accent} size={18} />
+        </Pressable>;
       }} />
   </Screen>;
 }
+
+const notificationStyles = StyleSheet.create({
+  list: { flexGrow: 1, padding: 16, gap: 10 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, backgroundColor: colors.surface,
+    borderColor: colors.border, borderWidth: 1, borderRadius: 17 },
+  icon: { width: 40, height: 40, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.soft },
+  copy: { flex: 1, gap: 5 },
+});

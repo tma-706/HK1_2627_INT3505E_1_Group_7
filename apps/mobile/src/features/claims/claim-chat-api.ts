@@ -99,15 +99,6 @@ export function listMessages(token: string, conversationId: string, cursor: stri
   return request<Schemas['MessagePage']>(token, pagePath(`${conversationPath(conversationId)}/messages`, cursor), signal, 200);
 }
 
-export type ReportReason = Schemas['ReportWrite']['reason'];
-export type ReportReceipt = Schemas['ReportReceipt'];
-
-export function reportMessage(token: string, conversationId: string, messageId: string,
-  body: Schemas['ReportWrite'], signal: AbortSignal) {
-  return request<ReportReceipt>(token, `${conversationPath(conversationId)}/messages/${encodeURIComponent(messageId)}/reports`,
-    signal, 201, body);
-}
-
 export function sendMessage(token: string, conversationId: string, body: Schemas['MessageWrite'], signal: AbortSignal) {
   return request<Message>(token, `${conversationPath(conversationId)}/messages`, signal, 201, body);
 }

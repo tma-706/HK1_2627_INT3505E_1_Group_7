@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Alert, RefreshControl, ScrollView, StyleSheet, Text, TextInput } from 'react-native';
+import { Alert, RefreshControl, ScrollView, StyleSheet, Text } from 'react-native';
 import { Button, colors, Header, Screen } from '../../shared/ui/MobileUI';
 import { gateway, gatewayFetch } from '../../shared/api/gateway';
 import type { components } from '../claims/claim-chat-api.generated';
@@ -49,8 +49,6 @@ export default function PostReturnScreen({ token, postId, postType, initialActio
   const [busy, setBusy] = useState(false);
   const [blocked, setBlocked] = useState(false);
   const [needsRefresh, setNeedsRefresh] = useState(false);
-  const [reporting, setReporting] = useState(false);
-  const [note, setNote] = useState('');
   const active = useRef<AbortController | null>(null);
   const postPath = 'posts/' + encodeURIComponent(postId);
 
@@ -69,7 +67,6 @@ export default function PostReturnScreen({ token, postId, postType, initialActio
       if (status === 401 || status === 403 || status === 404) {
         setDetails(undefined);
         setActions(undefined);
-        setNote('');
         setBlocked(true);
         setNotice(status === 401 ? 'Phiên đã hết hạn.' : 'Yêu cầu không khả dụng.');
         if (status === 401) onLogin();
@@ -121,7 +118,7 @@ export default function PostReturnScreen({ token, postId, postType, initialActio
   function write(path: string, method: string, body: unknown, message: string) {
     if (disabled) return;
     void run(async signal => {
-      const result = await requestReturn<{ returnRequest?: ReturnDetails; activeReturnRequestId?: string | null; reportId?: string }>(
+      const result = await requestReturn<{ returnRequest?: ReturnDetails; activeReturnRequestId?: string | null }>(
         token, postPath + path, signal, method, body);
       if (signal.aborted) return;
       if (result.returnRequest) {
@@ -131,7 +128,6 @@ export default function PostReturnScreen({ token, postId, postType, initialActio
         const row = await requestReturn<ReturnDetails>(token, postPath + '/return-requests/' + encodeURIComponent(requestId), signal);
         if (signal.aborted) return;
         setDetails(row);
-        if (result.reportId) setNote('');
       } else {
         const latest = await readActions?.(signal);
         if (signal.aborted) return;
@@ -150,8 +146,11 @@ export default function PostReturnScreen({ token, postId, postType, initialActio
   }
 
   const awaiting = details?.status === 'pending';
+  const pendingLabel = awaiting && copy && !details.confirmationExpired
+    ? (details.viewerRole === 'initiator' ? copy.waiting : copy.ready)
+    : 'Chờ xác nhận trao trả';
   return <Screen>
-    <Header title={!requestId && actions?.isAuthor ? 'Đóng bài và trao trả' : 'Trao trả đồ'} onBack={onBack} />
+    <Header title="Đóng bài và trao trả" onBack={onBack} />
     <ScrollView alwaysBounceVertical contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled"
       refreshControl={<RefreshControl refreshing={busy} onRefresh={() => void refresh()} />}
       accessibilityActions={[{ name: 'refresh', label: 'Vuốt xuống để làm mới' }]}
@@ -168,11 +167,8 @@ export default function PostReturnScreen({ token, postId, postType, initialActio
       {!requestId && actions?.canStartReturn && copy && <Button title={copy.start} disabled={disabled}
         onPress={() => close('returnedViaApp', copy.question, 'Bên còn lại cần xác nhận để hoàn tất trao trả.')} />}
       {details && <>
-        <Text style={styles.text}>{details.status === 'confirmed' ? 'Đã trao trả' : details.status === 'cancelled' ? 'Đã hủy yêu cầu trao trả' : 'Chờ xác nhận trao trả'}</Text>
+        <Text style={styles.text}>{details.status === 'confirmed' ? 'Đã trao trả' : details.status === 'cancelled' ? 'Đã hủy yêu cầu trao trả' : pendingLabel}</Text>
         {awaiting && <>
-          {copy && !details.confirmationExpired && <Text style={styles.text}>
-            {details.viewerRole === 'initiator' ? copy.waiting : copy.ready}
-          </Text>}
           <Text style={styles.text}>{`Hạn xác nhận: ${new Date(details.confirmationDueAt).toLocaleString('vi-VN')}`}</Text>
           {details.confirmationExpired && <Text style={styles.text}>Đã hết hạn xác nhận.</Text>}
           {details.needsReview && <Text style={styles.text}>Cần xem xét.</Text>}
@@ -186,14 +182,6 @@ export default function PostReturnScreen({ token, postId, postType, initialActio
             onPress={() => write('/return-requests/' + encodeURIComponent(details.requestId) + '/my-cancellation',
               'PUT', { agreed }, 'Đã ghi nhận ý kiến.')} />)}
         </>}
-        {details.myDisputeReceipt ? <Text style={styles.text}>Mã biên nhận · {details.myDisputeReceipt.reportId}</Text>
-          : reporting ? <>
-            <TextInput style={styles.input} accessibilityLabel="Ghi chú tranh chấp" placeholder="Ghi chú (không bắt buộc)"
-              maxLength={4000} multiline value={note} onChangeText={setNote} />
-            <Button title="Gửi báo cáo" disabled={disabled} onPress={() => write('/reports', 'POST', {
-              reason: 'other', returnRequestId: details.requestId, ...(note.trim() ? { note: note.trim() } : {}),
-            }, 'Đã gửi báo cáo.')} />
-          </> : <Button title="Báo cáo" disabled={disabled} onPress={() => setReporting(true)} />}
       </>}
     </ScrollView>
   </Screen>;
@@ -202,5 +190,4 @@ export default function PostReturnScreen({ token, postId, postType, initialActio
 const styles = StyleSheet.create({
   content: { padding: 18, gap: 12, flexGrow: 1 },
   text: { color: colors.ink, fontSize: 16 },
-  input: { minHeight: 80, borderWidth: 1, borderColor: colors.border, borderRadius: 12, padding: 12, color: colors.ink },
 });

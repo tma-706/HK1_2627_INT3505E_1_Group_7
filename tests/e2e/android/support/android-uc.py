@@ -328,7 +328,6 @@ def check_review_and_return(directory, fixtures):
     tap('Tôi đã trả đồ')
     find('Bạn đã trả đồ cho người mất?')
     tap('Xác nhận')
-    find('Chờ xác nhận trao trả')
     find('Đang chờ người mất xác nhận đã nhận đồ.')
     assert locate('Xác nhận tôi đã trả đồ', clickable=True) is None
     print('UC16 recovered the committed approval after network loss and opened its conversation.', flush=True)
@@ -336,7 +335,7 @@ def check_review_and_return(directory, fixtures):
     login(fixtures['partner'], fixtures['password'])
     tap('Tin nhắn')
     # Starting the return updates the target's conversation. Use the first Found conversation.
-    tap('Mở hội thoại, Yêu cầu nhận đồ, ', prefix=True)
+    tap('Mở hội thoại, ', prefix=True)
     find(fixtures['answer'])
     tap('Trao trả')
     drop_next_response(directory, f"/api/v1/posts/{approved['postId']}/return-confirmations")
@@ -379,7 +378,7 @@ def check_notifications(fixtures):
     tap('Tin nhắn')
     tap('Thông báo')
     tap('Nhắc xác nhận trao trả', prefix=True)
-    find('Chờ xác nhận trao trả')
+    find('Người nhặt đã xác nhận trả đồ.')
     find('Xác nhận tôi đã nhận lại đồ', clickable=True)
     print('UC20 opened the pending request from the recipient notification list.', flush=True)
 
@@ -387,17 +386,10 @@ def check_notifications(fixtures):
 def check_chat(directory, fixtures):
     login(fixtures['chatPartner'], fixtures['password'])
     tap('Tin nhắn')
-    tap('Mở hội thoại, Yêu cầu nhận đồ, ', prefix=True)
+    tap(f"Mở hội thoại, {fixtures['chatTitle']}, ", prefix=True)
     find(fixtures['chatMessage'])
     assert locate('Gửi tin nhắn', clickable=True) is None, 'Empty message was enabled'
-    tap('Báo cáo tin nhắn', clickable=True)
-    find('Lý do báo cáo')
-    assert locate('Gửi báo cáo', clickable=True) is None, 'Report was enabled without a reason'
-    tap('Tin nhắn rác')
-    tap('Gửi báo cáo', clickable=True)
-    find('Đã tiếp nhận báo cáo')
-    find('Mã biên nhận ', prefix=True)
-    tap('Về hội thoại', clickable=True)
+    assert locate('Báo cáo tin nhắn', clickable=True) is None
 
     message = 'Minh se den luc ba gio'
     input_text('Tin nhắn', message)

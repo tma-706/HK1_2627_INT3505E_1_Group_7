@@ -90,5 +90,5 @@ await writeFile(process.argv[2], JSON.stringify({
   owner, partner, resetMember, approved, rejected, answer, claimTitle, claimPostId, searchTerm: 'gui yeu cau ' + suffix,
   claimQuestions: claimQuestions.questions.map(question => question.text),
   lostTitle: 'E2E bao mat ' + suffix, foundTitle: 'E2E bao nhat ' + suffix,
-  chatPartner, chatId, chatMessage, secondNoticeAnswer, password: 'synthetic-perf-password-01',
+  chatPartner, chatId, chatTitle: chat.title, chatMessage, secondNoticeAnswer, password: 'synthetic-perf-password-01',
 }), { mode: 0o600 });

@@ -30,10 +30,13 @@ const images = {
 };
 
 export function Icon({ name, color = colors.ink, size = 22 }: {
-  name: keyof typeof images | 'back' | 'next' | 'search' | 'item' | 'settings' | 'chat';
+  name: keyof typeof images | 'back' | 'next' | 'search' | 'item' | 'settings' | 'chat' | 'send';
   color?: string;
   size?: number;
 }) {
+  if (name === 'send') return <View accessible={false} style={[styles.icon, { width: size, height: size }]}>
+    <View style={[styles.sendArrow, { borderLeftColor: color }]} />
+  </View>;
   if (name === 'chat') return <View accessible={false} style={{ width: size, height: size }}>
     <View style={{ position: 'absolute', right: 0, bottom: 3, width: '70%', height: '56%',
       borderWidth: 2, borderColor: color, borderRadius: 5 }} />
@@ -58,16 +61,19 @@ export function Icon({ name, color = colors.ink, size = 22 }: {
   return <Image accessible={false} source={images[name]} style={{ width: size, height: size, tintColor: color }} />;
 }
 
-export function Header({ title, onBack, backLabel = 'Quay lại', disabled, onSettings, action }: {
-  title: string; onBack: () => void; backLabel?: string; disabled?: boolean; onSettings?: () => void; action?: ComponentProps<typeof View>['children'];
+export function Header({ title, onBack, backLabel = 'Quay lại', disabled, onSettings, action, leading, bordered }: {
+  title: string; onBack: () => void; backLabel?: string; disabled?: boolean; onSettings?: () => void;
+  action?: ComponentProps<typeof View>['children']; leading?: ComponentProps<typeof View>['children']; bordered?: boolean;
 }) {
-  return <View style={styles.header}>
+  return <View style={[styles.header, bordered && styles.borderedHeader]}>
     <Pressable accessibilityRole="button" accessibilityLabel={backLabel} accessibilityState={{ disabled }}
       disabled={disabled} onPress={onBack}
       style={({ pressed }) => [styles.back, pressed && styles.pressed, disabled && styles.disabled]}>
       <Icon name="back" />
     </Pressable>
-    <Text accessibilityRole="header" style={styles.headerTitle}>{title}</Text>
+    {leading}
+    <Text accessibilityRole="header" style={[styles.headerTitle, bordered && styles.borderedHeaderTitle]}
+      numberOfLines={bordered ? 1 : undefined}>{title}</Text>
     {action}
     {onSettings && <Pressable accessibilityRole="button" accessibilityLabel="Cài đặt"
       onPress={onSettings} style={({ pressed }) => [styles.back, pressed && styles.pressed]}>
@@ -76,13 +82,13 @@ export function Header({ title, onBack, backLabel = 'Quay lại', disabled, onSe
   </View>;
 }
 
-export function Button({ title, onPress, disabled, testID, accessibilityLabel, tone = 'secondary' }: {
+export function Button({ title, onPress, disabled, testID, accessibilityLabel, tone = 'secondary', compact }: {
   title: string; onPress: () => void; disabled?: boolean; testID?: string; accessibilityLabel?: string;
-  tone?: 'primary' | 'secondary' | 'plain';
+  tone?: 'primary' | 'secondary' | 'plain'; compact?: boolean;
 }) {
   return <Pressable accessibilityRole="button" accessibilityState={{ disabled }} disabled={disabled}
     onPress={onPress} testID={testID} accessibilityLabel={accessibilityLabel}
-    style={({ pressed }) => [styles.button, styles[tone], pressed && styles.pressed, disabled && styles.disabled]}>
+    style={({ pressed }) => [styles.button, styles[tone], compact && styles.compactButton, pressed && styles.pressed, disabled && styles.disabled]}>
     <Text style={[styles.buttonTitle, tone === 'primary' && styles.primaryTitle]}>{title}</Text>
   </Pressable>;
 }
@@ -90,9 +96,13 @@ export function Button({ title, onPress, disabled, testID, accessibilityLabel, t
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.canvas },
   header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 18, paddingVertical: 8, gap: 12 },
+  borderedHeader: { backgroundColor: colors.surface, paddingHorizontal: 14, gap: 9,
+    borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border },
+  borderedHeaderTitle: { fontSize: 18 },
   headerTitle: { flex: 1, color: colors.ink, fontSize: 20, fontWeight: '800', letterSpacing: -0.35 },
   back: { width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.soft },
   button: { minHeight: 50, alignItems: 'center', justifyContent: 'center', borderRadius: 18, paddingHorizontal: 16, paddingVertical: 11 },
+  compactButton: { minHeight: 48, borderRadius: 14, paddingHorizontal: 12, paddingVertical: 8 },
   primary: { backgroundColor: colors.accent },
   secondary: { backgroundColor: colors.soft },
   plain: { backgroundColor: 'transparent' },
@@ -101,6 +111,8 @@ const styles = StyleSheet.create({
   disabled: { opacity: 0.5 },
   pressed: { opacity: 0.75 },
   icon: { justifyContent: 'center', alignItems: 'center' },
+  sendArrow: { width: 0, height: 0, borderTopWidth: 8, borderBottomWidth: 8, borderLeftWidth: 19,
+    borderTopColor: 'transparent', borderBottomColor: 'transparent' },
   arrow: { width: 8, height: 8, borderRightWidth: 2, borderTopWidth: 2 },
   searchLens: { width: 13, height: 13, borderRadius: 7, borderWidth: 2, marginRight: 4, marginBottom: 4 },
   searchHandle: { width: 7, height: 2, borderRadius: 1, position: 'absolute', right: 1, bottom: 4, transform: [{ rotate: '45deg' }] },
