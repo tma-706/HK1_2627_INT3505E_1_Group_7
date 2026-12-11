@@ -21,6 +21,7 @@ export const coverage = {
   UC23: { name: 'Che văn bản nhạy cảm', layer: 'Core', gaps: ['Che thủ công trên thiết bị'] },
   UC25: { name: 'Gợi ý câu hỏi xác minh', layer: 'Core với câu mẫu', gaps: ['Bỏ chọn, hủy và thử lại giao diện gợi ý trên APK'] },
   UC27: { name: 'Tra cứu tài khoản quản trị', layer: 'Core / PostgreSQL', coreGaps: ['Core mới có tra cứu tài khoản; xử lý vi phạm và đổi trạng thái còn thuộc thiết kế.'] },
+  UC31: { name: 'Hủy ghép cặp', layer: 'Core / PostgreSQL', gaps: ['Nhấn giữ, menu trong chat, quay lại và phục hồi lỗi trên APK'] },
 };
 
 export const outsideCoreScope = {

@@ -2,6 +2,8 @@
 
 **Đặc tả 0.4 · Chờ duyệt · 08/12/2026** · [Giao diện 0.5](uc-19-ui.md) · [Bản ghi kiểm tra](../../runs/uc-19-0.1/verification.md#giao-dien-05)
 
+Thiết kế [UC31 · Hủy ghép cặp](../uc-31/uc-31-spec.md) bổ sung quyền hủy từ danh sách hoặc hội thoại và trường hợp chat chỉ đọc theo cặp khi bài còn mở. Các mô tả UC19 bên dưới ghi hành vi hiện có theo vòng đời bài.
+
 ## Mục tiêu, phạm vi và nguồn
 
 Hai bên của một tương tác đã được chấp nhận trao đổi riêng để hẹn trao trả đồ. Với bài Found, hai bên là tác giả bài và người gửi claim được duyệt. Với bài Lost, hai bên là tác giả bài và người gửi phản hồi được chấp nhận. Quyền truy cập cần tài khoản đã xác thực email, phiên Core còn hiệu lực và tài khoản đủ điều kiện theo chính sách. [Quy tắc Core](../../../core-api/domain-rules.md)
