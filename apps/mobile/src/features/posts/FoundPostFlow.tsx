@@ -8,6 +8,9 @@ import { FeedPostDetails } from '../discovery/PostDetail';
 import { DateTimeFields, dateTimeValue, selectedDateTime, type DateTimeValue } from './LostTimeRange';
 import { PostLocationPicker } from '../geo/PostLocationFields';
 import VerificationQuestionEditor from './VerificationQuestionEditor';
+import DocumentFields from './DocumentFields';
+import DocumentPhotoReview from './DocumentPhotoReview';
+import { isDocumentCategory, type DocumentDetails } from '@lost-found/post-rules/categories';
 import { foundPostApi, FoundPostError, type Draft, type FoundInput, type Review, type UploadStatus } from './found-post-api';
 
 type Step = 'details' | 'questions' | 'preview' | 'complete';
@@ -44,6 +47,8 @@ export default function FoundPostFlow({ token, resumeId, resumeQuestions, onBack
   const [draft, setDraft] = useState<Draft>();
   const [title, setTitle] = useState('');
   const [privateNote, setPrivateNote] = useState('');
+  const [categoryId,setCategoryId] = useState('other');
+  const [documentDetails,setDocumentDetails] = useState<DocumentDetails>({});
   const [publicLocationLabel, setPublicLocationLabel] = useState('');
   const [occurredAt, setOccurredAt] = useState<DateTimeValue>({});
   const [mapInteracting, setMapInteracting] = useState(false);
@@ -129,6 +134,8 @@ export default function FoundPostFlow({ token, resumeId, resumeQuestions, onBack
       checkActive(signal);
       remember(saved);
       setTitle(saved.title);
+      setCategoryId(saved.categoryId);
+      setDocumentDetails(saved.documentDetails ?? {});
       setPrivateNote(saved.privateNote ?? '');
       setPublicLocationLabel(saved.publicLocationLabel ?? '');
       setOccurredAt(dateTimeValue(new Date(saved.occurredAt)));
@@ -164,7 +171,7 @@ export default function FoundPostFlow({ token, resumeId, resumeQuestions, onBack
   async function save(api: SessionApi, signal: AbortSignal) {
     const selected = selectedDateTime(occurredAt);
     if (!selected) throw new FoundPostError(400, 'occurredAt');
-    const base = { title, occurredAt: selected.toISOString(), privateNote, publicLocationLabel: publicLocationLabel.trim() };
+    const base = { title, categoryId, documentDetails: isDocumentCategory(categoryId) ? documentDetails : {}, occurredAt: selected.toISOString(), privateNote, publicLocationLabel: publicLocationLabel.trim() };
     const id = knownDraft.current;
     if (id && verifyBeforeWrite.current) await api.draft(id);
     let saved = id
@@ -284,12 +291,14 @@ export default function FoundPostFlow({ token, resumeId, resumeQuestions, onBack
   }, [step, busy, token, draftId, reviewId, uploadIds, waitingForPhotos]);
 
   const readyToPublish = Boolean(draft?.areaId && draft.photoUploadIds.length &&
-    draft.photoUploadIds.every(id => statuses.some(photo => photo.uploadId === id && photo.status === 'ready')) &&
+    draft.photoUploadIds.every(id => statuses.some(photo => photo.uploadId === id && photo.status === 'ready' &&
+      (!isDocumentCategory(draft.categoryId) || photo.documentProcessing?.status === 'approved'))) &&
     review?.publishable && review.verificationQuestionWarnings !== undefined && !textEdit);
   const previewPhotos = (uploadIds ?? []).flatMap((imageId, index) => {
     const photo = statuses.find(value => value.uploadId === imageId);
-    return photo?.status === 'ready' && photo.previewUrl
-      ? [{ imageId, url: photo.previewUrl, altText: `Ảnh ${index + 1}` }] : [];
+    const url = isDocumentCategory(draft?.categoryId ?? '') ? photo?.documentProcessing?.previewUrl : photo?.previewUrl;
+    return photo?.status === 'ready' && url
+      ? [{ imageId, url, altText: `Ảnh ${index + 1}` }] : [];
   });
 
   function publish() {
@@ -327,6 +336,7 @@ export default function FoundPostFlow({ token, resumeId, resumeQuestions, onBack
       {actions && step === 'details' && <>
         <Text style={styles.step}>1. Thông tin</Text>
         {input('Tiêu đề', 'title', title, setTitle)}
+        <DocumentFields category={categoryId} onCategory={setCategoryId} details={documentDetails} onDetails={setDocumentDetails} disabled={busy} />
         {input('Mô tả', 'privateNote', privateNote, setPrivateNote, true, 'Thông tin này không được công khai.')}
         <Text style={styles.label}>Điểm nhặt</Text>
         <PostLocationPicker onMapInteraction={setMapInteracting} campus={sampleCampusGeo} type="found" point={location?.point}
@@ -347,6 +357,8 @@ export default function FoundPostFlow({ token, resumeId, resumeQuestions, onBack
         {issue?.field === 'photos' && <Text accessibilityRole="alert" style={styles.error}>{issue.message}</Text>}
         {photoCount === 0 && <Text style={styles.hint}>Cần ít nhất một ảnh để đăng bài.</Text>}
         <Button title="Thêm ảnh" disabled={busy || pickingPhotos || photoCount >= 5} onPress={() => void addPhotos()} />
+        {isDocumentCategory(categoryId) && <Button title="Lưu ảnh để che và xem trước" disabled={busy || pickingPhotos} onPress={() => run(async (api,signal) => { await save(api,signal); },false,pendingPhotos.length)} />}
+        {draft && isDocumentCategory(draft.categoryId) && <DocumentPhotoReview token={token} ids={draft.photoUploadIds} onPhotos={setStatuses} />}
       </>}
       {actions && step === 'questions' && draft && <>
         <Text style={styles.step}>2. Xác minh</Text>
@@ -355,6 +367,7 @@ export default function FoundPostFlow({ token, resumeId, resumeQuestions, onBack
           onLogin={() => onLogin(draft.draftId, true)} onDenied={denyDraft} />
       </>}
       {actions && step === 'preview' && review && draft && <>
+        {isDocumentCategory(draft.categoryId) && <DocumentPhotoReview token={token} ids={draft.photoUploadIds} onPhotos={setStatuses} />}
         <FeedPostDetails type="found" title={review.titlePreview} areaId={draft.areaId} publicLocationLabel={review.publicLocationLabelPreview ?? undefined} occurredAt={draft.occurredAt}
           photos={previewPhotos} />
         {draft.photoUploadIds.length === 0 && <Text accessibilityRole="alert" style={styles.error}>

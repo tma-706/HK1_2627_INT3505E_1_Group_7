@@ -4,6 +4,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 're
 import { ActivityIndicator, BackHandler, FlatList, Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { colors, Header, Screen } from '../../shared/ui/MobileUI';
 import VerificationQuestionEditor from './VerificationQuestionEditor';
+import DocumentMatchSuggestions from './DocumentMatchSuggestions';
 import {
   getMyPost, listMyPostHistory, listMyPosts, MyPostsError, type HistoryEvent, type MyPost, type PostType,
 } from './my-posts-api';
@@ -82,10 +83,11 @@ function pageMessage(failure: Failure, history = false) {
 }
 
 export default function MyPostsFlow({ token, onBack, onLogin, onQuestionLogin, initialType = 'lost', initialPostId,
-  initialEditQuestions = false, profileHeader, onSettings }: {
+  initialEditQuestions = false, profileHeader, onSettings, onOpenFound }: {
   token: string; onBack: () => void; onLogin: () => void; initialType?: PostType; initialPostId?: string;
   onQuestionLogin: (postId: string) => void; initialEditQuestions?: boolean;
   profileHeader?: ReactNode; onSettings?: () => void;
+  onOpenFound: (foundPostId: string, lostPostId: string) => void;
 }) {
   const [type, setType] = useState<PostType>(initialType);
   const [list, setList] = useState<Page<MyPost>>(emptyPage);
@@ -369,6 +371,7 @@ export default function MyPostsFlow({ token, onBack, onLogin, onQuestionLogin, i
                 {detail.privateNote != null && <Text style={styles.text}>Ghi chú riêng · {detail.privateNote}</Text>}
                 {detail.type === 'found' && <Action label="Sửa câu hỏi xác minh" onPress={() => setEditingQuestions(true)} />}
               </View>
+              {detail.type === 'lost' && <DocumentMatchSuggestions token={token} postId={detail.postId} onOpen={id => onOpenFound(id, detail.postId)} />}
               <Text accessibilityRole="header" style={styles.title}>Lịch sử tương tác</Text>
             </>}
             ListEmptyComponent={history.busy === 'initial' ? <Loading /> : history.error?.mode === 'initial'

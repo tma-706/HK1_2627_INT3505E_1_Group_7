@@ -32,7 +32,7 @@ oneOf:
         type: string
         format: date-time
         examples:
-          - '2026-11-24T05:00:00Z'
+          - 2026-11-24T05:00:00Z
       occurredUntil:
         type: string
         format: date-time
@@ -48,6 +48,8 @@ oneOf:
           examples:
             - item-123
         maxItems: 5
+      documentDetails:
+        $ref: ./DocumentDetails.yaml
   - type: object
     additionalProperties: false
     required:
@@ -82,10 +84,13 @@ oneOf:
         type: string
         format: date-time
         examples:
-          - '2026-11-24T05:00:00Z'
+          - 2026-11-24T05:00:00Z
       publicLocationLabel:
-        type: [string, 'null']
-        description: Tên địa điểm công khai tùy chọn. Core bỏ khoảng trắng hai đầu rồi kiểm giới hạn 100 ký tự. Null hoặc chuỗi trắng được coi là trống.
+        type:
+          - string
+          - "null"
+        description: Tên địa điểm công khai tùy chọn. Core bỏ khoảng trắng hai đầu rồi kiểm giới hạn 100 ký tự. Null hoặc chuỗi
+          trắng được coi là trống.
         examples:
           - Cổng thư viện
       location:
@@ -109,3 +114,5 @@ oneOf:
         maxLength: 1000
         examples:
           - Ghi chú riêng của người nhặt
+      documentDetails:
+        $ref: ./DocumentDetails.yaml

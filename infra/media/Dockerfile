@@ -14,4 +14,5 @@ FROM alpine:3.22
 RUN apk add --no-cache su-exec && addgroup -S seaweed && adduser -S -G seaweed seaweed
 COPY --from=download /tmp/weed /usr/local/bin/weed
 COPY start.sh /usr/local/bin/start-media
+RUN sed -i 's/\r$//' /usr/local/bin/start-media
 ENTRYPOINT ["/bin/sh", "/usr/local/bin/start-media"]

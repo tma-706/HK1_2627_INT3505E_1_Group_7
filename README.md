@@ -9,6 +9,7 @@ Campus Lost & Found giúp người mất và người nhặt được đồ tạ
 - [Quy tắc nghiệp vụ và phân quyền](docs/core-api/domain-rules.md)
 - [Mô hình dữ liệu và ERD](docs/core-api/data-model.md)
 - [Mô hình SigLIP 2 và các feature hỗ trợ AI](docs/ai/siglip2.md)
+- [OCR, che ảnh, RapidFuzz và chạy APK Integration qua Wi-Fi](docs/document-integration-handout.md)
 - [Chiến lược kiểm thử và quy trình CI/CD](docs/testing-and-delivery.md)
 - [Chạy Core và mock cục bộ](docs/core-api/README.md)
 

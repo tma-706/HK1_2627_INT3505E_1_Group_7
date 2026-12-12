@@ -18,7 +18,7 @@ type DraftParams = { draftId: string; reviewId?: string };
 async function draftView(client: PoolClient, draft: Draft) {
   return {
     draftId: draft.draft_id, type: draft.type, title: draft.title, description: draft.description,
-    categoryId: draft.category_id, occurredAt: draft.occurred_at, location: draft.location,
+    categoryId: draft.category_id, documentDetails: draft.document_details ?? {}, occurredAt: draft.occurred_at, location: draft.location,
     ...(draft.occurred_until && { occurredUntil: draft.occurred_until }),
     ...(draft.area_id && { areaId: draft.area_id }), ...(draft.custody && { custody: draft.custody }),
     ...(draft.private_note !== null && { privateNote: draft.private_note }),
@@ -55,8 +55,8 @@ export async function registerPostDrafts(app: FastifyInstance, identity: Identit
     const id = randomUUID();
     const { rows: [draft] } = await context.client.query<Draft>(`
       INSERT INTO public.post_drafts (draft_id, account_id, type, title, description, category_id, occurred_at,
-        custody, private_note, location, area_id, photo_ids, occurred_until, public_location_label)
-      VALUES ($12, $13, $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $14) RETURNING *`, [...values(fields), id, context.accountId, fields.public_location_label]);
+        custody, private_note, location, area_id, photo_ids, occurred_until, public_location_label, document_details)
+      VALUES ($12, $13, $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $14, $15) RETURNING *`, [...values(fields), id, context.accountId, fields.public_location_label, JSON.stringify(fields.document_details ?? {})]);
     return { status: 201, location: `${drafts}/${id}`, body: await draftView(context.client, draft) };
   });
 
@@ -71,8 +71,8 @@ export async function registerPostDrafts(app: FastifyInstance, identity: Identit
     const { rows: [updated] } = await context.client.query<Draft>(`
       UPDATE public.post_drafts SET type = $1, title = $2, description = $3, category_id = $4, occurred_at = $5,
         custody = $6, private_note = $7, location = $8, area_id = $9, photo_ids = $10, occurred_until = $11,
-        public_location_label = $13, revision = revision + 1, updated_at = now()
-      WHERE draft_id = $12 RETURNING *`, [...values(fields), draft.draft_id, fields.public_location_label]);
+        public_location_label = $13, document_details = $14, revision = revision + 1, updated_at = now()
+      WHERE draft_id = $12 RETURNING *`, [...values(fields), draft.draft_id, fields.public_location_label, JSON.stringify(fields.document_details ?? {})]);
     return { body: await draftView(context.client, updated) };
   });
 

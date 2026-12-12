@@ -18,6 +18,10 @@ import { registerPublicPostPhotos } from './modules/posts/post-photos.js';
 import { registerAvatarUploads, registerPublicAvatars } from './modules/profile/media.js';
 import { registerProfile } from './modules/profile/routes.js';
 import { registerClaimConversationRoutes } from './modules/claims/claim-conversation-routes.js';
+import { registerDocumentRoutes } from './modules/documents/routes.js';
+import { startDocumentTasks } from './modules/documents/background.js';
+import { registerMatchingRoutes } from './modules/matching/routes.js';
+import { registerCatalogRoutes } from './modules/catalog/routes.js';
 
 const cursorSecret = process.env.LF_CURSOR_SECRET;
 if (!cursorSecret) throw new Error('LF_CURSOR_SECRET is required');
@@ -75,13 +79,16 @@ const imageWorkerDb = imageWorkerEnabled ? new pg.Pool({
 if (imageWorkerDb) {
   const workerStorage = createMediaStorage(true, origin.origin);
   let imageWorker: ReturnType<typeof startImageWorker> | undefined;
+  let documentTasks: ReturnType<typeof startDocumentTasks> | undefined;
   imageWorkerDb.on('error', () => app.log.error('Idle image worker PostgreSQL connection failed'));
   app.addHook('onReady', async () => {
     imageWorker = startImageWorker(imageWorkerDb, workerStorage, app.log,
       Number(process.env.LF_AVATAR_RETENTION_HOURS ?? 24));
+    documentTasks = startDocumentTasks(imageWorkerDb, workerStorage, app.log);
   });
   app.addHook('onClose', async () => {
     await imageWorker?.stop();
+    await documentTasks?.stop();
     workerStorage.close();
     await imageWorkerDb.end();
   });
@@ -103,6 +110,7 @@ if (identityDb && identity) {
   app.register(scope => registerPostDrafts(scope, identity, origin.origin, media));
   app.register(scope => registerVerificationRoutes(scope, identity, undefined, media));
   app.register(scope => registerClaimConversationRoutes(scope, identity, cursorSecret));
+  app.register(scope => registerMatchingRoutes(scope, identity));
 }
 
 const mediaDb = media && process.env.LF_MEDIA_LEGACY_FIXTURES === '1' && new pg.Pool({
@@ -122,9 +130,11 @@ if (media && mediaDb) {
   if (media.kind === 'supabase') app.register(scope => registerSupabaseMedia(scope, media));
   app.register(scope => registerAvatarUploads(scope, identity, media, draftPhotoHandlers(identity, media)));
   app.register(scope => registerDraftUploads(scope, identity, media));
+  app.register(scope => registerDocumentRoutes(scope, identity, media));
   registerPublicAvatars(app, db, media);
 }
 registerPublicPostPhotos(app, db, media);
+registerCatalogRoutes(app);
 
 app.get('/ready', async (_request, reply) => {
   try {

@@ -1,0 +1,51 @@
+type: object
+additionalProperties: false
+required:
+  - state
+  - items
+properties:
+  state:
+    type: string
+    enum:
+      - disabled
+      - processing
+      - failed
+      - ready
+      - insufficientData
+  items:
+    type: array
+    maxItems: 10
+    items:
+      type: object
+      additionalProperties: false
+      required:
+        - postId
+        - title
+        - score
+        - evidenceLevel
+        - matchedFields
+        - conflictingFields
+      properties:
+        postId:
+          type: string
+        title:
+          type: string
+        score:
+          type: number
+          minimum: 0
+          maximum: 100
+          description: Điểm xếp hạng, không phải xác suất đúng chủ.
+        evidenceLevel:
+          type: string
+          enum:
+            - weak
+            - moderate
+            - strong
+        matchedFields:
+          type: array
+          items:
+            type: string
+        conflictingFields:
+          type: array
+          items:
+            type: string

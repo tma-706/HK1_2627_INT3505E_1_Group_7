@@ -1,0 +1,9 @@
+*
+!requirements.txt
+!requirements/
+!requirements/**
+!redaction_service/
+!redaction_service/**
+!configs/
+!configs/**
+**/__pycache__/

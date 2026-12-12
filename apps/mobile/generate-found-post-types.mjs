@@ -6,7 +6,7 @@ import { parse } from 'yaml';
 const source = new URL('../../docs/api/core/v1/openapi.yaml', import.meta.url);
 const spec = parse(await readFile(source, 'utf8'));
 const keys = ['PostDraft', 'PostDraftCreate', 'PostDraftUpdate', 'VerificationQuestions', 'QuestionSuggestionResult', 'TextRedactionReview',
-  'RedactedTextWrite', 'UploadGrant', 'UploadStatus', 'Problem'];
+  'RedactedTextWrite', 'UploadGrant', 'UploadStatus', 'DocumentProcessing', 'DocumentMatchSuggestions', 'Problem'];
 const schemas = Object.fromEntries(keys.map(key => [key, {
   $ref: fileURLToPath(new URL(spec.components.schemas[key].$ref, source)),
 }]));

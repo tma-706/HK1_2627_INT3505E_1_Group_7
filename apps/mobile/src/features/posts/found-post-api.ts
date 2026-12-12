@@ -62,6 +62,9 @@ export function postDraftApi(token: string, signal: AbortSignal) {
     publish: (id: string, textReviewId?: string) =>
       request<MyPost>(draftPath(id) + '/publications', 'POST', textReviewId === undefined ? {} : { textReviewId }),
     photo: (id: string) => request<UploadStatus>(uploadPath(id)),
+    redactPhoto: (id: string) => request<Schemas['DocumentProcessing']>(uploadPath(id) + '/redaction-jobs', 'POST', {}),
+    approvePhoto: (id: string, jobId: string) => request<Schemas['DocumentProcessing']>(uploadPath(id) + '/redaction-approvals', 'POST', { jobId }),
+    matchSuggestions: (id: string) => request<Schemas['DocumentMatchSuggestions']>('me/posts/' + encodeURIComponent(id) + '/match-suggestions'),
     async uploadPhoto(draftId: string, photo: PendingPhoto) {
       try {
         const status = await uploadImage(token, signal, photo, draftId);

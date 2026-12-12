@@ -1,0 +1,43 @@
+# Append to compose.yaml + compose.core.yaml (+ compose.test-mail.yaml for local sign-up).
+# The Python APIs have no published host ports. Only Core/Worker call them.
+services:
+  redaction:
+    build: ./apps/redaction-service
+    init: true
+    environment:
+      LF_INTERNAL_SERVICE_TOKEN: ${LF_INTERNAL_SERVICE_TOKEN:?Set a random internal token of at least 32 characters}
+      HF_HUB_OFFLINE: "1"
+      PADDLE_PDX_DISABLE_MODEL_SOURCE_CHECK: "True"
+    volumes:
+      - ./apps/redaction-service/models:/app/models:ro
+    healthcheck:
+      test: [CMD, python, -c, "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8010/ready', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      start_period: 120s
+      retries: 12
+  matching:
+    build: ./apps/matching-service
+    init: true
+    environment:
+      LF_INTERNAL_SERVICE_TOKEN: ${LF_INTERNAL_SERVICE_TOKEN:?Set a random internal token of at least 32 characters}
+    healthcheck:
+      test: [CMD, python, -c, "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8020/ready', timeout=3)"]
+      interval: 5s
+      timeout: 4s
+      retries: 15
+  core:
+    environment:
+      LF_DOCUMENT_SERVICE_URL: http://redaction:8010
+      LF_MATCHING_SERVICE_URL: http://matching:8020
+      LF_INTERNAL_SERVICE_TOKEN: ${LF_INTERNAL_SERVICE_TOKEN:?Set the internal token}
+  worker:
+    depends_on:
+      redaction:
+        condition: service_healthy
+      matching:
+        condition: service_healthy
+    environment:
+      LF_DOCUMENT_SERVICE_URL: http://redaction:8010
+      LF_MATCHING_SERVICE_URL: http://matching:8020
+      LF_INTERNAL_SERVICE_TOKEN: ${LF_INTERNAL_SERVICE_TOKEN:?Set the internal token}

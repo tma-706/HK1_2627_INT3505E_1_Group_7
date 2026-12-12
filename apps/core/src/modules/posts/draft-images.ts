@@ -7,12 +7,14 @@ import { draftHandler, type DraftContext } from './draft-http.js';
 import { DraftError, bodyRecord } from './draft-policy.js';
 import { ownDraft } from './draft-store.js';
 import type { PostStorage } from './post-photos.js';
+import { documentReview } from '../documents/reviews.js';
+import { isDocumentCategory } from '@lost-found/post-rules/categories';
 
 type Photo = {
   upload_id: string; content_type: keyof typeof formats; size_bytes: number; sha256: string;
   status: string; form_fields: Record<string, string>; updated_at: Date; upload_expires_at: Date;
   confirmation_expires_at: Date; source_version: string | null; rendition_key: string | null;
-  failure_code: string | null;
+  failure_code: string | null; category_id?: string;
 };
 type PhotoParams = { uploadId: string };
 
@@ -22,11 +24,11 @@ function validId(id: string) {
   return id.startsWith('post-') && uuid.test(id.slice(5));
 }
 
-async function ownPhoto(request: FastifyRequest, context: DraftContext, write: boolean) {
+export async function ownPhoto(request: FastifyRequest, context: DraftContext, write: boolean) {
   const { uploadId } = request.params as PhotoParams;
   if (!validId(uploadId)) throw new DraftError(404);
-  const { rows: [upload] } = await context.client.query<Photo & { published_post_id: string | null }>(`
-    SELECT u.*, d.published_post_id FROM public.draft_photo_uploads u
+  const { rows: [upload] } = await context.client.query<Photo & { published_post_id: string | null; category_id: string }>(`
+    SELECT u.*, d.published_post_id, d.category_id FROM public.draft_photo_uploads u
     JOIN public.post_drafts d USING (draft_id)
     WHERE u.upload_id = $1 AND d.account_id = $2 ${write ? 'FOR UPDATE OF d, u' : 'FOR SHARE OF d, u'}`,
     [uploadId, context.accountId]);
@@ -43,7 +45,9 @@ async function statusView(photo: Photo, storage: PostStorage, context: DraftCont
   }
   return { uploadId: photo.upload_id, status: expired ? 'expired' : photo.status,
     updatedAt: expired ? photo.confirmation_expires_at : photo.updated_at,
-    redactionMode: null, failureCode: photo.failure_code, previewUrl };
+    redactionMode: null, failureCode: photo.failure_code, previewUrl,
+    ...(withPreview && photo.source_version && photo.category_id && isDocumentCategory(photo.category_id) ? { documentProcessing: await documentReview(context.client,
+      photo.upload_id, photo.source_version, context.accountId, storage, context.expiresAt) } : {}) };
 }
 
 export function draftPhotoHandlers(identity: IdentityService, storage: PostStorage) {

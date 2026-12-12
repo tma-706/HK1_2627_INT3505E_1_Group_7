@@ -1,0 +1,71 @@
+"""Field-aware ranking; similarity is not an identity probability."""
+from rapidfuzz.fuzz import ratio
+from .profiles import compact, normalize
+
+VERSION = "document-fuzzy-v1"
+WEIGHTS = {"holderName": 5, "schoolName": 3, "classCode": 3, "dateOfBirth": 5,
+           "birthYear": 2, "academicYear": 2, "documentNumber": 8, "issuer": 2}
+DOCUMENT_CATEGORIES = {"student_card", "identity_document", "driving_license", "passport", "bank_card", "membership_card", "document_other"}
+STRENGTH = {"weak": 0, "moderate": 1, "strong": 2}
+
+
+def compatible(a, b):
+    return a in DOCUMENT_CATEGORIES and b in DOCUMENT_CATEGORIES and (a == b or "document_other" in (a, b))
+
+
+def compare(lost, found):
+    left, right = lost["fields"], found["fields"]
+    matched, conflicting, comparable = [], [], []
+    weighted, total = 0.0, 0
+    for key, weight in WEIGHTS.items():
+        if not left.get(key) or not right.get(key):
+            continue
+        if key == "birthYear" and left.get("dateOfBirth") and right.get("dateOfBirth"):
+            continue
+        a, b = compact(left[key]), compact(right[key])
+        fuzzy = key in ("holderName", "schoolName", "issuer")
+        similarity = ratio(normalize(left[key]), normalize(right[key])) / 100 if fuzzy else float(a == b)
+        comparable.append(key)
+        weighted += weight * similarity
+        total += weight
+        if a == b or (fuzzy and key != "holderName" and similarity >= .9):
+            matched.append(key)
+        elif not fuzzy or similarity < .85:
+            conflicting.append(key)
+    if not total:
+        return None
+    exact_id = "documentNumber" in matched and len(compact(left["documentNumber"])) >= 6
+    name_similarity = ratio(normalize(left.get("holderName", "")), normalize(right.get("holderName", "")))
+    if not exact_id and (not left.get("holderName") or not right.get("holderName") or name_similarity < 85):
+        return None
+    strong_conflicts = set(conflicting) & {"holderName", "documentNumber", "dateOfBirth", "classCode", "birthYear"}
+    if strong_conflicts and not (lost.get("uncertain") or found.get("uncertain")):
+        return None
+    score = weighted / total * 100
+    support = set(matched) - {"holderName"}
+    level = "strong" if exact_id and not conflicting else "moderate" if "holderName" in matched and support else "weak"
+    if lost.get("uncertain") or found.get("uncertain") or lost.get("inputConflicts") or found.get("inputConflicts"):
+        level, score = "weak", max(0, score - 15)
+    if name_similarity < 100 and not exact_id:
+        level = "weak"
+    if conflicting:
+        score = max(0, score - 25)
+    return {"score": round(score, 2), "evidenceLevel": level, "matchedFields": matched,
+            "conflictingFields": conflicting, "comparableFields": comparable, "matcherVersion": VERSION}
+
+
+def rank(query, candidates, limit=100):
+    results = []
+    for candidate in candidates:
+        if query["type"] == candidate["type"] or not compatible(query["categoryId"], candidate["categoryId"]):
+            continue
+        best = None
+        for source in query.get("profiles", []):
+            for target in candidate.get("profiles", []):
+                result = compare(source, target) if query["type"] == "lost" else compare(target, source)
+                if result and (best is None or (STRENGTH[result["evidenceLevel"]], result["score"]) >
+                               (STRENGTH[best["evidenceLevel"]], best["score"])):
+                    best = result
+        if best:
+            results.append({"otherPostId": candidate["postId"], **best})
+    return sorted(results, key=lambda item: (-STRENGTH[item["evidenceLevel"]], -item["score"], item["otherPostId"]))[:limit]

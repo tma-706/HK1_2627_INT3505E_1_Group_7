@@ -1,5 +1,6 @@
 import { sampleCampusGeo, validatePostLocation, type PostLocation } from '@lost-found/post-rules/geo';
 import { draftText } from '@lost-found/post-rules/text';
+import { validDocumentDetails, type DocumentDetails } from '@lost-found/post-rules/categories';
 export { draftText, maskText, publishableText, questionWarnings, type Question } from '@lost-found/post-rules/text';
 
 export type DraftType = 'lost' | 'found';
@@ -9,6 +10,7 @@ export type DraftFields = {
   title: string;
   description: string;
   category_id: string;
+  document_details?: DocumentDetails;
   occurred_at: Date;
   occurred_until: Date | null;
   custody: Custody | null;
@@ -56,7 +58,7 @@ function draftDate(value: unknown) {
   if (Number.isFinite(+midnight) && Number.isFinite(+at) && midnight.toISOString().slice(0, 10) === calendar) return at;
 }
 
-const fields = ['title', 'description', 'categoryId', 'occurredAt', 'occurredUntil', 'custody', 'privateNote', 'publicLocationLabel', 'location', 'photoUploadIds'];
+const fields = ['title', 'description', 'categoryId', 'documentDetails', 'occurredAt', 'occurredUntil', 'custody', 'privateNote', 'publicLocationLabel', 'location', 'photoUploadIds'];
 
 export function draftFields(value: unknown, prior?: DraftFields): DraftFields {
   const body = bodyRecord(value, prior ? fields : ['type', ...fields]);
@@ -67,6 +69,8 @@ export function draftFields(value: unknown, prior?: DraftFields): DraftFields {
   const description = requiredText(body.description ?? (body.description === undefined ? prior?.description : null), 'description', 1, 2000);
   const category = body.categoryId === undefined ? prior?.category_id ?? 'uncategorized' : body.categoryId;
   const category_id = requiredText(category, 'categoryId', 1, 256);
+  const document_details = body.documentDetails === undefined ? prior?.document_details ?? {} : body.documentDetails;
+  if (!validDocumentDetails(document_details)) throw new DraftError(400, 'documentDetails', 'INVALID_DOCUMENT_DETAILS');
   const occurred_at = body.occurredAt === undefined ? prior?.occurred_at : draftDate(body.occurredAt);
   if (!occurred_at || !Number.isFinite(+occurred_at)) throw new DraftError(400, 'occurredAt', 'INVALID_DATE');
 
@@ -106,7 +110,7 @@ export function draftFields(value: unknown, prior?: DraftFields): DraftFields {
     }
     throw new DraftError(422, 'location', 'LOCATION_OUTSIDE_SERVICE_AREA');
   }
-  return { type, title, description, category_id, occurred_at, occurred_until: occurred_until ?? null, custody: custody as Custody | null,
+  return { type, title, description, category_id, document_details, occurred_at, occurred_until: occurred_until ?? null, custody: custody as Custody | null,
     private_note: note, public_location_label,
     location: location === undefined ? prior?.location ?? null : validated?.location ?? null,
     area_id: location === undefined ? prior?.area_id ?? null : validated?.areaId ?? null, photo_ids };

@@ -7,6 +7,8 @@ import { DraftError, bodyRecord, requiredText } from './draft-policy.js';
 import { draftQuestionWarnings } from './draft-question-warnings.js';
 import { currentDraftReview, draftPhotos, draftQuestions, ownDraft } from './draft-store.js';
 import { postPhoto, privatePostPhoto, type PostStorage } from './post-photos.js';
+import { isDocumentCategory } from '@lost-found/post-rules/categories';
+import { approvedDocumentRenditions } from '../documents/reviews.js';
 
 export async function publishPost(context: DraftContext, draftId: string, body: unknown, origin: string, storage?: PostStorage) {
   const draft = await ownDraft(context, draftId, true);
@@ -36,12 +38,14 @@ export async function publishPost(context: DraftContext, draftId: string, body: 
   }
   const attached = await draftPhotos(client, draft, true);
   const byId = new Map(attached.map(photo => [photo.upload_id, photo]));
+  const approved = isDocumentCategory(draft.category_id) && draft.photo_ids.length
+    ? await approvedDocumentRenditions(client, context.accountId, draft.photo_ids) : null;
   const renditions = draft.photo_ids.map(imageId => {
     const photo = byId.get(imageId);
     if (photo?.status !== 'ready' || !photo.rendition_key || (isFound && photo.public_clues === null)) {
       throw new DraftError(422, 'photoUploadIds', 'PHOTOS_NOT_READY');
     }
-    return { imageId, key: photo.rendition_key };
+    return { imageId, key: approved?.get(imageId) ?? photo.rendition_key };
   });
   if (attached.length !== draft.photo_ids.length) {
     throw new DraftError(422, 'photoUploadIds', 'PHOTOS_NOT_READY');

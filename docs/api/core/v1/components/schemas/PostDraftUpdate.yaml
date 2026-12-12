@@ -23,28 +23,27 @@ properties:
     type: string
     format: date-time
     examples:
-      - '2026-11-24T05:00:00Z'
+      - 2026-11-24T05:00:00Z
   occurredUntil:
     type: string
     format: date-time
     description: Mốc kết thúc của khoảng thời gian mất. Chỉ áp dụng cho Lost và không trước occurredAt.
   publicLocationLabel:
-    description: Chỉ áp dụng Found; sau khi bỏ khoảng trắng hai đầu tối đa 100 ký tự; null hoặc chuỗi trắng xóa, bỏ trường giữ nguyên.
+    description: Chỉ áp dụng Found; sau khi bỏ khoảng trắng hai đầu tối đa 100 ký tự; null hoặc chuỗi trắng xóa, bỏ trường
+      giữ nguyên.
     anyOf:
       - type: string
-      - type: 'null'
+      - type: "null"
   location:
-    description: >-
-      Thay toàn bộ vị trí bằng giá trị phù hợp với loại bản nháp.
-      Gửi null để xóa vị trí hiện tại. Bỏ trường để giữ nguyên.
+    description: Thay toàn bộ vị trí bằng giá trị phù hợp với loại bản nháp. Gửi null để xóa vị trí hiện tại. Bỏ trường để
+      giữ nguyên.
     anyOf:
       - $ref: ./PostLocation.yaml
-      - type: 'null'
+      - type: "null"
   photoUploadIds:
     type: array
     uniqueItems: true
-    description: >-
-      Thay thế danh sách ảnh được gắn vào bản nháp. Mảng rỗng gỡ toàn bộ ảnh khỏi bản nháp khi trạng thái cho phép sửa.
+    description: Thay thế danh sách ảnh được gắn vào bản nháp. Mảng rỗng gỡ toàn bộ ảnh khỏi bản nháp khi trạng thái cho phép sửa.
     items:
       type: string
       minLength: 1
@@ -63,5 +62,7 @@ properties:
         maxLength: 1000
         examples:
           - Ghi chú riêng
-      - type: 'null'
+      - type: "null"
+  documentDetails:
+    $ref: ./DocumentDetails.yaml
 minProperties: 1

@@ -1,0 +1,181 @@
+/uploads/{uploadId}/redaction-jobs:
+  parameters:
+    - name: uploadId
+      in: path
+      required: true
+      schema:
+        type: string
+        minLength: 1
+  post:
+    tags:
+      - Ảnh và upload
+    summary: Yêu cầu OCR và che ảnh giấy tờ
+    operationId: createDocumentRedactionJob
+    x-use-cases:
+      - UC06
+    x-access: member
+    security:
+      - CoreSession: []
+    description: Chỉ chủ upload thuộc bản nháp chưa đăng và category giấy tờ. Không trả OCR gốc. Nguồn ảnh/policy phải còn khớp.
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            additionalProperties: false
+    responses:
+      "202":
+        description: Thao tác hoàn tất.
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas/DocumentProcessing.yaml
+      "400":
+        $ref: ../components/responses.yaml#/invalidRequest
+      "401":
+        $ref: ../components/responses.yaml#/unauthorized
+      "403":
+        $ref: ../components/responses.yaml#/forbidden
+      "404":
+        $ref: ../components/responses.yaml#/concealed
+      "409":
+        $ref: ../components/responses.yaml#/conflict
+      "422":
+        $ref: ../components/responses.yaml#/unprocessable
+      "503":
+        $ref: ../components/responses.yaml#/unavailable
+/uploads/{uploadId}/redaction-approvals:
+  parameters:
+    - name: uploadId
+      in: path
+      required: true
+      schema:
+        type: string
+        minLength: 1
+  post:
+    tags:
+      - Ảnh và upload
+    summary: Duyệt preview ảnh đã che
+    operationId: approveDocumentRedaction
+    x-use-cases:
+      - UC06
+    x-access: member
+    security:
+      - CoreSession: []
+    description: Chỉ chủ upload thuộc bản nháp chưa đăng và category giấy tờ. Không trả OCR gốc. Nguồn ảnh/policy phải còn khớp.
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            additionalProperties: false
+            required:
+              - jobId
+            properties:
+              jobId:
+                type: string
+                format: uuid
+    responses:
+      "200":
+        description: Thao tác hoàn tất.
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas/DocumentProcessing.yaml
+      "400":
+        $ref: ../components/responses.yaml#/invalidRequest
+      "401":
+        $ref: ../components/responses.yaml#/unauthorized
+      "403":
+        $ref: ../components/responses.yaml#/forbidden
+      "404":
+        $ref: ../components/responses.yaml#/concealed
+      "409":
+        $ref: ../components/responses.yaml#/conflict
+      "422":
+        $ref: ../components/responses.yaml#/unprocessable
+      "503":
+        $ref: ../components/responses.yaml#/unavailable
+/me/posts/{postId}/match-suggestions:
+  parameters:
+    - name: postId
+      in: path
+      required: true
+      schema:
+        type: string
+        minLength: 1
+  get:
+    tags:
+      - Bài viết
+    summary: Top 10 bài nhặt phù hợp với bài mất của tôi
+    operationId: getDocumentMatchSuggestions
+    x-use-cases:
+      - UC05
+    x-access: member
+    security:
+      - CoreSession: []
+    responses:
+      "200":
+        description: Thao tác hoàn tất.
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas/DocumentMatchSuggestions.yaml
+      "400":
+        $ref: ../components/responses.yaml#/invalidRequest
+      "401":
+        $ref: ../components/responses.yaml#/unauthorized
+      "403":
+        $ref: ../components/responses.yaml#/forbidden
+      "404":
+        $ref: ../components/responses.yaml#/concealed
+      "409":
+        $ref: ../components/responses.yaml#/conflict
+      "422":
+        $ref: ../components/responses.yaml#/unprocessable
+      "503":
+        $ref: ../components/responses.yaml#/unavailable
+/item-categories:
+  get:
+    tags:
+      - Bài viết
+    summary: Danh mục loại đồ và chiến lược đối sánh
+    operationId: listItemCategories
+    x-use-cases:
+      - UC05
+      - UC06
+    x-access: public
+    security: []
+    responses:
+      "200":
+        description: Danh mục.
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - items
+              properties:
+                items:
+                  type: array
+                  items:
+                    type: object
+                    required:
+                      - id
+                      - label
+                      - strategy
+                      - matchingEnabled
+                    properties:
+                      id:
+                        type: string
+                      label:
+                        type: string
+                      strategy:
+                        type: string
+                        enum:
+                          - document_fuzzy
+                          - semantic
+                      matchingEnabled:
+                        type: boolean

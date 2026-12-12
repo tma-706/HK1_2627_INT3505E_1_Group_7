@@ -40,7 +40,7 @@ properties:
     type: string
     format: date-time
     examples:
-      - '2026-11-24T05:00:00Z'
+      - 2026-11-24T05:00:00Z
   occurredUntil:
     type: string
     format: date-time
@@ -62,7 +62,7 @@ properties:
     description: Vị trí riêng của bản nháp. Null nếu chưa chọn vị trí hoặc đã xóa lựa chọn.
     anyOf:
       - $ref: ./PostLocation.yaml
-      - type: 'null'
+      - type: "null"
   photoUploadIds:
     type: array
     items:
@@ -90,7 +90,9 @@ properties:
     type: string
     format: date-time
     examples:
-      - '2026-11-24T05:00:00Z'
+      - 2026-11-24T05:00:00Z
+  documentDetails:
+    $ref: ./DocumentDetails.yaml
 allOf:
   - if:
       properties:
@@ -121,7 +123,7 @@ allOf:
         location:
           anyOf:
             - $ref: ./FoundPostLocation.yaml
-            - type: 'null'
+            - type: "null"
     else:
       additionalProperties: true
       properties:
@@ -130,4 +132,4 @@ allOf:
         location:
           anyOf:
             - $ref: ./LostPostLocation.yaml
-            - type: 'null'
+            - type: "null"

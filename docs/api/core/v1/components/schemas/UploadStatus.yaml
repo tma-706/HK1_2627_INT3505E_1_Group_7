@@ -26,22 +26,26 @@ properties:
     type: string
     format: date-time
     examples:
-      - '2026-11-24T05:00:00Z'
+      - 2026-11-24T05:00:00Z
   redactionMode:
-    type: 'null'
-    description: Trường giữ tương thích cấu trúc phản hồi v1. Hiện chưa áp dụng che ảnh tự động.
+    type: "null"
+    description: Tương thích avatar/normalization. Trạng thái che giấy tờ nằm trong documentProcessing.
   failureCode:
     anyOf:
       - type: string
         minLength: 1
         examples:
           - CONTENT_REJECTED
-      - type: 'null'
+      - type: "null"
   previewUrl:
     anyOf:
       - type: string
         format: uri
         examples:
           - https://example.test/resource
-      - type: 'null'
+      - type: "null"
     description: URL xem trước có thời hạn, chỉ cấp sau khi kiểm quyền. Có thể null trước khi tạo bản xem trước.
+  documentProcessing:
+    anyOf:
+      - $ref: ./DocumentProcessing.yaml
+      - type: "null"

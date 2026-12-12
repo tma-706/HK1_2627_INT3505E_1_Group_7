@@ -5,9 +5,8 @@ info:
   contact:
     name: Campus Lost & Found
     url: https://github.com/tma-706/HK1_2627_INT3505E_1_Group_7
-  description: >-
-    Hợp đồng REST cho các operation nghiệp vụ đã triển khai trong Core HTTP. URL qua gateway dùng /api/v1.
-    Xem [GEO v1](../../../core-api/geo.md) cho vị trí riêng, mã khu vực và tương thích dữ liệu cũ.
+  description: Hợp đồng REST cho các operation nghiệp vụ đã triển khai trong Core HTTP. URL qua gateway dùng /api/v1. Xem
+    [GEO v1](../../../core-api/geo.md) cho vị trí riêng, mã khu vực và tương thích dữ liệu cũ.
 servers:
   - url: /api/v1
     description: Tiền tố API nghiệp vụ tại gateway HTTPS.
@@ -141,6 +140,14 @@ paths:
     $ref: ./paths/moderation.yaml#/~1admin~1return-reviews
   /admin/accounts:
     $ref: ./paths/moderation.yaml#/~1admin~1accounts
+  /uploads/{uploadId}/redaction-jobs:
+    $ref: ./paths/documents.yaml#/~1uploads~1{uploadId}~1redaction-jobs
+  /uploads/{uploadId}/redaction-approvals:
+    $ref: ./paths/documents.yaml#/~1uploads~1{uploadId}~1redaction-approvals
+  /me/posts/{postId}/match-suggestions:
+    $ref: ./paths/documents.yaml#/~1me~1posts~1{postId}~1match-suggestions
+  /item-categories:
+    $ref: ./paths/documents.yaml#/~1item-categories
 components:
   securitySchemes:
     CoreSession:
@@ -314,3 +321,9 @@ components:
       $ref: ./components/schemas/AdminAccount.yaml
     AdminAccountPage:
       $ref: ./components/schemas/AdminAccountPage.yaml
+    DocumentDetails:
+      $ref: ./components/schemas/DocumentDetails.yaml
+    DocumentProcessing:
+      $ref: ./components/schemas/DocumentProcessing.yaml
+    DocumentMatchSuggestions:
+      $ref: ./components/schemas/DocumentMatchSuggestions.yaml

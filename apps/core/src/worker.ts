@@ -7,6 +7,7 @@ import { createMediaStorage } from './modules/media/storage.js';
 import { createAvatarCleanup, createAvatarWorker, createPasswordChangeMailer } from './modules/profile/worker.js';
 import { deliverClaimNotifications, deliverMessageNotifications, deliverReturnReminders } from './modules/conversations/message-notifications.js';
 import { createDraftImageWorker } from './modules/posts/draft-image-worker.js';
+import { startDocumentTasks } from './modules/documents/background.js';
 
 const key = loadOutboxKey(process.env.LF_IDENTITY_OUTBOX_KEY);
 const resendApiKey = process.env.LF_RESEND_API_KEY;
@@ -37,6 +38,7 @@ const processAvatar = avatarStorage && createAvatarWorker(db, avatarStorage);
 const processDraftImage = avatarStorage && createDraftImageWorker(db, avatarStorage);
 const cleanupAvatar = avatarStorage && createAvatarCleanup(db, avatarStorage, Number(process.env.LF_AVATAR_RETENTION_HOURS ?? 24));
 let stopping = false;
+const documentTasks = avatarStorage && startDocumentTasks(db, avatarStorage, console);
 process.once('SIGINT', () => { stopping = true; });
 process.once('SIGTERM', () => { stopping = true; });
 
@@ -59,6 +61,7 @@ try {
     }
   }
 } finally {
+  await documentTasks?.stop();
   avatarStorage?.close();
   await db.end();
 }

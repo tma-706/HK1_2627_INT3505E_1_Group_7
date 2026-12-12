@@ -1,0 +1,72 @@
+# Local Python runtimes, models and dependency caches.
+/venv/
+/.venv/
+/env/
+/.python/
+/models/
+/.cache/
+/.deps/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+/build/
+/dist/
+*.egg-info/
+
+# Local datasets/templates, original images, full OCR and generated results.
+# Keep only the empty directory scaffolding in Git.
+/data/**
+!/data/input/
+!/data/input/.gitkeep
+/outputs/**
+!/outputs/.gitkeep
+/uploads/
+/tmp/
+/temp/
+
+# Local trial reports and original handouts; keep source docs/benchmark_guide.md.
+/docs/reports/
+/docs/archive/
+
+# Secrets and machine-specific configuration. Sanitized examples may be shared.
+.env
+.env.*
+!.env.example
+!.env.sample
+!.env.template
+*.pem
+*.key
+*.p12
+*.pfx
+/.aws/
+/.codex/
+/.agents/
+
+# Model weights accidentally placed outside models/.
+*.onnx
+*.safetensors
+*.pdparams
+*.pdiparams
+*.pt
+*.pth
+*.ckpt
+
+# Logs, local databases, IDE and OS metadata.
+*.log
+*.sqlite
+*.sqlite3
+*.db
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+Desktop.ini
+
+# Old directory names, in case an archived command is used.
+anh_test/
+anh_thu/
+ket_qua*/

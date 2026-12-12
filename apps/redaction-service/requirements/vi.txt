@@ -1,0 +1,4 @@
+# Bổ sung vào venv hiện có; giữ nguyên PaddleOCR và OpenCV baseline.
+onnxruntime==1.32.0
+huggingface_hub==2.6.0
+flatbuffers==25.12.19
