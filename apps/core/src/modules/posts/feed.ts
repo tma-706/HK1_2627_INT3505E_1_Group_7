@@ -46,7 +46,7 @@ const publicColumns = `post_id AS "postId", type, title, description, category_i
   area_id AS "areaId", public_location_label AS "publicLocationLabel", occurred_at AS "occurredAt", published_at AS "publishedAt",
   status, visibility, json_build_object('displayName', COALESCE(author.display_name, author_display_name)) AS author,
   author.avatar_public_id AS "avatarPublicId", custody`;
-const publicCondition = "type = 'found' AND status = 'open' AND visibility = 'visible'";
+export const publicCondition = "type = 'found' AND status = 'open' AND visibility = 'visible'";
 
 function publicPost({ custody, avatarPublicId, publicLocationLabel, ...post }: FeedRow, origin: string, photos: ReturnType<typeof postPhoto>[] = []) {
   return { ...post, shareUrl: origin + publicSharePath(post.postId), ...(publicLocationLabel && { publicLocationLabel }), ...(custody ? { custody } : {}), photos,

@@ -10,3 +10,5 @@
 /apps/mobile/.expo/
 /apps/mobile/android/
 /apps/mobile/ios/
+/notebooks/.venv/
+/notebooks/**/__pycache__/

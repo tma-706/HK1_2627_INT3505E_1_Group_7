@@ -1,3 +1,56 @@
+/me/posts/{postId}/match-suggestions:
+  parameters:
+    - $ref: ./posts.yaml#/~1me~1posts~1{postId}/parameters/0
+  get:
+    tags:
+      - AI và dữ liệu đã che
+    summary: Xem gợi ý bài Found theo mô tả bài Lost của tôi
+    description: >-
+      Chỉ tác giả đã xác thực email và có phiên hiệu lực được xem gợi ý cho bài Lost open và visible.
+      Core gửi bản mô tả đã che cho dịch vụ nội bộ và kiểm lại quyền, trạng thái và mô tả trước khi trả.
+      Trả tối đa 5 bài Found open và visible có cosine đạt ngưỡng cấu hình, giảm dần theo điểm rồi ID.
+      Nếu không có ứng viên đạt ngưỡng, trả items rỗng. Nếu mô tả Lost đổi trong lúc xếp hạng, trả 409.
+      Trả 503 khi dịch vụ model không khả dụng hoặc gallery vượt quá giới hạn 200 bài cho lượt xếp hạng.
+    operationId: listMatchSuggestions
+    x-use-cases:
+      - UC21
+    x-access: member
+    security:
+      - CoreSession: []
+    responses:
+      '200':
+        description: Gợi ý xếp hạng cho tác giả bài Lost.
+        headers:
+          Cache-Control:
+            description: Kết quả riêng tư của tác giả.
+            required: true
+            schema:
+              type: string
+              const: no-store
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas/MatchSuggestions.yaml
+            example:
+              items:
+                - candidatePostId: found-123
+                  score: 0.96
+                  title: Ví da màu đen
+                  description: Nhặt được ví da đen có khóa kéo bạc.
+                  areaId: vnu-xuan-thuy
+                  occurredAt: '2026-11-24T05:00:00Z'
+      '400':
+        $ref: ../components/responses.yaml#/invalidRequest
+      '401':
+        $ref: ../components/responses.yaml#/unauthorized
+      '403':
+        $ref: ../components/responses.yaml#/forbidden
+      '404':
+        $ref: ../components/responses.yaml#/concealed
+      '409':
+        $ref: ../components/responses.yaml#/conflict
+      '503':
+        $ref: ../components/responses.yaml#/unavailable
 /post-drafts/{draftId}/text-redaction-reviews:
   parameters:
     - name: draftId

@@ -8,6 +8,7 @@ import { createMediaStorage, mediaStorageEnabled } from './modules/media/storage
 import { registerSupabaseMedia } from './modules/media/supabase-routes.js';
 import { startImageWorker } from './modules/media/image-runner.js';
 import { registerMyPosts } from './modules/posts/my-posts.js';
+import { createMatchingProvider, registerMatchSuggestions } from './modules/posts/match-suggestions.js';
 import { registerPostReturns } from './modules/posts/post-return-routes.js';
 import { registerPosts } from './modules/posts/feed.js';
 import { registerPublicShare } from './modules/posts/public-share.js';
@@ -22,6 +23,14 @@ import { registerConversationRoutes } from './modules/conversations/conversation
 
 const cursorSecret = process.env.LF_CURSOR_SECRET;
 if (!cursorSecret) throw new Error('LF_CURSOR_SECRET is required');
+const matchingOrigin = process.env.LF_MATCHING_ORIGIN;
+const matchingToken = process.env.LF_MATCHING_TOKEN;
+if (Boolean(matchingOrigin) !== Boolean(matchingToken)) throw new Error('Configure LF_MATCHING_ORIGIN and LF_MATCHING_TOKEN together');
+const matchingRank = matchingOrigin && matchingToken ? createMatchingProvider(matchingOrigin, matchingToken) : undefined;
+const matchingMinScore = Number(process.env.LF_MATCHING_MIN_SCORE || '0.90');
+if (!Number.isFinite(matchingMinScore) || matchingMinScore < -1 || matchingMinScore > 1) {
+  throw new Error('LF_MATCHING_MIN_SCORE must be a cosine threshold in [-1, 1]');
+}
 
 const port = Number(process.env.PORT ?? 4010);
 if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error('Invalid PORT');
@@ -100,6 +109,7 @@ if (identityDb && identity) {
   app.register(scope => registerIdentityRoutes(scope, identity));
   app.register(scope => registerProfile(scope, identity, origin.origin));
   app.register(scope => registerMyPosts(scope, identity, cursorSecret, origin.origin, media));
+  app.register(scope => registerMatchSuggestions(scope, identity, matchingRank, matchingMinScore));
   app.register(scope => registerPostReturns(scope, identity));
   app.register(scope => registerPostDrafts(scope, identity, origin.origin, media));
   app.register(scope => registerVerificationRoutes(scope, identity));

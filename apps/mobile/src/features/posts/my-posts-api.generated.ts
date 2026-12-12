@@ -77,6 +77,18 @@ export interface components {
              */
             occurredAt: string;
         };
+        MatchSuggestions: {
+            items: {
+                candidatePostId: string;
+                /** @description Độ tương đồng cosine giữa hai mô tả. */
+                score: number;
+                title: string;
+                description: string;
+                areaId: string;
+                /** Format: date-time */
+                occurredAt: string;
+            }[];
+        };
         ReturnActions: {
             isAuthor: boolean;
             canClose: boolean;

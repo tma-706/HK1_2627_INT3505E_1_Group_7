@@ -1,12 +1,14 @@
 import { displayLocation, foundTimeLabel } from '../discovery/feed-post';
 import PostReturnScreen from '../returns/PostReturnScreen';
 import { displayablePhoto } from '../media/photo-uri';
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { ActivityIndicator, BackHandler, FlatList, Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Button, colors, Header, Screen } from '../../shared/ui/MobileUI';
+import { readWithTimeout } from '../../shared/api/read-with-timeout';
 import VerificationQuestionEditor from './VerificationQuestionEditor';
 import {
-  getMyPost, listMyPostHistory, listMyPosts, MyPostsError, type HistoryEvent, type MyPost, type PostType,
+  getMyPost, listMyPostHistory, listMyPostMatchSuggestions, listMyPosts, MyPostsError,
+  type HistoryEvent, type MatchSuggestions, type MyPost, type PostType,
 } from './my-posts-api';
 
 type Mode = 'initial' | 'refresh' | 'more';
@@ -54,6 +56,51 @@ function Loading() {
   return <ActivityIndicator style={styles.loading} color="#1E4BDD" accessibilityLabel="Đang tải" />;
 }
 
+type SuggestionsState = { kind: 'loading' } | { kind: 'ready'; items: MatchSuggestions['items'] }
+  | { kind: 'error'; status?: number };
+
+function PostMatchSuggestions({ token, postId, onOpen, onSessionExpired }: {
+  token: string; postId: string; onOpen: (foundPostId: string, lostPostId: string) => void;
+  onSessionExpired: (status: 401) => void;
+}) {
+  const [result, setResult] = useState<SuggestionsState>({ kind: 'loading' });
+  const [attempt, setAttempt] = useState(0);
+
+  useEffect(() => readWithTimeout<SuggestionsState>(async signal => {
+    try {
+      const { items } = await listMyPostMatchSuggestions(token, postId, signal);
+      return { kind: 'ready', items };
+    } catch (error) {
+      if (error instanceof MyPostsError) return { kind: 'error', status: error.status };
+      throw error;
+    }
+  }, value => {
+    if (value.kind === 'error' && value.status === 401) onSessionExpired(401);
+    else setResult(value);
+  }, () => setResult({ kind: 'error' }), 25_000), [attempt, onSessionExpired, postId, token]);
+
+  return <View style={styles.detailBlock}>
+    <Text accessibilityRole="header" style={styles.title}>Bài nhặt gợi ý</Text>
+    {result.kind === 'loading' && <ActivityIndicator color={colors.accent} accessibilityLabel="Đang tìm bài nhặt phù hợp" />}
+    {result.kind === 'error' && (result.status === 403 || result.status === 404
+      ? <Notice message="Gợi ý không khả dụng cho bài viết này." />
+      : <Notice message="Chưa tải được gợi ý." action="Thử lại" onPress={() => {
+          setResult({ kind: 'loading' });
+          setAttempt(previous => previous + 1);
+        }} />)}
+    {result.kind === 'ready' && (result.items.length === 0
+      ? <Text style={styles.muted}>Chưa tìm thấy bài nhặt phù hợp.</Text>
+      : result.items.map(item => <Pressable key={item.candidatePostId} accessibilityRole="button"
+          accessibilityLabel={`Mở bài nhặt ${item.title}`} style={styles.detailCard}
+          onPress={() => onOpen(item.candidatePostId, postId)}>
+          <Text style={styles.title}>{item.title}</Text>
+          <Text style={styles.muted}>{displayLocation(item.areaId)} · {foundTimeLabel(item.occurredAt)}</Text>
+          <Text style={styles.text} numberOfLines={2}>{item.description}</Text>
+          <Text style={styles.count}>Điểm tương đồng {item.score.toLocaleString('vi-VN', { maximumFractionDigits: 3 })}</Text>
+        </Pressable>))}
+  </View>;
+}
+
 function PostPhoto({ photo, full = false }: { photo?: MyPost['photos'][number]; full?: boolean }) {
   const [failed, setFailed] = useState(false);
   const frame = full ? styles.galleryImage : styles.photo;
@@ -83,10 +130,11 @@ function pageMessage(failure: Failure, history = false) {
   return history ? 'Chưa tải được lịch sử.' : 'Chưa tải được bài viết.';
 }
 
-export default function MyPostsFlow({ token, onBack, onLogin, onQuestionLogin, initialType = 'lost', initialPostId,
+export default function MyPostsFlow({ token, onBack, onLogin, onQuestionLogin, onOpenSuggestedPost, initialType = 'lost', initialPostId,
   initialEditQuestions = false, profileHeader, profileTabs }: {
   token: string; onBack: () => void; onLogin: () => void; initialType?: PostType; initialPostId?: string;
   onQuestionLogin: (postId: string) => void; initialEditQuestions?: boolean;
+  onOpenSuggestedPost: (foundPostId: string, lostPostId: string) => void;
   profileHeader?: ReactNode; profileTabs?: ReactNode;
 }) {
   const [type, setType] = useState<PostType>(initialType);
@@ -106,16 +154,16 @@ export default function MyPostsFlow({ token, onBack, onLogin, onQuestionLogin, i
   const offset = useRef(0);
   const restoreOffset = useRef<number | undefined>(undefined);
 
-  function cancel() {
+  const cancel = useCallback(() => {
     const current = active.current;
     active.current = null;
     if (current) {
       clearTimeout(current.deadline);
       current.controller.abort();
     }
-  }
+  }, []);
 
-  function closeAccess(status: 401 | 403) {
+  const closeAccess = useCallback((status: 401 | 403) => {
     cancel();
     context.current.terminal = status;
     setList(emptyPage());
@@ -124,7 +172,7 @@ export default function MyPostsFlow({ token, onBack, onLogin, onQuestionLogin, i
     setHistory(emptyPage());
     setRenderMeasure(undefined);
     setTerminal(status);
-  }
+  }, [cancel]);
 
   function request<T>(load: (signal: AbortSignal) => Promise<T>, success: (value: T) => void, failure: (status: number) => void) {
     cancel();
@@ -398,6 +446,9 @@ export default function MyPostsFlow({ token, onBack, onLogin, onQuestionLogin, i
                     : detail.returnActions.canReopen ? 'Mở lại bài' : 'Đóng bài và trao trả'}</Text>
                 </Pressable>}
               </View>
+              {detail.type === 'lost' && detail.status === 'open' && detail.visibility === 'visible' &&
+                <PostMatchSuggestions key={detail.postId} token={token} postId={detail.postId}
+                  onOpen={onOpenSuggestedPost} onSessionExpired={closeAccess} />}
               <Text accessibilityRole="header" style={styles.title}>Lịch sử tương tác</Text>
             </>}
             ListEmptyComponent={history.busy === 'initial' ? <Loading /> : history.error?.mode === 'initial'

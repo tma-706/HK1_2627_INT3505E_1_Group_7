@@ -67,6 +67,8 @@ paths:
     $ref: ./paths/posts.yaml#/~1me~1posts
   /me/posts/{postId}:
     $ref: ./paths/posts.yaml#/~1me~1posts~1{postId}
+  /me/posts/{postId}/match-suggestions:
+    $ref: ./paths/ai.yaml#/~1me~1posts~1{postId}~1match-suggestions
   /me/posts/{postId}/location:
     $ref: ./paths/posts.yaml#/~1me~1posts~1{postId}~1location
   /me/posts/{postId}/interaction-history:
@@ -228,6 +230,8 @@ components:
       $ref: ./components/schemas/PublicPostPage.yaml
     MyPostPage:
       $ref: ./components/schemas/MyPostPage.yaml
+    MatchSuggestions:
+      $ref: ./components/schemas/MatchSuggestions.yaml
     PublishPost:
       $ref: ./components/schemas/PublishPost.yaml
     MyPostInteractionHistory:

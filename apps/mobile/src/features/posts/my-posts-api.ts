@@ -6,6 +6,7 @@ export type MyPost = Schemas['MyPost'];
 export type MyPostPage = Schemas['MyPostPage'];
 export type HistoryPage = Schemas['MyPostInteractionHistory'];
 export type HistoryEvent = Schemas['MyPostInteractionEvent'];
+export type MatchSuggestions = Schemas['MatchSuggestions'];
 export type PostType = MyPost['type'];
 
 export class MyPostsError extends Error {
@@ -29,6 +30,10 @@ export function listMyPosts(token: string, type: PostType, cursor: string | null
 
 export function getMyPost(token: string, id: string, signal: AbortSignal) {
   return get<MyPost>('me/posts/' + encodeURIComponent(id), token, signal);
+}
+
+export function listMyPostMatchSuggestions(token: string, id: string, signal: AbortSignal) {
+  return get<MatchSuggestions>('me/posts/' + encodeURIComponent(id) + '/match-suggestions', token, signal);
 }
 
 export function listMyPostHistory(token: string, id: string, cursor: string | null, signal: AbortSignal) {

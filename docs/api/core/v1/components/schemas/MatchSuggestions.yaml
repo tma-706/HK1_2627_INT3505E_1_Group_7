@@ -1,0 +1,29 @@
+type: object
+additionalProperties: false
+required: [items]
+properties:
+  items:
+    type: array
+    maxItems: 5
+    items:
+      type: object
+      additionalProperties: false
+      required: [candidatePostId, score, title, description, areaId, occurredAt]
+      properties:
+        candidatePostId:
+          type: string
+          minLength: 1
+        score:
+          type: number
+          minimum: -1
+          maximum: 1
+          description: Độ tương đồng cosine giữa hai mô tả.
+        title:
+          type: string
+        description:
+          type: string
+        areaId:
+          type: string
+        occurredAt:
+          type: string
+          format: date-time
