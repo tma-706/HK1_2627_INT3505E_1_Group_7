@@ -1,0 +1,10 @@
+type: object
+additionalProperties: false
+required:
+  - linked
+  - hasPassword
+properties:
+  linked:
+    type: boolean
+  hasPassword:
+    type: boolean

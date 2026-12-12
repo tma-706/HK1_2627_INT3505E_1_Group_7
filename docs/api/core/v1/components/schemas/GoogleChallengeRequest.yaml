@@ -1,0 +1,10 @@
+type: object
+additionalProperties: false
+required:
+  - purpose
+properties:
+  purpose:
+    type: string
+    enum:
+      - register
+      - login

@@ -33,6 +33,18 @@ paths:
     $ref: ./paths/interactions.yaml#/~1posts~1{postId}~1interaction-item
   /conversations/{conversationId}/handover-agreement:
     $ref: ./paths/communication.yaml#/~1conversations~1{conversationId}~1handover-agreement
+  /auth/google/challenges:
+    $ref: ./paths/google-identity.yaml#/~1auth~1google~1challenges
+  /accounts/google/preview:
+    $ref: ./paths/google-identity.yaml#/~1accounts~1google~1preview
+  /accounts/google:
+    $ref: ./paths/google-identity.yaml#/~1accounts~1google
+  /auth/google/sessions:
+    $ref: ./paths/google-identity.yaml#/~1auth~1google~1sessions
+  /me/google/challenges:
+    $ref: ./paths/google-identity.yaml#/~1me~1google~1challenges
+  /me/google:
+    $ref: ./paths/google-identity.yaml#/~1me~1google
   /accounts:
     $ref: ./paths/accounts.yaml#/~1accounts
   /email-verifications:

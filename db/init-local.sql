@@ -90,7 +90,7 @@ GRANT SELECT, INSERT ON public.identity_accounts, public.identity_verification_t
     public.identity_email_receipts, public.identity_resend_windows TO core_identity;
 GRANT UPDATE (verified_at, password_hash) ON public.identity_accounts TO core_identity;
 REVOKE INSERT ON public.identity_accounts FROM core_identity;
-GRANT INSERT (account_id, email_normalized, password_hash) ON public.identity_accounts TO core_identity;
+GRANT INSERT (account_id, email_normalized, password_hash, verified_at) ON public.identity_accounts TO core_identity;
 GRANT SELECT, INSERT, UPDATE, DELETE ON public.identity_login_windows TO core_identity;
 GRANT SELECT, DELETE ON public.identity_sessions TO core_identity;
 GRANT INSERT (token_digest, account_id, issued_at, expires_at), UPDATE (revoked_at)
@@ -244,6 +244,12 @@ SELECT NOT EXISTS (SELECT FROM public.schema_migrations WHERE version = '024_han
 \if :apply_migration
     \ir migrations/024_handover_release.sql
     INSERT INTO public.schema_migrations VALUES ('024_handover_release');
+\endif
+
+SELECT NOT EXISTS (SELECT FROM public.schema_migrations WHERE version = '027') AS apply_migration \gset
+\if :apply_migration
+    \ir migrations/027_google_identity.sql
+    INSERT INTO public.schema_migrations VALUES ('027');
 \endif
 
 COMMIT;

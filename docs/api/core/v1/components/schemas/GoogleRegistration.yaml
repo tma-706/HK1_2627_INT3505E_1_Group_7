@@ -1,0 +1,8 @@
+type: object
+additionalProperties: false
+required:
+  - confirmation
+properties:
+  confirmation:
+    type: string
+    pattern: ^[A-Za-z0-9_-]{43}$

@@ -1,0 +1,567 @@
+/auth/google/challenges:
+  post:
+    tags:
+      - Tài khoản và phiên
+    operationId: createGoogleChallenge
+    summary: Xin lượt xác thực Google cho đăng ký hoặc đăng nhập
+    description: Xin lượt xác thực Google cho đăng ký hoặc đăng nhập. Lượt dùng một lần và có hạn 5 phút. Nonce
+      phải có trong ID token.
+    x-use-cases:
+      - UC01
+      - UC02
+    security: &a2 []
+    x-access: guest
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../components/schemas/GoogleChallengeRequest.yaml
+    responses:
+      "200":
+        description: Thao tác thành công.
+        headers:
+          Cache-Control: &a1
+            required: true
+            schema:
+              type: string
+              const: no-store
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas/GoogleChallenge.yaml
+      "400":
+        description: Yêu cầu sai hoặc lượt xác thực không còn dùng được.
+        headers:
+          Cache-Control: *a1
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../components/schemas/Problem.yaml
+      "429":
+        description: Đã đến giới hạn thử hoặc tài khoản đang bị khóa tạm.
+        headers:
+          Cache-Control: *a1
+          Retry-After:
+            required: true
+            schema:
+              type: integer
+              minimum: 1
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../components/schemas/Problem.yaml
+      "503":
+        description: Xác thực Google hoặc dịch vụ tạm thời không khả dụng.
+        headers:
+          Cache-Control: *a1
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../components/schemas/Problem.yaml
+/accounts/google/preview:
+  post:
+    tags:
+      - Tài khoản và phiên
+    operationId: previewGoogleRegistration
+    summary: Xác minh Google trước khi tạo tài khoản
+    description: Xác minh Google trước khi tạo tài khoản. Chỉ email Gmail hoặc Google Workspace đã xác thực đủ
+      điều kiện. Trả GOOGLE_ALREADY_LINKED nếu định danh đã liên kết, GOOGLE_EMAIL_NOT_ELIGIBLE nếu email
+      không đủ điều kiện. Trả quyền xác nhận ngắn hạn và chưa tạo tài khoản.
+    x-use-cases:
+      - UC01
+    security: *a2
+    x-access: guest
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../components/schemas/GoogleCredential.yaml
+    responses:
+      "200":
+        description: Thao tác thành công.
+        headers:
+          Cache-Control: *a1
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas/GoogleRegistrationPreview.yaml
+      "400":
+        description: Yêu cầu sai hoặc lượt xác thực không còn dùng được.
+        headers:
+          Cache-Control: *a1
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../components/schemas/Problem.yaml
+      "401":
+        description: Credential Google, mật khẩu hoặc phiên không hợp lệ. Phiên Bearer không hợp lệ nhận WWW-Authenticate.
+        headers:
+          Cache-Control: *a1
+          WWW-Authenticate:
+            schema:
+              type: string
+              const: Bearer
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../components/schemas/Problem.yaml
+      "403":
+        description: Tài khoản hoặc phương thức xác thực không đủ điều kiện.
+        headers:
+          Cache-Control: *a1
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../components/schemas/Problem.yaml
+      "409":
+        description: Không thể hoàn tất đăng ký hoặc liên kết trong trạng thái hiện tại.
+        headers:
+          Cache-Control: *a1
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../components/schemas/Problem.yaml
+      "429":
+        description: Đã đến giới hạn thử hoặc tài khoản đang bị khóa tạm.
+        headers:
+          Cache-Control: *a1
+          Retry-After:
+            required: true
+            schema:
+              type: integer
+              minimum: 1
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../components/schemas/Problem.yaml
+      "503":
+        description: Xác thực Google hoặc dịch vụ tạm thời không khả dụng.
+        headers:
+          Cache-Control: *a1
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../components/schemas/Problem.yaml
+/accounts/google:
+  post:
+    tags:
+      - Tài khoản và phiên
+    operationId: registerGoogleAccount
+    summary: Xác nhận tạo tài khoản qua Google
+    description: Xác nhận tạo tài khoản qua Google. Core tiêu thụ quyền xác nhận và ghi tài khoản đã xác thực,
+      liên kết và phiên trong một giao dịch. Email trùng nhận GOOGLE_REGISTRATION_UNAVAILABLE và không tự tạo
+      liên kết. Nếu định danh đã liên kết, trả GOOGLE_ALREADY_LINKED.
+    x-use-cases:
+      - UC01
+    security: *a2
+    x-access: guest
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../components/schemas/GoogleRegistration.yaml
+    responses:
+      "201":
+        description: Thao tác thành công.
+        headers:
+          Cache-Control: *a1
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas/Session.yaml
+      "400":
+        description: Yêu cầu sai hoặc lượt xác thực không còn dùng được.
+        headers:
+          Cache-Control: *a1
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../components/schemas/Problem.yaml
+      "409":
+        description: Không thể hoàn tất đăng ký hoặc liên kết trong trạng thái hiện tại.
+        headers:
+          Cache-Control: *a1
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../components/schemas/Problem.yaml
+      "429":
+        description: Đã đến giới hạn thử hoặc tài khoản đang bị khóa tạm.
+        headers:
+          Cache-Control: *a1
+          Retry-After:
+            required: true
+            schema:
+              type: integer
+              minimum: 1
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../components/schemas/Problem.yaml
+      "503":
+        description: Xác thực Google hoặc dịch vụ tạm thời không khả dụng.
+        headers:
+          Cache-Control: *a1
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../components/schemas/Problem.yaml
+/auth/google/sessions:
+  post:
+    tags:
+      - Tài khoản và phiên
+    operationId: createGoogleSession
+    summary: Cấp phiên cho tài khoản đã liên kết Google
+    description: Cấp phiên cho tài khoản đã liên kết Google. Tra theo định danh Google, không dò theo email.
+      GOOGLE_NOT_LINKED hướng khách tới UC01 hoặc UC04. Khóa đăng nhập của tài khoản đã liên kết vẫn áp dụng.
+    x-use-cases:
+      - UC02
+      - UC13
+    security: *a2
+    x-access: guest
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../components/schemas/GoogleCredential.yaml
+    responses:
+      "200":
+        description: Thao tác thành công.
+        headers:
+          Cache-Control: *a1
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas/Session.yaml
+      "400":
+        description: Yêu cầu sai hoặc lượt xác thực không còn dùng được.
+        headers:
+          Cache-Control: *a1
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../components/schemas/Problem.yaml
+      "401":
+        description: Credential Google, mật khẩu hoặc phiên không hợp lệ. Phiên Bearer không hợp lệ nhận WWW-Authenticate.
+        headers:
+          Cache-Control: *a1
+          WWW-Authenticate:
+            schema:
+              type: string
+              const: Bearer
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../components/schemas/Problem.yaml
+      "403":
+        description: Tài khoản hoặc phương thức xác thực không đủ điều kiện.
+        headers:
+          Cache-Control: *a1
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../components/schemas/Problem.yaml
+      "429":
+        description: Đã đến giới hạn thử hoặc tài khoản đang bị khóa tạm.
+        headers:
+          Cache-Control: *a1
+          Retry-After:
+            required: true
+            schema:
+              type: integer
+              minimum: 1
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../components/schemas/Problem.yaml
+      "503":
+        description: Xác thực Google hoặc dịch vụ tạm thời không khả dụng.
+        headers:
+          Cache-Control: *a1
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../components/schemas/Problem.yaml
+/me/google/challenges:
+  post:
+    tags:
+      - Tài khoản và phiên
+    operationId: createGoogleLinkChallenge
+    summary: Xin lượt liên kết Google cho tài khoản đang dùng
+    description: Xin lượt liên kết Google cho tài khoản đang dùng. Lượt liên kết gắn với đúng phiên Bearer đã cấp lượt.
+    x-use-cases:
+      - UC04
+    security: &a3
+      - CoreSession: []
+    x-access: member
+    responses:
+      "200":
+        description: Thao tác thành công.
+        headers:
+          Cache-Control: *a1
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas/GoogleChallenge.yaml
+      "401":
+        description: Credential Google, mật khẩu hoặc phiên không hợp lệ. Phiên Bearer không hợp lệ nhận WWW-Authenticate.
+        headers:
+          Cache-Control: *a1
+          WWW-Authenticate:
+            schema:
+              type: string
+              const: Bearer
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../components/schemas/Problem.yaml
+      "403":
+        description: Tài khoản hoặc phương thức xác thực không đủ điều kiện.
+        headers:
+          Cache-Control: *a1
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../components/schemas/Problem.yaml
+      "429":
+        description: Đã đến giới hạn thử hoặc tài khoản đang bị khóa tạm.
+        headers:
+          Cache-Control: *a1
+          Retry-After:
+            required: true
+            schema:
+              type: integer
+              minimum: 1
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../components/schemas/Problem.yaml
+      "503":
+        description: Xác thực Google hoặc dịch vụ tạm thời không khả dụng.
+        headers:
+          Cache-Control: *a1
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../components/schemas/Problem.yaml
+/me/google:
+  get:
+    tags:
+      - Tài khoản và phiên
+    operationId: getMyGoogleLink
+    summary: Đọc trạng thái Google và khả năng xác nhận bằng mật khẩu của chính tài khoản
+    description: Đọc trạng thái Google và khả năng xác nhận bằng mật khẩu của chính tài khoản.
+    x-use-cases:
+      - UC04
+    security: *a3
+    x-access: member
+    responses:
+      "200":
+        description: Thao tác thành công.
+        headers:
+          Cache-Control: *a1
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas/GoogleLinkView.yaml
+      "401":
+        description: Credential Google, mật khẩu hoặc phiên không hợp lệ. Phiên Bearer không hợp lệ nhận WWW-Authenticate.
+        headers:
+          Cache-Control: *a1
+          WWW-Authenticate:
+            schema:
+              type: string
+              const: Bearer
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../components/schemas/Problem.yaml
+      "403":
+        description: Tài khoản hoặc phương thức xác thực không đủ điều kiện.
+        headers:
+          Cache-Control: *a1
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../components/schemas/Problem.yaml
+      "429":
+        description: Đã đến giới hạn thử hoặc tài khoản đang bị khóa tạm.
+        headers:
+          Cache-Control: *a1
+          Retry-After:
+            required: true
+            schema:
+              type: integer
+              minimum: 1
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../components/schemas/Problem.yaml
+      "503":
+        description: Xác thực Google hoặc dịch vụ tạm thời không khả dụng.
+        headers:
+          Cache-Control: *a1
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../components/schemas/Problem.yaml
+  post:
+    tags:
+      - Tài khoản và phiên
+    operationId: linkMyGoogleAccount
+    summary: Liên kết tài khoản Google với tài khoản đang dùng
+    description: Liên kết tài khoản Google với tài khoản đang dùng. Dùng lượt liên kết, ID token, email đã được
+      người dùng xác nhận và mật khẩu hiện tại. Email chỉ dùng để kiểm xác nhận. Thành công trả 204. Xung đột
+      nhận GOOGLE_LINK_CONFLICT.
+    x-use-cases:
+      - UC04
+    security: *a3
+    x-access: member
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../components/schemas/GoogleLinkRequest.yaml
+    responses:
+      "204":
+        description: Đã lưu liên kết.
+        headers:
+          Cache-Control: *a1
+      "400":
+        description: Yêu cầu sai hoặc lượt xác thực không còn dùng được.
+        headers:
+          Cache-Control: *a1
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../components/schemas/Problem.yaml
+      "401":
+        description: Credential Google, mật khẩu hoặc phiên không hợp lệ. Phiên Bearer không hợp lệ nhận WWW-Authenticate.
+        headers:
+          Cache-Control: *a1
+          WWW-Authenticate:
+            schema:
+              type: string
+              const: Bearer
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../components/schemas/Problem.yaml
+      "403":
+        description: Tài khoản hoặc phương thức xác thực không đủ điều kiện.
+        headers:
+          Cache-Control: *a1
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../components/schemas/Problem.yaml
+      "409":
+        description: Không thể hoàn tất đăng ký hoặc liên kết trong trạng thái hiện tại.
+        headers:
+          Cache-Control: *a1
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../components/schemas/Problem.yaml
+      "429":
+        description: Đã đến giới hạn thử hoặc tài khoản đang bị khóa tạm.
+        headers:
+          Cache-Control: *a1
+          Retry-After:
+            required: true
+            schema:
+              type: integer
+              minimum: 1
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../components/schemas/Problem.yaml
+      "503":
+        description: Xác thực Google hoặc dịch vụ tạm thời không khả dụng.
+        headers:
+          Cache-Control: *a1
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../components/schemas/Problem.yaml
+  delete:
+    tags:
+      - Tài khoản và phiên
+    operationId: unlinkMyGoogleAccount
+    summary: Gỡ liên kết sau khi kiểm tra mật khẩu hiện tại
+    description: Gỡ liên kết sau khi kiểm tra mật khẩu hiện tại. Khi không có mật khẩu, trả
+      GOOGLE_PASSWORD_REQUIRED. Core thu hồi các phiên Google trong cùng giao dịch và báo phiên hiện tại đã
+      kết thúc hay chưa.
+    x-use-cases:
+      - UC04
+    security: *a3
+    x-access: member
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../components/schemas/GoogleUnlinkRequest.yaml
+    responses:
+      "200":
+        description: Thao tác thành công.
+        headers:
+          Cache-Control: *a1
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas/GoogleUnlinkResult.yaml
+      "400":
+        description: Yêu cầu sai hoặc lượt xác thực không còn dùng được.
+        headers:
+          Cache-Control: *a1
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../components/schemas/Problem.yaml
+      "401":
+        description: Credential Google, mật khẩu hoặc phiên không hợp lệ. Phiên Bearer không hợp lệ nhận WWW-Authenticate.
+        headers:
+          Cache-Control: *a1
+          WWW-Authenticate:
+            schema:
+              type: string
+              const: Bearer
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../components/schemas/Problem.yaml
+      "403":
+        description: Tài khoản hoặc phương thức xác thực không đủ điều kiện.
+        headers:
+          Cache-Control: *a1
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../components/schemas/Problem.yaml
+      "429":
+        description: Đã đến giới hạn thử hoặc tài khoản đang bị khóa tạm.
+        headers:
+          Cache-Control: *a1
+          Retry-After:
+            required: true
+            schema:
+              type: integer
+              minimum: 1
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../components/schemas/Problem.yaml
+      "503":
+        description: Xác thực Google hoặc dịch vụ tạm thời không khả dụng.
+        headers:
+          Cache-Control: *a1
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../components/schemas/Problem.yaml

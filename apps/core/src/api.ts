@@ -2,6 +2,8 @@ import Fastify from 'fastify';
 import pg, { type PoolConfig } from 'pg';
 import { loadOutboxKey } from './modules/identity/credentials.js';
 import { registerIdentityRoutes } from './modules/identity/routes.js';
+import { registerGoogleRoutes } from './modules/identity/google-routes.js';
+import { createGoogleIdentity, googleTokenVerifier } from './modules/identity/google.js';
 import { createIdentityService } from './modules/identity/service.js';
 import { registerMedia } from './modules/media/routes.js';
 import { createMediaStorage, mediaStorageEnabled } from './modules/media/storage.js';
@@ -89,8 +91,13 @@ if (imageWorkerDb) {
 }
 
 if (identityDb && identity) {
+  const googleClientId = process.env.LF_GOOGLE_WEB_CLIENT_ID;
+  const googleIdentity = googleClientId && createGoogleIdentity(identityDb, identity,
+    loadOutboxKey(process.env.LF_IDENTITY_OUTBOX_KEY), googleTokenVerifier(googleClientId));
+  app.register(scope => registerGoogleRoutes(scope, googleIdentity || undefined));
   const identityCleanup = setInterval(() => {
     void identity.prunePasswordSessions().catch(() => app.log.error('Identity session cleanup did not complete'));
+    if (googleIdentity) void googleIdentity.cleanup().catch(() => app.log.error('Google Identity cleanup did not complete'));
   }, 60_000).unref();
   identityDb.on('error', () => app.log.error('Idle Identity database connection failed'));
   app.addHook('onClose', async () => {

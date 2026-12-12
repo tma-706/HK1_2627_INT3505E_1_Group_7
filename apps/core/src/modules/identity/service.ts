@@ -6,7 +6,7 @@ export const verificationMinutes = 15;
 export const passwordResetMinutes = 30;
 const resendWindowMs = 15 * 60_000;
 const maxResends = 3;
-const loginWindowMs = 15 * 60_000;
+export const loginWindowMs = 15 * 60_000;
 const sessionLifetimeMs = 8 * 60 * 60_000;
 const uuid = /^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i;
 const localPart = /^[a-z0-9!#$%&'*+\-/=?^_`{|}~]+(?:\.[a-z0-9!#$%&'*+\-/=?^_`{|}~]+)*$/i;
@@ -34,7 +34,7 @@ export function isVerificationToken(value: unknown): value is string {
   return typeof value === 'string' && /^[a-zA-Z0-9_-]{43}$/.test(value);
 }
 
-async function transaction<T>(db: Pool, operation: (client: PoolClient) => Promise<T>) {
+export async function transaction<T>(db: Pool, operation: (client: PoolClient) => Promise<T>) {
   const client = await db.connect();
   let discard = false;
   try {
@@ -72,9 +72,9 @@ type ResetWindow = { first_at: Date | null; resent_at: Date[] };
 type LoginWindow = { failures: Date[]; locked_until: Date | null };
 type LoginAccount = AccountRow & { moderation_until: Date | number | null };
 type StoredSession = { expires_at: Date; revoked_at: Date | null };
-type ProfileAccount = LoginAccount & { email_normalized: string };
+export type ProfileAccount = LoginAccount & { email_normalized: string };
 
-function canUseSession(account: Pick<LoginAccount, 'verified_at' | 'moderation_until'>, at: Date) {
+export function canUseSession(account: Pick<LoginAccount, 'verified_at' | 'moderation_until'>, at: Date) {
   return Boolean(account.verified_at) && (account.moderation_until === null || +account.moderation_until <= +at);
 }
 
@@ -84,6 +84,15 @@ function resetTokenClosed(reset: ResetToken, at: Date) {
 
 function sessionView(account: LoginAccount, expiresAt: Date) {
   return { accountId: account.account_id, role: 'member' as const, expiresAt: expiresAt.toISOString() };
+}
+
+export async function issueSession(client: PoolClient, account: LoginAccount, at: Date, google = false) {
+  const accessToken = randomBytes(32).toString('base64url');
+  const expiresAt = new Date(+at + sessionLifetimeMs);
+  await client.query(google ? `INSERT INTO public.identity_sessions (token_digest, account_id, issued_at, expires_at, auth_method)
+    VALUES ($1, $2, $3, $4, 'google')` : `INSERT INTO public.identity_sessions (token_digest, account_id, issued_at, expires_at)
+          VALUES ($1, $2, $3, $4)`, [tokenDigest(accessToken), account.account_id, at, expiresAt]);
+  return { ...sessionView(account, expiresAt), accessToken, tokenType: 'Bearer' as const };
 }
 
 export function createIdentityService(db: Pool, outboxKey: Buffer, now = () => new Date()) {
@@ -153,33 +162,39 @@ export function createIdentityService(db: Pool, outboxKey: Buffer, now = () => n
     [eventId, digest, encryptToken(token, outboxKey, eventId), issuedAt]);
   }
 
+  async function checkCurrentPassword(client: PoolClient, id: string, session: StoredSession, at: Date, current: string) {
+    const window = (await client.query<LoginWindow>(`
+      SELECT failures, locked_until FROM public.password_change_windows WHERE account_id = $1`, [id])).rows[0];
+    if (window?.locked_until && +window.locked_until > +at) {
+      return { kind: 'locked', retryAfter: Math.ceil((+window.locked_until - +at) / 1000) } as const;
+    }
+    const { password_hash: hash } = (await client.query<{ password_hash: string | null }>(
+      'SELECT password_hash FROM public.identity_accounts WHERE account_id = $1', [id])).rows[0];
+    const matches = await passwordMatches(current, hash ?? undefined);
+    const checkedAt = now();
+    if (+session.expires_at <= +checkedAt) return { kind: 'invalidSession' } as const;
+    if (!matches) {
+      const failures = (window?.failures ?? []).filter(entry => +entry > +checkedAt - loginWindowMs);
+      failures.push(checkedAt);
+      const locked = failures.length >= 5;
+      await client.query(`INSERT INTO public.password_change_windows (account_id, failures, locked_until)
+        VALUES ($1, $2, $3) ON CONFLICT (account_id) DO UPDATE
+        SET failures = EXCLUDED.failures, locked_until = EXCLUDED.locked_until`,
+      [id, locked ? [] : failures, locked ? new Date(+checkedAt + loginWindowMs) : null]);
+      return locked ? { kind: 'locked', retryAfter: loginWindowMs / 1000 } as const
+        : { kind: 'wrongPassword' } as const;
+    }
+    return { kind: 'matches' } as const;
+  }
+
   return {
-    withSession,
+    withSession, checkCurrentPassword,
 
     async changePassword(token: string | undefined, current: string, next: string) {
       return withSession(token, true, async (client, account, session, at) => {
         const id = account.account_id;
-        const window = (await client.query<LoginWindow>(`
-          SELECT failures, locked_until FROM public.password_change_windows WHERE account_id = $1`, [id])).rows[0];
-        if (window?.locked_until && +window.locked_until > +at) {
-          return { kind: 'locked', retryAfter: Math.ceil((+window.locked_until - +at) / 1000) } as const;
-        }
-        const { password_hash: hash } = (await client.query<{ password_hash: string }>(
-          'SELECT password_hash FROM public.identity_accounts WHERE account_id = $1', [id])).rows[0];
-        const matches = await passwordMatches(current, hash);
-        const checkedAt = now();
-        if (+session.expires_at <= +checkedAt) return { kind: 'invalidSession' } as const;
-        if (!matches) {
-          const failures = (window?.failures ?? []).filter(entry => +entry > +checkedAt - loginWindowMs);
-          failures.push(checkedAt);
-          const locked = failures.length >= 5;
-          await client.query(`INSERT INTO public.password_change_windows (account_id, failures, locked_until)
-            VALUES ($1, $2, $3) ON CONFLICT (account_id) DO UPDATE
-            SET failures = EXCLUDED.failures, locked_until = EXCLUDED.locked_until`,
-          [id, locked ? [] : failures, locked ? new Date(+checkedAt + loginWindowMs) : null]);
-          return locked ? { kind: 'locked', retryAfter: loginWindowMs / 1000 } as const
-            : { kind: 'wrongPassword' } as const;
-        }
+        const check = await checkCurrentPassword(client, id, session, at, current);
+        if (check.kind !== 'matches') return check;
         if (current.normalize('NFC') === next.normalize('NFC')) return { kind: 'samePassword' } as const;
         const nextHash = await hashPassword(next);
         const changedAt = now();
@@ -270,7 +285,7 @@ export function createIdentityService(db: Pool, outboxKey: Buffer, now = () => n
           RETURNING first_at, resent_at`, [email, new Date(+now() + resendWindowMs)])).rows[0];
         const account = (await client.query<LoginAccount>(`
           SELECT account_id, verified_at, moderation_until FROM public.identity_accounts
-          WHERE email_normalized = $1 FOR SHARE`, [email])).rows[0];
+          WHERE email_normalized = $1 AND password_hash IS NOT NULL FOR SHARE`, [email])).rows[0];
         const at = now();
         const cutoff = +at - resendWindowMs;
         const first = window.first_at && +window.first_at > cutoff ? window.first_at : null;
@@ -293,7 +308,7 @@ export function createIdentityService(db: Pool, outboxKey: Buffer, now = () => n
       const owner = (await db.query<ResetTarget>(`
         SELECT t.account_id, t.expires_at, t.consumed_at, t.revoked_at, a.verified_at, a.moderation_until
         FROM public.identity_password_reset_tokens t JOIN public.identity_accounts a USING (account_id)
-        WHERE t.token_digest = $1`, [digest])).rows[0];
+        WHERE t.token_digest = $1 AND a.password_hash IS NOT NULL`, [digest])).rows[0];
       if (!owner) return 'invalid';
       const submittedAt = now();
       if (resetTokenClosed(owner, submittedAt)) return 'gone';
@@ -303,7 +318,7 @@ export function createIdentityService(db: Pool, outboxKey: Buffer, now = () => n
       return transaction(db, async client => {
         const account = (await client.query<LoginAccount>(`
           SELECT account_id, verified_at, moderation_until FROM public.identity_accounts
-          WHERE account_id = $1 FOR UPDATE`, [owner.account_id])).rows[0];
+          WHERE account_id = $1 AND password_hash IS NOT NULL FOR UPDATE`, [owner.account_id])).rows[0];
         const reset = (await client.query<ResetToken>(`
           SELECT account_id, expires_at, consumed_at, revoked_at FROM public.identity_password_reset_tokens
           WHERE token_digest = $1`, [digest])).rows[0];
@@ -346,12 +361,12 @@ export function createIdentityService(db: Pool, outboxKey: Buffer, now = () => n
           return { status: 'locked', retryAfter: Math.ceil((+window.locked_until - +checkedAt) / 1000) } as const;
         }
 
-        const account = (await client.query<LoginAccount & { password_hash: string }>(`
+        const account = (await client.query<LoginAccount & { password_hash: string | null }>(`
           SELECT account_id, verified_at, moderation_until, password_hash
           FROM public.identity_accounts WHERE email_normalized = $1 FOR SHARE`, [email])).rows[0];
         // A reset may have committed while scrypt was running. The account lock stabilizes the current hash.
         const matches = account?.password_hash === checkedHash
-          ? snapshotMatches : await passwordMatches(password, account?.password_hash);
+          ? snapshotMatches : await passwordMatches(password, account?.password_hash ?? undefined);
         const at = now();
         if (!matches || !account) {
           const failures = window.failures.filter(time => +time > +at - loginWindowMs);
@@ -369,11 +384,7 @@ export function createIdentityService(db: Pool, outboxKey: Buffer, now = () => n
         await client.query(`UPDATE public.identity_login_windows
           SET failures = '{}', locked_until = NULL, discard_after = $2 WHERE email_normalized = $1`,
         [email, new Date(+at + loginWindowMs)]);
-        const accessToken = randomBytes(32).toString('base64url');
-        const expiresAt = new Date(+at + sessionLifetimeMs);
-        await client.query(`INSERT INTO public.identity_sessions (token_digest, account_id, issued_at, expires_at)
-          VALUES ($1, $2, $3, $4)`, [tokenDigest(accessToken), account.account_id, at, expiresAt]);
-        return { status: 'created', session: { ...sessionView(account, expiresAt), accessToken, tokenType: 'Bearer' } } as const;
+        return { status: 'created', session: await issueSession(client, account, at) } as const;
       });
     },
 

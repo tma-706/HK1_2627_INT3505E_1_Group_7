@@ -23,7 +23,7 @@ function problem(reply: FastifyReply, key: keyof typeof problems) {
   });
 }
 
-function fields<T extends string>(value: unknown, expected: readonly T[]) {
+export function fields<T extends string>(value: unknown, expected: readonly T[]) {
   if (typeof value !== 'object' || !value || Array.isArray(value)) return null;
   const keys = Object.keys(value);
   if (keys.length !== expected.length || !expected.every(key => Object.hasOwn(value, key))) return null;

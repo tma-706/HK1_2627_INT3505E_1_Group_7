@@ -1,0 +1,7 @@
+type: object
+additionalProperties: false
+required:
+  - sessionEnded
+properties:
+  sessionEnded:
+    type: boolean

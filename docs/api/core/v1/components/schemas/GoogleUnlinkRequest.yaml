@@ -1,0 +1,10 @@
+type: object
+additionalProperties: false
+required:
+  - currentPassword
+properties:
+  currentPassword:
+    type: string
+    minLength: 1
+    maxLength: 256
+    format: password
