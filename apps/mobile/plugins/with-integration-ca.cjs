@@ -4,6 +4,9 @@ const path = require('node:path');
 
 module.exports = function withIntegrationCa(config, { caPath, host }) {
   if (!/^[a-z0-9.:-]+$/i.test(host)) throw new Error('Invalid integration gateway host');
+  const metroAlias = host === '127.0.0.1'
+    ? '\n    <domain includeSubdomains="false">localhost</domain>'
+    : '';
   config = withAndroidManifest(config, config => {
     const application = config.modResults.manifest.application[0];
     application.$['android:networkSecurityConfig'] = '@xml/integration_network_security';
@@ -19,7 +22,7 @@ module.exports = function withIntegrationCa(config, { caPath, host }) {
 <network-security-config>
   <base-config cleartextTrafficPermitted="false"><trust-anchors><certificates src="system"/></trust-anchors></base-config>
   <domain-config cleartextTrafficPermitted="true">
-    <domain includeSubdomains="false">${host}</domain>
+    <domain includeSubdomains="false">${host}</domain>${metroAlias}
     <trust-anchors><certificates src="system"/><certificates src="@raw/integration_gateway_ca"/></trust-anchors>
   </domain-config>
 </network-security-config>`);

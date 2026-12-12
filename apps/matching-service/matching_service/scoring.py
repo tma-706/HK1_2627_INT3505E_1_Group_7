@@ -2,7 +2,7 @@
 from rapidfuzz.fuzz import ratio
 from .profiles import compact, normalize
 
-VERSION = "document-fuzzy-v1"
+VERSION = "document-fuzzy-v2"
 WEIGHTS = {"holderName": 5, "schoolName": 3, "classCode": 3, "dateOfBirth": 5,
            "birthYear": 2, "academicYear": 2, "documentNumber": 8, "issuer": 2}
 DOCUMENT_CATEGORIES = {"student_card", "identity_document", "driving_license", "passport", "bank_card", "membership_card", "document_other"}
@@ -57,11 +57,13 @@ def compare(lost, found):
 def rank(query, candidates, limit=100):
     results = []
     for candidate in candidates:
-        if query["type"] == candidate["type"] or not compatible(query["categoryId"], candidate["categoryId"]):
+        if query["type"] == candidate["type"] or query['categoryId'] not in DOCUMENT_CATEGORIES or candidate['categoryId'] not in DOCUMENT_CATEGORIES:
             continue
         best = None
         for source in query.get("profiles", []):
             for target in candidate.get("profiles", []):
+                if not compatible(source.get('categoryId', query['categoryId']), target.get('categoryId', candidate['categoryId'])):
+                    continue
                 result = compare(source, target) if query["type"] == "lost" else compare(target, source)
                 if result and (best is None or (STRENGTH[result["evidenceLevel"]], result["score"]) >
                                (STRENGTH[best["evidenceLevel"]], best["score"])):

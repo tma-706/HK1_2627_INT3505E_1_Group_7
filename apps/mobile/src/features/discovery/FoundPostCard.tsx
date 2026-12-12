@@ -1,9 +1,10 @@
 import { displayablePhoto } from '../media/photo-uri';
 import { useState } from 'react';
-import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import type { PublicPost } from '@lost-found/public-feed';
 import { displayLocation, foundTimeLabel } from './feed-post';
 import { colors, Icon } from '../../shared/ui/MobileUI';
+import SignedPreviewImage from '../../shared/ui/SignedPreviewImage';
 
 export function mergePosts(existing: PublicPost[], incoming: PublicPost[]) {
   const seen = new Set(existing.map(post => post.postId));
@@ -25,7 +26,7 @@ export function PostPhoto({ photo, feed = false }: { photo?: PublicPost['photos'
       <View style={styles.placeholderMark}><Icon name="item" color={colors.accent} size={26} /></View>
     </View>;
   }
-  return <Image source={{ uri: url }} style={feed ? styles.feedTile : styles.largePhoto}
+  return <SignedPreviewImage uri={url} style={feed ? styles.feedTile : styles.largePhoto}
     resizeMode={feed ? 'cover' : 'contain'}
     accessibilityLabel={photo?.altText ?? 'Ảnh món đồ'} onError={() => setFailedUrl(url)} />;
 }

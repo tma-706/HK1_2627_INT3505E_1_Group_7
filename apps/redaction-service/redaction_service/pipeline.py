@@ -12,7 +12,7 @@ from .masking import apply_policy
 from .visual import apply_visual_redactions
 from .publication import BLOCKING_REASONS
 
-POLICY_VERSION = "document-redaction-v1"
+POLICY_VERSION = "document-redaction-v2"
 
 
 class DocumentPipeline:
@@ -48,7 +48,11 @@ class DocumentPipeline:
             image, mask, self.policy, self.faces, rows)
         reasons = sorted(set(review) | set(visual_review) | set(grouping["review_reasons"])
                          | {issue["reason"] for issue in quality})
+        if len(documents) > 30:
+            reasons = sorted(set(reasons) | {"too_many_documents"})
         blocked = sorted(set(reasons) & (BLOCKING_REASONS | {"document_grouping_unresolved", "unassigned_document_text"}))
+        if "too_many_documents" in reasons:
+            blocked.append("too_many_documents")
         payload = {"schema_version": 2, "policyVersion": POLICY_VERSION,
                    "coordinate_space": {"width": image.width, "height": image.height, "rotation_ccw": rotation},
                    "full_text": "\n".join(row["vietnamese"] for row in rows),

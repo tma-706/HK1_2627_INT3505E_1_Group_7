@@ -38,11 +38,29 @@ async function account(){
   return (await request('auth/sessions',200,{email,password})).accessToken;
 }
 const require=createRequire(new URL('../../../apps/core/package.json',import.meta.url)),sharp=require('sharp');
-const image=await sharp(Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="1100" height="650">
+const cardSvg=(name='NGUYEN VAN AN',year='2004',number='22010001',heading='STUDENT CARD')=>`<svg xmlns="http://www.w3.org/2000/svg" width="1100" height="650">
 <rect width="1100" height="650" fill="white"/><rect x="25" y="25" width="1050" height="600" rx="15" fill="white" stroke="black" stroke-width="5"/>
-<g font-family="Arial" font-size="32" fill="black"><text x="80" y="105">STUDENT CARD - SYNTHETIC TEST</text>
-<text x="80" y="185">HO TEN: NGUYEN VAN AN</text><text x="80" y="260">LOP: IT2</text><text x="80" y="335">MSSV: 22010001</text>
-<text x="80" y="410">NGAY SINH: 02/03/2004</text><text x="80" y="485">DIA CHI: 123 DUONG ABC, QUAN XYZ</text></g></svg>`)).png().toBuffer();
+<g font-family="Arial" font-size="32" fill="black"><text x="80" y="105">${heading} - SYNTHETIC TEST</text>
+<text x="80" y="185">HO TEN: ${name}</text><text x="80" y="260">LOP: IT2</text><text x="80" y="335">MSSV: ${number}</text>
+<text x="80" y="410">NGAY SINH: 02/03/${year}</text><text x="80" y="485">DIA CHI: 123 DUONG ABC, QUAN XYZ</text></g>
+<rect x="840" y="190" width="160" height="120" rx="15" fill="#bea055" stroke="#333" stroke-width="3"/>
+<path d="M842 230 H998 M842 270 H998 M920 192 V308" stroke="#333" stroke-width="3"/></svg>`;
+const image=await sharp(Buffer.from(cardSvg())).png().toBuffer();
+
+async function uploadPhoto(draftId,owner,bytes){
+  const grant=await request(`post-drafts/${draftId}/uploads`,201,{contentType:'image/png',sizeBytes:bytes.length,
+    sha256:createHash('sha256').update(bytes).digest('hex')},owner,'POST',{'Idempotency-Key':randomUUID()});
+  const destination=new URL(grant.uploadUrl);assert.ok(['127.0.0.1','localhost'].includes(destination.hostname));
+  const form=new FormData();for(const [key,value]of Object.entries(grant.formFields))form.append(key,value);
+  form.append('file',new Blob([bytes],{type:'image/png'}),'synthetic.png');
+  const response=await fetch(destination,{method:'POST',body:form,redirect:'error',signal:AbortSignal.timeout(15000)});
+  assert.ok(response.ok,'Object storage refused multipart upload: '+response.status);
+  const version=response.headers.get('x-amz-version-id');
+  await request(`uploads/${grant.uploadId}/confirmations`,[200,202],version?{objectVersion:version}:{},owner);
+  const current=await request(`post-drafts/${draftId}`,200,undefined,owner);
+  await request(`post-drafts/${draftId}`,200,{photoUploadIds:[...current.photoUploadIds,grant.uploadId]},owner,'PATCH');
+  return grant.uploadId;
+}
 let finder,loser,found,upload,review,published,lostPost;
 const point={latitude:sampleCampusGeo.camera.latitude,longitude:sampleCampusGeo.camera.longitude};
 const description='Bài thử nghiệm với dữ liệu giấy tờ hoàn toàn tổng hợp.';
@@ -77,6 +95,8 @@ await check('background CPU OCR creates a private masked preview with real stora
   assert.equal(preview.headers.get('content-type')?.split(';')[0],'image/webp');
   const masked=Buffer.from(await preview.arrayBuffer());
   assert.ok(masked.length>100);
+  const chip=await sharp(masked).extract({left:890,top:225,width:60,height:50}).raw().toBuffer();
+  assert.ok(chip.every(value=>value<15),'The contact chip must be black in the actual pipeline output');
   await mkdir('.local/document-integration',{recursive:true});
   await writeFile('.local/document-integration/http-masked-synthetic.webp',masked);
   await request(`uploads/${upload}/redaction-approvals`,200,{jobId:state.documentProcessing.jobId},finder);
@@ -100,6 +120,47 @@ await check('text-only Lost receives a suggestion and another account cannot rea
   assert.ok(!JSON.stringify(matches).includes('22010001'));
   await request(`me/posts/${lostPost.postId}/match-suggestions`,404,undefined,finder);
   await request(`uploads/${upload}`,404,undefined,loser);
+});
+
+await check('multiple photos and mixed document types match separate cards, including the last image',async()=>{
+  const makeLost=async(categoryId,holderName,birthYear)=>{
+    const draft=await request('post-drafts',201,{type:'lost',title:'Mất giấy tờ thử nghiệm nhiều ảnh',description,
+      categoryId,documentDetails:{holderName,birthYear},occurredAt:new Date().toISOString(),
+      location:{kind:'circle',center:point,radiusM:30}},loser);
+    return request(`post-drafts/${draft.draftId}/publications`,201,{},loser);
+  };
+  const licenseLost=await makeLost('driving_license','Trần Hải Bình','2001');
+  const lastImageLost=await makeLost('student_card','Lê Thị Chi','2002');
+  const cardB=await sharp(Buffer.from(cardSvg('TRAN HAI BINH','2001','33010001','DRIVING LICENSE'))).png().toBuffer();
+  const cardC=await sharp(Buffer.from(cardSvg('LE THI CHI','2002','33020001'))).png().toBuffer();
+  const collage=await sharp({create:{width:1180,height:1440,channels:3,background:'#50555a'}})
+    .composite([{input:image,left:40,top:30},{input:cardB,left:40,top:750}]).png().toBuffer();
+  const draft=await request('post-drafts',201,{type:'found',title:'Nhặt nhiều giấy tờ - kiểm thử tổng hợp',description,
+    categoryId:'student_card',occurredAt:new Date().toISOString(),custody:'heldByFinder',location:{kind:'point',point}},finder);
+  const photoIds=[];
+  for(const bytes of [collage,cardC])photoIds.push(await uploadPhoto(draft.draftId,finder,bytes));
+  for(const id of photoIds){
+    await poll(()=>request(`uploads/${id}`,200,undefined,finder),value=>value.status==='ready','image normalization');
+    await request(`uploads/${id}/redaction-jobs`,202,{},finder);
+    const photo=await poll(()=>request(`uploads/${id}`,200,undefined,finder),value=>{
+      assert.ok(!['failed','blocked'].includes(value.documentProcessing?.status),'Multi-card OCR failed or could not safely group the cards');
+      return value.documentProcessing?.status==='needsReview';
+    },'multi-card redaction');
+    await request(`uploads/${id}/redaction-approvals`,200,{jobId:photo.documentProcessing.jobId},finder);
+  }
+  await request(`post-drafts/${draft.draftId}/verification-questions`,200,{questions:['Bạn có thể nêu thông tin xác minh giấy tờ của mình?']},finder,'PUT');
+  const current=await request(`post-drafts/${draft.draftId}`,200,undefined,finder);
+  const review=await request(`post-drafts/${draft.draftId}/text-redaction-reviews`,201,{title:current.title,description:current.description},finder);
+  const found=await request(`post-drafts/${draft.draftId}/publications`,201,{textReviewId:review.reviewId},finder);
+  assert.equal(found.photos.length,2);
+  for(const lost of [licenseLost,lastImageLost]){
+    await poll(()=>request(`me/posts/${lost.postId}/match-suggestions`,200,undefined,loser),value=>{
+      assert.notEqual(value.state,'failed');return value.items.some(item=>item.postId===found.postId);
+    },'matching a separate card from a multi-image post');
+  }
+  await writeFile('.local/document-integration/multi-image-http-result.json',JSON.stringify({
+    foundPostId:found.postId,lostPostIds:[licenseLost.postId,lastImageLost.postId],imageCount:2,expectedDocuments:3,
+    mixedCategoriesMatched:true,lastImageMatched:true},null,2));
 });
 await writeFile('.local/document-integration/http-result.json',JSON.stringify({passed:results.length,checks:results,
   environment:'Live HTTPS Nginx, Core, PostgreSQL, S3-compatible storage, actual document/matching workers and CPU OCR/RapidFuzz Docker services',

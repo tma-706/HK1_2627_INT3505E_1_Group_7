@@ -10,6 +10,7 @@ import { PostLocationPicker } from '../geo/PostLocationFields';
 import { FoundPostError, postDraftApi, type Draft, type LostInput, type UploadStatus } from './found-post-api';
 import DocumentFields from './DocumentFields';
 import DocumentPhotoReview from './DocumentPhotoReview';
+import SignedPreviewImage from '../../shared/ui/SignedPreviewImage';
 import { isDocumentCategory, type DocumentDetails } from '@lost-found/post-rules/categories';
 
 type Step = 'details' | 'preview' | 'complete';
@@ -274,7 +275,7 @@ export default function LostPostFlow({ token, resumeId, onBack, onLogin, onMyPos
   const photoRows = draft?.photoUploadIds.map((id, index) => {
     const photo = photos.find(value => value.uploadId === id);
     return <View style={styles.card} key={id}>
-      {photo && displayablePhoto(photo.previewUrl) && <Image source={{ uri: photo.previewUrl }}
+      {photo && displayablePhoto(photo.previewUrl) && <SignedPreviewImage uri={photo.previewUrl}
         style={styles.photo} accessibilityLabel={`Ảnh ${index + 1}`} />}
       <Text>{`Ảnh ${index + 1} · ${photo ? photoMessages[photo.status] : 'Đang tải trạng thái'}`}</Text>
       {step === 'details' && <Button title="Gỡ ảnh" disabled={!!busy} onPress={() => removePhoto(id)} />}

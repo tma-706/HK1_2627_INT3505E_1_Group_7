@@ -13,6 +13,16 @@ Endpoint và schema HTTP ở [OpenAPI v1](../api/core/v1/openapi.yaml). Các gia
 
 Dùng fixture tổng hợp cho adapter và giữ thông tin truy cập môi trường trong cấu hình cục bộ. Xem [phạm vi](scope.md) cho realtime, thời hạn media và tùy chọn thông báo.
 
+## OCR và matching tài liệu — bản tích hợp local
+
+Core gọi Redaction `/v1/analyses` bằng bytes ảnh, nhận policy `document-redaction-v2`; kết quả mới bổ sung vùng chip tiếp xúc và ký hiệu contactless nhìn thấy được. Approval gắn với upload, source version, job và policy hiện hành. Preview/approval cũ không được dùng thay cho kết quả policy mới. OCR gốc chỉ ở backend.
+
+Mỗi ảnh có các vùng tài liệu riêng, tối đa 30 vùng/ảnh. Bài có tối đa 5 ảnh; matching nhận tối đa 150 vùng, namespace ID theo `image_id:document_id`. Vùng chồng lấn/không phân định được bị giữ để kiểm tra hoặc chặn ảnh, không coi toàn cảnh là một danh tính chắc chắn.
+
+Matching `/v1/profiles` dùng `document-fuzzy-v2`, trả tối đa 151 profile gồm các thẻ và một profile thông tin nhập tay nếu có. Caption chung không bổ sung chéo dữ liệu vào nhiều thẻ. Loại thẻ được suy ra riêng từ nhãn OCR nhận biết được, nếu không thì dùng category bài. Core chọn ứng viên theo các category có trong profile; `/v1/rank` nhận tối đa 31 profile/post và 100 candidate/lần gọi. Adapter chia lô và chọn kết quả tốt nhất cho mỗi post, không cắt ngầm thẻ hoặc cộng bằng chứng từ hai thẻ khác chủ.
+
+Migration 023 thêm ID ảnh vào projection OCR và xếp lại job matching của bài đang mở; giữ nguyên RLS và điều kiện đọc đúng rendition đã được duyệt. OCR của rendition v1 đã xuất bản vẫn đọc được để đối sánh. Không tự đổi ảnh đã xuất bản sang policy mới hoặc tự duyệt ảnh thay người đăng.
+
 ## UC05 · Bàn giao bài Lost cho Matching
 
 Core hiện lưu bài Lost và sự kiện UC21 theo revision trong cùng giao dịch. Worker hiện xử lý email và ảnh. Khi tích hợp UC21, Worker sẽ đọc sự kiện sau commit, xử lý lặp theo ID sự kiện và chỉ gửi dữ liệu đã qua xử lý được phép dùng. Thông báo hoặc gợi ý có tham chiếu cặp đối sánh chỉ gửi cho tác giả Lost, với ứng viên Found còn đủ điều kiện công khai. Core kiểm lại quyền, trạng thái và revision trước khi áp dụng kết quả. [Hợp đồng UC21](../api/core/v1/paths/ai.yaml)

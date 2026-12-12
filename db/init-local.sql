@@ -248,4 +248,10 @@ SELECT NOT EXISTS (SELECT FROM public.schema_migrations WHERE version = '022') A
 \if :seed_public_posts
     \ir fixtures/public-posts.sql
 \endif
+SELECT NOT EXISTS (SELECT FROM public.schema_migrations WHERE version = '023') AS apply_migration \gset
+\if :apply_migration
+    \ir migrations/023_document_image_identity.sql
+    INSERT INTO public.schema_migrations VALUES ('023');
+\endif
+
 COMMIT;

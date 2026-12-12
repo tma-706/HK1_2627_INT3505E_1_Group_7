@@ -14,7 +14,7 @@ class ProfileInput(BaseModel):
     title: str = Field(default="", max_length=100)
     description: str = Field(default="", max_length=2000)
     documentDetails: dict[str, str] = Field(default_factory=dict, max_length=9)
-    documents: list[dict] = Field(default_factory=list, max_length=30)
+    documents: list[dict] = Field(default_factory=list, max_length=150)
 
 
 class PostInput(BaseModel):
@@ -22,7 +22,7 @@ class PostInput(BaseModel):
     postId: str = Field(max_length=100)
     type: str = Field(pattern="^(lost|found)$")
     categoryId: str = Field(max_length=100)
-    profiles: list[dict] = Field(max_length=30)
+    profiles: list[dict] = Field(max_length=31)
 
 
 class RankInput(BaseModel):

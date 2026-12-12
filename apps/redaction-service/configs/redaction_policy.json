@@ -29,5 +29,7 @@
   "date_labels": ["NGAY SINH", "DATE OF BIRTH", "DOB"],
   "other_field_labels": ["GIOI TINH", "GENDER", "QUOC TICH", "NATIONALITY", "HE", "NGANH", "LOP", "CO QUAN CAP", "ISSUING AUTHORITY"],
   "mask_unknown_numeric_fragments": true,
-  "detect_machine_readable_codes": true
+  "detect_machine_readable_codes": true,
+  "redact_contact_chips": true,
+  "redact_contactless_marks": true
 }

@@ -336,8 +336,8 @@ export default function FoundPostFlow({ token, resumeId, resumeQuestions, onBack
       {actions && step === 'details' && <>
         <Text style={styles.step}>1. Thông tin</Text>
         {input('Tiêu đề', 'title', title, setTitle)}
-        <DocumentFields category={categoryId} onCategory={setCategoryId} details={documentDetails} onDetails={setDocumentDetails} disabled={busy} />
-        {input('Mô tả', 'privateNote', privateNote, setPrivateNote, true, 'Thông tin này không được công khai.')}
+        <DocumentFields category={categoryId} onCategory={setCategoryId} details={documentDetails} onDetails={setDocumentDetails} disabled={busy} postType="found" />
+        {input('Mô tả thêm (không bắt buộc)', 'privateNote', privateNote, setPrivateNote, true, 'Thông tin này không được công khai.')}
         <Text style={styles.label}>Điểm nhặt</Text>
         <PostLocationPicker onMapInteraction={setMapInteracting} campus={sampleCampusGeo} type="found" point={location?.point}
           onPointChange={point => setLocation({ kind: 'point', point })} disabled={busy} />

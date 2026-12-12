@@ -196,6 +196,23 @@ API **nội bộ**, không cho Mobile truy cập:
 
 ## 7. Chạy backend và service qua Wi-Fi
 
+### Ghi chú bàn giao: mock và đăng nhập/email thật
+
+Phần demo dùng Identity/Core thật để đăng ký, xác minh token, đăng nhập, lưu phiên và kiểm tra quyền. Chỉ việc **giao email ra ngoài** bị chuyển sang mailbox giả lập khi nạp `compose.test-mail.yaml`. Overlay đặt `LF_RESEND_API_KEY=re_test_fixture`, `LF_RESEND_FROM_EMAIL=no-reply@example.test` và thêm `NODE_OPTIONS=--import=/fixtures/resend-intercept.mjs` cho Worker. File intercept chuyển request `https://api.resend.com/emails` vào service `mailbox`; vì vậy đăng ký bằng địa chỉ Gmail cũng không nhận được mail trong Gmail khi chạy chế độ này.
+
+Khi ghép với luồng đăng nhập/gửi mail đang hoạt động của nhóm:
+
+1. Giữ implementation Identity và cấu hình mail của môi trường nhóm; không chép tài khoản, mật khẩu demo hoặc token từ `.local/`. Tài khoản được tạo trong DB demo riêng không tự tồn tại trong DB nhóm.
+2. Dùng `compose.yaml` + `compose.core.yaml` + `compose.documents.yaml` hoặc chuyển cấu hình hai Python service vào stack triển khai của nhóm. **Bỏ `compose.test-mail.yaml` khỏi danh sách overlay cuối**, không chỉ sửa `.env` vì overlay vẫn ghi đè mail key và thêm intercept.
+3. Nếu deployment của nhóm từng nạp overlay test-mail, kiểm tra Worker không còn `NODE_OPTIONS` import fixture hoặc volume `/fixtures/resend-intercept.mjs`, rồi tạo lại Worker bằng cấu hình cuối của nhóm. Không xóa volume/database để đổi provider email.
+4. Adapter đang có tại `apps/core/src/modules/identity/email-jobs.ts` gọi Resend HTTP API. Nếu dùng adapter này, cấp `LF_RESEND_API_KEY`, `LF_RESEND_FROM_EMAIL`, `LF_IDENTITY_OUTBOX_KEY`, `LF_VERIFICATION_LINK_URL` và `LF_PASSWORD_RESET_LINK_URL` theo môi trường. Giữ nguyên outbox key khi còn dữ liệu mã hóa cần đọc; không sinh lại chỉ vì ghép service. Nếu nhóm có SMTP/provider khác thì giữ adapter tương ứng, không dùng mật khẩu Gmail làm Resend API key.
+5. Mobile vẫn gọi Core bằng phiên hợp lệ; Redaction/Matching chỉ nhận token service nội bộ từ Core/Worker. Không đưa `LF_INTERNAL_SERVICE_TOKEN` vào APK, không thêm endpoint bỏ qua đăng nhập. Giữ gateway HTTPS, deep link và cấu hình package/ký của bản nhóm. Plugin CA chỉ dành cho APK Integration local.
+6. Chạy thử email xác minh/reset trên hộp thư thật của người kiểm thử; đăng nhập, tạo Found, che/duyệt ảnh, đăng Lost text-only và xem gợi ý bằng hai tài khoản khác nhau. Xác nhận các API bản nháp/gợi ý vẫn từ chối tài khoản không sở hữu tài nguyên.
+
+`infra/start-document-demo.ps1` luôn thêm test-mail, nên chỉ phục vụ local. `infra/run-document-mobile.ps1` và `infra/build-document-apk.ps1` phục vụ app Integration riêng, không thay pipeline staging/production của nhóm. Các file mock/fixture vẫn giữ trong Git để chạy test và được phân biệt bằng cấu hình, không xóa để chuyển sang gửi mail thật.
+
+`compose.yaml` riêng lẻ trỏ Gateway vào `mock`; overlay `compose.core.yaml` đổi `LF_UPSTREAM=core`. Stack demo OCR đã dùng Core, PostgreSQL, storage, OCR và RapidFuzz thật. Dữ liệu mẫu/seed không phải dữ liệu người dùng thật; SigLIP2 vẫn chưa nối và nhánh đồ không phải giấy tờ chưa bật matching.
+
 ### Chuẩn bị một lần
 
 1. Docker Desktop chạy Linux containers.
@@ -260,7 +277,44 @@ Worker chạy cùng máy dùng `LF_DOCUMENT_SERVICE_URL=http://127.0.0.1:8010` v
 
 ## 8. Xuất APK rồi cài qua Wi-Fi
 
-Trên máy build cần Android SDK/Build Tools và JDK phù hợp với Gradle do Expo hiện tại sinh ra. Checkout này khai báo JDK toolchain 17, compile SDK 37, Build Tools 37.0.0 và NDK 27.1.12297006 (theo `node_modules/react-native/gradle/libs.versions.toml` và Gradle plugin). Cài JDK 17 và các SDK package đó trong Android Studio/SDK Manager; không dùng JDK 11 đang có sẵn trên PATH. Đặt `JAVA_HOME` đúng JDK và `ANDROID_HOME` đúng SDK. Script dừng với thông báo nếu chưa có SDK.
+### Bộ công cụ portable và chạy debug qua USB
+
+Không bắt buộc cài Android Studio. Script dưới đây tải JDK và Android command-line tools từ nguồn chính thức, kiểm checksum rồi cài đúng SDK/NDK/CMake cần cho checkout này:
+
+```powershell
+cd G:\SOA-group-repo
+powershell -ExecutionPolicy Bypass -File .\infra\setup-android-portable.ps1
+powershell -ExecutionPolicy Bypass -File .\infra\build-document-apk.ps1 -LanIp 127.0.0.1 -Variant debug
+```
+
+Bộ công cụ nằm trong `G:\Android`: `jdk-17`, `sdk`, `gradle-cache`, `android-home`, `temp`, `downloads`, `logs`. Biến môi trường chỉ thay trong process chạy script rồi được khôi phục; không dùng `setx`, không thay Java/PATH User hoặc Machine. File build của app nằm trong `apps/mobile/android` và APK được copy vào `.local/document-demo` của repo, đều trên G và bị Git ignore.
+
+Build mặc định chỉ `arm64-v8a`, một Gradle worker, không chạy project song song, ưu tiên thấp và không giữ daemon sau build. Heap Gradle tối đa 1,5 GB, metaspace tối đa 768 MB và Node heap tối đa 1,5 GB; đây không phải giới hạn tổng RAM của cả build. Native CMake/Ninja dùng job pool một compiler/linker; shell build và tiến trình con dùng tối đa hai CPU logic đầu tiên khi Windows cho phép đặt affinity. Các tác vụ khác trên máy vẫn dùng chung RAM/SSD nên không bảo đảm không có chậm tạm thời.
+
+Với máy RAM 16 GB đang mở các ứng dụng khác, build APK trước rồi mới bật stack Docker OCR/Core. Đã quan sát RAM gần cạn khi chạy hai phần đồng thời. Nếu Docker chỉ đang phục vụ stack demo này thì có thể dừng Docker Desktop trong lúc build; sau khi build xong bật lại rồi chạy backend và Metro. Không cần giữ Gradle chạy trong lúc thử Fast Refresh.
+
+Khi build thành công, bật backend bằng script demo với `-LanIp 127.0.0.1`. Cắm điện thoại, bật và cấp quyền USB debugging, rồi chạy:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\infra\start-document-demo.ps1 -LanIp 127.0.0.1
+powershell -ExecutionPolicy Bypass -File .\infra\run-document-mobile.ps1 -Install
+```
+
+Script chỉ cài package `vn.campus.lostfound.integration`, giữ nguyên APK staging. Nó reverse các cổng 8443/8444/8081 và chạy Metro ở loopback với một worker. Mở app Integration trên điện thoại; lưu file JS/TS để thử Fast Refresh. Giữ terminal Metro mở. Lần sau không đổi native thì chạy lại script mà bỏ `-Install`.
+
+Fast Refresh áp dụng cho thay đổi JS/TS; thay thư viện native, package, CA hoặc cấu hình Android thì cần build và cài APK lại. Nếu chỉ tiếp tục một build bị gián đoạn, có thể thêm `-SkipPrebuild` khi native project đã được sinh cho đúng host. Sau khi sửa config/plugin thì chạy build bình thường để sinh native project lại.
+
+Plugin `apps/mobile/plugins/with-session-storage.cjs` xử lý hai vấn đề của Expo inline module trên Windows: giữ dấu nháy JSON khi gọi Node từ Java, và copy file Kotlin vào thư mục mirror nếu Windows không cho tạo symlink. Không cần bật Developer Mode trên Windows. Module lưu phiên vẫn được biên dịch cùng app.
+
+Script build đặt `CMAKE_OBJECT_PATH_MAX=240` để CMake rút ngắn đường dẫn object bằng hash, tránh lỗi Ninja `mkdir ... No such file or directory` trên Windows khi đường dẫn C++ sinh tự động quá dài. Không thay registry hoặc bật long paths toàn máy.
+
+Nếu CLI hỏi quyền cài app trên điện thoại, cần người dùng xác nhận trực tiếp. Không tắt các bộ kiểm tra bảo mật toàn máy/điện thoại để bỏ qua yêu cầu này.
+
+Khi muốn gỡ bộ công cụ, kết thúc build/Metro và dừng ADB của bộ công cụ trước, rồi xóa thư mục `G:\Android`. Code repo và APK staging vẫn giữ nguyên; file build trong repo và bản ADB tải ban đầu ở `.local/android-tools` có thể được dọn riêng. Windows vẫn có thể tạo log/pagefile hệ thống; không cam kết ổ C hoàn toàn không phát sinh dữ liệu.
+
+### Cách build cho Wi-Fi
+
+Chạy script setup portable ở trên trước. Checkout này khai báo JDK toolchain 17, compile SDK 37, Build Tools 37.0.0 và NDK 27.1.12297006 (theo `node_modules/react-native/gradle/libs.versions.toml` và Gradle plugin). Script build tự chọn bộ công cụ trong `G:\Android`; nếu chuẩn bị cùng cấu trúc ở thư mục khác thì truyền `-ToolsRoot`. Không cần thay Java/PATH hệ thống hoặc cài Android Studio.
 
 ```powershell
 cd G:\SOA-group-repo
@@ -296,13 +350,22 @@ Nếu IP Wi-Fi đổi, chạy lại script tạo TLS theo IP mới và build l�
 ## 9. Kịch bản thử trên app
 
 1. Đăng nhập tài khoản A, tạo Found → chọn Thẻ sinh viên → chọn ảnh giấy tờ tổng hợp rõ nét.
-2. Bấm Lưu ảnh để che và xem trước → Che ảnh. Chờ job, kiểm tra mã số và địa chỉ đã che; tên/ngày sinh vẫn còn theo policy.
+   Các trường họ tên, ngày sinh, lớp, mã số được thu gọn trong mục bổ sung không bắt buộc. Có thể để trống hoàn toàn để thử OCR đọc từ ảnh; mô tả riêng cũng không bắt buộc. Vẫn nhập tiêu đề, điểm/thời gian nhặt và câu hỏi xác minh theo luồng Found.
+2. Bấm Lưu ảnh để che và xem trước → Che ảnh. Chờ job, kiểm tra mã số, địa chỉ, vùng chip tiếp xúc và ký hiệu contactless/NFC đã che; tên/ngày sinh vẫn còn theo policy. Policy v2 áp dụng cho mọi category giấy tờ/thẻ. Vùng chip nằm bên trong nhựa không thể suy ra từ ảnh; detector hình học còn có thể bỏ sót trên ảnh mờ/nghiêng nên vẫn cần duyệt preview.
 3. Chưa duyệt ảnh thì không được đăng. Duyệt preview, thêm câu hỏi xác minh, xem trước và đăng.
 4. Đăng nhập tài khoản B, tạo Lost cùng loại, không cần ảnh; điền tên/lớp tương ứng và thông tin bài mất.
 5. Đăng bài Lost → vào Bài viết của tôi → chi tiết → Gợi ý bài nhặt. Mở ứng viên để xem ảnh đã che; đây là màn chi tiết Found hiện có, có thể tiếp tục Gửi yêu cầu nhận đồ/câu hỏi xác minh theo quyền. Nút quay lại đưa về bài Lost và danh sách gợi ý.
 6. Thử đổi một phần tên, đổi năm sinh/lớp hoặc để trống; phân biệt “thiếu” với “mâu thuẫn”.
 7. Đổi category sang ví/balo: đăng bài vẫn hoạt động nhưng nhánh gợi ý semantic báo chưa bật.
 8. Kiểm tra ngược: đăng Lost trước, Found sau. Kết quả vẫn phải bổ sung cho Lost cũ.
+
+Nhiều ảnh/nhiều thẻ: có thể chọn tối đa 5 ảnh. Mỗi ảnh được OCR một lần và tách các vùng thẻ riêng; ID của thẻ luôn kèm ID ảnh. Giới hạn 30 vùng/ảnh, tối đa 150 vùng/bài; vùng không phân định được hoặc ảnh quá nhiều vùng sẽ không được coi là một danh tính chắc chắn. Khi một ảnh có nhiều thẻ, kiểm tra toàn bộ thẻ trên preview trước khi duyệt. Nếu thẻ chồng nhau hoặc không tách được, hãy chụp tách ra.
+
+Matcher so từng cặp thẻ rồi chọn cặp tốt nhất cho mỗi ứng viên Found, không lấy trung bình tất cả ảnh và không ghép tên từ thẻ này với năm sinh/mã từ thẻ khác. Mô tả chung của một lô thẻ không được dùng để điền chéo vào các thẻ. Loại thẻ nhận biết được từ OCR dùng riêng cho mỗi vùng, nhờ đó bài có lẫn thẻ sinh viên/bằng lái vẫn có thể đối sánh theo từng loại. Khi OCR không nhận ra loại thì dùng category bài đã chọn.
+
+Đã sửa ảnh preview nhấp nháy: URL ký mới không làm thay bitmap nếu vẫn cùng resource. URI thực khi tải vẫn giữ chữ ký; nếu tải lỗi thì thử URL mới. Đổi rendition/job hoặc version của ảnh sẽ đổi preview ngay. Không loại query chữ ký khỏi request gửi tới storage.
+
+Từ policy `document-redaction-v2`, bản nháp từng che bằng v1 cần bấm Che ảnh và duyệt lại; không dùng approval cũ cho lần đăng mới. Ảnh đã xuất bản trước đó không tự bị ghi đè hoặc tự được duyệt lại.
 
 Dùng dữ liệu tổng hợp hoặc ảnh có quyền sử dụng. OCR có thể bỏ sót chữ, nhận sai hoặc che chưa kín trên ảnh khó; preview cần người đăng kiểm tra thật. Chưa có giao diện tự vẽ vùng che thủ công: ảnh bị blocked hoặc preview không an toàn cần thay ảnh/chụp lại.
 
@@ -321,7 +384,9 @@ Dùng dữ liệu tổng hợp hoặc ảnh có quyền sử dụng. OCR có th�
 
 `run.mjs` dùng Fastify HTTP injection và rendition storage trong RAM; `http-smoke.mjs` kiểm bổ sung đường HTTP và storage thật. Cả hai chưa thay thế kiểm thử trên điện thoại. Ảnh kiểm thử và báo cáo `result-identity_worker.json` / `result-core_image_worker.json` nằm trong `.local/document-integration/`, bị Git ignore. Đã xem ảnh che tổng hợp: mã số và địa chỉ bị che, tên/ngày sinh giữ lại. Metro export Android (763 module) và Expo prebuild native/CA Integration đã chạy thành công.
 
-Chưa xác minh trên Android thật và chưa có APK build thành công trên máy này tại thời điểm viết tài liệu. Cần cài SDK/JDK rồi chạy script build và kịch bản mục 9. Độ chính xác matching và OCR thực tế cần tập ca có nhãn; số test pass không phải số đo accuracy.
+Ngày 12/12/2026 đã build APK debug arm64 khoảng 63 MiB với JDK 17/SDK portable trên G và cài lên Android 13 thật, package Integration riêng với staging. Đã xác minh chữ ký APK, mở giao diện, tải bảng tin/ảnh thẻ tổng hợp đã che qua HTTPS và kiểm tra Fast Refresh bằng thay đổi JS tạm rồi khôi phục source. Bản build tăng dần cuối đạt trong 2 phút 26 giây, 202/220 task dùng cache. `localhost` được thêm làm alias cho Metro trong cấu hình USB Integration; HTTPS Core vẫn bắt buộc. MIUI cần người dùng cho phép cài qua USB; khi bị chặn có thể chép APK vào Download và cài trực tiếp.
+
+Kết quả nằm trong `.local/document-demo/apk-build-result.json`, `fast-refresh-result.json` và `android-feed-ready.png`. Chưa thử toàn bộ kịch bản mục 9 qua thao tác UI Android; các test HTTP không thay thế phần này. Độ chính xác matching và OCR thực tế cần tập ca có nhãn; số test pass không phải số đo accuracy.
 
 Chạy lại Python tests:
 
@@ -344,6 +409,12 @@ $env:LF_DOCUMENT_HTTP_DISPOSABLE='1'
 node tests/integration/documents/http-smoke.mjs
 ```
 
-HTTP smoke chỉ cho phép địa chỉ loopback và tạo dữ liệu tổng hợp trong stack demo. Khi dùng app qua Wi-Fi, chạy lại `start-document-demo.ps1` với IP LAN thật của máy tính; không dùng `127.0.0.1` trong APK trên điện thoại.
+HTTP smoke chỉ cho phép địa chỉ loopback và tạo dữ liệu tổng hợp trong stack demo. Khi dùng app qua Wi-Fi, chạy lại `start-document-demo.ps1` với IP LAN thật của máy tính. `127.0.0.1` trên điện thoại chỉ dẫn về máy tính khi đã thiết lập `adb reverse` như hướng dẫn USB; không dùng địa chỉ đó cho cách kết nối Wi-Fi trực tiếp.
 
 Các phần tiếp theo: đo precision/recall top-k trên dữ liệu có nhãn, điều chỉnh threshold theo lỗi thật, thêm công cụ che thủ công nếu cần, retention/cleanup OCR và rendition theo chính sách nhóm, rồi mới nối SigLIP2 qua strategy semantic. Không cần huấn luyện OCR hoặc LLM để chạy thử phần hiện tại.
+
+Kiểm tra bổ sung v2 ngày 12/12/2026: client type check và Core build đạt; 220 test Node, 82 test redaction và 17 test matching đạt. HTTP smoke gồm 6 ca qua stack thật, có kiểm vùng chip đen trên ảnh đầu ra và bài hai ảnh/ba thẻ khác loại. Database xác nhận 3 profile có 3 document ID riêng và 2 image ID. Báo cáo: `.local/document-integration/multi-image-http-result.json`; test không thay cho đánh giá chất lượng trên mọi ảnh thực tế.
+
+Kiểm tra riêng lỗi ảnh nhấp nháy trên Android thật ngày 12/12/2026: app đang giữ bundle cũ sau khi Metro dừng, nên thay đổi trên máy chưa chạy trên điện thoại. Đã khởi động Metro bằng tiến trình nền riêng, nạp lại bundle và phục hồi đúng nháp đang nhập. Runtime và bundle trên máy xác nhận đã có `SignedPreviewImage` / `preview-resource`.
+
+Đo tại màn che ảnh trong 14 giây (70 mẫu): nhận 7 signed URL khác nhau qua polling, nhưng chỉ dùng 1 URL để hiển thị và giữ 1 native Image. Đã xem ảnh che hiện trên màn hình; không bấm duyệt hoặc đăng hộ người dùng. Client type check và 2 test chống thay ảnh do luân phiên chữ ký đều đạt. Kết quả riêng: `.local/document-demo/preview-stability-result.json`; ảnh kiểm tra nằm cùng thư mục và bị Git ignore. Việc đo này xác nhận màn/ảnh hiện tại, chưa thay thế kiểm tra mọi thiết bị và mọi trạng thái lỗi mạng.
