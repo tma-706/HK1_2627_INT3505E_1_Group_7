@@ -448,3 +448,54 @@
         $ref: ../components/responses.yaml#/forbidden
       '503':
         $ref: ../components/responses.yaml#/unavailable
+/conversations/{conversationId}/handover-agreement:
+  parameters:
+    - name: conversationId
+      in: path
+      required: true
+      schema: {type: string, minLength: 1}
+  put:
+    tags: [Chat và thông báo]
+    summary: Đồng ý trao trả trong hội thoại
+    operationId: agreeConversationHandover
+    description: >-
+      Chỉ hai bên của cặp hiện hành có thể đồng ý. Gọi lặp không ghi thêm lựa chọn.
+      Khi một bên đồng ý, bài vẫn open và bên còn lại nhận awaitingMyHandoverAgreement.
+      Khi cả hai đồng ý, Core chuyển bài sang returned, hủy các cặp khác và giữ mode readWrite
+      cho hội thoại trao trả thành công. Chỉ hội thoại đó có handoverCompleted.
+    x-use-cases: [UC10, UC19]
+    x-access: member
+    security:
+      - CoreSession: []
+    responses:
+      '200':
+        description: Đã ghi nhận hoặc trả lại lựa chọn đã lưu.
+        headers:
+          Cache-Control:
+            schema: {type: string, const: no-store}
+            required: true
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas/Conversation.yaml
+            example:
+              conversationId: item-123
+              postId: item-123
+              interactionId: item-123
+              interactionType: claim
+              mode: readWrite
+              updatedAt: '2026-11-24T05:00:00Z'
+              canCancelMatch: true
+              myHandoverAgreement: true
+      '400':
+        $ref: ../components/responses.yaml#/invalidRequest
+      '401':
+        $ref: ../components/responses.yaml#/unauthorized
+      '403':
+        $ref: ../components/responses.yaml#/forbidden
+      '404':
+        $ref: ../components/responses.yaml#/concealed
+      '409':
+        $ref: ../components/responses.yaml#/conflict
+      '503':
+        $ref: ../components/responses.yaml#/unavailable

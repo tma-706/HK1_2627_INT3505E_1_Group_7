@@ -3,7 +3,7 @@ import { api } from '../http.js';
 import type { IdentityService } from '../identity/service.js';
 import { registerSessionErrors, sessionHandler } from '../session-http.js';
 import {
-  cancelConversationMatch, getConversation, getConversationVerification, getMessage, listConversations, listMessages,
+  agreeConversationHandover, cancelConversationMatch, getConversation, getConversationVerification, getMessage, listConversations, listMessages,
   sendMessage,
 } from './claim-conversations.js';
 import { listMyNotifications } from './message-notifications.js';
@@ -22,6 +22,8 @@ export async function registerConversationRoutes(app: FastifyInstance, identity:
     ({ body: await listConversations(context, query(request), secret) })));
   app.get(conversation, sessionHandler(identity, false, async (request, context) =>
     ({ body: await getConversation(context, params(request).id) })));
+  app.put(conversation + '/handover-agreement', sessionHandler(identity, true, async (request, context) =>
+    ({ body: await agreeConversationHandover(context, params(request).id) })));
   app.put(conversation + '/match-cancellation', sessionHandler(identity, true, async (request, context) =>
     ({ body: await cancelConversationMatch(context, params(request).id) })));
   app.get(conversation + '/verification', sessionHandler(identity, false, async (request, context) =>

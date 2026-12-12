@@ -10,37 +10,43 @@ export async function listMyNotifications(context: SessionContext, query: { curs
   const { limit, after, encode } = position;
   const { rows } = await client.query<{ createdAt: Date; notificationId: string }>(`
     SELECT notification_id AS "notificationId", event, resource_id AS "resourceId",
-      created_at AS "createdAt", false AS read, post_id AS "postId"
+      created_at AS "createdAt", false AS read, post_id AS "postId", title AS "postTitle", hours AS "reminderHours"
     FROM (
-      SELECT notification_id, 'newMessage' AS event, message_id AS resource_id, created_at, NULL::text AS post_id
-      FROM public.message_notifications WHERE recipient_account_id = $1
+      SELECT n.notification_id, 'newClaim' AS event, n.claim_id AS resource_id, n.created_at, c.post_id, p.title,
+        NULL::integer AS hours
+      FROM public.claim_notifications n JOIN public.claim_submissions c USING (claim_id)
+      JOIN public.posts p ON p.post_id = c.post_id
+      WHERE n.recipient_account_id = $1 AND p.author_account_id = $1
       UNION ALL
-      SELECT notification_id, 'returnReminder', request_id, created_at, post_id
-      FROM public.return_reminders WHERE recipient_id = $1
+      SELECT r.notification_id, 'returnReminder', r.request_id, r.created_at, r.post_id,
+        CASE WHEN p.author_account_id = $1 OR p.visibility = 'visible' THEN p.title END, r.hours
+      FROM public.return_reminders r JOIN public.posts p ON p.post_id = r.post_id WHERE r.recipient_id = $1
     ) notifications WHERE true
       AND ($2::timestamptz IS NULL OR (created_at, notification_id) < ($2, $3::text))
     ORDER BY created_at DESC, notification_id DESC LIMIT $4`, [accountId, after?.[0], after?.[1], limit + 1]);
-  return page(rows, limit, ({ postId, ...row }: typeof rows[number] & { postId?: string | null }) =>
-    postId ? { ...row, postId } : row, row => encode(row.createdAt, row.notificationId));
+  return page(rows, limit, ({ postTitle, reminderHours, ...row }: typeof rows[number] & {
+    postTitle?: string | null; reminderHours?: 24 | 48 | null;
+  }) => ({ ...row, ...(postTitle && { postTitle }), ...(reminderHours && { reminderHours }) }),
+  row => encode(row.createdAt, row.notificationId));
 }
 
 export async function deliverReturnReminders(pool: Pool) {
   await pool.query('SELECT public.deliver_return_reminders()');
 }
 
-export async function deliverMessageNotifications(pool: Pool) {
+export async function deliverClaimNotifications(pool: Pool) {
   const { rowCount } = await pool.query(`
     WITH pending AS (
-      SELECT event, resource_id, recipient_account_id
-      FROM public.activity_notification_outbox WHERE event = 'newMessage'
-      ORDER BY created_at, resource_id LIMIT 50
+      SELECT resource_id, recipient_account_id
+      FROM public.activity_notification_outbox WHERE event = 'newClaim'
+      ORDER BY created_at, resource_id, recipient_account_id LIMIT 50
     ), drained AS (
       DELETE FROM public.activity_notification_outbox o USING pending p
-      WHERE (o.event, o.resource_id, o.recipient_account_id) = (p.event, p.resource_id, p.recipient_account_id)
+      WHERE o.event = 'newClaim' AND (o.resource_id, o.recipient_account_id) = (p.resource_id, p.recipient_account_id)
       RETURNING o.resource_id, o.recipient_account_id, o.created_at
     )
-    INSERT INTO public.message_notifications (notification_id, message_id, recipient_account_id, created_at)
+    INSERT INTO public.claim_notifications (notification_id, claim_id, recipient_account_id, created_at)
     SELECT gen_random_uuid()::text, resource_id, recipient_account_id, created_at FROM drained
-    ON CONFLICT (message_id, recipient_account_id) DO NOTHING`);
+    ON CONFLICT (claim_id, recipient_account_id) DO NOTHING`);
   return rowCount ? 'delivered' : 'idle';
 }

@@ -103,7 +103,7 @@ if (identityDb && identity) {
   app.register(scope => registerPostReturns(scope, identity));
   app.register(scope => registerPostDrafts(scope, identity, origin.origin, media));
   app.register(scope => registerVerificationRoutes(scope, identity));
-  app.register(scope => registerClaimRoutes(scope, identity, cursorSecret));
+  app.register(scope => registerClaimRoutes(scope, identity, cursorSecret, origin.origin, media));
   app.register(scope => registerConversationRoutes(scope, identity, cursorSecret));
 }
 

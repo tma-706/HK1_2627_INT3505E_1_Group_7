@@ -51,3 +51,19 @@ properties:
       Các trạng thái chỉ đọc theo bài có thể không có trường này.
   returnActions:
     $ref: ./ReturnActions.yaml
+  canAgreeHandover:
+    type: boolean
+    description: Có giá trị true khi người gọi có thể gửi lựa chọn đồng ý trong chat.
+  myHandoverAgreement:
+    type: boolean
+    description: Có giá trị true khi người gọi đã đồng ý trong chat.
+  awaitingMyHandoverAgreement:
+    type: boolean
+    description: Có giá trị true khi bên kia đã đồng ý và đang chờ người gọi, dùng để hiện dấu chấm than.
+  handoverCompleted:
+    type: boolean
+    description: Có giá trị true cho đúng hội thoại đã được cả hai bên xác nhận trao trả và vẫn có thể gửi tin.
+  postTitle:
+    type: string
+    minLength: 1
+    description: Tiêu đề bài Found đang có visibility visible sau khi chính hội thoại này hoàn tất trao trả.

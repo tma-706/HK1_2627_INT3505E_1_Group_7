@@ -234,10 +234,16 @@ SELECT NOT EXISTS (SELECT FROM public.schema_migrations WHERE version = '021_can
     INSERT INTO public.schema_migrations VALUES ('021_cancel_conversation_match');
 \endif
 
-SELECT NOT EXISTS (SELECT FROM public.schema_migrations WHERE version = '022') AS apply_migration \gset
+SELECT NOT EXISTS (SELECT FROM public.schema_migrations WHERE version = '022_remove_admin_permissions') AS apply_migration \gset
 \if :apply_migration
     \ir migrations/022_remove_admin_permissions.sql
-    INSERT INTO public.schema_migrations VALUES ('022');
+    INSERT INTO public.schema_migrations VALUES ('022_remove_admin_permissions');
+\endif
+
+SELECT NOT EXISTS (SELECT FROM public.schema_migrations WHERE version = '024_handover_release') AS apply_migration \gset
+\if :apply_migration
+    \ir migrations/024_handover_release.sql
+    INSERT INTO public.schema_migrations VALUES ('024_handover_release');
 \endif
 
 COMMIT;

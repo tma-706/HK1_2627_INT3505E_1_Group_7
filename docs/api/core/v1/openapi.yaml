@@ -29,6 +29,10 @@ tags:
   - name: Kiểm duyệt
     description: Gửi báo cáo, đọc biên nhận, xem hàng đợi trao trả và tra cứu tài khoản.
 paths:
+  /posts/{postId}/interaction-item:
+    $ref: ./paths/interactions.yaml#/~1posts~1{postId}~1interaction-item
+  /conversations/{conversationId}/handover-agreement:
+    $ref: ./paths/communication.yaml#/~1conversations~1{conversationId}~1handover-agreement
   /accounts:
     $ref: ./paths/accounts.yaml#/~1accounts
   /email-verifications:
@@ -156,6 +160,10 @@ components:
     invalidCredentials:
       $ref: ./components/responses.yaml#/invalidCredentials
   schemas:
+    ParticipantReturnRequest:
+      $ref: ./components/schemas/ParticipantReturnRequest.yaml
+    InteractionItem:
+      $ref: ./components/schemas/InteractionItem.yaml
     Problem:
       $ref: ./components/schemas/Problem.yaml
     EmailAndPassword:

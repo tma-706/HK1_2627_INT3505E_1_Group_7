@@ -5,7 +5,7 @@ import { createEmailWorker, identitySender, resendDelivery } from './modules/ide
 import { normalizeEmail } from './modules/identity/service.js';
 import { createMediaStorage } from './modules/media/storage.js';
 import { createAvatarCleanup, createAvatarWorker, createPasswordChangeMailer } from './modules/profile/worker.js';
-import { deliverMessageNotifications, deliverReturnReminders } from './modules/conversations/message-notifications.js';
+import { deliverClaimNotifications, deliverReturnReminders } from './modules/conversations/message-notifications.js';
 import { createDraftImageWorker } from './modules/posts/draft-image-worker.js';
 
 const key = loadOutboxKey(process.env.LF_IDENTITY_OUTBOX_KEY);
@@ -44,14 +44,15 @@ try {
   while (!stopping) {
     try {
       const outcomes = await Promise.allSettled([...emailTasks.map(run => run()),
-        deliverMessageNotifications(db), deliverReturnReminders(db), ...(processAvatar ? [processAvatar()] : []), ...(cleanupAvatar ? [cleanupAvatar()] : []),
+        deliverClaimNotifications(db), deliverReturnReminders(db),
+        ...(processAvatar ? [processAvatar()] : []), ...(cleanupAvatar ? [cleanupAvatar()] : []),
         ...(processDraftImage ? [processDraftImage()] : [])]);
       for (const result of outcomes) {
         if (result.status === 'rejected') console.error('Worker could not process a job');
-        else if (result.value !== 'idle') console.info(`Worker job: ${result.value}`);
+        else if (result.value !== undefined && result.value !== 'idle') console.info(`Worker job: ${result.value}`);
       }
       if (outcomes.some(result => result.status === 'rejected')) await delay(1500);
-      else if (outcomes.every(result => result.status === 'fulfilled' && result.value === 'idle')) await delay(500);
+      else if (outcomes.every(result => result.status === 'fulfilled' && (result.value === undefined || result.value === 'idle'))) await delay(500);
     } catch {
       console.error('Identity email worker could not process a job');
       await delay(1500);

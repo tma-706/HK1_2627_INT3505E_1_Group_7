@@ -51,6 +51,20 @@ export function verifyAccountEmail(body: IdentityRequests['verifyAccountEmail'],
   return post('email-verifications', body, signal);
 }
 
+export function requestPasswordReset(body: IdentityRequests['requestPasswordReset'], signal: AbortSignal) {
+  return post('password-reset-requests', body, signal);
+}
+
+export function resetPassword(body: IdentityRequests['resetPassword'], signal: AbortSignal) {
+  return post('password-resets', body, signal);
+}
+
 export function emailVerificationToken(link: string) {
   return /^campus-lost-found(?:-staging)?:\/\/verify-email\/?#token=([A-Za-z0-9_-]{43})$/.exec(link.trim())?.[1];
+}
+
+export function passwordResetLink(link: string): { token?: string } | undefined {
+  const value = link.trim();
+  if (!/^campus-lost-found(?:-staging)?:\/\/reset-password\/?(?:[?#]|$)/.test(value)) return undefined;
+  return { token: /^campus-lost-found(?:-staging)?:\/\/reset-password\/?#token=([A-Za-z0-9_-]{43})$/.exec(value)?.[1] };
 }

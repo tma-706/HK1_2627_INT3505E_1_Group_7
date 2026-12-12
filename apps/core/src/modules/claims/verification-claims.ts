@@ -98,8 +98,8 @@ export async function submitVerificationClaim(context: SessionContext, postId: s
 }
 
 async function claimView(client: PoolClient, claim: Claim & { conversationId?: string | null }) {
-  const { rows: answers } = await client.query<Answer>(`
-    SELECT a.question_id AS "questionId", a.answer
+  const { rows: answers } = await client.query<Answer & { questionText: string }>(`
+    SELECT a.question_id AS "questionId", a.answer, q.text AS "questionText"
     FROM public.claim_verification_answers a
     JOIN public.published_verification_questions q USING (post_id, question_id)
     WHERE a.claim_id = $1 AND a.post_id = $2 ORDER BY q.position`, [claim.claimId, claim.postId]);

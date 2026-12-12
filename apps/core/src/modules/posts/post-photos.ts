@@ -1,6 +1,8 @@
 import type { FastifyInstance } from 'fastify';
 import type { Pool, PoolClient } from 'pg';
 import type { createMediaStorage } from '../media/storage.js';
+import type { SessionContext } from '../session-context.js';
+import { OperationError } from '../operation-error.js';
 import { api, problem } from '../http.js';
 
 export type PostStorage = ReturnType<typeof createMediaStorage>;
@@ -45,6 +47,33 @@ export async function readOwnerPhotos(client: PoolClient, postIds: string[], acc
     photos.set(photo.post_id, list);
   }
   return photos;
+}
+
+export async function readInteractionItem({ client, accountId, expiresAt }: SessionContext, postId: string,
+  origin: string, storage?: PostStorage) {
+  const { rows: [item] } = await client.query<{
+    title: string; imageId: string | null; key: string | null; publicPhoto: boolean;
+  }>(`
+    SELECT p.title, photo.image_id AS "imageId", photo.rendition_key AS key,
+      (p.type = 'found' AND p.status = 'open' AND p.visibility = 'visible') AS "publicPhoto"
+    FROM public.posts p LEFT JOIN LATERAL (
+      SELECT image_id, rendition_key FROM public.published_post_photos
+      WHERE post_id = p.post_id ORDER BY position LIMIT 1
+    ) photo ON true
+    WHERE p.post_id = $2 AND (
+      (p.type = 'lost' AND p.author_account_id = $1)
+      OR (p.type = 'found' AND p.visibility = 'visible' AND (
+        p.author_account_id = $1 OR EXISTS (
+          SELECT 1 FROM public.post_interactions i WHERE i.post_id = p.post_id
+            AND i.interaction_kind = 'claim' AND i.sender_account_id = $1
+        )
+      ))
+    )`, [accountId, postId]);
+  if (!item) throw new OperationError(404);
+  const photo = item.imageId && item.key && (item.publicPhoto
+    ? postPhoto(origin, postId, item.imageId)
+    : await privatePostPhoto(storage, item.imageId, item.key, expiresAt));
+  return { title: item.title, ...(photo && { photo }) };
 }
 
 export function registerPublicPostPhotos(app: FastifyInstance, db: Pool, storage?: PostStorage) {

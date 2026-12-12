@@ -7,6 +7,7 @@ export type Claim = Schemas['Claim'];
 export type ClaimSummary = Schemas['ClaimSummary'];
 export type Conversation = Schemas['Conversation'];
 export type Message = Schemas['Message'];
+export type Notification = Schemas['Notification'];
 
 export class ClaimChatError extends Error {
   readonly status: number;
@@ -82,8 +83,16 @@ export function listConversations(token: string, cursor: string | null, signal: 
   return request<Schemas['ConversationPage']>(token, pagePath('conversations', cursor), signal, 200);
 }
 
+export function listNotifications(token: string, cursor: string | null, signal: AbortSignal) {
+  return request<Schemas['NotificationPage']>(token, pagePath('me/notifications', cursor), signal, 200);
+}
+
 export function getConversation(token: string, conversationId: string, signal: AbortSignal) {
   return request<Conversation>(token, conversationPath(conversationId), signal, 200);
+}
+
+export function agreeConversationHandover(token: string, conversationId: string, signal: AbortSignal) {
+  return request<Conversation>(token, `${conversationPath(conversationId)}/handover-agreement`, signal, 200, undefined, 'PUT');
 }
 
 export function cancelConversationMatch(token: string, conversationId: string, signal: AbortSignal) {
@@ -98,6 +107,17 @@ export function listMessages(token: string, conversationId: string, cursor: stri
   return request<Schemas['MessagePage']>(token, pagePath(`${conversationPath(conversationId)}/messages`, cursor), signal, 200);
 }
 
+export async function getMessagePreview(token: string, conversationId: string, signal: AbortSignal) {
+  const path = `${conversationPath(conversationId)}/messages?limit=1`;
+  const page = await request<Schemas['MessagePage']>(token, path, signal, 200);
+  return page.items[0]?.text;
+}
+
 export function sendMessage(token: string, conversationId: string, body: Schemas['MessageWrite'], signal: AbortSignal) {
   return request<Message>(token, `${conversationPath(conversationId)}/messages`, signal, 201, body);
+}
+
+
+export function getInteractionItem(token: string, postId: string, signal: AbortSignal) {
+  return request<Schemas['InteractionItem']>(token, `${postPath(postId)}/interaction-item`, signal, 200);
 }

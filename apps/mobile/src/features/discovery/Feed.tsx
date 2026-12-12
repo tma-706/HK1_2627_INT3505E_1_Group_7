@@ -1,5 +1,6 @@
 import { gatewayFetch, gatewayOrigin, gatewayReadTimeoutMs } from '../../shared/api/gateway';
 import { useCallback, useLayoutEffect, useRef, useState } from 'react';
+import type { ReactNode } from 'react';
 import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Button, colors, Icon, Screen } from '../../shared/ui/MobileUI';
 import { loadPublicPosts, PublicFeedError, type PublicPost, type PublicPostPage } from '@lost-found/public-feed';
@@ -10,10 +11,7 @@ export type FeedActions = {
   openLogin: () => void;
   openSearch: () => void;
   openPost: (postId: string) => void;
-  openProfile?: () => void;
-  openPostMenu?: () => void;
-  openMyClaims?: () => void;
-  openInbox?: () => void;
+  renderTabs: (refresh: () => void) => ReactNode;
   signedIn: boolean;
   pending: boolean;
   message?: string;
@@ -48,21 +46,8 @@ function Loading({ label }: { label: string }) {
   </View>;
 }
 
-function Tab({ label, icon, selected, onPress, disabled }: {
-  label: string; icon: 'feed' | 'post' | 'notifications' | 'profile' | 'chat';
-  selected?: boolean; onPress: () => void; disabled?: boolean;
-}) {
-  return <Pressable accessibilityRole="tab" accessibilityState={{ selected: Boolean(selected), disabled: Boolean(disabled) }}
-    disabled={disabled} onPress={onPress} style={styles.tab}>
-    <View style={[styles.tabIcon, selected && styles.selectedTab]}>
-      <Icon name={icon} color={selected ? colors.accent : colors.muted} size={21} />
-    </View>
-    <Text style={[styles.tabLabel, selected && styles.selectedLabel]}>{label}</Text>
-  </Pressable>;
-}
-
 export default function Feed({
-  openRegistration, openLogin, openSearch, openPost, openProfile, openPostMenu, openMyClaims, openInbox,
+  openRegistration, openLogin, openSearch, openPost, renderTabs,
   signedIn, pending, message,
 }: FeedActions) {
   const [state, setState] = useState<FeedState>({ busy: 'initial' });
@@ -140,15 +125,15 @@ export default function Feed({
   return (
     <Screen>
       <View style={styles.header}>
-        <View style={styles.headerRow}>
-          <View style={styles.wordmark}>
+        <View style={[styles.headerRow, !signedIn && styles.guestHeaderRow]}>
+          <View style={[styles.wordmark, !signedIn && styles.guestWordmark]}>
             <View style={styles.brandMark}><Icon name="item" color={colors.paper} size={22} /></View>
-            <Text style={styles.brand}>Lost &amp; Found</Text>
+            <Text style={[styles.brand, !signedIn && styles.guestBrand]}>Lost &amp; Found</Text>
           </View>
-          <View style={styles.headerActions}>
+          <View style={[styles.headerActions, !signedIn && styles.guestActions]}>
             {!signedIn && <>
-              {openRegistration && <Button title="Đăng ký" tone="plain" onPress={openRegistration} />}
-              <Button title="Đăng nhập" onPress={openLogin} />
+              {openRegistration && <Button title="Đăng ký" tone="plain" compact onPress={openRegistration} />}
+              <Button title="Đăng nhập" compact onPress={openLogin} />
             </>}
           </View>
         </View>
@@ -159,7 +144,6 @@ export default function Feed({
           <Icon name="next" color={colors.paper} />
         </Pressable>
         <Text accessibilityRole="header" style={styles.heading}>Bảng tin</Text>
-        {openMyClaims && <Button title="Yêu cầu của tôi" tone="plain" onPress={openMyClaims} />}
         {message && <Text accessibilityRole="alert" style={styles.body}>{message}</Text>}
       </View>
       {busy === 'refresh' && <Loading label="Đang cập nhật" />}
@@ -183,17 +167,16 @@ export default function Feed({
               page?.items.length && page.nextCursor === null ? <Text style={styles.empty}>Bạn đã xem hết bài.</Text> : undefined}
         renderItem={({ item }) => <FoundPostCard post={item} onPress={() => openPost(item.postId)} />}
       />
-      <View style={styles.tabs} accessibilityRole="tablist">
-        <Tab label="Bảng tin" icon="feed" selected onPress={refresh} />
-        {<Tab label="Đăng bài" icon="post" onPress={openPostMenu ?? openLogin} disabled={pending} />}
-        <Tab label="Tin nhắn" icon="chat" onPress={openInbox ?? openLogin} disabled={pending} />
-        <Tab label="Hồ sơ" icon="profile" onPress={openProfile ?? openLogin} disabled={pending} />
-      </View>
+      {renderTabs(refresh)}
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
+  guestHeaderRow: { flexWrap: 'nowrap', gap: 6 },
+  guestWordmark: { flex: 1, gap: 6 },
+  guestActions: { flexWrap: 'nowrap', flexShrink: 1 },
+  guestBrand: { flexShrink: 1, fontSize: 17 },
   header: { paddingHorizontal: 18, paddingTop: 7, gap: 13 },
   headerRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8, minHeight: 46 },
   wordmark: { flexDirection: 'row', alignItems: 'center', gap: 9 },
@@ -211,11 +194,4 @@ const styles = StyleSheet.create({
   notice: { padding: 12, backgroundColor: colors.surface, borderRadius: 16, gap: 5 },
   loading: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', padding: 12, gap: 8 },
   empty: { textAlign: 'center', color: colors.muted, padding: 18 },
-  tabs: { flexDirection: 'row', backgroundColor: colors.surface, borderTopWidth: 1,
-    borderColor: colors.border, paddingHorizontal: 8, paddingVertical: 6 },
-  tab: { flex: 1, minHeight: 50, gap: 3, justifyContent: 'center', alignItems: 'center', paddingHorizontal: 2 },
-  tabIcon: { width: 47, height: 31, borderRadius: 16, justifyContent: 'center', alignItems: 'center' },
-  selectedTab: { backgroundColor: colors.soft },
-  tabLabel: { color: colors.muted, fontSize: 12, fontWeight: '600', textAlign: 'center' },
-  selectedLabel: { color: colors.accent, fontWeight: '800' },
 });

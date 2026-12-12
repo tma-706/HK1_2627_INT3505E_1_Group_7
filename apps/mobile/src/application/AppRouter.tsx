@@ -1,17 +1,20 @@
+import { loadUnreadMessages, subscribeMessageReads, type CachedCount, type UnreadMessages } from '../features/claims/message-read-state';
+import MainTabs, { type MainTab } from '../shared/ui/MainTabs';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import {
-  ActivityIndicator, BackHandler, Linking, Pressable, StyleSheet, Text, View,
+  ActivityIndicator, AppState, BackHandler, Linking, Pressable, StyleSheet, Text, View,
 } from 'react-native';
 import { Button, colors, Header, Icon, Screen as MobileScreen } from '../shared/ui/MobileUI';
 import {
-  emailVerificationToken, login, register, requestVerificationEmail, revoke,
+  emailVerificationToken, login, passwordResetLink, register, requestPasswordReset, requestVerificationEmail, resetPassword, revoke,
   verifyAccountEmail, type LocalSession,
 } from '../features/identity/identity-api';
-import IdentityScreen, { type Feedback, type IdentityScreenName } from '../features/identity/IdentityScreen';
+import IdentityScreen, { type Feedback, type IdentityField, type IdentityScreenName } from '../features/identity/IdentityScreen';
 import { clearStagingSession, restoreStagingSession, saveStagingSession } from '../features/identity/staging-session';
+import { getMyPost, MyPostsError } from '../features/posts/my-posts-api';
 import type { FeedActions } from '../features/discovery/Feed';
 import { gatewayReadTimeoutMs } from '../shared/api/gateway';
-import { usePostClaimAccess } from '../features/discovery/use-post-claim-access';
+import { readWithTimeout } from '../shared/api/read-with-timeout';
 import ClaimChatFlow, { type ClaimChatTarget } from '../features/claims/ClaimChatFlow';
 import PostDetail from '../features/discovery/PostDetail';
 import ProfileFlow from '../features/profile/ProfileFlow';
@@ -28,21 +31,53 @@ export default function AppRouter({ feed }: { feed: (actions: FeedActions) => Re
   const [searchOpen, setSearchOpen] = useState(false);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [passwordConfirmation, setPasswordConfirmation] = useState('');
   const verificationToken = useRef<string>(undefined);
+  const resetToken = useRef<string>(undefined);
+  const [incomingReset, setIncomingReset] = useState<{ token?: string }>();
   const [feedback, setFeedback] = useState<Feedback>();
   const [verificationLink, setVerificationLink] = useState('');
   const [pending, setPending] = useState(false);
-  const [invalidField, setInvalidField] = useState<'email' | 'password'>();
+  const [invalidField, setInvalidField] = useState<IdentityField>();
   const [loginRetryByEmail, setLoginRetryByEmail] = useState<Record<string, number>>({});
+  const [resetRetryByEmail, setResetRetryByEmail] = useState<Record<string, number>>({});
   const [session, setSession] = useState<LocalSession>();
+  const [messageCounts, setMessageCounts] = useState<{ accountId: string; counts: UnreadMessages }>();
+  const accountId = session?.accountId;
+  const messageToken = session?.accessToken;
+  const unreadMessages = messageCounts && messageCounts.accountId === accountId ? messageCounts.counts : undefined;
+  useEffect(() => {
+    if (!accountId || !messageToken) return;
+    const cache = new Map<string, CachedCount>();
+    let request: AbortController | undefined;
+    function refresh() {
+      if (AppState.currentState !== 'active' || !accountId || !messageToken) return;
+      request?.abort();
+      const controller = new AbortController();
+      request = controller;
+      const deadline = setTimeout(() => controller.abort(), gatewayReadTimeoutMs);
+      void loadUnreadMessages(accountId, messageToken, controller.signal, cache).then(counts => {
+        if (!controller.signal.aborted) setMessageCounts({ accountId, counts });
+      }).catch(() => {}).finally(() => clearTimeout(deadline));
+    }
+    refresh();
+    const timer = setInterval(refresh, 25_000);
+    const foreground = AppState.addEventListener('change', state => { if (state === 'active') refresh(); });
+    const unsubscribe = subscribeMessageReads(refresh);
+    return () => { request?.abort(); clearInterval(timer); foreground.remove(); unsubscribe(); };
+  }, [accountId, messageToken]);
   const [startup, setStartup] = useState<'loading' | 'ready' | 'failed'>('loading');
   const [postId, setPostId] = useState<string>();
   const [claimTarget, setClaimTarget] = useState<ClaimChatTarget>();
   const uncertainClaims = useRef(new Set<string>());
+  const [claimAccess, setClaimAccess] = useState<{ postId: string; token: string; kind: 'owner' | 'claimant' | 'error' }>();
+  const [accessAttempt, setAccessAttempt] = useState(0);
   const [now, setNow] = useState(Date.now);
   const active = useRef<AbortController | null>(null);
   const normalizedEmail = email.trim().toLowerCase();
   const remaining = Math.max(0, Math.ceil(((loginRetryByEmail[normalizedEmail] ?? 0) - now) / 1000));
+  const resetEmailScreen = screen === 'resetRequest' || screen === 'resetCheckEmail';
+  const resetRemaining = Math.max(0, Math.ceil(((resetRetryByEmail[normalizedEmail] ?? 0) - now) / 1000));
 
   const resumeMyPosts = useRef<'myPosts' | 'profile' | undefined>(undefined);
   const resumeDetail = useRef<string | undefined>(undefined);
@@ -60,16 +95,19 @@ export default function AppRouter({ feed }: { feed: (actions: FeedActions) => Re
     setFeedback(undefined);
     setInvalidField(undefined);
     setPassword('');
+    setPasswordConfirmation('');
     setNow(Date.now());
     if (next === 'feed') setSearchOpen(false);
     if (next !== 'verifyEmail') {
       verificationToken.current = undefined;
       setVerificationLink('');
     }
+    if (next !== 'resetPassword' && next !== 'resetSignOut') resetToken.current = undefined;
     setScreen(next);
   }, [cancel]);
 
-  const run = useCallback(async <T,>(operation: (signal: AbortSignal) => Promise<T>, receive: (result: T) => void) => {
+  const run = useCallback(async <T,>(operation: (signal: AbortSignal) => Promise<T>, receive: (result: T) => void,
+    failureMessage = 'Chưa nhận được kết quả. Vui lòng thử lại.') => {
     if (active.current) return;
     const controller = new AbortController();
     active.current = controller;
@@ -82,7 +120,7 @@ export default function AppRouter({ feed }: { feed: (actions: FeedActions) => Re
       if (active.current === controller) receive(response);
     } catch {
       if (active.current === controller) {
-        setFeedback({ kind: 'retry', message: 'Chưa nhận được kết quả. Vui lòng thử lại.' });
+        setFeedback({ kind: 'retry', message: failureMessage });
       }
     } finally {
       clearTimeout(timer);
@@ -100,11 +138,12 @@ export default function AppRouter({ feed }: { feed: (actions: FeedActions) => Re
   }, []);
 
   const cooling = screen === 'login' && remaining > 0;
+  const resetCooling = resetEmailScreen && resetRemaining > 0;
   useEffect(() => {
-    if (!cooling) return;
+    if (!cooling && !resetCooling) return;
     const timer = setInterval(() => setNow(Date.now()), 500);
     return () => clearInterval(timer);
-  }, [cooling]);
+  }, [cooling, resetCooling]);
 
   useEffect(() => {
     if (startup !== 'loading') return;
@@ -141,23 +180,39 @@ export default function AppRouter({ feed }: { feed: (actions: FeedActions) => Re
   useEffect(() => {
     let listening = true;
     let receivedLink = false;
-    const openVerification = (url: string | null | undefined) => {
-      const token = url && emailVerificationToken(url);
-      if (!listening || !token || token === verificationToken.current) return;
+    const openIdentityLink = (url: string | null | undefined) => {
+      if (!listening || !url) return;
+      const resetLink = passwordResetLink(url);
+      if (resetLink) {
+        receivedLink = true;
+        setIncomingReset(resetLink);
+        return;
+      }
+      const token = emailVerificationToken(url);
+      if (!token || token === verificationToken.current) return;
       receivedLink = true;
       navigate('verifyEmail');
       verificationToken.current = token;
       confirmEmail();
     };
-    const sub = Linking.addEventListener('url', ({ url }) => openVerification(url));
+    const sub = Linking.addEventListener('url', ({ url }) => openIdentityLink(url));
     void Linking.getInitialURL().then(url => {
-      if (!receivedLink) openVerification(url);
+      if (!receivedLink) openIdentityLink(url);
     }).catch(() => undefined);
     return () => {
       listening = false;
       sub.remove();
     };
   }, [confirmEmail, navigate]);
+
+  useEffect(() => {
+    if (startup !== 'ready' || !incomingReset) return;
+    setIncomingReset(undefined);
+    const { token } = incomingReset;
+    if (token && token === resetToken.current) return;
+    navigate(session ? 'resetSignOut' : token ? 'resetPassword' : 'resetInvalidLink');
+    resetToken.current = token;
+  }, [incomingReset, navigate, session, startup]);
 
   const invalidateSession = useCallback(() => {
     void clearStagingSession().catch(() => undefined);
@@ -183,22 +238,63 @@ export default function AppRouter({ feed }: { feed: (actions: FeedActions) => Re
   }, [claimTarget, invalidateSession, screen, session?.expiresAt]);
 
   const token = session?.accessToken;
-  const { access, retry: retryClaimAccess } = usePostClaimAccess(
-    screen === 'detail' ? postId : undefined, token, invalidateSession,
-  );
+  useEffect(() => {
+    if (screen !== 'detail' || !postId || !token) return;
+    setClaimAccess(undefined);
+    return readWithTimeout<'owner' | 'claimant' | 'expired'>(async signal => {
+      try {
+        await getMyPost(token, postId, signal);
+        return 'owner';
+      } catch (error) {
+        if (error instanceof MyPostsError && error.status === 404) return 'claimant';
+        if (error instanceof MyPostsError && error.status === 401) return 'expired';
+        throw error;
+      }
+    }, kind => {
+      if (kind === 'expired') invalidateSession();
+      else setClaimAccess({ postId, token, kind });
+    }, () => setClaimAccess({ postId, token, kind: 'error' }), gatewayReadTimeoutMs);
+  }, [accessAttempt, invalidateSession, postId, screen, token]);
 
-  function edit(field: 'email' | 'password', value: string) {
+  function edit(field: IdentityField, value: string) {
     cancel();
     setFeedback(undefined);
     setInvalidField(undefined);
     if (field === 'email') {
       setEmail(value);
       setNow(Date.now());
-    } else setPassword(value);
+    } else if (field === 'password') setPassword(value);
+    else setPasswordConfirmation(value);
+  }
+
+  function submitNewPassword() {
+    const token = resetToken.current;
+    if (!token) { navigate('resetInvalidLink'); return; }
+    const length = [...password].length;
+    if (length < 15 || length > 128) {
+      setInvalidField('password');
+      setFeedback({ kind: 'invalid', message: 'Mật khẩu cần có từ 15 đến 128 ký tự.' });
+      return;
+    }
+    if (password !== passwordConfirmation) {
+      setInvalidField('passwordConfirmation');
+      setFeedback({ kind: 'invalid', message: 'Mật khẩu xác nhận chưa khớp.' });
+      return;
+    }
+    setInvalidField(undefined);
+    const uncertain = 'Chưa xác nhận được kết quả. Bạn có thể thử lại hoặc đăng nhập để kiểm tra mật khẩu mới.';
+    void run(signal => resetPassword({ token, newPassword: password }, signal), response => {
+      if (response.status === 204) navigate('resetSuccess');
+      else if (response.status === 410) navigate('resetExpiredLink');
+      else if (response.status === 400) {
+        setFeedback({ kind: 'invalid', message: 'Chưa thể đặt lại mật khẩu. Kiểm tra mật khẩu mới hoặc yêu cầu liên kết mới.' });
+      } else setFeedback({ kind: 'retry', message: uncertain });
+    }, uncertain);
   }
 
   function submitForm(earlyLoginRetry = false) {
-    if (active.current || (cooling && !earlyLoginRetry)) return;
+    if (active.current || resetCooling || (cooling && !earlyLoginRetry)) return;
+    if (screen === 'resetPassword') { submitNewPassword(); return; }
     const registration = screen === 'register';
     const resending = screen === 'resendEmail';
     if (!/^[^\s@]+@[^\s@]+$/.test(normalizedEmail) || normalizedEmail.length > 254) {
@@ -218,6 +314,23 @@ export default function AppRouter({ feed }: { feed: (actions: FeedActions) => Re
       return;
     }
     setInvalidField(undefined);
+    if (resetEmailScreen) {
+      const tryAgain = 'Chưa nhận được kết quả gửi. Vui lòng thử lại.';
+      void run(signal => requestPasswordReset({ email: normalizedEmail }, signal), response => {
+        if (response.status === 202) navigate('resetCheckEmail');
+        else if (response.status === 429) {
+          const seconds = Number(response.headers.get('Retry-After'));
+          if (Number.isSafeInteger(seconds) && seconds > 0 && seconds <= 900) {
+            const receivedAt = Date.now();
+            setNow(receivedAt);
+            setResetRetryByEmail(previous => ({ ...previous, [normalizedEmail]: receivedAt + seconds * 1000 }));
+          } else setFeedback({ kind: 'retry', message: 'Bạn đã gửi quá nhiều yêu cầu. Vui lòng thử lại sau.' });
+        } else if (response.status === 400) {
+          setFeedback({ kind: 'invalid', message: 'Vui lòng kiểm tra địa chỉ email đã nhập.' });
+        } else setFeedback({ kind: 'retry', message: tryAgain });
+      }, tryAgain);
+      return;
+    }
     if (screen === 'login') {
       void run(async signal => {
         const result = await login({ email: normalizedEmail, password }, signal);
@@ -308,6 +421,18 @@ export default function AppRouter({ feed }: { feed: (actions: FeedActions) => Re
     return () => back.remove();
   });
 
+  const resetScreen = screen.startsWith('reset');
+  function leaveReset() {
+    if (session) openFeed();
+    else navigate('login');
+  }
+
+  useEffect(() => {
+    if (!resetScreen) return;
+    const back = BackHandler.addEventListener('hardwareBackPress', () => { leaveReset(); return true; });
+    return () => back.remove();
+  });
+
   function logout() {
     if (!session) return;
     void run(async signal => {
@@ -317,7 +442,8 @@ export default function AppRouter({ feed }: { feed: (actions: FeedActions) => Re
     }, response => {
       if (response.status === 204 || response.status === 401) {
         setSession(undefined);
-        openFeed();
+        if (screen === 'resetSignOut') navigate(resetToken.current ? 'resetPassword' : 'resetInvalidLink');
+        else openFeed();
       } else setFeedback({ kind: 'retry', message: 'Chưa đăng xuất được. Bạn có thể thử lại.' });
     });
   }
@@ -344,6 +470,23 @@ export default function AppRouter({ feed }: { feed: (actions: FeedActions) => Re
     {screen !== 'search' && renderScreen(screen)}
   </View>;
 
+  function renderTabs(selected: MainTab, refresh?: () => void) {
+    return <MainTabs unreadMessages={Object.values(unreadMessages ?? {}).reduce((sum, count) => sum + count, 0)} selected={selected} pending={pending} onSelect={tab => {
+      if (tab === selected) {
+        refresh?.();
+      } else if (tab === 'feed') {
+        openFeed();
+      } else if (!session) {
+        navigate('login');
+      } else if (tab === 'inbox') {
+        openClaimChat({ screen: 'inbox' });
+      } else {
+        if (tab === 'postMenu') resumePost.current = null;
+        navigate(tab);
+      }
+    }} />;
+  }
+
   function renderScreen(screen: Exclude<Screen, 'search'>) {
     if (screen === 'feed') return feed({
       openRegistration: () => navigate('register'),
@@ -353,10 +496,7 @@ export default function AppRouter({ feed }: { feed: (actions: FeedActions) => Re
         setPostId(id);
         navigate('detail');
       },
-      openProfile: session ? () => navigate('profile') : undefined,
-      openPostMenu: session ? () => { resumePost.current = null; navigate('postMenu'); } : undefined,
-      openInbox: session ? () => openClaimChat({ screen: 'inbox' }) : undefined,
-      openMyClaims: session ? () => openClaimChat({ screen: 'myClaims' }) : undefined,
+      renderTabs: refresh => renderTabs('feed', refresh),
       signedIn: Boolean(session),
       pending,
       message: feedback?.message,
@@ -366,7 +506,9 @@ export default function AppRouter({ feed }: { feed: (actions: FeedActions) => Re
       const targetPostId = 'postId' in claimTarget ? claimTarget.postId : undefined;
       const claimKey = JSON.stringify([session.accountId, targetPostId]);
       return <ClaimChatFlow key={JSON.stringify([session.accessToken, claimTarget.screen, targetPostId])}
-        session={session} target={claimTarget} initiallyUncertain={uncertainClaims.current.has(claimKey)}
+        session={session} target={claimTarget}
+        unreadMessages={unreadMessages} inboxTabs={renderTabs('inbox')} onOpenMyClaims={() => openClaimChat({ screen: 'myClaims' })}
+        initiallyUncertain={uncertainClaims.current.has(claimKey)}
         onUncertainChange={uncertain => {
           if (uncertain) uncertainClaims.current.add(claimKey);
           else uncertainClaims.current.delete(claimKey);
@@ -375,6 +517,7 @@ export default function AppRouter({ feed }: { feed: (actions: FeedActions) => Re
           invalidateSession();
         }} onBack={() => {
           if (targetPostId) navigate('detail');
+          else if (claimTarget.screen === 'myClaims') openClaimChat({ screen: 'inbox' });
           else openFeed();
         }} />;
     }
@@ -397,6 +540,7 @@ export default function AppRouter({ feed }: { feed: (actions: FeedActions) => Re
           <Icon name="next" color={colors.muted} />
         </Pressable>)}
       </View>
+      {renderTabs('postMenu')}
     </MobileScreen> : null;
 
     if (screen === 'foundPost' || screen === 'lostPost') {
@@ -443,11 +587,12 @@ export default function AppRouter({ feed }: { feed: (actions: FeedActions) => Re
 
     if (screen === 'profile') return session ? <ProfileFlow key={session.accessToken} token={session.accessToken}
       onBack={openFeed} onLogout={logout} logoutPending={pending} logoutMessage={feedback?.message}
-      renderPosts={(identity, openSettings) => <MyPostsFlow token={session.accessToken}
-        profileHeader={identity} onSettings={openSettings} onBack={openFeed}
+      renderPosts={identity => <MyPostsFlow token={session.accessToken}
+        profileHeader={identity} profileTabs={renderTabs('profile')} onBack={openFeed}
         onLogin={() => loginForPosts('profile')} onQuestionLogin={id => loginForQuestions(id, true)} />}
       onLogin={invalidateSession} /> : null;
     if (screen === 'detail' && postId) {
+      const access = claimAccess?.postId === postId && claimAccess.token === token ? claimAccess.kind : undefined;
       const mayRequestClaim = !session || access === 'claimant';
       return <PostDetail key={JSON.stringify([postId, session?.accountId, token])} postId={postId}
         token={token}
@@ -461,14 +606,15 @@ export default function AppRouter({ feed }: { feed: (actions: FeedActions) => Re
           }
         } : undefined}
         onReviewClaims={access === 'owner' ? () => openClaimChat({ screen: 'review', postId }) : undefined}
-        claimAccessError={access === 'error' ? retryClaimAccess : undefined} />;
+        claimAccessError={access === 'error' ? () => setAccessAttempt(current => current + 1) : undefined} />;
     }
     if (screen === 'detail') return null;
-    return <IdentityScreen screen={screen} email={email} password={password}
+    return <IdentityScreen screen={screen} email={email} password={password} passwordConfirmation={passwordConfirmation}
       verificationLink={verificationLink} pending={pending} invalidField={invalidField}
-      feedback={feedback} remaining={remaining} onBack={openFeed} navigate={navigate}
+      feedback={feedback} remaining={remaining} resetRemaining={resetRemaining}
+      onBack={resetScreen ? leaveReset : openFeed} backLabel={resetScreen && !session ? 'Về đăng nhập' : undefined} navigate={navigate}
       edit={edit} setVerificationLink={setVerificationLink} submitForm={submitForm}
-      confirmEmail={confirmEmail} />;
+      confirmEmail={confirmEmail} logout={logout} />;
   }
 }
 
@@ -477,7 +623,7 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   content: { flexGrow: 1, alignItems: 'center', paddingHorizontal: 18, paddingBottom: 32, gap: 16 },
   body: { fontSize: 15, lineHeight: 22, color: colors.muted, flexShrink: 1 },
-  postChoices: { padding: 18, gap: 12 },
+  postChoices: { flex: 1, padding: 18, gap: 12 },
   postChoice: { flexDirection: 'row', alignItems: 'center', backgroundColor: colors.surface,
     borderWidth: 1, borderColor: colors.border, borderRadius: 23, padding: 14, gap: 12 },
   postChoicePressed: { backgroundColor: colors.soft },

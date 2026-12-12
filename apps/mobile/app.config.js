@@ -8,11 +8,11 @@ module.exports = {
   name: 'Campus Lost & Found Staging',
   slug: 'campus-lost-found',
   scheme: ['campus-lost-found-staging', 'campus-lost-found'],
-  version: '0.1.3',
+  version: '0.1.6',
   android: {
     package: 'vn.campus.lostfound.staging',
     allowBackup: false,
-    versionCode: 4,
+    versionCode: 7,
     permissions: ['android.permission.INTERNET'],
   },
   ios: { bundleIdentifier: 'vn.campus.lostfound' },

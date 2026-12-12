@@ -14,18 +14,30 @@ type Conversation = {
   mode: 'readOnly' | 'readWrite';
   updatedAt: Date;
   canCancelMatch: boolean;
+  handoverCompleted?: boolean;
+  canAgreeHandover?: boolean;
+  myHandoverAgreement?: boolean;
+  awaitingMyHandoverAgreement?: boolean;
+  postTitle?: string | null;
   readOnlyReason?: 'matchCancelled' | null;
 };
 type Message = { messageId: string; conversationId: string; senderId: string; text: string; sentAt: Date };
 
 const updatedAt = 'COALESCE(c.match_cancelled_at, GREATEST(c.updated_at, p.chat_read_only_since))';
+const canVote = "(c.match_cancelled_at IS NULL AND p.status = 'open' AND p.visibility NOT IN ('hidden', 'removed'))";
+const completed = "(c.handover_completed_at IS NOT NULL AND p.status = 'returned')";
 const conversationColumns = `c.conversation_id AS "conversationId", c.post_id AS "postId",
   COALESCE(c.claim_id, c.response_id) AS "interactionId",
   CASE WHEN c.claim_id IS NOT NULL THEN 'claim' ELSE 'finderResponse' END AS "interactionType",
-  CASE WHEN c.match_cancelled_at IS NOT NULL OR p.status IN ('closed', 'returned')
+  CASE WHEN c.match_cancelled_at IS NOT NULL OR (p.status IN ('closed', 'returned') AND NOT ${completed})
     THEN 'readOnly' ELSE 'readWrite' END AS mode,
   (c.match_cancelled_at IS NULL AND p.status IN ('open', 'pendingReturnConfirmation')) AS "canCancelMatch",
   CASE WHEN c.match_cancelled_at IS NOT NULL THEN 'matchCancelled' END AS "readOnlyReason",
+  ${completed} AS "handoverCompleted",
+  (${canVote} AND c.handover_first_agreed_by IS DISTINCT FROM $1::uuid) AS "canAgreeHandover",
+  (${completed} OR (${canVote} AND c.handover_first_agreed_by = $1::uuid)) AS "myHandoverAgreement",
+  (${canVote} AND c.handover_first_agreed_by <> $1::uuid) AS "awaitingMyHandoverAgreement",
+  CASE WHEN ${completed} AND p.type = 'found' AND p.visibility = 'visible' THEN p.title END AS "postTitle",
   ${updatedAt} AS "updatedAt"`;
 const conversations = `public.claim_conversations c
   JOIN public.posts p ON p.post_id = c.post_id
@@ -44,13 +56,13 @@ function requirePathId(id: string) {
 async function participantConversation({ client, accountId }: SessionContext, id: string, lock: false | true | 'write') {
   requirePathId(id);
   const { rows: [chat] } = await client.query<Conversation & {
-    counterpart: string; author: string; historyBefore: Date | null; historyExpired: boolean; postStatus: string;
+    counterpart: string; author: string; historyBefore: Date | null; historyExpired: boolean; postStatus: string; firstAgreedBy: string | null;
   }>(`SELECT ${conversationColumns},
       CASE WHEN $1 = p.author_account_id THEN i.sender_account_id ELSE p.author_account_id END AS counterpart,
       p.author_account_id AS author, p.chat_history_before AS "historyBefore",
-      p.status AS "postStatus",
-      COALESCE(COALESCE(c.match_cancelled_at, p.chat_read_only_since) + interval '12 months' <= clock_timestamp(),
-        false) AS "historyExpired"
+      p.status AS "postStatus", c.handover_first_agreed_by AS "firstAgreedBy",
+      (NOT ${completed} AND COALESCE(COALESCE(c.match_cancelled_at, p.chat_read_only_since) + interval '12 months' <= clock_timestamp(),
+        false)) AS "historyExpired"
     FROM ${conversations} AND c.conversation_id = $2
     ${lock === 'write' ? 'FOR UPDATE OF p' : lock ? 'FOR SHARE OF p' : ''}`, [accountId, id]);
   if (!chat) throw new OperationError(404);
@@ -70,15 +82,54 @@ export async function listConversations(context: SessionContext, query: ChatQuer
 }
 
 function conversationSummary({ conversationId, postId, interactionId, interactionType, mode, updatedAt,
-  canCancelMatch, readOnlyReason }: Conversation) {
+  canCancelMatch, readOnlyReason, handoverCompleted, canAgreeHandover, myHandoverAgreement,
+  awaitingMyHandoverAgreement, postTitle }: Conversation) {
   return { conversationId, postId, interactionId, interactionType, mode, updatedAt,
-    canCancelMatch, ...(readOnlyReason && { readOnlyReason }) };
+    canCancelMatch, ...(readOnlyReason && { readOnlyReason }), ...(postTitle && { postTitle }),
+    ...(handoverCompleted && { handoverCompleted }), ...(canAgreeHandover && { canAgreeHandover }),
+    ...(myHandoverAgreement && { myHandoverAgreement }), ...(awaitingMyHandoverAgreement && { awaitingMyHandoverAgreement }) };
 }
 
 export async function getConversation(context: SessionContext, id: string) {
   const chat = await participantConversation(context, id, false);
   return { ...conversationSummary(chat),
     returnActions: chat.readOnlyReason ? undefined : await returnActions(context.client, chat.postId, context.accountId) };
+}
+
+export async function agreeConversationHandover(context: SessionContext, id: string) {
+  // Lock the post before re-reading the match and its first agreement. This uses
+  // the same lock as cancellation, decisions, and legacy return completion.
+  await participantConversation(context, id, 'write');
+  const chat = await participantConversation(context, id, false);
+  if (chat.handoverCompleted || chat.myHandoverAgreement) return getConversation(context, id);
+  if (!chat.canAgreeHandover) throw new OperationError(409);
+
+  const { client, accountId } = context;
+  const { rows: [{ at }] } = await client.query<{ at: Date }>(
+    'SELECT clock_timestamp()::timestamptz(3) AS at');
+  if (!chat.firstAgreedBy) {
+    await client.query(`
+      UPDATE public.claim_conversations SET handover_first_agreed_by = $2, updated_at = GREATEST(updated_at, $3)
+      WHERE conversation_id = $1`, [id, accountId, at]);
+    return getConversation(context, id);
+  }
+
+  const kind = chat.interactionType === 'claim' ? 'claim' : 'response';
+  await client.query(`
+    UPDATE public.claim_conversations
+    SET match_cancelled_at = $3, handover_first_agreed_by = NULL
+    WHERE post_id = $1 AND conversation_id <> $2 AND match_cancelled_at IS NULL`, [chat.postId, id, at]);
+  await client.query(`
+    UPDATE public.post_interactions
+    SET status = CASE WHEN status = 'pending' THEN 'superseded' ELSE 'withdrawn' END
+    WHERE post_id = $1 AND status IN ('pending', 'approved', 'accepted')
+      AND (interaction_kind, interaction_id) <> ($2, $3)`, [chat.postId, kind, chat.interactionId]);
+  await client.query(`
+    UPDATE public.claim_conversations SET handover_completed_at = $2, updated_at = GREATEST(updated_at, $2)
+    WHERE conversation_id = $1`, [id, at]);
+  await client.query(`
+    UPDATE public.posts SET status = 'returned', lifecycle_changed_at = $2 WHERE post_id = $1`, [chat.postId, at]);
+  return getConversation(context, id);
 }
 
 export async function cancelConversationMatch(context: SessionContext, id: string) {
@@ -105,7 +156,7 @@ export async function cancelConversationMatch(context: SessionContext, id: strin
     UPDATE public.post_interactions SET status = 'withdrawn'
     WHERE post_id = $1 AND interaction_kind = $2 AND interaction_id = $3`, [chat.postId, kind, chat.interactionId]);
   await client.query(`
-    UPDATE public.claim_conversations SET match_cancelled_at = $2 WHERE conversation_id = $1`, [id, at]);
+    UPDATE public.claim_conversations SET match_cancelled_at = $2, handover_first_agreed_by = NULL WHERE conversation_id = $1`, [id, at]);
   return conversationSummary(await participantConversation(context, id, false));
 }
 
@@ -164,7 +215,7 @@ export async function getMessage(context: SessionContext, id: string, messageId:
 export async function sendMessage(context: SessionContext, id: string, body: unknown) {
   const { client, accountId } = context;
   await participantConversation(context, id, true);
-  const { mode, counterpart } = await participantConversation(context, id, false);
+  const { mode } = await participantConversation(context, id, false);
   if (mode === 'readOnly') throw new OperationError(409);
   const text = requiredText(bodyRecord(body, ['text']).text, 'text', 1, 2000);
   const { rows: [message] } = await client.query<Message>(`
@@ -173,8 +224,5 @@ export async function sendMessage(context: SessionContext, id: string, body: unk
   await client.query(`
     UPDATE public.claim_conversations SET updated_at = GREATEST(updated_at, $2)
     WHERE conversation_id = $1`, [id, message.sentAt]);
-  await client.query(`
-    INSERT INTO public.activity_notification_outbox (event, resource_id, recipient_account_id, created_at)
-    VALUES ('newMessage', $1, $2, $3)`, [message.messageId, counterpart, message.sentAt]);
   return message;
 }

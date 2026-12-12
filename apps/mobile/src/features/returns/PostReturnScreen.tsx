@@ -1,27 +1,27 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Alert, RefreshControl, ScrollView, StyleSheet, Text, TextInput } from 'react-native';
+import { Alert, RefreshControl, ScrollView, StyleSheet, Text } from 'react-native';
 import { Button, colors, Header, Screen } from '../../shared/ui/MobileUI';
 import { gateway, gatewayFetch } from '../../shared/api/gateway';
+import type { components } from '../claims/claim-chat-api.generated';
 
-export type ReturnActions = {
-  isAuthor: boolean; canClose: boolean; canStartReturn: boolean; canReopen: boolean;
-  activeReturnRequestId: string | null;
+type ReturnActions = components['schemas']['ReturnActions'];
+export type ReturnDetails = components['schemas']['ParticipantReturnRequest'];
+
+const returnCopy = {
+  owner: {
+    start: 'Tôi đã nhận lại đồ', question: 'Bạn đã nhận lại đồ từ người nhặt?',
+    waiting: 'Đang chờ người nhặt xác nhận đã trả đồ.',
+    ready: 'Người nhặt đã xác nhận trả đồ.',
+    confirm: 'Xác nhận tôi đã nhận lại đồ',
+  },
+  finder: {
+    start: 'Tôi đã trả đồ', question: 'Bạn đã trả đồ cho người mất?',
+    waiting: 'Đang chờ người mất xác nhận đã nhận đồ.',
+    ready: 'Người mất xác nhận đã nhận lại đồ.',
+    confirm: 'Xác nhận tôi đã trả đồ',
+  },
 };
 
-type ReturnDetails = {
-  requestId: string;
-  status: 'pending' | 'confirmed' | 'cancelled';
-  confirmationDueAt: string;
-  needsReviewAt: string;
-  canConfirm: boolean;
-  confirmationExpired: boolean;
-  needsReview: boolean;
-  viewerRole: 'initiator' | 'counterpart';
-  myCancellationConsent: boolean | null;
-  otherCancellationConsent: boolean | null;
-};
-
-export type Reminder = { notificationId: string; resourceId: string; postId?: string; event: string; createdAt: string };
 
 export class PostReturnError extends Error {
   constructor(readonly status: number) { super('Post return request failed'); }
@@ -37,8 +37,9 @@ export async function requestReturn<T>(token: string, path: string, signal: Abor
   return response.json();
 }
 
-export default function PostReturnScreen({ token, postId, initialActions, initialRequestId, readActions, onBack, onLogin }: {
+export default function PostReturnScreen({ token, postId, postType, initialActions, initialRequestId, readActions, onBack, onLogin }: {
   token: string; postId: string; initialActions?: ReturnActions; initialRequestId?: string;
+  postType?: 'found' | 'lost';
   readActions?: (signal: AbortSignal) => Promise<ReturnActions | undefined>; onBack: () => void; onLogin: () => void;
 }) {
   const [actions, setActions] = useState(initialActions);
@@ -110,6 +111,10 @@ export default function PostReturnScreen({ token, postId, initialActions, initia
   }, []);
 
   const disabled = busy || blocked || needsRefresh;
+  const viewerItemRole = details?.viewerItemRole ?? (postType && actions
+    ? (postType === 'found') === actions.isAuthor ? 'finder' : 'owner'
+    : undefined);
+  const copy = viewerItemRole ? returnCopy[viewerItemRole] : undefined;
   function write(path: string, method: string, body: unknown, message: string) {
     if (disabled) return;
     void run(async signal => {
@@ -132,14 +137,18 @@ export default function PostReturnScreen({ token, postId, initialActions, initia
     }, true);
   }
 
-  function close(reason: string, title: string) {
-    Alert.alert(title, undefined, [
+  function close(reason: string, title: string, explanation?: string) {
+    Alert.alert(title, explanation, [
       { text: 'Quay lại', style: 'cancel' },
-      { text: 'Xác nhận', onPress: () => write('/closures', 'POST', { reason }, 'Đã cập nhật bài.') },
+      { text: 'Xác nhận', onPress: () => write('/closures', 'POST', { reason },
+        reason === 'returnedViaApp' ? '' : 'Đã cập nhật bài.') },
     ]);
   }
 
   const awaiting = details?.status === 'pending';
+  const pendingLabel = awaiting && copy && !details.confirmationExpired
+    ? (details.viewerRole === 'initiator' ? copy.waiting : copy.ready)
+    : 'Chờ xác nhận trao trả';
   return <Screen>
     <Header title="Đóng bài và trao trả" onBack={onBack} />
     <ScrollView alwaysBounceVertical contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled"
@@ -155,14 +164,15 @@ export default function PostReturnScreen({ token, postId, initialActions, initia
       </>}
       {!requestId && actions?.canReopen && <Button title="Mở lại bài" disabled={disabled}
         onPress={() => write('/reopenings', 'POST', undefined, 'Đã mở lại bài.')} />}
-      {!requestId && actions?.canStartReturn && <Button title="Đã trao trả" disabled={disabled}
-        onPress={() => close('returnedViaApp', 'Bạn đã trao hoặc nhận đồ?')} />}
+      {!requestId && actions?.canStartReturn && copy && <Button title={copy.start} disabled={disabled}
+        onPress={() => close('returnedViaApp', copy.question, 'Bên còn lại cần xác nhận để hoàn tất trao trả.')} />}
       {details && <>
-        <Text style={styles.text}>{details.status === 'confirmed' ? 'Đã trao trả' : details.status === 'cancelled' ? 'Đã hủy yêu cầu trao trả' : 'Chờ xác nhận trao trả'}</Text>
+        <Text style={styles.text}>{details.status === 'confirmed' ? 'Đã trao trả' : details.status === 'cancelled' ? 'Đã hủy yêu cầu trao trả' : pendingLabel}</Text>
         {awaiting && <>
           <Text style={styles.text}>{`Hạn xác nhận: ${new Date(details.confirmationDueAt).toLocaleString('vi-VN')}`}</Text>
           {details.confirmationExpired && <Text style={styles.text}>Đã hết hạn xác nhận.</Text>}
-          {details.canConfirm && <Button title="Xác nhận đã nhận hoặc trao đồ"
+          {details.needsReview && <Text style={styles.text}>Cần xem xét.</Text>}
+          {details.viewerRole === 'counterpart' && details.canConfirm && <Button title={copy?.confirm ?? 'Xác nhận hoàn tất trao trả'}
             disabled={disabled} onPress={() => write('/return-confirmations', 'POST', { requestId }, 'Đã trao trả.')} />}
           <Text style={styles.text}>{details.myCancellationConsent === true
             ? 'Bạn đã đồng ý hủy' : details.myCancellationConsent === false ? 'Bạn không đồng ý hủy' : 'Bài chỉ mở lại khi cả hai bên đồng ý hủy.'}</Text>

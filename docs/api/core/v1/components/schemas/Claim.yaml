@@ -41,7 +41,7 @@ properties:
   answers:
     type: array
     items:
-      $ref: ./ClaimAnswer.yaml
+      $ref: ./ClaimAnswerView.yaml
     maxItems: 3
     minItems: 1
   conversationId:

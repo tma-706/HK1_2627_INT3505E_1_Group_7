@@ -26,8 +26,15 @@ async function participantView(context: SessionContext, row: ReturnRow) {
   const isInitiator = row.initiator_id === context.accountId;
   const at = +(await now(context));
   const confirmationExpired = at >= +row.started_at + 72 * hour;
+  const { rows: [post] } = await context.client.query<{
+    type: 'found' | 'lost'; author_account_id: string | null;
+  }>(`
+    SELECT p.type, p.author_account_id
+    FROM public.posts p WHERE p.post_id = $1`, [row.post_id]);
+  const isFinder = (post.type === 'found') === (post.author_account_id === context.accountId);
   return {
     ...summary(row), viewerRole: isInitiator ? 'initiator' : 'counterpart',
+    viewerItemRole: isFinder ? 'finder' : 'owner',
     myCancellationConsent: isInitiator ? row.initiator_consent : row.counterpart_consent,
     otherCancellationConsent: isInitiator ? row.counterpart_consent : row.initiator_consent,
     canConfirm: !isInitiator && row.status === 'pending' && !confirmationExpired,
@@ -99,10 +106,13 @@ export async function closePost(context: SessionContext, postId: string, input: 
     return updatePost(context, postId, 'closed', at);
   }
   const { rows: [interaction] } = await client.query(`
-    SELECT interaction_kind, interaction_id, sender_account_id FROM public.post_interactions
+    SELECT interaction_kind, interaction_id, sender_account_id,
+      EXISTS (SELECT 1 FROM public.claim_conversations c WHERE c.post_id = $1
+        AND c.match_cancelled_at IS NULL AND c.handover_first_agreed_by IS NOT NULL) AS handover_started
+    FROM public.post_interactions
     WHERE post_id = $1 AND ${accepted}`, [postId]);
   if (post.author_account_id !== accountId && interaction?.sender_account_id !== accountId) throw new OperationError(404);
-  if (!post.author_account_id || !interaction || post.status !== 'open') throw new OperationError(409);
+  if (!post.author_account_id || !interaction || interaction.handover_started || post.status !== 'open') throw new OperationError(409);
   const counterpart = accountId === post.author_account_id ? interaction.sender_account_id : post.author_account_id;
   if (counterpart === accountId) throw new OperationError(409);
   const { rows: [row] } = await client.query<ReturnRow>(`

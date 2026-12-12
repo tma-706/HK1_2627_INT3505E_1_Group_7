@@ -20,7 +20,7 @@ export interface components {
              * @example 2026-11-24T05:00:00Z
              */
             createdAt: string;
-            answers: components["schemas"]["ClaimAnswer"][];
+            answers: components["schemas"]["ClaimAnswerView"][];
             conversationId: string | null;
         };
         ClaimPage: {
@@ -83,6 +83,16 @@ export interface components {
              */
             readOnlyReason?: "matchCancelled";
             returnActions?: components["schemas"]["ReturnActions"];
+            /** @description Có giá trị true khi người gọi có thể gửi lựa chọn đồng ý trong chat. */
+            canAgreeHandover?: boolean;
+            /** @description Có giá trị true khi người gọi đã đồng ý trong chat. */
+            myHandoverAgreement?: boolean;
+            /** @description Có giá trị true khi bên kia đã đồng ý và đang chờ người gọi, dùng để hiện dấu chấm than. */
+            awaitingMyHandoverAgreement?: boolean;
+            /** @description Có giá trị true cho đúng hội thoại đã được cả hai bên xác nhận trao trả và vẫn có thể gửi tin. */
+            handoverCompleted?: boolean;
+            /** @description Tiêu đề bài Found đang có visibility visible sau khi chính hội thoại này hoàn tất trao trả. */
+            postTitle?: string;
         };
         ConversationPage: {
             items: components["schemas"]["Conversation"][];
@@ -122,11 +132,79 @@ export interface components {
             /** @example Chào bạn, mình có thể hẹn tại thư viện. */
             text: string;
         };
-        ClaimAnswer: {
+        InteractionItem: {
+            title: string;
+            photo?: components["schemas"]["PublicPhoto"];
+        };
+        Notification: {
+            /** @example item-123 */
+            notificationId: string;
+            /** @enum {string} */
+            event: "newClaim" | "newFinderResponse" | "claimDecision" | "finderResponseDecision" | "matchSuggestion" | "reportDecision" | "postHidden" | "postRemoved" | "returnReminder" | "appealDecision";
+            /**
+             * @description ID yêu cầu nhận đồ, phản hồi tìm đồ hoặc yêu cầu trao trả tương ứng.
+             * @example item-123
+             */
+            resourceId: string;
+            /**
+             * Format: date-time
+             * @example 2026-11-24T05:00:00Z
+             */
+            createdAt: string;
+            read: boolean;
+            postId?: string;
+            postTitle?: string;
+            /** @enum {integer} */
+            reminderHours?: 24 | 48;
+        };
+        NotificationPage: {
+            items: components["schemas"]["Notification"][];
+            nextCursor: string | null;
+        };
+        ParticipantReturnRequest: {
+            /** @example item-123 */
+            requestId: string;
+            /** @example item-123 */
+            postId: string;
+            /** @example item-123 */
+            interactionId: string;
+            /** @enum {string} */
+            status: "pending" | "confirmed" | "cancelled";
+            /**
+             * Format: date-time
+             * @example 2026-11-24T05:00:00Z
+             */
+            startedAt: string;
+            /**
+             * Format: date-time
+             * @description Mốc bắt đầu từ chối xác nhận, bằng startedAt cộng 72 giờ.
+             * @example 2026-11-27T05:00:00Z
+             */
+            confirmationDueAt: string;
+            /**
+             * Format: date-time
+             * @description Mốc đánh dấu yêu cầu vẫn còn chờ, bằng startedAt cộng 7 ngày.
+             * @example 2026-12-01T05:00:00Z
+             */
+            needsReviewAt: string;
+            /** @description Bên còn lại so với người khởi tạo đã xác nhận hay chưa. */
+            counterpartConfirmed: boolean;
+            /** @enum {string} */
+            viewerRole: "initiator" | "counterpart";
+            /** @enum {string} */
+            viewerItemRole: "finder" | "owner";
+            myCancellationConsent: boolean | null;
+            otherCancellationConsent: boolean | null;
+            canConfirm: boolean;
+            confirmationExpired: boolean;
+            needsReview: boolean;
+        };
+        ClaimAnswerView: {
             /** @example item-123 */
             questionId: string;
             /** @example Khóa kéo có móc bằng vải tối màu. */
             answer: string;
+            questionText?: string;
         };
         MyClaim: {
             /** @example item-123 */
@@ -148,6 +226,12 @@ export interface components {
             /** @enum {string} */
             role: "sent" | "received";
         };
+        ClaimAnswer: {
+            /** @example item-123 */
+            questionId: string;
+            /** @example Khóa kéo có móc bằng vải tối màu. */
+            answer: string;
+        };
         VerificationQuestion: {
             /** @example item-123 */
             questionId: string;
@@ -160,6 +244,17 @@ export interface components {
             canStartReturn: boolean;
             canReopen: boolean;
             activeReturnRequestId: string | null;
+        };
+        PublicPhoto: {
+            /** @example item-123 */
+            imageId: string;
+            /**
+             * Format: uri
+             * @example https://example.test/resource
+             */
+            url: string;
+            /** @example Ảnh đã xử lý của đồ vật */
+            altText?: string;
         };
     };
     responses: never;
