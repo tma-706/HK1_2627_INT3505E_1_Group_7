@@ -1,0 +1,10 @@
+{
+  "name": "@lost-found/post-rules",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./geo": "./campus-geo.ts",
+    "./text": "./post-text.ts"
+  }
+}

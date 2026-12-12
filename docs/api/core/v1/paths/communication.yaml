@@ -5,10 +5,14 @@
     summary: Liệt kê hội thoại của tôi
     description: >-
       Tài khoản đã xác thực email, có phiên hiệu lực. Core kiểm lại chính sách khóa và quyền theo tài nguyên.
-      Chỉ hội thoại có một trong hai bên của tương tác đã chấp nhận. Sắp xếp theo cập nhật và ID giảm dần.
+      Chỉ trả hội thoại của người tham gia hợp lệ, kể cả cặp đã hủy theo UC31.
+      Hội thoại của cặp đã hủy vẫn có trong danh sách với mode readOnly, readOnlyReason matchCancelled
+      và canCancelMatch false. Hội thoại còn quyền hủy trả canCancelMatch true.
+      Sắp xếp theo updatedAt và conversationId giảm dần. Cursor gắn với tài khoản đang gọi.
     operationId: listConversations
     x-use-cases:
       - UC19
+      - UC31
     x-access: member
     security:
       - CoreSession: []
@@ -63,10 +67,13 @@
     summary: Xem thông tin hội thoại
     description: >-
       Tài khoản đã xác thực email, có phiên hiệu lực. Core kiểm lại chính sách khóa và quyền theo tài nguyên.
-      Chỉ hai bên của tương tác được chấp nhận. Chat chuyển sang chỉ đọc khi bài Closed hoặc Returned.
+      Chỉ hai bên của hội thoại, kể cả sau khi cặp đã bị hủy. Dùng conversationId được cấp
+      khi tạo hội thoại. mode là readOnly khi bài closed, returned hoặc cặp đã hủy.
+      Cặp đã hủy trả readOnlyReason matchCancelled và canCancelMatch false.
     operationId: getConversation
     x-use-cases:
       - UC19
+      - UC31
     x-access: member
     security:
       - CoreSession: []
@@ -101,6 +108,104 @@
         $ref: ../components/responses.yaml#/concealed
       '503':
         $ref: ../components/responses.yaml#/unavailable
+/conversations/{conversationId}/match-cancellation:
+  parameters:
+    - name: conversationId
+      in: path
+      required: true
+      schema: {type: string, minLength: 1}
+  put:
+    tags: [Chat và thông báo]
+    summary: Hủy ghép cặp của hội thoại
+    operationId: cancelConversationMatch
+    x-use-cases: [UC31]
+    x-access: member
+    security:
+      - CoreSession: []
+    description: >-
+      Một trong hai người tham gia có thể hủy cặp đang hoạt động. Core kiểm lại quyền theo tài nguyên
+      và trạng thái tại thời điểm ghi. Trong cùng giao dịch, Core kết thúc đúng cặp này, làm hết hiệu lực
+      yêu cầu trao trả đang chờ của cặp nếu có và chuyển hội thoại sang chỉ đọc. Bài vẫn mở hoặc trở
+      về open nếu đang chờ xác nhận trao trả của chính cặp này. Các cặp khác giữ trạng thái hiện có.
+      Giữ hội thoại và lịch sử cho hai bên theo thời hạn đọc của UC19.
+      Gọi lại khi cặp đã hủy trả 200 với trạng thái hiện tại, không ghi thêm lần hủy.
+      Nếu bài đã đóng hoặc trao trả thành công trước khi hủy và cặp chưa hủy, trả 409 STATE_CONFLICT.
+      Hủy và hoàn tất trao trả cạnh tranh chỉ có một kết quả được ghi.
+    responses:
+      '200':
+        description: Cặp đã hủy. Phản hồi là hội thoại với mode readOnly, readOnlyReason matchCancelled và canCancelMatch false.
+        headers:
+          Cache-Control:
+            required: true
+            schema: {type: string, const: no-store}
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: ../components/schemas/Conversation.yaml
+                - type: object
+                  required: [readOnlyReason, canCancelMatch]
+                  properties:
+                    mode: {const: readOnly}
+                    readOnlyReason: {const: matchCancelled}
+                    canCancelMatch: {const: false}
+            example:
+              conversationId: conversation-123
+              postId: post-123
+              interactionId: claim-123
+              interactionType: claim
+              mode: readOnly
+              readOnlyReason: matchCancelled
+              canCancelMatch: false
+              updatedAt: '2026-12-12T05:00:00Z'
+      '400':
+        $ref: ../components/responses.yaml#/invalidRequest
+      '401':
+        $ref: ../components/responses.yaml#/unauthorized
+      '403':
+        $ref: ../components/responses.yaml#/forbidden
+      '404':
+        $ref: ../components/responses.yaml#/concealed
+      '409':
+        $ref: ../components/responses.yaml#/conflict
+      '503':
+        $ref: ../components/responses.yaml#/unavailable
+/conversations/{conversationId}/verification:
+  parameters:
+    - name: conversationId
+      in: path
+      required: true
+      schema: {type: string, minLength: 1}
+  get:
+    tags: [Chat và thông báo]
+    summary: Đọc cặp xác minh của claim đã duyệt
+    description: Chỉ hai bên của hội thoại còn quyền đọc. Cặp xác minh có cùng hạn hiển thị với lịch sử.
+    operationId: getConversationVerification
+    x-use-cases: [UC19, UC31]
+    x-access: member
+    security:
+      - CoreSession: []
+    responses:
+      '200':
+        description: Trạng thái và các cặp xác minh đã được phép đọc.
+        headers:
+          Cache-Control:
+            required: true
+            schema: {type: string, const: no-store}
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas/ConversationVerification.yaml
+      '400':
+        $ref: ../components/responses.yaml#/invalidRequest
+      '401':
+        $ref: ../components/responses.yaml#/unauthorized
+      '403':
+        $ref: ../components/responses.yaml#/forbidden
+      '404':
+        $ref: ../components/responses.yaml#/concealed
+      '503':
+        $ref: ../components/responses.yaml#/unavailable
 /conversations/{conversationId}/messages:
   parameters:
     - name: conversationId
@@ -118,11 +223,14 @@
     summary: Xem tin nhắn hội thoại
     description: >-
       Tài khoản đã xác thực email, có phiên hiệu lực. Core kiểm lại chính sách khóa và quyền theo tài nguyên.
-      Chỉ hai bên. Lấy trang mới nhất trước, theo thời điểm gửi và ID giảm dần. Lịch sử được lưu tối đa 12 tháng
-      sau khi bài đóng.
+      Chỉ hai bên của hội thoại, kể cả sau khi cặp bị hủy. Lấy trang mới nhất trước theo sentAt và messageId giảm dần.
+      Cursor gắn với tài khoản và hội thoại hiện tại. Hai bên còn quyền đọc được lịch sử khi hội thoại chỉ đọc.
+      Từ mốc 12 tháng kể từ khi hội thoại chuyển sang chỉ đọc vì bài closed, returned hoặc cặp đã hủy,
+      trả 200 với items rỗng và nextCursor null.
     operationId: listMessages
     x-use-cases:
       - UC19
+      - UC31
     x-access: member
     security:
       - CoreSession: []
@@ -167,12 +275,15 @@
     summary: Gửi tin nhắn văn bản
     description: >-
       Tài khoản đã xác thực email, có phiên hiệu lực. Core kiểm lại chính sách khóa và quyền theo tài nguyên.
-      Chỉ hai bên của tương tác đã chấp nhận khi chat còn cho ghi. Tài khoản bị khóa không gửi được. MVP chỉ có
-      văn bản, tin đã gửi giữ nguyên và có thể báo cáo.
+      Chỉ hai bên được gửi khi hội thoại còn cho ghi. Nếu cặp đã hủy hoặc bài closed hoặc returned,
+      trả 409 STATE_CONFLICT, không ghi tin nhắn hay sự kiện. Chỉ nhận trường text dài từ 1 đến 2.000 điểm mã Unicode, có ký tự khác khoảng trắng
+      và không chứa NUL. Tin đã gửi giữ nguyên nội dung. Core lưu tin nhắn và ghi sự kiện newMessage cho đối tác
+      trong cùng giao dịch. Kết quả 201 xác nhận giao dịch đã hoàn tất. UC20 xử lý thông báo bất đồng bộ.
     operationId: sendMessage
     x-use-cases:
       - UC19
       - UC20
+      - UC31
     x-access: member
     security:
       - CoreSession: []
@@ -248,10 +359,12 @@
     summary: Đọc một tin nhắn
     description: >-
       Tài khoản đã xác thực email, có phiên hiệu lực. Core kiểm lại chính sách khóa và quyền theo tài nguyên.
-      Chỉ hai bên tham gia hội thoại. Kiểm quyền với cả hội thoại và tin nhắn.
+      Chỉ hai bên của hội thoại, kể cả sau khi cặp bị hủy. Tin nhắn phải thuộc đúng hội thoại và còn trong lịch sử
+      được phép đọc. Trả cùng 404 cho tin đã hết hạn, tài nguyên không tồn tại hoặc ngoài phạm vi của người gọi.
     operationId: getMessage
     x-use-cases:
       - UC19
+      - UC31
     x-access: member
     security:
       - CoreSession: []
@@ -285,81 +398,6 @@
         $ref: ../components/responses.yaml#/concealed
       '503':
         $ref: ../components/responses.yaml#/unavailable
-/conversations/{conversationId}/messages/{messageId}/reports:
-  parameters:
-    - name: conversationId
-      in: path
-      required: true
-      description: ID tài nguyên conversationId.
-      schema:
-        type: string
-        minLength: 1
-        examples:
-          - item-123
-    - name: messageId
-      in: path
-      required: true
-      description: ID tài nguyên messageId.
-      schema:
-        type: string
-        minLength: 1
-        examples:
-          - item-123
-  post:
-    tags:
-      - Chat và thông báo
-    summary: Báo cáo tin nhắn
-    description: >-
-      Tài khoản đã xác thực email, có phiên hiệu lực. Core kiểm lại chính sách khóa và quyền theo tài nguyên.
-      Chỉ bên tham gia hội thoại có quyền đọc tin. Hệ thống ghi nhận báo cáo. Hàng đợi và quy trình giải quyết
-      report tin nhắn chờ xác nhận.
-    operationId: reportMessage
-    x-use-cases:
-      - UC19
-    x-access: member
-    security:
-      - CoreSession: []
-    requestBody:
-      required: true
-      content:
-        application/json:
-          schema:
-            $ref: ../components/schemas/ReportWrite.yaml
-          example:
-            reason: spam
-    responses:
-      '201':
-        description: Tài nguyên đã được tạo.
-        headers:
-          Location:
-            description: 'URI tham chiếu của tài nguyên. Mẫu: /api/v1/me/reports/{reportId}'
-            schema:
-              type: string
-              format: uri-reference
-            required: true
-          Cache-Control:
-            description: Phản hồi riêng tư hoặc chứa dữ liệu xác thực.
-            schema:
-              type: string
-              const: no-store
-            required: true
-        content:
-          application/json:
-            schema:
-              $ref: ../components/schemas/ReportReceipt.yaml
-            example:
-              reportId: item-123
-              createdAt: '2026-11-24T05:00:00Z'
-      '400':
-        $ref: ../components/responses.yaml#/invalidRequest
-      '401':
-        $ref: ../components/responses.yaml#/unauthorized
-      '403':
-        $ref: ../components/responses.yaml#/forbidden
-      '404':
-        $ref: ../components/responses.yaml#/concealed
-      '503':
-        $ref: ../components/responses.yaml#/unavailable
 /me/notifications:
   get:
     tags:
@@ -367,16 +405,13 @@
     summary: Xem thông báo
     description: >-
       Tài khoản đã xác thực email, có phiên hiệu lực. Core kiểm lại chính sách khóa và quyền theo tài nguyên.
-      Chỉ thông báo của tài khoản hiện tại, mới nhất trước rồi ID giảm dần. Trạng thái email và gửi lại thuộc
-      Worker.
+      Chỉ thông báo của tài khoản hiện tại, mới nhất trước rồi ID giảm dần. Với UC10, returnReminder dùng
+      resourceId là ID yêu cầu trao trả. Hệ thống tạo một thông báo cho bên cần xác nhận ở mỗi mốc
+      24 và 48 giờ nếu yêu cầu còn chờ tại mốc đó. Trạng thái email và gửi lại thuộc Worker.
     operationId: listMyNotifications
     x-use-cases:
       - UC20
       - UC10
-      - UC21
-      - UC22
-      - UC26
-      - UC30
     x-access: member
     security:
       - CoreSession: []
@@ -400,160 +435,11 @@
             example:
               items:
                 - notificationId: item-123
-                  event: newClaim
+                  event: newMessage
                   resourceId: item-123
                   createdAt: '2026-11-24T05:00:00Z'
                   read: true
               nextCursor: null
-      '400':
-        $ref: ../components/responses.yaml#/invalidRequest
-      '401':
-        $ref: ../components/responses.yaml#/unauthorized
-      '403':
-        $ref: ../components/responses.yaml#/forbidden
-      '503':
-        $ref: ../components/responses.yaml#/unavailable
-/me/notifications/{notificationId}/read-state:
-  parameters:
-    - name: notificationId
-      in: path
-      required: true
-      description: ID tài nguyên notificationId.
-      schema:
-        type: string
-        minLength: 1
-        examples:
-          - item-123
-  put:
-    tags:
-      - Chat và thông báo
-    summary: Cập nhật trạng thái đã đọc
-    description: >-
-      Tài khoản đã xác thực email, có phiên hiệu lực. Core kiểm lại chính sách khóa và quyền theo tài nguyên.
-      Chỉ chủ thể nhận thông báo. Lặp lại cùng giá trị giữ nguyên trạng thái.
-    operationId: setNotificationReadState
-    x-use-cases:
-      - UC20
-    x-access: member
-    security:
-      - CoreSession: []
-    requestBody:
-      required: true
-      content:
-        application/json:
-          schema:
-            $ref: ../components/schemas/NotificationReadState.yaml
-          example:
-            read: true
-    responses:
-      '200':
-        description: Thao tác hoàn tất.
-        headers:
-          Cache-Control:
-            description: Phản hồi riêng tư hoặc chứa dữ liệu xác thực.
-            schema:
-              type: string
-              const: no-store
-            required: true
-        content:
-          application/json:
-            schema:
-              $ref: ../components/schemas/Notification.yaml
-            example:
-              notificationId: item-123
-              event: newClaim
-              resourceId: item-123
-              createdAt: '2026-11-24T05:00:00Z'
-              read: true
-      '400':
-        $ref: ../components/responses.yaml#/invalidRequest
-      '401':
-        $ref: ../components/responses.yaml#/unauthorized
-      '403':
-        $ref: ../components/responses.yaml#/forbidden
-      '404':
-        $ref: ../components/responses.yaml#/concealed
-      '503':
-        $ref: ../components/responses.yaml#/unavailable
-/me/notification-preferences:
-  get:
-    tags:
-      - Chat và thông báo
-    summary: Xem tùy chọn thông báo
-    description: >-
-      Tài khoản đã xác thực email, có phiên hiệu lực. Core kiểm lại chính sách khóa và quyền theo tài nguyên.
-      Email hoạt động có thể cấu hình. Email xác thực và bảo mật luôn bật.
-    operationId: getNotificationPreferences
-    x-use-cases:
-      - UC20
-    x-access: member
-    security:
-      - CoreSession: []
-    responses:
-      '200':
-        description: Thao tác hoàn tất.
-        headers:
-          Cache-Control:
-            description: Phản hồi riêng tư hoặc chứa dữ liệu xác thực.
-            schema:
-              type: string
-              const: no-store
-            required: true
-        content:
-          application/json:
-            schema:
-              $ref: ../components/schemas/NotificationPreferences.yaml
-            example:
-              activityEmailEnabled: true
-              verificationEmailEnabled: true
-              securityEmailEnabled: true
-      '401':
-        $ref: ../components/responses.yaml#/unauthorized
-      '403':
-        $ref: ../components/responses.yaml#/forbidden
-      '503':
-        $ref: ../components/responses.yaml#/unavailable
-  patch:
-    tags:
-      - Chat và thông báo
-    summary: Đổi tùy chọn email hoạt động
-    description: >-
-      Tài khoản đã xác thực email, có phiên hiệu lực. Core kiểm lại chính sách khóa và quyền theo tài nguyên.
-      Chỉ ghi activityEmailEnabled. Claim/phản hồi, kết quả kiểm duyệt và sự kiện bảo mật dùng email theo chính
-      sách. Tin nhắn có thể vào bản tổng hợp, gợi ý AI chỉ trong ứng dụng. Email loại số điện thoại, địa chỉ cụ
-      thể, dữ liệu xác minh và ghi chú riêng. Worker thử lại tối đa 3 lần sau lỗi gửi.
-    operationId: updateNotificationPreferences
-    x-use-cases:
-      - UC20
-    x-access: member
-    security:
-      - CoreSession: []
-    requestBody:
-      required: true
-      content:
-        application/json:
-          schema:
-            $ref: ../components/schemas/NotificationPreferencesUpdate.yaml
-          example:
-            activityEmailEnabled: true
-    responses:
-      '200':
-        description: Thao tác hoàn tất.
-        headers:
-          Cache-Control:
-            description: Phản hồi riêng tư hoặc chứa dữ liệu xác thực.
-            schema:
-              type: string
-              const: no-store
-            required: true
-        content:
-          application/json:
-            schema:
-              $ref: ../components/schemas/NotificationPreferences.yaml
-            example:
-              activityEmailEnabled: true
-              verificationEmailEnabled: true
-              securityEmailEnabled: true
       '400':
         $ref: ../components/responses.yaml#/invalidRequest
       '401':

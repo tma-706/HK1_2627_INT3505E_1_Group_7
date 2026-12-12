@@ -7,7 +7,7 @@ required:
   - description
   - categoryId
   - occurredAt
-  - areaId
+  - location
   - photoUploadIds
   - verificationQuestions
   - updatedAt
@@ -21,13 +21,13 @@ properties:
     $ref: ./PostType.yaml
   title:
     type: string
-    minLength: 5
+    minLength: 1
     maxLength: 100
     examples:
       - Ví vải màu xanh
   description:
     type: string
-    minLength: 20
+    minLength: 1
     maxLength: 2000
     examples:
       - Ví vải màu xanh được tìm thấy gần thư viện.
@@ -41,11 +41,28 @@ properties:
     format: date-time
     examples:
       - '2026-11-24T05:00:00Z'
+  occurredUntil:
+    type: string
+    format: date-time
+    description: Mốc kết thúc của khoảng thời gian mất. Chỉ áp dụng cho Lost và không trước occurredAt.
+  publicLocationLabel:
+    type: string
+    minLength: 1
+    maxLength: 100
+    description: Tên địa điểm công khai; không bao gồm tọa độ riêng.
+    examples:
+      - Cổng thư viện
   areaId:
     type: string
     minLength: 1
+    description: Mã khu vực do Core gán khi bản nháp có vị trí hợp lệ.
     examples:
-      - item-123
+      - vnu-xuan-thuy
+  location:
+    description: Vị trí riêng của bản nháp. Null nếu chưa chọn vị trí hoặc đã xóa lựa chọn.
+    anyOf:
+      - $ref: ./PostLocation.yaml
+      - type: 'null'
   photoUploadIds:
     type: array
     items:
@@ -74,3 +91,43 @@ properties:
     format: date-time
     examples:
       - '2026-11-24T05:00:00Z'
+allOf:
+  - if:
+      properties:
+        location:
+          const: null
+      required:
+        - location
+    then:
+      additionalProperties: true
+      not:
+        properties:
+          areaId: {}
+        required:
+          - areaId
+    else:
+      additionalProperties: true
+      properties:
+        areaId: {}
+      required:
+        - areaId
+  - if:
+      properties:
+        type:
+          const: found
+    then:
+      additionalProperties: true
+      properties:
+        location:
+          anyOf:
+            - $ref: ./FoundPostLocation.yaml
+            - type: 'null'
+    else:
+      additionalProperties: true
+      properties:
+        verificationQuestions:
+          maxItems: 0
+        location:
+          anyOf:
+            - $ref: ./LostPostLocation.yaml
+            - type: 'null'

@@ -1,0 +1,19 @@
+type: object
+description: >-
+  Vùng nghi ngờ do tác giả xác nhận. Tâm phải nằm trong hoặc trên biên vùng phục vụ VNU Xuân Thủy.
+  Vùng tròn có thể giao qua biên vùng phục vụ.
+additionalProperties: false
+required:
+  - kind
+  - center
+  - radiusM
+properties:
+  kind:
+    type: string
+    const: circle
+  center:
+    $ref: ./PostCoordinates.yaml
+  radiusM:
+    type: number
+    exclusiveMinimum: 0
+    description: Bán kính theo mét. Core kiểm mức tối đa theo cấu hình vùng phục vụ.

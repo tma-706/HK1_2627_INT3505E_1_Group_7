@@ -1,0 +1,12 @@
+type: object
+description: Ghim tại điểm nhặt do tác giả xác nhận. Tác giả có thể chọn một vị trí ước lượng.
+additionalProperties: false
+required:
+  - kind
+  - point
+properties:
+  kind:
+    type: string
+    const: point
+  point:
+    $ref: ./PostCoordinates.yaml

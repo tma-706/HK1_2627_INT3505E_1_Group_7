@@ -38,3 +38,12 @@ properties:
       - '2026-11-24T05:00:00Z'
   read:
     type: boolean
+  postId:
+    type: string
+    minLength: 1
+if:
+  properties:
+    event:
+      const: returnReminder
+then:
+  required: [postId]

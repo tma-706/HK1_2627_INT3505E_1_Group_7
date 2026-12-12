@@ -1,0 +1,19 @@
+type: object
+additionalProperties: false
+required: [viewerRole, state, pairs]
+properties:
+  viewerRole:
+    enum: [postAuthor, claimant, null]
+  state:
+    type: string
+    enum: [available, expired, notApplicable, unavailable]
+  pairs:
+    type: array
+    items:
+      type: object
+      additionalProperties: false
+      required: [questionId, questionText, answerText]
+      properties:
+        questionId: {type: string}
+        questionText: {type: string}
+        answerText: {type: string}

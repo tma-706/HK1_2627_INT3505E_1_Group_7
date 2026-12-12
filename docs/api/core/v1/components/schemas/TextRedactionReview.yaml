@@ -13,6 +13,12 @@ properties:
     minLength: 1
     examples:
       - item-123
+  publicLocationLabelPreview:
+    description: Nhãn địa điểm sau rà soát; null nghĩa là không hiển thị nhãn riêng.
+    anyOf:
+      - type: string
+        maxLength: 100
+      - type: 'null'
   titlePreview:
     type: string
     minLength: 1
@@ -33,6 +39,42 @@ properties:
       - manual
   publishable:
     type: boolean
+    description: Văn bản đã đạt điều kiện che. Core kiểm các điều kiện xuất bản khác riêng.
+  verificationQuestionWarnings:
+    type: array
+    maxItems: 3
+    description: >-
+      Chỉ có trong getDraftTextRedactionReview của bản nháp Found khi bản xem trước hiện hành đã đủ dữ liệu
+      để đối chiếu câu hỏi. Mảng rỗng nghĩa là đã kiểm và chưa phát hiện câu hỏi quá dễ.
+      Mỗi câu hỏi có tối đa một mục cảnh báo.
+    items:
+      type: object
+      additionalProperties: false
+      required:
+        - questionId
+        - code
+        - publicFields
+      properties:
+        questionId:
+          type: string
+          minLength: 1
+        code:
+          type: string
+          const: VERIFICATION_QUESTION_TOO_EASY
+        publicFields:
+          type: array
+          minItems: 1
+          uniqueItems: true
+          items:
+            type: string
+            enum:
+              - title
+              - description
+              - occurredAt
+              - areaId
+              - publicLocationLabel
+              - photos
+              - custody
   reviewedAt:
     type: string
     format: date-time

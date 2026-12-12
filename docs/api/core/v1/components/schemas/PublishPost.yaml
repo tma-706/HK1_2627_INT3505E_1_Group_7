@@ -1,10 +1,10 @@
 type: object
 additionalProperties: false
-required:
-  - textReviewId
+description: Core áp dụng điều kiện theo loại của bản nháp đã lưu. Lost có thể gửi {}. Found phải gửi textReviewId.
 properties:
   textReviewId:
     type: string
     minLength: 1
+    description: ID bản review thuộc nháp và khớp revision. Found cần bản review đạt điều kiện công khai.
     examples:
       - item-123

@@ -16,7 +16,6 @@ properties:
     type: string
     enum:
       - member
-      - admin
   accessToken:
     type: string
     minLength: 1

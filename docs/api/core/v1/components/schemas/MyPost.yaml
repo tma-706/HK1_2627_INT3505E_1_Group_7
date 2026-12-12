@@ -16,6 +16,8 @@ required:
   - newResponseCount
   - acceptedInteractionId
 properties:
+  returnActions:
+    $ref: ./ReturnActions.yaml
   postId:
     type: string
     minLength: 1
@@ -25,13 +27,13 @@ properties:
     $ref: ./PostType.yaml
   title:
     type: string
-    minLength: 5
+    minLength: 1
     maxLength: 100
     examples:
       - Ví vải màu xanh
   description:
     type: string
-    minLength: 20
+    minLength: 1
     maxLength: 2000
     examples:
       - Ví vải màu xanh được tìm thấy gần thư viện.
@@ -45,32 +47,55 @@ properties:
     format: date-time
     examples:
       - '2026-11-24T05:00:00Z'
+  occurredUntil:
+    type: string
+    format: date-time
+    description: Mốc kết thúc của khoảng thời gian mất. Chỉ áp dụng cho Lost và không trước occurredAt.
+  publicLocationLabel:
+    type: string
+    minLength: 1
+    maxLength: 100
+    description: Tên địa điểm công khai; không bao gồm tọa độ riêng.
+    examples:
+      - Cổng thư viện
   areaId:
     type: string
     minLength: 1
+    description: Mã khu vực của revision đã ghi. Chỉ Found đủ điều kiện mới công khai mã này. Bài cũ có thể giữ mã lịch sử.
     examples:
       - item-123
   status:
     $ref: ./PostStatus.yaml
+    description: Trạng thái xử lý của bài, độc lập với visibility.
   visibility:
     $ref: ./PostVisibility.yaml
+    description: Trạng thái kiểm duyệt, độc lập với status. Bài Lost luôn riêng tư kể cả khi visible.
   publishedAt:
     type: string
     format: date-time
     examples:
       - '2026-11-24T05:00:00Z'
-    description: Thời điểm bài được công khai.
+    description: Thời điểm xác nhận đăng. Với Lost, đây là thời điểm lưu bài riêng tư.
   photos:
     type: array
+    description: >-
+      URL ảnh Lost là quyền đọc ngắn hạn chỉ cấp cho tác giả sau khi kiểm CoreSession và quyền trên bài.
+      Ảnh Lost luôn nằm trong kho riêng tư, kể cả sau khi xác nhận đăng.
     items:
       $ref: ./PublicPhoto.yaml
     maxItems: 5
   newClaimCount:
     type: integer
     minimum: 0
+    description: >-
+      Số claim ở trạng thái pending trên bài Found mà tác giả có quyền xem, tính mỗi claimId một lần.
+      Giá trị bằng 0 trên bài Lost.
   newResponseCount:
     type: integer
     minimum: 0
+    description: >-
+      Số phản hồi ở trạng thái pending trên bài Lost mà tác giả có quyền xem, tính mỗi responseId một lần.
+      Giá trị bằng 0 trên bài Found.
   acceptedInteractionId:
     anyOf:
       - type: string
@@ -96,6 +121,7 @@ allOf:
         type:
           const: found
     then:
+      additionalProperties: true
       properties:
         custody: {}
       required:

@@ -1,0 +1,139 @@
+import { randomUUID } from 'node:crypto';
+import type { Pool } from 'pg';
+import sharp from 'sharp';
+import type { resendDelivery } from '../identity/email-jobs.js';
+import { formats } from '../media/image-formats.js';
+import { sourceKey, type AvatarStorage } from './media.js';
+
+type Lease = { lease_id: string; attempts: number };
+type AvatarJob = Lease & {
+  upload_id: string; content_type: keyof typeof formats; size_bytes: number; sha256: string; source_version: string;
+};
+type MailJob = Lease & { event_id: string; account_id: string };
+
+export function createAvatarWorker(db: Pool, storage: AvatarStorage) {
+  return async () => {
+    const lease = randomUUID();
+    const { rows: [job] } = await db.query<AvatarJob>(`
+      WITH due AS (
+        SELECT upload_id FROM public.profile_uploads WHERE status = 'processing'
+          AND next_attempt_at <= now() AND (lease_until IS NULL OR lease_until <= now())
+        ORDER BY next_attempt_at, upload_id LIMIT 1 FOR UPDATE SKIP LOCKED
+      ) UPDATE public.profile_uploads u SET lease_id = $1, lease_until = now() + interval '30 seconds'
+      FROM due WHERE u.upload_id = due.upload_id
+      RETURNING u.upload_id, u.content_type, u.size_bytes, u.sha256, u.source_version, u.attempts, u.lease_id`, [lease]);
+    if (!job) return 'idle';
+    const key = `renditions/avatar/${job.upload_id}/${job.lease_id}.webp`;
+    const finish = (status: string, failure: string | null, rendition: string | null) =>
+      db.query(`UPDATE public.profile_uploads SET status = $3, failure_code = $4, rendition_key = $5,
+        lease_id = NULL, lease_until = NULL, updated_at = now()
+        WHERE upload_id = $1 AND lease_id = $2`, [job.upload_id, lease, status, failure, rendition]);
+    if (job.attempts >= 4) {
+      await finish('failed', 'PROCESSING_UNAVAILABLE', null);
+      return 'failed';
+    }
+    await db.query(`UPDATE public.profile_uploads SET attempts = attempts + 1
+      WHERE upload_id = $1 AND lease_id = $2`, [job.upload_id, lease]);
+    try {
+      const bytes = await storage.readSource({ object_key: sourceKey(job.upload_id), ...job }, job.source_version);
+      if (!bytes) {
+        await finish('rejected', 'CHECKSUM_MISMATCH', null);
+        return 'rejected';
+      }
+      let webp: Buffer;
+      try {
+        const decoder = sharp(bytes, { failOn: 'warning', limitInputPixels: 40_000_000 });
+        const meta = await decoder.metadata();
+        if (meta.format !== formats[job.content_type]) throw new Error('Image format mismatch');
+        webp = await decoder.rotate().resize(512, 512, { fit: 'inside', withoutEnlargement: true }).webp().toBuffer();
+      } catch {
+        await finish('rejected', 'INVALID_IMAGE', null);
+        return 'rejected';
+      }
+      await storage.writeAvatar(key, webp);
+      await finish('ready', null, key);
+      return 'ready';
+    } catch {
+      if (job.attempts >= 3) await finish('failed', 'PROCESSING_UNAVAILABLE', null);
+      else await db.query(`UPDATE public.profile_uploads SET lease_id = NULL, lease_until = NULL,
+        next_attempt_at = now() + $3 * interval '1 second' WHERE upload_id = $1 AND lease_id = $2`,
+      [job.upload_id, job.lease_id, 2 ** job.attempts]);
+      return 'retry';
+    }
+  };
+}
+
+export function createAvatarCleanup(db: Pool, storage: AvatarStorage, hours: number) {
+  if (!Number.isInteger(hours) || hours < 1 || hours > 168) throw new Error('Invalid local avatar retention');
+  return async () => {
+    const client = await db.connect();
+    let removed: string | undefined;
+    try {
+      await client.query('BEGIN');
+      const { rows: [candidate] } = await client.query<{ upload_id: string; rendition_key: string | null }>(`
+        SELECT upload_id, rendition_key FROM public.profile_uploads p
+        WHERE cleaned_at IS NULL AND status <> 'processing' AND confirmation_expires_at <= now()
+          AND updated_at <= now() - $1 * interval '1 hour'
+          AND NOT EXISTS (SELECT 1 FROM public.attached_avatar_renditions a WHERE a.rendition_key = p.rendition_key)
+        ORDER BY updated_at, upload_id LIMIT 1 FOR UPDATE SKIP LOCKED`, [hours]);
+      if (candidate) {
+        const attached = candidate.rendition_key && (await client.query(
+          'SELECT 1 FROM public.attached_avatar_renditions WHERE rendition_key = $1', [candidate.rendition_key])).rowCount;
+        if (!attached) {
+          await client.query(`UPDATE public.profile_uploads SET status = CASE
+            WHEN status IN ('pendingUpload', 'ready') THEN 'expired' ELSE status END
+            WHERE upload_id = $1`, [candidate.upload_id]);
+          removed = candidate.upload_id;
+        }
+      }
+      await client.query('COMMIT');
+    } catch (error) {
+      await client.query('ROLLBACK').catch(() => {});
+      throw error;
+    } finally {
+      client.release();
+    }
+    if (!removed) return 'idle';
+    await storage.removeVersions(sourceKey(removed), true);
+    await storage.removeVersions(`renditions/avatar/${removed}/`, false);
+    await db.query('UPDATE public.profile_uploads SET cleaned_at = now() WHERE upload_id = $1', [removed]);
+    return 'expired';
+  };
+}
+export function createPasswordChangeMailer(db: Pool, deliver: ReturnType<typeof resendDelivery>) {
+  return async () => {
+    await db.query(`WITH stale AS (
+      SELECT event_id FROM public.password_change_mail_jobs WHERE state = 'SENDING'
+        AND lease_until <= now() AND attempts >= 4 LIMIT 100 FOR UPDATE SKIP LOCKED
+    ) UPDATE public.password_change_mail_jobs j SET state = 'DEAD', lease_id = NULL, lease_until = NULL
+      FROM stale WHERE j.event_id = stale.event_id`);
+    const { rows: [job] } = await db.query<MailJob>(`
+      WITH due AS (
+        SELECT event_id FROM public.password_change_mail_jobs
+          WHERE attempts < 4 AND ((state = 'PENDING' AND next_attempt_at <= now())
+            OR (state = 'SENDING' AND lease_until <= now()))
+          ORDER BY next_attempt_at, event_id LIMIT 1 FOR UPDATE SKIP LOCKED
+      ) UPDATE public.password_change_mail_jobs j SET state = 'SENDING', lease_id = $1,
+        lease_until = now() + interval '30 seconds', attempts = attempts + 1
+      FROM due WHERE j.event_id = due.event_id RETURNING j.event_id, j.account_id, j.lease_id, j.attempts`, [randomUUID()]);
+    if (!job) return 'idle';
+    const { rows: [account] } = await db.query<{ email_normalized: string }>(
+      'SELECT email_normalized FROM public.identity_accounts WHERE account_id = $1', [job.account_id]);
+    let state = 'SENT';
+    try {
+      if (!account) throw new Error('Missing notification recipient');
+      await deliver({
+        email: account.email_normalized,
+        subject: 'Mật khẩu của bạn đã được đổi',
+        text: 'Mật khẩu tài khoản Campus Lost & Found của bạn đã được đổi. Các phiên đăng nhập khác đã kết thúc.',
+        idempotencyKey: `identity/passwordChange/${job.event_id}`,
+      });
+    } catch {
+      state = job.attempts >= 4 ? 'DEAD' : 'PENDING';
+    }
+    await db.query(`UPDATE public.password_change_mail_jobs SET state = $3, lease_id = NULL,
+      lease_until = NULL, next_attempt_at = now() + $4 * interval '1 second'
+      WHERE event_id = $1 AND lease_id = $2`, [job.event_id, job.lease_id, state, 5 * 2 ** (job.attempts - 1)]);
+    return state;
+  };
+}

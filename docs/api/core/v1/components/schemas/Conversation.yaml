@@ -38,3 +38,16 @@ properties:
     format: date-time
     examples:
       - '2026-11-24T05:00:00Z'
+  canCancelMatch:
+    type: boolean
+    description: >-
+      Quyền hủy cặp hiện tại của người gọi. Core hỗ trợ UC31 trả trường này ở danh sách và chi tiết.
+      Nếu vắng, client ẩn thao tác hủy.
+  readOnlyReason:
+    type: string
+    const: matchCancelled
+    description: >-
+      Có mặt khi cặp đã bị hủy theo UC31, luôn đi cùng mode readOnly và canCancelMatch false.
+      Các trạng thái chỉ đọc theo bài có thể không có trường này.
+  returnActions:
+    $ref: ./ReturnActions.yaml

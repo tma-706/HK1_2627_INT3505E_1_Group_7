@@ -1,9 +1,0 @@
-type: object
-additionalProperties: false
-required:
-  - regions
-properties:
-  regions:
-    type: array
-    items:
-      $ref: ./RedactionRegion.yaml

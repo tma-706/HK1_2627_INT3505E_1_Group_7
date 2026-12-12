@@ -1,0 +1,10 @@
+type: object
+additionalProperties: false
+required:
+  - location
+properties:
+  location:
+    description: Vị trí riêng của revision đã xuất bản. Null nếu bài cũ chưa có vị trí.
+    anyOf:
+      - $ref: ./PostLocation.yaml
+      - type: 'null'

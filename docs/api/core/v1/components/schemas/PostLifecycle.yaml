@@ -6,6 +6,7 @@ required:
   - visibility
   - updatedAt
   - activeReturnRequestId
+  - canReopen
 properties:
   postId:
     type: string
@@ -28,3 +29,5 @@ properties:
         examples:
           - item-123
       - type: 'null'
+  canReopen:
+    type: boolean

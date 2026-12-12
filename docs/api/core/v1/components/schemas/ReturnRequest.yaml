@@ -39,12 +39,15 @@ properties:
   confirmationDueAt:
     type: string
     format: date-time
+    description: Mốc bắt đầu từ chối xác nhận, bằng startedAt cộng 72 giờ.
     examples:
-      - '2026-11-24T05:00:00Z'
+      - '2026-11-27T05:00:00Z'
   needsReviewAt:
     type: string
     format: date-time
+    description: Mốc đánh dấu yêu cầu vẫn còn chờ, bằng startedAt cộng 7 ngày.
     examples:
-      - '2026-11-24T05:00:00Z'
+      - '2026-12-01T05:00:00Z'
   counterpartConfirmed:
     type: boolean
+    description: Bên còn lại so với người khởi tạo đã xác nhận hay chưa.

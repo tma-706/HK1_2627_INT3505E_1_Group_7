@@ -5,28 +5,27 @@ oneOf:
       - type
       - title
       - description
-      - categoryId
       - occurredAt
-      - areaId
     properties:
       type:
         type: string
         const: lost
       title:
         type: string
-        minLength: 5
+        minLength: 1
         maxLength: 100
         examples:
           - Ví vải màu xanh
       description:
         type: string
-        minLength: 20
+        minLength: 1
         maxLength: 2000
         examples:
           - Ví vải màu xanh được tìm thấy gần thư viện.
       categoryId:
         type: string
         minLength: 1
+        description: Trường tương thích cho client cũ. Khi bỏ qua, Core gán mã hệ thống uncategorized.
         examples:
           - item-123
       occurredAt:
@@ -34,13 +33,15 @@ oneOf:
         format: date-time
         examples:
           - '2026-11-24T05:00:00Z'
-      areaId:
+      occurredUntil:
         type: string
-        minLength: 1
-        examples:
-          - item-123
+        format: date-time
+        description: Mốc kết thúc của khoảng thời gian mất. Chỉ áp dụng cho Lost và không trước occurredAt.
+      location:
+        $ref: ./LostPostLocation.yaml
       photoUploadIds:
         type: array
+        uniqueItems: true
         items:
           type: string
           minLength: 1
@@ -53,9 +54,7 @@ oneOf:
       - type
       - title
       - description
-      - categoryId
       - occurredAt
-      - areaId
       - custody
     properties:
       type:
@@ -63,19 +62,20 @@ oneOf:
         const: found
       title:
         type: string
-        minLength: 5
+        minLength: 1
         maxLength: 100
         examples:
           - Ví vải màu xanh
       description:
         type: string
-        minLength: 20
+        minLength: 1
         maxLength: 2000
         examples:
           - Ví vải màu xanh được tìm thấy gần thư viện.
       categoryId:
         type: string
         minLength: 1
+        description: Trường tương thích cho client cũ. Khi bỏ qua, Core gán mã hệ thống uncategorized.
         examples:
           - item-123
       occurredAt:
@@ -83,13 +83,16 @@ oneOf:
         format: date-time
         examples:
           - '2026-11-24T05:00:00Z'
-      areaId:
-        type: string
-        minLength: 1
+      publicLocationLabel:
+        type: [string, 'null']
+        description: Tên địa điểm công khai tùy chọn. Core bỏ khoảng trắng hai đầu rồi kiểm giới hạn 100 ký tự. Null hoặc chuỗi trắng được coi là trống.
         examples:
-          - item-123
+          - Cổng thư viện
+      location:
+        $ref: ./FoundPostLocation.yaml
       photoUploadIds:
         type: array
+        uniqueItems: true
         items:
           type: string
           minLength: 1

@@ -14,6 +14,7 @@ required:
   - photos
   - author
   - shareUrl
+  - custody
 properties:
   postId:
     type: string
@@ -21,16 +22,17 @@ properties:
     examples:
       - item-123
   type:
-    $ref: ./PostType.yaml
+    type: string
+    const: found
   title:
     type: string
-    minLength: 5
+    minLength: 1
     maxLength: 100
     examples:
       - Ví vải màu xanh
   description:
     type: string
-    minLength: 20
+    minLength: 1
     maxLength: 2000
     examples:
       - Ví vải màu xanh được tìm thấy gần thư viện.
@@ -44,9 +46,19 @@ properties:
     format: date-time
     examples:
       - '2026-11-24T05:00:00Z'
+  publicLocationLabel:
+    type: string
+    minLength: 1
+    maxLength: 100
+    description: Tên địa điểm công khai; không bao gồm tọa độ riêng.
+    examples:
+      - Cổng thư viện
   areaId:
     type: string
     minLength: 1
+    description: >-
+      Mã khu vực công khai ở mức khuôn viên do Core quản lý. Bài cũ có thể giữ mã lịch sử.
+      Dữ liệu công khai không bao gồm tọa độ hoặc bán kính riêng.
     examples:
       - item-123
   status:
@@ -78,31 +90,21 @@ properties:
         maxLength: 100
         examples:
           - Lan
+      avatarUrl:
+        type: string
+        format: uri
+        description: URL công khai của ảnh đại diện đã loại EXIF/GPS. Bỏ trường này khi tác giả chưa có ảnh.
   shareUrl:
     type: string
     format: uri
+    description: >-
+      URI HTTPS tuyệt đối của trang web để chuyển nguyên giá trị sang kênh chia sẻ. URI chỉ tham chiếu bài Found công khai,
+      không mang credential hoặc dữ liệu riêng. Quyền đọc phụ thuộc vào trạng thái open và visible
+      tại thời điểm mở liên kết. Client dùng giá trị Core trả về.
     examples:
-      - https://example.test/resource
+      - https://example.test/share/posts/item-123
   custody:
     type: string
     enum:
       - heldByFinder
       - handedToAuthorities
-allOf:
-  - if:
-      required:
-        - type
-      properties:
-        type:
-          const: found
-    then:
-      properties:
-        custody: {}
-      required:
-        - custody
-    else:
-      not:
-        properties:
-          custody: {}
-        required:
-          - custody

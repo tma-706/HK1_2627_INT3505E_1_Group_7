@@ -1,0 +1,14 @@
+type: object
+additionalProperties: false
+required: [isAuthor, canClose, canStartReturn, canReopen, activeReturnRequestId]
+properties:
+  isAuthor:
+    type: boolean
+  canClose:
+    type: boolean
+  canStartReturn:
+    type: boolean
+  canReopen:
+    type: boolean
+  activeReturnRequestId:
+    type: [string, 'null']
