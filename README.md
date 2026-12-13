@@ -1,10 +1,18 @@
-# Campus Lost & Found
+# Lost & Found
 
 Bản bàn giao Android gọi Core HTTPS trên Render, dùng PostgreSQL và kho ảnh riêng tư trên Supabase. Hành trình sản phẩm gồm đăng bài Lost/Found, tìm bài Found, gửi và duyệt claim, chat, xác nhận trao trả, hủy ghép cặp và hủy trao trả.
 
 - [Triển khai Core và kết nối Supabase hiện tại](docs/core-api/render-staging.md)
 - [OpenAPI của bản bàn giao](docs/api/core/v1/openapi.yaml)
 - [Phạm vi và use case](docs/core-api/scope.md)
+
+## Bản chuẩn để phát triển
+
+**Lost & Found v1.0.0** là bản chuẩn hiện tại. Bắt đầu thay đổi mới từ nhánh `codex/lost-found-v1.0.0`. Lấy hành vi hiện hành từ mã Mobile và Core, hợp đồng OpenAPI và các migration trên nhánh này. Khi cần tra phiên bản cũ, dùng lịch sử Git để đối chiếu quyết định và nguồn gốc thay đổi.
+
+- APK nghiệm thu Android là `Lost-and-Found-v1.0.0-Staging-arm64.apk`, package `vn.campus.lostfound.staging`, version code `10`.
+- SHA-256 của APK nghiệm thu là `a8dca5a8a6e09a541371142d645e0f8d7b97934ec6505ab58f58733a78e25f20`.
+- Core của bản nghiệm thu staging chạy từ commit `cb95b244`, với các migration tới `028` theo [hướng dẫn triển khai](docs/core-api/render-staging.md).
 
 ## Build
 

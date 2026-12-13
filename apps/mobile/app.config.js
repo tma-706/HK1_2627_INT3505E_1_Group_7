@@ -5,7 +5,7 @@ if (!origin || !/^https:\/\/[^/\\?#@\s]+\/?$/i.test(origin)) {
 new URL(origin);
 
 module.exports = {
-  name: 'Campus Lost & Found Staging',
+  name: 'Lost & Found',
   slug: 'campus-lost-found',
   scheme: ['campus-lost-found-staging', 'campus-lost-found'],
   version: '1.0.0',
