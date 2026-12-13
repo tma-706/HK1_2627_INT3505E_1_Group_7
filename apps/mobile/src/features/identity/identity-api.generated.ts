@@ -5,6 +5,9 @@ export interface IdentityRequests {
     "password": string;
   };
   verifyAccountEmail: {
+    "email": string;
+    "code": string;
+  } | {
     "token": string;
   };
   requestVerificationEmail: {
@@ -17,9 +20,24 @@ export interface IdentityRequests {
   requestPasswordReset: {
     "email": string;
   };
+  confirmPasswordReset: {
+    "email": string;
+    "code": string;
+  };
   resetPassword: {
     "token": string;
     "newPassword": string;
+  } | {
+    "email": string;
+    "code": string;
+    "newPassword": string;
+  };
+  continueWithGoogle: {
+    "challenge": string;
+    "idToken": string;
+  };
+  registerGoogleAccount: {
+    "confirmation": string;
   };
 }
 

@@ -35,16 +35,10 @@ paths:
     $ref: ./paths/communication.yaml#/~1conversations~1{conversationId}~1handover-agreement
   /auth/google/challenges:
     $ref: ./paths/google-identity.yaml#/~1auth~1google~1challenges
-  /accounts/google/preview:
-    $ref: ./paths/google-identity.yaml#/~1accounts~1google~1preview
+  /auth/google/continue:
+    $ref: ./paths/google-identity.yaml#/~1auth~1google~1continue
   /accounts/google:
     $ref: ./paths/google-identity.yaml#/~1accounts~1google
-  /auth/google/sessions:
-    $ref: ./paths/google-identity.yaml#/~1auth~1google~1sessions
-  /me/google/challenges:
-    $ref: ./paths/google-identity.yaml#/~1me~1google~1challenges
-  /me/google:
-    $ref: ./paths/google-identity.yaml#/~1me~1google
   /accounts:
     $ref: ./paths/accounts.yaml#/~1accounts
   /email-verifications:
@@ -59,6 +53,8 @@ paths:
     $ref: ./paths/accounts.yaml#/~1password-reset-requests
   /email-request-status/{requestId}:
     $ref: ./paths/accounts.yaml#/~1email-request-status~1{requestId}
+  /password-reset-verifications:
+    $ref: ./paths/accounts.yaml#/~1password-reset-verifications
   /password-resets:
     $ref: ./paths/accounts.yaml#/~1password-resets
   /me/profile:

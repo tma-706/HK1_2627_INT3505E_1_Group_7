@@ -16,19 +16,12 @@ if ((resendApiKey || resendFrom)
     || !resendFrom || normalizeEmail(resendFrom) !== resendFrom)) {
   throw new Error('Set LF_RESEND_API_KEY and a valid LF_RESEND_FROM_EMAIL together');
 }
-const linkUrl = new URL(process.env.LF_VERIFICATION_LINK_URL ?? 'campus-lost-found://verify-email');
-const resetUrl = new URL(process.env.LF_PASSWORD_RESET_LINK_URL ?? 'campus-lost-found://reset-password');
-if ([linkUrl, resetUrl].some(url => !['campus-lost-found:', 'https:'].includes(url.protocol)
-    || url.username || url.password || url.search || url.hash) || linkUrl.href === resetUrl.href) {
-  throw new Error('Invalid Identity link URL configuration');
-}
-
 const db = new pg.Pool({ connectionTimeoutMillis: 1500, query_timeout: 2500, statement_timeout: 2300 });
 db.on('error', () => console.error('Idle email worker database connection failed'));
 const deliver = resendApiKey && resendFrom ? resendDelivery(resendApiKey, resendFrom) : undefined;
 const emailTasks = deliver ? [
-  createEmailWorker(db, key, identitySender(deliver, linkUrl)).processNext,
-  createEmailWorker(db, key, identitySender(deliver, resetUrl, 'passwordReset'), undefined, 'passwordReset').processNext,
+  createEmailWorker(db, key, identitySender(deliver)).processNext,
+  createEmailWorker(db, key, identitySender(deliver, 'passwordReset'), undefined, 'passwordReset').processNext,
   createPasswordChangeMailer(db, deliver),
 ] : [];
 if (!deliver) console.info('Email delivery is disabled because Resend is not configured');

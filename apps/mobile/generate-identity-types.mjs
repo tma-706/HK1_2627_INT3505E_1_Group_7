@@ -3,24 +3,45 @@ import { parse } from 'yaml';
 
 const source = new URL('../../docs/api/core/v1/paths/accounts.yaml', import.meta.url);
 const paths = parse(await readFile(source, 'utf8'));
+const googleSource = new URL('./google-identity.yaml', source);
+const googlePaths = parse(await readFile(googleSource, 'utf8'));
 const operations = [
   '/accounts', '/email-verifications', '/email-verification-requests', '/auth/sessions',
-  '/password-reset-requests', '/password-resets',
+  '/password-reset-requests', '/password-reset-verifications', '/password-resets',
 ];
 
-const entries = await Promise.all(operations.map(async path => {
-  const { operationId, requestBody } = paths[path].post;
-  const schemaUrl = new URL(requestBody.content['application/json'].schema.$ref, source);
-  const schema = parse(await readFile(schemaUrl, 'utf8'));
+async function readRef(ref, parent) {
+  const url = new URL(ref, parent);
+  const fragment = url.hash;
+  url.hash = '';
+  const file = parse(await readFile(url, 'utf8'));
+  const schema = fragment ? fragment.slice(2).split('/').reduce((node, name) => node[name], file) : file;
+  return { schema, url };
+}
+
+async function requestShape(ref, operationId, parent) {
+  const { schema, url } = await readRef(ref, parent);
   if (schema.type !== 'object' || schema.additionalProperties !== false) {
     throw new Error(`Unsupported JSON body type for ${operationId}`);
   }
-  const properties = Object.entries(schema.properties).map(([name, property]) => {
+  const properties = await Promise.all(Object.entries(schema.properties).map(async ([name, definition]) => {
+    const property = definition.$ref ? (await readRef(definition.$ref, url)).schema : definition;
     if (property.type !== 'string') throw new Error(`Unsupported type for ${operationId}.${name}`);
     const optional = schema.required.includes(name) ? '' : '?';
-    return `    ${JSON.stringify(name)}${optional}: string;`;
-  });
-  return [`  ${operationId}: {`, ...properties, '  };'].join('\n');
+    const type = property.enum ? property.enum.map(value => JSON.stringify(value)).join(' | ') : 'string';
+    return `    ${JSON.stringify(name)}${optional}: ${type};`;
+  }));
+  return ['{', ...properties, '  }'].join('\n');
+}
+
+const googleOperations = Object.values(googlePaths)
+  .flatMap(path => Object.values(path).filter(operation => operation.requestBody));
+const entries = await Promise.all([
+  ...operations.map(path => [paths[path].post, source]), ...googleOperations.map(operation => [operation, googleSource]),
+].map(async ([{ operationId, requestBody }, parent]) => {
+  const request = requestBody.content['application/json'].schema;
+  const variants = await Promise.all((request.oneOf ?? [request]).map(item => requestShape(item.$ref, operationId, parent)));
+  return `  ${operationId}: ${variants.join(' | ')};`;
 }));
 
 const sessionRef = paths['/auth/sessions'].post.responses[200].content['application/json'].schema.$ref;

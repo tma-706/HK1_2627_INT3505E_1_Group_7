@@ -6,6 +6,8 @@ import { launchImageLibraryAsync } from 'expo-image-picker';
 import { selectPhoto, type PendingPhoto } from '../media/image-upload';
 import { changePassword, loadProfile, prepareAvatar, ProfileError, saveProfile, type Profile, type ProfileUpdate } from './profile-api';
 
+import { PasswordInput, styles as identityStyles, timeLeft } from '../identity/IdentityScreen';
+
 const perfBuild = process.env.EXPO_PUBLIC_MOBILE_PERF === '1';
 
 type Screen = 'profile' | 'settings' | 'edit' | 'password';
@@ -44,7 +46,6 @@ export default function ProfileFlow({ token, onBack, onLogin, renderPosts, onLog
   const [imageState, setImageState] = useState<'working' | 'ready' | 'retry' | 'error'>();
   const [current, setCurrent] = useState('');
   const [next, setNext] = useState('');
-  const [confirmation, setConfirmation] = useState('');
   const [lockedUntil, setLockedUntil] = useState(0);
   const [seconds, setSeconds] = useState(0);
   const mounted = useRef(false);
@@ -76,14 +77,12 @@ export default function ProfileFlow({ token, onBack, onLogin, renderPosts, onLog
   function clearPasswords() {
     setCurrent('');
     setNext('');
-    setConfirmation('');
   }
 
   const denied = useCallback((error: unknown) => {
     if (!(error instanceof ProfileError) || ![401, 403].includes(error.status)) return false;
     setCurrent('');
     setNext('');
-    setConfirmation('');
     selected.current?.abort.abort();
     selected.current = null;
     setImage(undefined);
@@ -201,7 +200,8 @@ export default function ProfileFlow({ token, onBack, onLogin, renderPosts, onLog
       setScreen('profile');
       return;
     }
-    const dirty = screen === 'edit' ? nameEdited.current || image : current || next || confirmation;
+    if (screen === 'password') return discard();
+    const dirty = nameEdited.current || image;
     if (!dirty) return discard();
     Alert.alert('Bỏ thay đổi?', 'Các chỉnh sửa đang nhập sẽ mất.', [
       { text: 'Tiếp tục chỉnh sửa', style: 'cancel' }, { text: 'Bỏ thay đổi', style: 'destructive', onPress: discard },
@@ -249,15 +249,15 @@ export default function ProfileFlow({ token, onBack, onLogin, renderPosts, onLog
     if ([...next].length < 15 || [...next].length > 128) {
       return setNotice({ field: 'newPassword', message: 'Nhập mật khẩu mới từ 15 đến 128 ký tự.' });
     }
-    if (next !== confirmation) return setNotice({ field: 'confirmation', message: 'Hai lần nhập mật khẩu mới chưa khớp.' });
     setNotice(undefined);
     void run(async signal => {
       await changePassword(token, { currentPassword: current, newPassword: next }, signal);
       if (!mounted.current || signal.aborted) return;
       discard();
       setLockedUntil(0);
-      setNotice({ message: 'Đã đổi mật khẩu. Các phiên trên thiết bị khác đã kết thúc.' });
+      setNotice({ message: 'Đã đổi mật khẩu.' });
     }, error => {
+      if (error instanceof ProfileError && error.status === 401) return onLogin();
       if (denied(error)) return;
       if (error instanceof ProfileError && error.status === 429) {
         const remaining = Math.max(1, Math.min(900, error.retryAfter ?? 900));
@@ -267,18 +267,14 @@ export default function ProfileFlow({ token, onBack, onLogin, renderPosts, onLog
       } else if (error instanceof ProfileError && error.status < 500) {
         setNotice({ field: error.field, message: error.message });
       } else {
-        clearPasswords();
-        setNotice({ message: 'Chưa xác nhận đã đổi mật khẩu. Bạn có thể đăng nhập lại để kiểm tra mật khẩu mới.', next: 'login' });
+        setNotice({ message: 'Chưa xác nhận được kết quả. Bạn có thể thử lại.' });
       }
     });
   }
 
-  const field = (label: string, value: string, key: string, update: (text: string) => void, password = false) => <>
+  const field = (label: string, value: string, key: string, update: (text: string) => void) => <>
     <Text style={style.label}>{label}</Text>
-    <TextInput accessibilityLabel={label} value={value} onChangeText={update} style={style.input}
-      editable={!busy && (!password || !seconds)} secureTextEntry={password}
-      autoCapitalize={password ? 'none' : 'sentences'} autoCorrect={!password}
-      autoComplete={key === 'currentPassword' ? 'current-password' : password ? 'new-password' : 'off'} />
+    <TextInput accessibilityLabel={label} value={value} onChangeText={update} style={style.input} editable={!busy} />
     {notice?.field === key && <Text accessibilityRole="alert" style={style.error}>{notice.message}</Text>}
   </>;
   const terminal = !profile || notice?.next === 'leave' || notice?.next === 'login';
@@ -313,21 +309,26 @@ export default function ProfileFlow({ token, onBack, onLogin, renderPosts, onLog
     <Header title={heading} onBack={goBack} disabled={busy} />
     <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={style.content}>
       {busy && <ActivityIndicator accessibilityLabel="Đang xử lý" color={colors.accent} />}
-      {notice && !notice.field && <Text accessibilityRole="alert" style={style.notice}>{notice.message}</Text>}
+      {notice && !notice.field && <Text accessibilityRole="alert"
+        style={notice.message === 'Đã đổi mật khẩu.' ? identityStyles.success : style.notice}>{notice.message}</Text>}
       {notice?.next === 'login' && <Action label={profile ? 'Đăng nhập lại để kiểm tra' : 'Đăng nhập'}
         onPress={onLogin} />}
       {!profile && !busy && !notice?.next && <Action label="Thử tải lại" onPress={() => reload()} />}
       {!terminal && screen === 'settings' && <>
         {logoutMessage && <Text accessibilityRole="alert" style={style.notice}>{logoutMessage}</Text>}
-        <Action label="Chỉnh sửa hồ sơ" secondary onPress={() => {
+        <SettingsRow label="Chỉnh sửa hồ sơ" disabled={logoutPending} onPress={() => {
           initialName.current = profile.displayName;
           nameEdited.current = false;
           setName(profile.displayName);
           setNotice(undefined);
           setScreen('edit');
         }} />
-        <Action label="Đổi mật khẩu" secondary onPress={() => { setNotice(undefined); setScreen('password'); }} />
-        <Button title="Đăng xuất" tone="plain" onPress={onLogout} disabled={logoutPending || busy} />
+        {profile.hasPassword !== false
+          && <SettingsRow label="Đổi mật khẩu" disabled={logoutPending} onPress={() => { setNotice(undefined); setScreen('password'); }} />}
+        <View style={style.logout}>
+          <Button title={logoutPending ? 'Đang đăng xuất…' : 'Đăng xuất'} tone="danger"
+            onPress={onLogout} disabled={logoutPending || busy} />
+        </View>
       </>}
       {!terminal && screen === 'edit' && <>
         {showSavedProfile && <View style={style.notice}>
@@ -355,18 +356,32 @@ export default function ProfileFlow({ token, onBack, onLogin, renderPosts, onLog
           : <Action label={busy ? 'Đang lưu…' : 'Lưu'} disabled={busy || imageState === 'error' || imageState === 'retry'} onPress={save} />}
       </>}
       {!terminal && screen === 'password' && <>
-        {field('Mật khẩu hiện tại', current, 'currentPassword', setCurrent, true)}
-        {field('Mật khẩu mới', next, 'newPassword', setNext, true)}
-        <Text style={style.body}>Từ 15 đến 128 ký tự.</Text>
-        {field('Xác nhận mật khẩu mới', confirmation, 'confirmation', setConfirmation, true)}
-        {seconds > 0 && <Text accessibilityRole="alert" style={style.notice}>Đổi mật khẩu bị khóa tạm. Thử lại sau {Math.floor(seconds / 60)} phút {seconds % 60} giây.</Text>}
+        <PasswordInput label="Mật khẩu hiện tại" current value={current}
+          onChange={value => { setCurrent(value); setNotice(undefined); }}
+          disabled={busy || seconds > 0}
+          error={seconds > 0 ? 'Thử lại sau ' + timeLeft(seconds) + '.' : notice?.field === 'currentPassword' ? notice.message : undefined} />
+        <PasswordInput label="Mật khẩu mới" value={next}
+          onChange={value => { setNext(value); setNotice(undefined); }}
+          disabled={busy || seconds > 0} hint="Từ 15 đến 128 ký tự."
+          error={notice?.field === 'newPassword' ? notice.message : undefined} />
         <Action label={busy ? 'Đang đổi mật khẩu…' : 'Đổi mật khẩu'} disabled={busy || seconds > 0} onPress={submitPassword} />
       </>}
     </ScrollView>
   </MobileScreen>;
 }
 
+function SettingsRow({ label, onPress, disabled }: { label: string; onPress: () => void; disabled: boolean }) {
+  return <Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ disabled }}
+    onPress={onPress} disabled={disabled} style={style.settingsRow}>
+    <Text style={style.label}>{label}</Text>
+    <Icon name="next" color={colors.muted} />
+  </Pressable>;
+}
+
 const style = StyleSheet.create({
+  settingsRow: { minHeight: 50, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
+    borderBottomWidth: 1, borderBottomColor: colors.border },
+  logout: { alignSelf: 'center', width: '60%', maxWidth: 220, marginTop: 12 },
   content: { paddingHorizontal: 18, paddingTop: 12, paddingBottom: 28, gap: 12 },
   identity: { backgroundColor: colors.dark, padding: 16, borderRadius: 24, flexDirection: 'row', alignItems: 'center', gap: 14, margin: 16, marginTop: 6 },
   identityPressed: { opacity: 0.85 },

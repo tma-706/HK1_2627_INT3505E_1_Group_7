@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import { generateKeyPairSync, randomBytes, randomUUID, sign } from 'node:crypto';
 import { createRequire } from 'node:module';
 import { test } from 'node:test';
-import { hashPassword } from '../../../apps/core/dist/modules/identity/credentials.js';
+import { emailCodeDigest, hashPassword } from '../../../apps/core/dist/modules/identity/credentials.js';
+import { registerProfile } from '../../../apps/core/dist/modules/profile/routes.js';
 import { createGoogleIdentity, googleTokenVerifier } from '../../../apps/core/dist/modules/identity/google.js';
 import { registerGoogleRoutes } from '../../../apps/core/dist/modules/identity/google-routes.js';
 import { registerIdentityRoutes } from '../../../apps/core/dist/modules/identity/routes.js';
@@ -31,7 +32,8 @@ test('Google UC01, UC02 and UC04 through HTTP and a migrated database', { skip: 
   const identity = createIdentityService(db, outbox);
   const app = Fastify();
   app.register(scope => registerIdentityRoutes(scope, identity));
-  app.register(scope => registerGoogleRoutes(scope, createGoogleIdentity(db, identity, outbox, googleTokenVerifier(audience))));
+  app.register(scope => registerGoogleRoutes(scope, createGoogleIdentity(db, outbox, googleTokenVerifier(audience))));
+  app.register(scope => registerProfile(scope, identity, 'https://core.example.test'));
   t.after(async () => { await app.close(); await db.end(); });
 
   const req = (method, path, payload, session) => app.inject({
@@ -45,102 +47,96 @@ test('Google UC01, UC02 and UC04 through HTTP and a migrated database', { skip: 
       nonce, sub: subject, email, email_verified: true, ...override };
   }
 
-  async function googleCredential(purpose, subject, email, session, overrides) {
-    const response = await req('POST', session ? 'me/google/challenges' : 'auth/google/challenges',
-      session ? undefined : { purpose }, session);
+  async function googleCredential(subject, email, overrides) {
+    const response = await req('POST', 'auth/google/challenges');
     assert.equal(response.statusCode, 200, response.body);
     const { challenge, nonce } = response.json();
     return { challenge, idToken: token(claims(nonce, subject, email, overrides)) };
   }
 
-  const password = 'local test password 27';
+  const password = 'local test password 28';
   const subject = randomUUID();
   const email = `${randomUUID()}@gmail.com`;
-  const googleLogin = () => googleCredential('login', subject, email);
-  const count = async () => Number((await db.query(
-    'SELECT count(*) FROM public.identity_accounts WHERE email_normalized=$1', [email])).rows[0].count);
+  const googleExchange = async (id, address, overrides) =>
+    req('POST', 'auth/google/continue', await googleCredential(id, address, overrides));
 
-  const wrongAudience = await googleCredential('register', subject, email, undefined, { aud: 'different-audience' });
-  assert.equal((await req('POST', 'accounts/google/preview', wrongAudience)).statusCode, 401);
-  const wrongNonce = await googleCredential('register', subject, email, undefined, { nonce: randomBytes(32).toString('base64url') });
-  assert.equal((await req('POST', 'accounts/google/preview', wrongNonce)).statusCode, 400);
-  const outsider = await googleCredential('register', randomUUID(), 'outside@example.test');
-  assert.equal((await req('POST', 'accounts/google/preview', outsider)).json().code, 'GOOGLE_EMAIL_NOT_ELIGIBLE');
-  assert.equal((await req('POST', 'auth/google/sessions', await googleLogin())).json().code, 'GOOGLE_NOT_LINKED');
+  assert.equal((await googleExchange(subject, email, { aud: 'different-audience' })).statusCode, 401);
+  assert.equal((await googleExchange(subject, email, { nonce: randomBytes(32).toString('base64url') })).statusCode, 400);
+  const outsider = await googleExchange(randomUUID(), 'outside@example.test');
+  assert.equal(outsider.json().code, 'GOOGLE_EMAIL_NOT_ELIGIBLE');
 
-  const first = await googleCredential('register', subject, email);
-  const preview = await req('POST', 'accounts/google/preview', first);
+  const passwordAccount = randomUUID();
+  await db.query(`INSERT INTO public.identity_accounts (account_id, email_normalized, verified_at, password_hash)
+    VALUES ($1, $2, now(), $3)`, [passwordAccount, email, await hashPassword(password)]);
+  const passwordLogin = await req('POST', 'auth/sessions', { email, password });
+  assert.equal(passwordLogin.statusCode, 200, passwordLogin.body);
+  assert.equal(passwordLogin.json().accountId, passwordAccount);
+
+  const selected = await googleCredential(subject, email);
+  const preview = await req('POST', 'auth/google/continue', selected);
   assert.equal(preview.statusCode, 200, preview.body);
   assert.equal(preview.headers['cache-control'], 'no-store');
-  assert.equal(await count(), 0);
-  assert.equal((await req('POST', 'accounts/google/preview', first)).statusCode, 400);
+  assert.equal(preview.json().status, 'confirmationRequired');
+  assert.equal(preview.json().email, email);
+  assert.equal((await req('POST', 'auth/google/continue', selected)).statusCode, 400);
   const confirmation = preview.json().confirmation;
   const creation = await Promise.all([req('POST', 'accounts/google', { confirmation }), req('POST', 'accounts/google', { confirmation })]);
   assert.deepEqual(creation.map(response => response.statusCode).sort(), [201, 400]);
   const registered = creation.find(response => response.statusCode === 201).json();
-  assert.equal(await count(), 1);
+  assert.notEqual(registered.accountId, passwordAccount);
 
-  const auth = await req('POST', 'auth/google/sessions', await googleLogin());
-  assert.equal(auth.statusCode, 200, auth.body);
-  assert.equal(auth.json().accountId, registered.accountId);
-  assert.equal((await req('POST', 'auth/sessions', { email, password })).statusCode, 401);
-  assert.equal((await req('POST', 'password-reset-requests', { email })).statusCode, 202);
-  const jobs = await db.query('SELECT count(*) FROM public.identity_password_reset_tokens WHERE account_id = $1', [registered.accountId]);
-  assert.equal(jobs.rows[0].count, '0');
-  assert.equal((await req('DELETE', 'me/google', { currentPassword: password }, registered.accessToken)).json().code,
-    'GOOGLE_PASSWORD_REQUIRED');
+  const loginAgain = await googleExchange(subject, email);
+  assert.equal(loginAgain.statusCode, 200, loginAgain.body);
+  assert.equal(loginAgain.json().status, 'signedIn');
+  assert.equal(loginAgain.json().session.accountId, registered.accountId);
+  const passwordProfile = (await req('GET', 'me/profile', undefined, passwordLogin.json().accessToken)).json();
+  const googleProfile = (await req('GET', 'me/profile', undefined, registered.accessToken)).json();
+  assert.equal(passwordProfile.email, googleProfile.email);
+  assert.equal(passwordProfile.hasPassword, true);
+  assert.equal(googleProfile.hasPassword, false);
+  assert.equal((await req('GET', 'me/google', undefined, registered.accessToken)).statusCode, 404);
+
+  const passwordAgain = await req('POST', 'auth/sessions', { email, password });
+  assert.equal(passwordAgain.json().accountId, passwordAccount);
+  for (let attempt = 1; attempt <= 5; attempt++) {
+    const failed = await req('POST', 'auth/sessions', { email, password: 'wrong password' });
+    assert.equal(failed.statusCode, attempt === 5 ? 429 : 401);
+  }
+  assert.equal((await googleExchange(subject, email)).json().session.accountId, registered.accountId);
+  const reset = await req('POST', 'password-reset-requests', { email });
+  assert.equal(reset.statusCode, 202, reset.body);
+  const targets = await db.query(`SELECT account_id FROM public.identity_password_reset_tokens
+    WHERE account_id = ANY($1::uuid[])`, [[passwordAccount, registered.accountId]]);
+  assert.deepEqual(targets.rows.map(row => row.account_id), [passwordAccount]);
 
   const racingSubject = randomUUID();
-  const racingEmails = [`${randomUUID()}@gmail.com`, `${randomUUID()}@gmail.com`];
-  const competing = await Promise.all(racingEmails.map(async address => {
-    const result = await req('POST', 'accounts/google/preview', await googleCredential('register', racingSubject, address));
-    assert.equal(result.statusCode, 200, result.body);
-    return result.json().confirmation;
-  }));
-  const competingResults = await Promise.all(competing.map(grant => req('POST', 'accounts/google', { confirmation: grant })));
-  assert.deepEqual(competingResults.map(result => result.statusCode).sort(), [201, 409]);
-  const losingGrant = competing[competingResults.findIndex(result => result.statusCode === 409)];
-  assert.equal((await req('POST', 'accounts/google', { confirmation: losingGrant })).statusCode, 400);
-  const racingAccounts = (await db.query('SELECT count(*) FROM public.identity_accounts WHERE email_normalized = ANY($1)',
-    [racingEmails])).rows[0].count;
-  assert.equal(racingAccounts, '1');
+  const secondEmail = `${randomUUID()}@gmail.com`;
+  const previews = await Promise.all([googleExchange(racingSubject, secondEmail), googleExchange(racingSubject, secondEmail)]);
+  assert.ok(previews.every(result => result.json().status === 'confirmationRequired'));
+  const both = await Promise.all(previews.map(result => req('POST', 'accounts/google', { confirmation: result.json().confirmation })));
+  assert.deepEqual(both.map(result => result.statusCode).sort(), [201, 409]);
+  const rejected = previews[both.findIndex(result => result.statusCode === 409)].json().confirmation;
+  assert.equal((await req('POST', 'accounts/google', { confirmation: rejected })).statusCode, 400);
 
-  const oldEmail = `${randomUUID()}@gmail.com`;
-  const oldMember = randomUUID();
-  await db.query(`INSERT INTO public.identity_accounts (account_id, email_normalized, verified_at, password_hash)
-    VALUES ($1, $2, now(), $3)`, [oldMember, oldEmail, await hashPassword(password)]);
-  const passwordResult = await req('POST', 'auth/sessions', { email: oldEmail, password });
-  assert.equal(passwordResult.statusCode, 200, passwordResult.body);
-  const oldSession = passwordResult.json().accessToken;
-  const siblingSession = (await req('POST', 'auth/sessions', { email: oldEmail, password })).json().accessToken;
-  const linkedSubject = randomUUID();
-  const pending = await req('POST', 'accounts/google/preview', await googleCredential('register', linkedSubject, oldEmail));
-  assert.equal(pending.statusCode, 200, pending.body);
-  const collision = await req('POST', 'accounts/google', { confirmation: pending.json().confirmation });
-  assert.equal(collision.json().code, 'GOOGLE_REGISTRATION_UNAVAILABLE');
-  const input = { ...await googleCredential('link', linkedSubject, oldEmail, oldSession), email: oldEmail, currentPassword: password };
-  assert.equal((await req('POST', 'me/google', input, siblingSession)).statusCode, 400);
-  assert.equal((await req('POST', 'me/google', { ...input, currentPassword: 'wrong password' }, oldSession)).json().code,
-    'INVALID_CURRENT_PASSWORD');
-  assert.equal((await req('POST', 'me/google', input, oldSession)).statusCode, 204);
-  assert.equal((await req('POST', 'me/google', input, oldSession)).statusCode, 400);
-  const linkLogin = () => googleCredential('login', linkedSubject, oldEmail);
-  const linkSession = (await req('POST', 'auth/google/sessions', await linkLogin())).json();
-  assert.equal(linkSession.accountId, oldMember);
+  const passwordAfterGoogle = await req('POST', 'accounts', { email: secondEmail, password });
+  assert.equal(passwordAfterGoogle.statusCode, 202, passwordAfterGoogle.body);
+  assert.equal((await req('POST', 'accounts', { email: secondEmail, password })).statusCode, 202);
+  const namespaceCounts = await db.query(`SELECT count(*) FILTER (WHERE password_hash IS NULL)::int AS google_count,
+    count(*) FILTER (WHERE password_hash IS NOT NULL)::int AS password_count FROM public.identity_accounts
+    WHERE email_normalized = $1`, [secondEmail]);
+  assert.deepEqual(namespaceCounts.rows[0], { google_count: 1, password_count: 1 });
+  const registeredPassword = (await db.query(`SELECT account_id FROM public.identity_accounts
+    WHERE email_normalized = $1 AND password_hash IS NOT NULL`, [secondEmail])).rows[0].account_id;
+  const code = '413586';
+  await db.query(`UPDATE public.identity_verification_tokens SET otp_digest = NULL WHERE account_id = $1`,
+    [registeredPassword]);
+  await db.query(`INSERT INTO public.identity_verification_tokens
+    (account_id, token_digest, otp_digest, issued_at, expires_at) VALUES ($1, $2, $3, now(), now() + interval '15 minutes')`,
+  [registeredPassword, randomBytes(32), emailCodeDigest(outbox, 'verification', registeredPassword, code)]);
+  const verified = await req('POST', 'email-verifications', { email: secondEmail, code });
+  assert.equal(verified.statusCode, 204, verified.body);
+  const verifiedLogin = await req('POST', 'auth/sessions', { email: secondEmail, password });
+  assert.equal(verifiedLogin.statusCode, 200, verifiedLogin.body);
+  assert.equal(verifiedLogin.json().accountId, registeredPassword);
 
-  const racingLogin = await linkLogin();
-  const [unlink, raced] = await Promise.all([
-    req('DELETE', 'me/google', { currentPassword: password }, linkSession.accessToken),
-    req('POST', 'auth/google/sessions', racingLogin),
-  ]);
-  assert.equal(unlink.statusCode, 200, unlink.body);
-  assert.equal(unlink.json().sessionEnded, true);
-  assert.equal((await req('GET', 'auth/sessions/current', undefined, linkSession.accessToken)).statusCode, 401);
-  assert.equal((await req('GET', 'auth/sessions/current', undefined, oldSession)).statusCode, 200);
-  if (raced.statusCode === 200) {
-    assert.equal((await req('GET', 'auth/sessions/current', undefined, raced.json().accessToken)).statusCode, 401);
-  } else {
-    assert.equal(raced.json().code, 'GOOGLE_NOT_LINKED');
-  }
-  assert.deepEqual((await req('GET', 'me/google', undefined, oldSession)).json(), { linked: false, hasPassword: true });
 });

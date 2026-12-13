@@ -1,4 +1,4 @@
-import { createCipheriv, createDecipheriv, createHash, randomBytes, scrypt, timingSafeEqual } from 'node:crypto';
+import { createCipheriv, createDecipheriv, createHash, createHmac, randomBytes, scrypt, timingSafeEqual } from 'node:crypto';
 
 const scryptParameters = { N: 32768, r: 8, p: 3, maxmem: 64 * 1024 * 1024 };
 const hashBytes = 32;
@@ -41,6 +41,21 @@ export function loadOutboxKey(value: string | undefined) {
 
 export function tokenDigest(token: string) {
   return createHash('sha256').update(token).digest();
+}
+
+export type EmailPurpose = 'verification' | 'passwordReset';
+
+export function emailCode(token: string, key: Buffer) {
+  const bytes = createHmac('sha256', key).update('email-otp-code\0').update(token).digest();
+  return String(bytes.readUIntBE(0, 6) % 1_000_000).padStart(6, '0');
+}
+
+export function emailCodeDigest(key: Buffer, purpose: EmailPurpose, accountId: string, code: string) {
+  return createHmac('sha256', key).update(`email-otp-check\0${purpose}\0${accountId}\0${code}`).digest();
+}
+
+export function emailCodeRateKey(key: Buffer, email: string) {
+  return createHmac('sha256', key).update('email-otp-limit\0').update(email).digest();
 }
 
 export function encryptToken(token: string, key: Buffer, eventId: string) {

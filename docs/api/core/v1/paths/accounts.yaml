@@ -5,8 +5,8 @@
     summary: Đăng ký tài khoản
     description: >-
       Guest và người dùng đã đăng nhập. Thao tác này sử dụng dữ liệu công khai hoặc dữ liệu xác thực ở đầu vào.
-      Core bỏ khoảng trắng đầu và cuối email, chuyển chữ thường và bảo đảm duy nhất tại thời điểm tạo, kể cả khi các yêu cầu đến đồng thời. Đăng ký
-      hợp lệ tạo tài khoản chưa xác thực và ghi việc gửi email xác thực trong cùng giao dịch. Với email đã tồn tại,
+      Core bỏ khoảng trắng đầu và cuối email, chuyển chữ thường và bảo đảm email duy nhất trong nhóm tài khoản mật khẩu, kể cả khi đăng ký đồng thời. Đăng ký
+      hợp lệ tạo tài khoản chưa xác thực và ghi việc gửi email xác thực trong cùng giao dịch. Với email đã dùng cho một tài khoản mật khẩu,
       Core từ chối tạo tài khoản và không xếp việc gửi thư, đồng thời trả cùng dạng biên nhận 202. Tài khoản mới
       chỉ đủ điều kiện đăng nhập sau khi xác thực email thành công.
     operationId: registerAccount
@@ -58,8 +58,10 @@
     summary: Xác thực email
     description: >-
       Guest và người dùng đã đăng nhập. Thao tác này sử dụng dữ liệu công khai hoặc dữ liệu xác thực ở đầu vào.
-      Khi khách mở liên kết, client gửi token trong body. Core tiêu thụ token hợp lệ một lần và kích hoạt tài khoản
-      trong cùng giao dịch. Token hết hạn sau 15 phút kể từ khi Core cấp. Khách có thể yêu cầu gửi lại để nhận token mới.
+      Client gửi email và mã 6 chữ số trong body. Client cũ có thể gửi token từ liên kết.
+      Core tiêu thụ chứng từ hợp lệ một lần và kích hoạt tài khoản trong cùng giao dịch.
+      Mã và token hết hạn sau 15 phút kể từ khi cấp. Gửi lại thay thế mã 6 số trước.
+      Mã sai, hết hạn, đã dùng hoặc không có tài khoản nhận cùng lỗi 400.
     operationId: verifyAccountEmail
     x-use-cases:
       - UC01
@@ -70,9 +72,12 @@
       content:
         application/json:
           schema:
-            $ref: ../components/schemas/EmailToken.yaml
+            oneOf:
+              - $ref: ../components/schemas/EmailCode.yaml
+              - $ref: ../components/schemas/EmailToken.yaml
           example:
-            token: fictional-secret-123
+            email: lan@example.test
+            code: '012345'
     responses:
       '204':
         description: Email đã được xác thực và tài khoản đã chuyển sang hoạt động. Phản hồi rỗng.
@@ -88,6 +93,8 @@
       '410':
         $ref: ../components/responses.yaml#/gone
         description: Token xác thực đã hết hạn hoặc liên kết đã được dùng. Khách có thể yêu cầu gửi lại email xác thực.
+      '429':
+        $ref: ../components/responses.yaml#/emailOtpAttemptLimit
       '503':
         $ref: ../components/responses.yaml#/unavailable
 /email-verification-requests:
@@ -225,7 +232,9 @@
       '401':
         $ref: ../components/responses.yaml#/invalidCredentials
       '403':
-        description: Thông tin đăng nhập đúng nhưng tài khoản chưa đủ điều kiện cấp phiên.
+        description: >-
+          Khi mật khẩu đúng và tài khoản đang chờ xác thực, trả EMAIL_VERIFICATION_REQUIRED.
+          Tài khoản có hạn chế đang hiệu lực nhận FORBIDDEN.
         headers:
           Cache-Control:
             description: Phản hồi có thể thay đổi theo trạng thái tài khoản.
@@ -237,11 +246,19 @@
           application/problem+json:
             schema:
               $ref: ../components/schemas/Problem.yaml
-            example:
-              type: urn:campus-lost-found:problem:forbidden
-              title: Tài khoản chưa đủ điều kiện đăng nhập.
-              status: 403
-              code: FORBIDDEN
+            examples:
+              forbidden:
+                value:
+                  type: urn:campus-lost-found:problem:forbidden
+                  title: Tài khoản chưa đủ điều kiện đăng nhập.
+                  status: 403
+                  code: FORBIDDEN
+              emailVerificationRequired:
+                value:
+                  type: urn:campus-lost-found:problem:email-verification-required
+                  title: Cần xác thực email.
+                  status: 403
+                  code: EMAIL_VERIFICATION_REQUIRED
       '429':
         description: >-
           Đã kích hoạt hoặc vẫn đang áp dụng khóa đăng nhập tạm thời. Mobile dùng Retry-After
@@ -474,14 +491,54 @@
         $ref: ../components/responses.yaml#/concealed
       '503':
         $ref: ../components/responses.yaml#/unavailable
+/password-reset-verifications:
+  post:
+    tags: [Tài khoản và phiên]
+    summary: Xác nhận mã đặt lại mật khẩu
+    description: >-
+      Tiêu thụ mã đúng và cấp token đặt lại dùng một lần, có hạn 10 phút.
+      Mật khẩu và phiên hiện tại giữ nguyên cho tới khi lưu mật khẩu mới.
+    operationId: confirmPasswordReset
+    x-use-cases: [UC03]
+    x-access: guest
+    security: []
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../components/schemas/EmailCode.yaml
+    responses:
+      '200':
+        description: Quyền đặt lại mật khẩu cho tài khoản gắn với mã.
+        headers:
+          Cache-Control:
+            required: true
+            schema: {type: string, const: no-store}
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [token]
+              properties:
+                token: {type: string, pattern: '^[a-zA-Z0-9_-]{43}$'}
+      '400':
+        $ref: ../components/responses.yaml#/invalidRequest
+      '429':
+        $ref: ../components/responses.yaml#/emailOtpAttemptLimit
+      '503':
+        $ref: ../components/responses.yaml#/unavailable
 /password-resets:
   post:
     tags:
       - Tài khoản và phiên
     summary: Đặt lại mật khẩu
     description: >-
-      Thao tác không yêu cầu phiên. Client gửi token từ liên kết email và mật khẩu mới trong body khi khách
-      xác nhận biểu mẫu. Mở liên kết chỉ mở biểu mẫu. Core kiểm tra token dành cho đặt lại mật khẩu khi xử lý
+      Thao tác không yêu cầu phiên. Khi khách xác nhận biểu mẫu, client gửi mật khẩu mới cùng token từ liên kết
+      hoặc email và mã 6 chữ số. Mở liên kết HTTPS chỉ mở biểu mẫu trong Android hoặc trình duyệt.
+      Mã 6 số có hạn 30 phút, cùng hạn với token trong thư. Gửi lại thay thế mã trước.
+      Mã sai, hết hạn, đã dùng hoặc không có tài khoản nhận cùng lỗi 400. Core kiểm tra chứng từ dành cho đặt lại mật khẩu khi xử lý
       yêu cầu. Token xác thực email và mã biên nhận yêu cầu email không cấp quyền đặt lại mật khẩu. Tại hoặc
       sau mốc 30 phút kể từ lúc cấp, hoặc nếu token đã dùng hay đã thu hồi, Core trả 410 và khách cần yêu cầu
       liên kết mới. Core trả 400 chung khi dữ liệu hoặc token không hợp lệ hay tài khoản chưa xác thực email
@@ -499,7 +556,9 @@
       content:
         application/json:
           schema:
-            $ref: ../components/schemas/PasswordReset.yaml
+            oneOf:
+              - $ref: ../components/schemas/PasswordReset.yaml
+              - $ref: ../components/schemas/PasswordResetCode.yaml
           example:
             token: fictional-reset-token-123
             newPassword: fictional-new-password-123
@@ -517,6 +576,8 @@
         $ref: ../components/responses.yaml#/invalidRequest
       '410':
         $ref: ../components/responses.yaml#/gone
+      '429':
+        $ref: ../components/responses.yaml#/emailOtpAttemptLimit
       '503':
         $ref: ../components/responses.yaml#/unavailable
 /me/profile:
@@ -526,7 +587,7 @@
     summary: Xem hồ sơ của tôi
     description: >-
       Lấy chủ thể từ CoreSession còn hiệu lực của tài khoản đã xác thực email và không bị khóa.
-      Trả MyProfile của chính chủ, gồm email chỉ đọc. Ảnh trả về là bản đã xử lý.
+      Trả MyProfile của chính chủ, gồm email và trạng thái có mật khẩu chỉ đọc. Ảnh trả về là bản đã xử lý.
     operationId: getMyProfile
     x-use-cases:
       - UC04

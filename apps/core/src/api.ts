@@ -2,6 +2,7 @@ import Fastify from 'fastify';
 import pg, { type PoolConfig } from 'pg';
 import { loadOutboxKey } from './modules/identity/credentials.js';
 import { registerIdentityRoutes } from './modules/identity/routes.js';
+import { registerPasswordResetPage } from './modules/identity/reset-page.js';
 import { registerGoogleRoutes } from './modules/identity/google-routes.js';
 import { createGoogleIdentity, googleTokenVerifier } from './modules/identity/google.js';
 import { createIdentityService } from './modules/identity/service.js';
@@ -92,7 +93,7 @@ if (imageWorkerDb) {
 
 if (identityDb && identity) {
   const googleClientId = process.env.LF_GOOGLE_WEB_CLIENT_ID;
-  const googleIdentity = googleClientId && createGoogleIdentity(identityDb, identity,
+  const googleIdentity = googleClientId && createGoogleIdentity(identityDb,
     loadOutboxKey(process.env.LF_IDENTITY_OUTBOX_KEY), googleTokenVerifier(googleClientId));
   app.register(scope => registerGoogleRoutes(scope, googleIdentity || undefined));
   const identityCleanup = setInterval(() => {
@@ -105,6 +106,7 @@ if (identityDb && identity) {
     await identityDb.end();
   });
   app.register(scope => registerIdentityRoutes(scope, identity));
+  registerPasswordResetPage(app, process.env.LF_ANDROID_APP_LINK_CERT_SHA256);
   app.register(scope => registerProfile(scope, identity, origin.origin));
   app.register(scope => registerMyPosts(scope, identity, cursorSecret, origin.origin, media));
   app.register(scope => registerPostReturns(scope, identity));

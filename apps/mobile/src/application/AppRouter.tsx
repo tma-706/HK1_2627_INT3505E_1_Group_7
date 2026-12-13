@@ -2,18 +2,22 @@ import { loadUnreadMessages, subscribeMessageReads, type CachedCount, type Unrea
 import MainTabs, { type MainTab } from '../shared/ui/MainTabs';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import {
-  ActivityIndicator, AppState, BackHandler, Linking, Pressable, StyleSheet, Text, View,
+  ActivityIndicator, AppState, BackHandler, Pressable, StyleSheet, Text, View,
 } from 'react-native';
 import { Button, colors, Header, Icon, Screen as MobileScreen } from '../shared/ui/MobileUI';
 import {
-  emailVerificationToken, login, passwordResetLink, register, requestPasswordReset, requestVerificationEmail, resetPassword, revoke,
+  login, register, requestVerificationEmail, revoke,
   verifyAccountEmail, type LocalSession,
 } from '../features/identity/identity-api';
-import IdentityScreen, { type Feedback, type IdentityField, type IdentityScreenName } from '../features/identity/IdentityScreen';
+import IdentityScreen, { IdentityLayout, retryDeadline, styles as identityStyles, timeLeft,
+  type Feedback, type IdentityScreenName } from '../features/identity/IdentityScreen';
+import { continueWithGoogle, googleEnabled, GoogleRequestError, registerGoogleAccount,
+  selectGoogle, type GooglePreview } from '../features/identity/google-api';
+import PasswordResetFlow from '../features/identity/PasswordResetFlow';
 import { clearStagingSession, restoreStagingSession, saveStagingSession } from '../features/identity/staging-session';
-import { getMyPost, MyPostsError } from '../features/posts/my-posts-api';
 import type { FeedActions } from '../features/discovery/Feed';
 import { gatewayReadTimeoutMs } from '../shared/api/gateway';
+import { getMyPost, MyPostsError } from '../features/posts/my-posts-api';
 import { readWithTimeout } from '../shared/api/read-with-timeout';
 import ClaimChatFlow, { type ClaimChatTarget } from '../features/claims/ClaimChatFlow';
 import PostDetail from '../features/discovery/PostDetail';
@@ -30,17 +34,20 @@ export default function AppRouter({ feed }: { feed: (actions: FeedActions) => Re
   const [screen, setScreen] = useState<Screen>('feed');
   const [searchOpen, setSearchOpen] = useState(false);
   const [email, setEmail] = useState('');
+  const [googlePreview, setGooglePreview] = useState<GooglePreview>();
+  const [googleMessage, setGoogleMessage] = useState<string>();
+  const [googleWaiting, setGoogleWaiting] = useState(false);
+  const [googleRetryAt, setGoogleRetryAt] = useState(0);
   const [password, setPassword] = useState('');
-  const [passwordConfirmation, setPasswordConfirmation] = useState('');
-  const verificationToken = useRef<string>(undefined);
-  const resetToken = useRef<string>(undefined);
-  const [incomingReset, setIncomingReset] = useState<{ token?: string }>();
+  const verificationOrigin = useRef<'login' | 'register'>('register');
+  const [resetFlow, setResetFlow] = useState(false);
+  const [resendDeadlines, setResendDeadlines] = useState<Record<string, number>>({});
+  const [codeDeadlines, setCodeDeadlines] = useState<Record<string, number>>({});
   const [feedback, setFeedback] = useState<Feedback>();
-  const [verificationLink, setVerificationLink] = useState('');
+  const [code, setCode] = useState('');
   const [pending, setPending] = useState(false);
-  const [invalidField, setInvalidField] = useState<IdentityField>();
+  const [invalidField, setInvalidField] = useState<'email' | 'password' | 'code'>();
   const [loginRetryByEmail, setLoginRetryByEmail] = useState<Record<string, number>>({});
-  const [resetRetryByEmail, setResetRetryByEmail] = useState<Record<string, number>>({});
   const [session, setSession] = useState<LocalSession>();
   const [messageCounts, setMessageCounts] = useState<{ accountId: string; counts: UnreadMessages }>();
   const accountId = session?.accountId;
@@ -75,9 +82,9 @@ export default function AppRouter({ feed }: { feed: (actions: FeedActions) => Re
   const [now, setNow] = useState(Date.now);
   const active = useRef<AbortController | null>(null);
   const normalizedEmail = email.trim().toLowerCase();
-  const remaining = Math.max(0, Math.ceil(((loginRetryByEmail[normalizedEmail] ?? 0) - now) / 1000));
-  const resetEmailScreen = screen === 'resetRequest' || screen === 'resetCheckEmail';
-  const resetRemaining = Math.max(0, Math.ceil(((resetRetryByEmail[normalizedEmail] ?? 0) - now) / 1000));
+  const secondsLeft = (deadlines: Record<string, number>) => Math.max(0, Math.ceil(((deadlines[normalizedEmail] ?? 0) - now) / 1000));
+  const remaining = screen === 'verifyEmail' ? secondsLeft(codeDeadlines) : secondsLeft(loginRetryByEmail);
+  const resendSeconds = screen === 'verifyEmail' ? secondsLeft(resendDeadlines) : 0;
 
   const resumeMyPosts = useRef<'myPosts' | 'profile' | undefined>(undefined);
   const resumeDetail = useRef<string | undefined>(undefined);
@@ -88,45 +95,45 @@ export default function AppRouter({ feed }: { feed: (actions: FeedActions) => Re
     active.current?.abort();
     active.current = null;
     setPending(false);
+    setGoogleWaiting(false);
   }, []);
 
   const navigate = useCallback((next: Screen) => {
     cancel();
     setFeedback(undefined);
+    setGooglePreview(undefined);
+    setGoogleMessage(undefined);
     setInvalidField(undefined);
     setPassword('');
-    setPasswordConfirmation('');
+    setCode('');
+    setResetFlow(false);
     setNow(Date.now());
     if (next === 'feed') setSearchOpen(false);
-    if (next !== 'verifyEmail') {
-      verificationToken.current = undefined;
-      setVerificationLink('');
-    }
-    if (next !== 'resetPassword' && next !== 'resetSignOut') resetToken.current = undefined;
     setScreen(next);
   }, [cancel]);
 
-  const run = useCallback(async <T,>(operation: (signal: AbortSignal) => Promise<T>, receive: (result: T) => void,
-    failureMessage = 'Chưa nhận được kết quả. Vui lòng thử lại.') => {
+  const run = useCallback(async <T,>(operation: (signal: AbortSignal) => Promise<T>, receive: (result: T) => void, failed?: (error: unknown) => void, manageTimeout = true) => {
     if (active.current) return;
     const controller = new AbortController();
     active.current = controller;
     setFeedback(undefined);
     setPending(true);
-    const timer = setTimeout(() => controller.abort(), gatewayReadTimeoutMs);
+    const timer = manageTimeout ? setTimeout(() => controller.abort(), gatewayReadTimeoutMs) : undefined;
     try {
       const response = await operation(controller.signal);
       if (controller.signal.aborted) throw new Error('Request aborted.');
       if (active.current === controller) receive(response);
-    } catch {
+    } catch (error) {
       if (active.current === controller) {
-        setFeedback({ kind: 'retry', message: failureMessage });
+        if (failed) failed(error);
+        else setFeedback({ kind: 'retry', message: 'Chưa nhận được kết quả. Vui lòng thử lại.' });
       }
     } finally {
       clearTimeout(timer);
       if (active.current === controller) {
         active.current = null;
         setPending(false);
+        setGoogleWaiting(false);
       }
     }
   }, []);
@@ -137,13 +144,13 @@ export default function AppRouter({ feed }: { feed: (actions: FeedActions) => Re
     controller?.abort();
   }, []);
 
-  const cooling = screen === 'login' && remaining > 0;
-  const resetCooling = resetEmailScreen && resetRemaining > 0;
+  const googleSeconds = Math.max(0, Math.ceil((googleRetryAt - now) / 1000));
+  const cooling = remaining > 0 || resendSeconds > 0 || googleSeconds > 0;
   useEffect(() => {
-    if (!cooling && !resetCooling) return;
+    if (!cooling) return;
     const timer = setInterval(() => setNow(Date.now()), 500);
     return () => clearInterval(timer);
-  }, [cooling, resetCooling]);
+  }, [cooling]);
 
   useEffect(() => {
     if (startup !== 'loading') return;
@@ -161,65 +168,70 @@ export default function AppRouter({ feed }: { feed: (actions: FeedActions) => Re
     return () => { cancelled = true; };
   }, [startup]);
 
-  const confirmEmail = useCallback((pastedLink?: string) => {
-    const token = verificationToken.current ?? (pastedLink && emailVerificationToken(pastedLink));
-    if (!token) {
-      setFeedback({ kind: 'invalid', message: 'Hãy dán toàn bộ liên kết xác thực từ email.' });
+  function editCode(value: string) {
+    setInvalidField(undefined);
+    setFeedback(undefined);
+    setCode(value);
+  }
+
+  function confirmEmail() {
+    if (remaining) return;
+    if (!/^[0-9]{6}$/.test(code)) {
+      setInvalidField('code');
+      setFeedback({ kind: 'invalid', message: 'Hãy nhập đủ 6 chữ số.' });
       return;
     }
-    void run(signal => verifyAccountEmail({ token }, signal), response => {
-      if (response.status === 204) navigate('verified');
-      else if (response.status === 400 || response.status === 410) {
-        verificationToken.current = undefined;
-        setVerificationLink('');
-        setFeedback({ kind: 'expired', message: 'Liên kết không còn hiệu lực. Bạn có thể yêu cầu gửi lại email.' });
+    setInvalidField(undefined);
+    void run(signal => verifyAccountEmail({ email: normalizedEmail, code }, signal), response => {
+      if (response.status === 204) {
+        navigate('login');
+        setFeedback({ kind: 'success', message: 'Email đã xác thực.' });
+      }
+      else if (response.status === 400) {
+        setInvalidField('code');
+        setFeedback({ kind: 'invalid', message: 'Mã sai hoặc đã hết hạn.' });
+      } else if (response.status === 429) {
+        setNow(Date.now());
+        setCodeDeadlines(previous => ({ ...previous, [normalizedEmail]: retryDeadline(response) }));
       } else setFeedback({ kind: 'retry', message: 'Chưa xác thực được email. Vui lòng thử lại.' });
     });
-  }, [navigate, run]);
+  }
 
-  useEffect(() => {
-    let listening = true;
-    let receivedLink = false;
-    const openIdentityLink = (url: string | null | undefined) => {
-      if (!listening || !url) return;
-      const resetLink = passwordResetLink(url);
-      if (resetLink) {
-        receivedLink = true;
-        setIncomingReset(resetLink);
-        return;
-      }
-      const token = emailVerificationToken(url);
-      if (!token || token === verificationToken.current) return;
-      receivedLink = true;
-      navigate('verifyEmail');
-      verificationToken.current = token;
-      confirmEmail();
-    };
-    const sub = Linking.addEventListener('url', ({ url }) => openIdentityLink(url));
-    void Linking.getInitialURL().then(url => {
-      if (!receivedLink) openIdentityLink(url);
-    }).catch(() => undefined);
-    return () => {
-      listening = false;
-      sub.remove();
-    };
-  }, [confirmEmail, navigate]);
+  function resendCode() {
+    if (resendSeconds) return;
+    setInvalidField(undefined);
+    void run(signal => requestVerificationEmail({ email: normalizedEmail }, signal), response => {
+      if (response.status === 202) {
+        setCode('');
+        setFeedback({ kind: 'success', message: 'Đã tiếp nhận yêu cầu gửi lại.' });
+      } else if (response.status === 429) {
+        setNow(Date.now());
+        setResendDeadlines(previous => ({ ...previous, [normalizedEmail]: retryDeadline(response) }));
+      } else setFeedback({ kind: 'retry', message: 'Chưa gửi được yêu cầu. Vui lòng thử lại.' });
+    });
+  }
 
-  useEffect(() => {
-    if (startup !== 'ready' || !incomingReset) return;
-    setIncomingReset(undefined);
-    const { token } = incomingReset;
-    if (token && token === resetToken.current) return;
-    navigate(session ? 'resetSignOut' : token ? 'resetPassword' : 'resetInvalidLink');
-    resetToken.current = token;
-  }, [incomingReset, navigate, session, startup]);
+  function openPasswordReset() {
+    navigate('login');
+    setResetFlow(true);
+  }
 
-  const invalidateSession = useCallback(() => {
+  const closePasswordReset = useCallback((address: string, success?: boolean) => {
+    setEmail(address);
+    navigate('login');
+    if (success) setFeedback({ kind: 'success', message: 'Đã đổi mật khẩu.' });
+  }, [navigate]);
+
+  const dropSession = useCallback(() => {
     void clearStagingSession().catch(() => undefined);
     setSession(undefined);
     setClaimTarget(undefined);
+  }, []);
+
+  const invalidateSession = useCallback(() => {
+    dropSession();
     navigate('login');
-  }, [navigate]);
+  }, [dropSession, navigate]);
 
   useEffect(() => {
     if (!session) return;
@@ -256,47 +268,90 @@ export default function AppRouter({ feed }: { feed: (actions: FeedActions) => Re
     }, () => setClaimAccess({ postId, token, kind: 'error' }), gatewayReadTimeoutMs);
   }, [accessAttempt, invalidateSession, postId, screen, token]);
 
-  function edit(field: IdentityField, value: string) {
+  function edit(field: 'email' | 'password', value: string) {
     cancel();
     setFeedback(undefined);
     setInvalidField(undefined);
     if (field === 'email') {
       setEmail(value);
+      setCode('');
       setNow(Date.now());
-    } else if (field === 'password') setPassword(value);
-    else setPasswordConfirmation(value);
+    } else setPassword(value);
   }
 
-  function submitNewPassword() {
-    const token = resetToken.current;
-    if (!token) { navigate('resetInvalidLink'); return; }
-    const length = [...password].length;
-    if (length < 15 || length > 128) {
-      setInvalidField('password');
-      setFeedback({ kind: 'invalid', message: 'Mật khẩu cần có từ 15 đến 128 ký tự.' });
-      return;
-    }
-    if (password !== passwordConfirmation) {
-      setInvalidField('passwordConfirmation');
-      setFeedback({ kind: 'invalid', message: 'Mật khẩu xác nhận chưa khớp.' });
-      return;
-    }
-    setInvalidField(undefined);
-    const uncertain = 'Chưa xác nhận được kết quả. Bạn có thể thử lại hoặc đăng nhập để kiểm tra mật khẩu mới.';
-    void run(signal => resetPassword({ token, newPassword: password }, signal), response => {
-      if (response.status === 204) navigate('resetSuccess');
-      else if (response.status === 410) navigate('resetExpiredLink');
-      else if (response.status === 400) {
-        setFeedback({ kind: 'invalid', message: 'Chưa thể đặt lại mật khẩu. Kiểm tra mật khẩu mới hoặc yêu cầu liên kết mới.' });
-      } else setFeedback({ kind: 'retry', message: uncertain });
-    }, uncertain);
+  function applySession(issued: LocalSession) {
+    setSession(issued);
+    if (resumePost.current?.accountId !== issued.accountId) resumePost.current = null;
+    if (myPostTarget?.accountId !== issued.accountId) setMyPostTarget(undefined);
+    const detail = resumeDetail.current;
+    const next = resumePost.current?.screen ?? resumeMyPosts.current ?? (detail ? 'detail' : 'feed');
+    resumeMyPosts.current = undefined;
+    resumeDetail.current = undefined;
+    if (next === 'detail') setPostId(detail);
+    navigate(next);
   }
 
-  function submitForm(earlyLoginRetry = false) {
-    if (active.current || resetCooling || (cooling && !earlyLoginRetry)) return;
-    if (screen === 'resetPassword') { submitNewPassword(); return; }
+  function googleFailed(error: unknown, confirming = false) {
+    if (confirming) setGooglePreview(undefined);
+    if (error instanceof GoogleRequestError) {
+      if (error.code === 'GOOGLE_ALREADY_REGISTERED') {
+        return setGoogleMessage('Tài khoản đã được tạo. Bấm Tiếp tục với Google để đăng nhập.');
+      }
+      if (error.code === 'GOOGLE_EMAIL_NOT_ELIGIBLE') {
+        return setGoogleMessage('Hãy chọn Google khác hoặc đăng ký bằng email và mật khẩu.');
+      }
+      if (error.retryAfter) {
+        const at = Date.now();
+        setNow(at);
+        setGoogleRetryAt(at + Math.min(error.retryAfter, 900) * 1000);
+        return;
+      }
+      if (error.status === 400) return setGoogleMessage('Lượt xác thực đã hết hiệu lực. Hãy chọn lại Google.');
+      if (error.status === 403) return setGoogleMessage('Chưa thể đăng nhập. Kiểm tra thông tin hoặc thử lại.');
+    }
+    if (confirming) {
+      return setGoogleMessage('Chưa nhận được kết quả tạo tài khoản. Bấm Tiếp tục với Google để kiểm tra.');
+    }
+    setGoogleMessage('Chưa thể tiếp tục bằng Google. Bạn có thể thử lại.');
+  }
+
+  function startGoogle() {
+    if (active.current || googleSeconds || screen !== 'login') return;
+    setGoogleMessage(undefined);
+    setGoogleWaiting(true);
+    void run(async signal => {
+      const selected = await selectGoogle(signal);
+      if (!selected || signal.aborted) return;
+      const result = await continueWithGoogle(selected, signal);
+      if (result.status === 'signedIn') await saveStagingSession(result.session, signal);
+      return result;
+    }, result => {
+      if (result?.status === 'confirmationRequired') {
+        setPassword('');
+        setGooglePreview({ confirmation: result.confirmation, email: result.email });
+      }
+      if (result?.status === 'signedIn') applySession(result.session);
+    }, googleFailed, false);
+  }
+
+  function confirmGoogle() {
+    if (!googlePreview || active.current) return;
+    void run(async signal => {
+      const issued = await registerGoogleAccount({ confirmation: googlePreview.confirmation }, signal);
+      await saveStagingSession(issued, signal);
+      return issued;
+    }, applySession, error => googleFailed(error, true));
+  }
+
+  function cancelGooglePreview() {
+    cancel();
+    setGooglePreview(undefined);
+  }
+
+  function submitForm() {
+    if (active.current || (screen !== 'register' && remaining > 0)) return;
+    if (screen === 'verifyEmail') return confirmEmail();
     const registration = screen === 'register';
-    const resending = screen === 'resendEmail';
     if (!/^[^\s@]+@[^\s@]+$/.test(normalizedEmail) || normalizedEmail.length > 254) {
       setInvalidField('email');
       setFeedback({ kind: 'invalid', message: 'Hãy nhập địa chỉ email hợp lệ.' });
@@ -314,23 +369,6 @@ export default function AppRouter({ feed }: { feed: (actions: FeedActions) => Re
       return;
     }
     setInvalidField(undefined);
-    if (resetEmailScreen) {
-      const tryAgain = 'Chưa nhận được kết quả gửi. Vui lòng thử lại.';
-      void run(signal => requestPasswordReset({ email: normalizedEmail }, signal), response => {
-        if (response.status === 202) navigate('resetCheckEmail');
-        else if (response.status === 429) {
-          const seconds = Number(response.headers.get('Retry-After'));
-          if (Number.isSafeInteger(seconds) && seconds > 0 && seconds <= 900) {
-            const receivedAt = Date.now();
-            setNow(receivedAt);
-            setResetRetryByEmail(previous => ({ ...previous, [normalizedEmail]: receivedAt + seconds * 1000 }));
-          } else setFeedback({ kind: 'retry', message: 'Bạn đã gửi quá nhiều yêu cầu. Vui lòng thử lại sau.' });
-        } else if (response.status === 400) {
-          setFeedback({ kind: 'invalid', message: 'Vui lòng kiểm tra địa chỉ email đã nhập.' });
-        } else setFeedback({ kind: 'retry', message: tryAgain });
-      }, tryAgain);
-      return;
-    }
     if (screen === 'login') {
       void run(async signal => {
         const result = await login({ email: normalizedEmail, password }, signal);
@@ -339,28 +377,23 @@ export default function AppRouter({ feed }: { feed: (actions: FeedActions) => Re
       }, result => {
         const { response, retryAfter, session: issued } = result;
         if (issued) {
-          setSession(issued);
           setLoginRetryByEmail(previous => {
             const next = { ...previous };
             delete next[normalizedEmail];
             return next;
           });
-          if (resumePost.current?.accountId !== issued.accountId) resumePost.current = null;
-          if (myPostTarget?.accountId !== issued.accountId) setMyPostTarget(undefined);
-          const detail = resumeDetail.current;
-          const next = resumePost.current?.screen ?? resumeMyPosts.current
-            ?? (detail ? 'detail' : 'feed');
-          resumeMyPosts.current = undefined;
-          resumeDetail.current = undefined;
-          if (next === 'detail') setPostId(detail);
-          navigate(next);
+          applySession(issued);
         } else if (response.status === 429 && Number.isSafeInteger(retryAfter) && retryAfter >= 1 && retryAfter <= 900) {
           const receivedAt = Date.now();
           setNow(receivedAt);
           setLoginRetryByEmail(previous => ({ ...previous, [normalizedEmail]: receivedAt + retryAfter * 1000 }));
+        } else if (result.needsVerification) {
+          verificationOrigin.current = 'login';
+          navigate('verifyEmail');
         } else if (response.status === 403) {
           setFeedback({ kind: 'forbidden', message: 'Chưa thể đăng nhập. Kiểm tra thông tin hoặc thử lại.' });
         } else if (response.status === 401) {
+          setInvalidField('password');
           setFeedback({ kind: 'credentials', message: 'Email hoặc mật khẩu không đúng.' });
         } else if (response.status === 400) {
           setFeedback({ kind: 'invalid', message: 'Vui lòng kiểm tra dữ liệu đã nhập.' });
@@ -368,23 +401,10 @@ export default function AppRouter({ feed }: { feed: (actions: FeedActions) => Re
       });
       return;
     }
-    if (resending) {
-      void run(signal => requestVerificationEmail({ email: normalizedEmail }, signal), response => {
-        if (response.status === 202) navigate('checkEmail');
-        else if (response.status === 429) {
-          const delay = Number(response.headers.get('Retry-After'));
-          setFeedback({ kind: 'retry', message: Number.isSafeInteger(delay) && delay > 0
-            ? `Bạn có thể gửi lại sau ${delay} giây.` : 'Bạn đã gửi quá nhiều yêu cầu. Vui lòng thử lại sau.' });
-        } else if (response.status === 400) {
-          setInvalidField('email');
-          setFeedback({ kind: 'invalid', message: 'Hãy nhập địa chỉ email hợp lệ.' });
-        } else setFeedback({ kind: 'retry', message: 'Chưa gửi được yêu cầu. Vui lòng thử lại.' });
-      });
-      return;
-    }
     void run(signal => register({ email: normalizedEmail, password }, signal), response => {
       if (response.status === 202) {
-        navigate('checkEmail');
+        verificationOrigin.current = 'register';
+        navigate('verifyEmail');
       } else if (response.status === 400) {
         setFeedback({ kind: 'invalid', message: 'Vui lòng kiểm tra dữ liệu đã nhập.' });
       } else setFeedback({ kind: 'retry', message: 'Tạm thời chưa xử lý được yêu cầu. Vui lòng thử lại.' });
@@ -407,6 +427,27 @@ export default function AppRouter({ feed }: { feed: (actions: FeedActions) => Re
     navigate('feed');
   }
 
+  function backFromIdentity() {
+    if (googlePreview) return cancelGooglePreview();
+    if (screen === 'verifyEmail') return navigate(verificationOrigin.current);
+    if (screen === 'login' && resumeDetail.current) {
+      setPostId(resumeDetail.current);
+      resumeDetail.current = undefined;
+      navigate('detail');
+      return;
+    }
+    openFeed();
+  }
+
+  useEffect(() => {
+    if (resetFlow || (screen !== 'login' && screen !== 'register' && screen !== 'verifyEmail')) return;
+    const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
+      backFromIdentity();
+      return true;
+    });
+    return () => subscription.remove();
+  }, [screen, resetFlow, googlePreview]);
+
   function openClaimChat(target: ClaimChatTarget) {
     setClaimTarget(target);
     navigate('claimChat');
@@ -421,18 +462,6 @@ export default function AppRouter({ feed }: { feed: (actions: FeedActions) => Re
     return () => back.remove();
   });
 
-  const resetScreen = screen.startsWith('reset');
-  function leaveReset() {
-    if (session) openFeed();
-    else navigate('login');
-  }
-
-  useEffect(() => {
-    if (!resetScreen) return;
-    const back = BackHandler.addEventListener('hardwareBackPress', () => { leaveReset(); return true; });
-    return () => back.remove();
-  });
-
   function logout() {
     if (!session) return;
     void run(async signal => {
@@ -442,8 +471,7 @@ export default function AppRouter({ feed }: { feed: (actions: FeedActions) => Re
     }, response => {
       if (response.status === 204 || response.status === 401) {
         setSession(undefined);
-        if (screen === 'resetSignOut') navigate(resetToken.current ? 'resetPassword' : 'resetInvalidLink');
-        else openFeed();
+        openFeed();
       } else setFeedback({ kind: 'retry', message: 'Chưa đăng xuất được. Bạn có thể thử lại.' });
     });
   }
@@ -456,6 +484,8 @@ export default function AppRouter({ feed }: { feed: (actions: FeedActions) => Re
       </>}
     </View>
   </MobileScreen>;
+
+  if (resetFlow) return <PasswordResetFlow initialEmail={email} onClose={closePasswordReset} />;
 
   return <View style={styles.flex}>
     {searchOpen && <View style={[StyleSheet.absoluteFill, screen !== 'search' && styles.hiddenSearch]}
@@ -609,16 +639,27 @@ export default function AppRouter({ feed }: { feed: (actions: FeedActions) => Re
         claimAccessError={access === 'error' ? () => setAccessAttempt(current => current + 1) : undefined} />;
     }
     if (screen === 'detail') return null;
-    return <IdentityScreen screen={screen} email={email} password={password} passwordConfirmation={passwordConfirmation}
-      verificationLink={verificationLink} pending={pending} invalidField={invalidField}
-      feedback={feedback} remaining={remaining} resetRemaining={resetRemaining}
-      onBack={resetScreen ? leaveReset : openFeed} backLabel={resetScreen && !session ? 'Về đăng nhập' : undefined} navigate={navigate}
-      edit={edit} setVerificationLink={setVerificationLink} submitForm={submitForm}
-      confirmEmail={confirmEmail} logout={logout} />;
+    if (screen === 'login' && googlePreview) return <IdentityLayout title="Đăng ký bằng Google" onBack={cancelGooglePreview}>
+      <Text style={styles.prompt}>Tạo tài khoản Lost &amp; Found</Text>
+      <Text style={identityStyles.body}>Email Google đã xác thực</Text>
+      <Text style={identityStyles.address}>{googlePreview.email}</Text>
+      <Button title={pending ? 'Đang tạo tài khoản…' : 'Tạo tài khoản'} onPress={confirmGoogle} tone="primary" disabled={pending} />
+      <Button title="Chọn tài khoản Google khác" onPress={() => { cancelGooglePreview(); startGoogle(); }} tone="plain" disabled={pending} />
+    </IdentityLayout>;
+    return <IdentityScreen screen={screen} email={email} password={password}
+      code={code} pending={pending} invalidField={invalidField} feedback={feedback}
+      remaining={screen === 'register' ? 0 : remaining} resendSeconds={resendSeconds}
+      onBack={backFromIdentity} edit={edit} setCode={editCode} submitForm={submitForm}
+      resend={resendCode} openPasswordReset={openPasswordReset}
+      google={googleEnabled && screen === 'login' ? {
+        onPress: startGoogle, waiting: googleWaiting, disabled: googleSeconds > 0,
+        message: googleSeconds ? 'Thử Google lại sau ' + timeLeft(googleSeconds) + '.' : googleMessage,
+      } : undefined} />;
   }
 }
 
 const styles = StyleSheet.create({
+  prompt: { color: colors.ink, fontSize: 18, fontWeight: '800' },
   hiddenSearch: { opacity: 0 },
   flex: { flex: 1 },
   content: { flexGrow: 1, alignItems: 'center', paddingHorizontal: 18, paddingBottom: 32, gap: 16 },

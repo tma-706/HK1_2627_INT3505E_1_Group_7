@@ -14,6 +14,8 @@ export interface components {
             /** @example Lan */
             displayName: string;
             avatarUrl: string | null;
+            /** @description Tài khoản hiện tại hỗ trợ đăng nhập và đổi mật khẩu. */
+            readonly hasPassword?: boolean;
         };
         ProfileUpdate: {
             /**
@@ -40,10 +42,12 @@ export interface components {
             method: "POST";
             /**
              * Format: uri
+             * @description Đích HTTPS do Core cấp theo kho cấu hình. S3 dùng đích trực tiếp của kho. Staging dùng endpoint Core chuyển tệp đã kiểm độ dài, MIME khai báo và SHA-256 vào kho Supabase private. Gửi multipart POST với tất cả formFields rồi tới một trường file. Không gửi CoreSession đến đích này.
              * @example https://example.test/resource
              */
             uploadUrl: string;
             /**
+             * @description Các trường ký theo lượt cấp, giữ nguyên tên và giá trị.
              * @example {
              *       "key": "demo-object",
              *       "policy": "demo-policy"
@@ -80,7 +84,10 @@ export interface components {
             previewUrl: string | null;
         };
         UploadConfirmation: {
-            /** @example demo-storage-version */
+            /**
+             * @description Mã nhận diện nội dung từ header x-amz-version-id của lượt upload, nếu đích trả header này.
+             * @example demo-storage-version
+             */
             objectVersion?: string;
         };
         Problem: {

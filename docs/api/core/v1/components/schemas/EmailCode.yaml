@@ -1,13 +1,12 @@
 type: object
 additionalProperties: false
-required:
-  - confirmation
-  - email
+required: [email, code]
 properties:
-  confirmation:
-    type: string
-    pattern: ^[A-Za-z0-9_-]{43}$
   email:
     type: string
     format: email
     maxLength: 254
+  code:
+    type: string
+    pattern: '^[0-9]{6}$'
+    writeOnly: true

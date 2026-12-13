@@ -12,20 +12,20 @@ export async function registerProfile(app: FastifyInstance, identity: IdentitySe
     request.log.error('Profile operation did not complete');
     return problem(reply, 503);
   });
-  function profileDto(id: string, email: string, row?: ProfileRow) {
-    return { accountId: id, email, displayName: row?.display_name ?? defaultName,
+  function profileDto(id: string, email: string, hasPassword: boolean, row?: ProfileRow) {
+    return { accountId: id, email, hasPassword, displayName: row?.display_name ?? defaultName,
       avatarUrl: row?.avatar_public_id ? avatarUrl(origin, row.avatar_public_id) : null };
   }
   app.get(`${api}/me/profile`, async (request, reply) => {
     const result = await identity.withSession(bearer(request.headers.authorization), false, async (client, account) =>
-      profileDto(account.account_id, account.email_normalized, await readProfile(client, account.account_id)));
+      profileDto(account.account_id, account.email_normalized, account.has_password, await readProfile(client, account.account_id)));
     return result.status === 'allowed' ? result.value : sessionProblem(reply, result.status);
   });
   app.patch(`${api}/me/profile`, { bodyLimit: 8192 }, async (request, reply) => {
     const result = await identity.withSession(bearer(request.headers.authorization), true, async (client, account, _, at) => {
       const update = await updateProfile(client, account.account_id, at, request.body);
       if (update.code !== 200) return update;
-      return { code: 200, profile: profileDto(account.account_id, account.email_normalized, update.row) } as const;
+      return { code: 200, profile: profileDto(account.account_id, account.email_normalized, account.has_password, update.row) } as const;
     });
     if (result.status !== 'allowed') return sessionProblem(reply, result.status);
     return result.value.code === 200 ? result.value.profile : problem(reply, result.value.code, result.value.error);

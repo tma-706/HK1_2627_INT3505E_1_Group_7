@@ -27,7 +27,7 @@ psql -X --file infra/render/restrict-data-api.sql
 psql -X -c 'SELECT version FROM public.schema_migrations ORDER BY version;'
 ```
 
-Checkout này áp dụng migration 001–022. Migration 020 bổ sung yêu cầu trao trả, báo cáo tranh chấp và lịch nhắc. Migration 022 chuyển tài khoản quản trị cũ thành thành viên và bỏ hai bảng cấp quyền quản trị. Có thể chạy lại để áp grant với cùng cấu hình. Kiểm tra quyền bằng hai phiên riêng. `\conninfo` cho thấy hostname, cổng và TLS. Lệnh `test` xác nhận role PostgreSQL của từng kết nối. Reader đọc được cột bảng tin và không có cột đọc tài khoản. Identity đọc được bảng tài khoản và phiên.
+Checkout này áp dụng migration 001–022, 024–028. Migration 020 bổ sung yêu cầu trao trả, báo cáo tranh chấp và lịch nhắc. Migration 022 chuyển tài khoản quản trị cũ thành thành viên và bỏ hai bảng cấp quyền quản trị. Có thể chạy lại để áp grant với cùng cấu hình. Kiểm tra quyền bằng hai phiên riêng. `\conninfo` cho thấy hostname, cổng và TLS. Lệnh `test` xác nhận role PostgreSQL của từng kết nối. Reader đọc được cột bảng tin và không có cột đọc tài khoản. Identity đọc được bảng tài khoản và phiên.
 
 ```bash
 (
@@ -99,3 +99,12 @@ Thư và thông báo hoạt động cần tiến trình `dist/worker.js` chạy 
 ## 3. Kiểm tra sau triển khai
 
 Mở `/ready` trên Core hiện hữu. Dùng APK trỏ vào origin đó với hai tài khoản đã xác thực. Đăng bài Found, tìm bài từ tài khoản thứ hai, gửi và duyệt claim, nhắn tin rồi xác nhận trao trả từ hai phía. Dùng các cặp riêng để kiểm hủy ghép cặp và hủy trao trả. Ghi SHA của bản Core và APK đang dùng cùng kết quả từng luồng.
+
+
+## Nâng từ v0.1.6 lên v1.0.0
+
+Migration 024 phục vụ trao trả hai bên như v0.1.6. Migration 025 và 026 bổ sung OTP email và quyền đặt lại mật khẩu sau khi xác nhận mã. Migration 027 khai báo xác thực Google, còn 028 tách tài khoản Google khỏi tài khoản mật khẩu. Kiểm tra ledger staging trước khi deploy để tránh áp lại migration đã ghi nhận.
+
+Cấu hình `LF_GOOGLE_WEB_CLIENT_ID` trên Core và dùng cùng giá trị ở `EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID` khi build Android. Android OAuth client cần khai báo package `vn.campus.lostfound.staging` và SHA-1 của chứng chỉ ký APK thực tế. Worker xác thực gửi mã 6 số. Worker dùng cùng khóa outbox với Core.
+
+Sau khi cài v1.0.0, xác minh bảng tin, chia sẻ chi tiết bài, hộp thư và trao trả hai bên. Đăng nhập email và mật khẩu, đăng xuất, rồi dùng Google có cùng email. Kiểm tra hai phiên có `accountId` khác nhau. Dùng tài khoản mật khẩu để thử thêm luồng quên mật khẩu và xác nhận bằng OTP.

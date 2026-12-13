@@ -246,10 +246,28 @@ SELECT NOT EXISTS (SELECT FROM public.schema_migrations WHERE version = '024_han
     INSERT INTO public.schema_migrations VALUES ('024_handover_release');
 \endif
 
+SELECT NOT EXISTS (SELECT FROM public.schema_migrations WHERE version = '025') AS apply_migration \gset
+\if :apply_migration
+    \ir migrations/025_identity_email_otp.sql
+    INSERT INTO public.schema_migrations VALUES ('025');
+\endif
+
+SELECT NOT EXISTS (SELECT FROM public.schema_migrations WHERE version = '026') AS apply_migration \gset
+\if :apply_migration
+    \ir migrations/026_password_reset_grant.sql
+    INSERT INTO public.schema_migrations VALUES ('026');
+\endif
+
 SELECT NOT EXISTS (SELECT FROM public.schema_migrations WHERE version = '027') AS apply_migration \gset
 \if :apply_migration
     \ir migrations/027_google_identity.sql
     INSERT INTO public.schema_migrations VALUES ('027');
 \endif
+SELECT NOT EXISTS (SELECT FROM public.schema_migrations WHERE version = '028') AS apply_migration \gset
+\if :apply_migration
+    \ir migrations/028_independent_google_accounts.sql
+    INSERT INTO public.schema_migrations VALUES ('028');
+\endif
+
 
 COMMIT;
