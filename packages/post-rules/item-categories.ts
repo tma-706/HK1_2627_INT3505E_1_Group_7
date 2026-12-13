@@ -1,19 +1,17 @@
 /** Public catalog and pure rules; Core is authoritative for routing. */
 export const itemCategories = [
-  { id: 'student_card', label: 'Thẻ sinh viên / học sinh', strategy: 'document_fuzzy' },
-  { id: 'identity_document', label: 'CCCD / giấy tờ định danh', strategy: 'document_fuzzy' },
-  { id: 'driving_license', label: 'Giấy phép lái xe', strategy: 'document_fuzzy' },
-  { id: 'passport', label: 'Hộ chiếu', strategy: 'document_fuzzy' },
-  { id: 'bank_card', label: 'Thẻ ngân hàng', strategy: 'document_fuzzy' },
-  { id: 'membership_card', label: 'Thẻ thành viên / nhân viên', strategy: 'document_fuzzy' },
-  { id: 'document_other', label: 'Giấy tờ / thẻ định danh khác', strategy: 'document_fuzzy' },
+  { id: 'document_other', label: 'Thẻ/giấy tờ', strategy: 'document_fuzzy' },
   { id: 'backpack', label: 'Balo / túi', strategy: 'semantic' },
   { id: 'wallet', label: 'Ví', strategy: 'semantic' },
   { id: 'phone', label: 'Điện thoại', strategy: 'semantic' },
   { id: 'keys', label: 'Chìa khóa', strategy: 'semantic' },
   { id: 'other', label: 'Đồ vật khác', strategy: 'semantic' },
 ] as const;
-export const documentCategoryIds = itemCategories.filter(item => item.strategy === 'document_fuzzy').map(item => item.id);
+// Keep routing older posts and clients through document matching and photo review.
+export const documentCategoryIds = [
+  'document_other', 'student_card', 'identity_document', 'driving_license',
+  'passport', 'bank_card', 'membership_card',
+] as const;
 export const isDocumentCategory = (id: string) => documentCategoryIds.some(categoryId => categoryId === id);
 export const documentDetailLimits = {
   holderName: 100, schoolName: 160, classCode: 40, birthYear: 4,
