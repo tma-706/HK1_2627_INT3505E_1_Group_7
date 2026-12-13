@@ -88,6 +88,7 @@ export default function AppRouter({ feed }: { feed: (actions: FeedActions) => Re
 
   const resumeMyPosts = useRef<'myPosts' | 'profile' | undefined>(undefined);
   const resumeDetail = useRef<string | undefined>(undefined);
+  const suggestedDetail = useRef<{ accountId: string; foundId: string } | undefined>(undefined);
   const resumePost = useRef<{ accountId: string; screen: 'foundPost' | 'lostPost'; draftId?: string; editQuestions?: boolean } | null>(null);
   const [myPostTarget, setMyPostTarget] = useState<{ accountId: string; type: 'found' | 'lost'; postId?: string; editQuestions?: boolean; returnToProfile?: boolean }>();
 
@@ -420,6 +421,7 @@ export default function AppRouter({ feed }: { feed: (actions: FeedActions) => Re
     setSearchOpen(false);
     resumeMyPosts.current = undefined;
     resumeDetail.current = undefined;
+    suggestedDetail.current = undefined;
     resumePost.current = null;
     setMyPostTarget(undefined);
     setPostId(undefined);
@@ -605,9 +607,18 @@ export default function AppRouter({ feed }: { feed: (actions: FeedActions) => Re
       loginForPosts('myPosts');
     }
 
+    function openSuggestedPost(foundId: string, lostId: string) {
+      if (!session) return;
+      suggestedDetail.current = { accountId: session.accountId, foundId };
+      setMyPostTarget({ accountId: session.accountId, type: 'lost', postId: lostId,
+        returnToProfile: screen === 'profile' || myPostTarget?.returnToProfile });
+      setPostId(foundId);
+      navigate('detail');
+    }
+
     if (screen === 'myPosts') return session ? <MyPostsFlow key={session.accessToken} token={session.accessToken}
       initialType={myPostTarget?.type} initialPostId={myPostTarget?.postId}
-      initialEditQuestions={myPostTarget?.editQuestions}
+      initialEditQuestions={myPostTarget?.editQuestions} onOpenSuggestedPost={openSuggestedPost}
       onBack={() => {
         if (!myPostTarget || myPostTarget.returnToProfile) { setMyPostTarget(undefined); navigate('profile'); }
         else openFeed();
@@ -618,16 +629,23 @@ export default function AppRouter({ feed }: { feed: (actions: FeedActions) => Re
     if (screen === 'profile') return session ? <ProfileFlow key={session.accessToken} token={session.accessToken}
       onBack={openFeed} onLogout={logout} logoutPending={pending} logoutMessage={feedback?.message}
       renderPosts={identity => <MyPostsFlow token={session.accessToken}
-        profileHeader={identity} profileTabs={renderTabs('profile')} onBack={openFeed}
+        profileHeader={identity} profileTabs={renderTabs('profile')} onBack={openFeed} onOpenSuggestedPost={openSuggestedPost}
         onLogin={() => loginForPosts('profile')} onQuestionLogin={id => loginForQuestions(id, true)} />}
       onLogin={invalidateSession} /> : null;
     if (screen === 'detail' && postId) {
       const access = claimAccess?.postId === postId && claimAccess.token === token ? claimAccess.kind : undefined;
       const mayRequestClaim = !session || access === 'claimant';
+      const fromSuggestions = suggestedDetail.current?.foundId === postId
+        && suggestedDetail.current.accountId === session?.accountId;
+      const backToSuggestions = () => {
+        suggestedDetail.current = undefined;
+        setPostId(undefined);
+        navigate('myPosts');
+      };
       return <PostDetail key={JSON.stringify([postId, session?.accountId, token])} postId={postId}
         token={token}
-        backLabel={searchOpen ? 'Quay lại kết quả' : undefined}
-        onBack={searchOpen ? returnToSearch : openFeed}
+        backLabel={fromSuggestions ? 'Quay lại bài mất' : searchOpen ? 'Quay lại kết quả' : undefined}
+        onBack={fromSuggestions ? backToSuggestions : searchOpen ? returnToSearch : openFeed}
         onRequestClaim={mayRequestClaim ? () => {
           if (session) openClaimChat({ screen: 'claim', postId });
           else {

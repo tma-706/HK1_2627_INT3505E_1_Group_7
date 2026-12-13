@@ -1,0 +1,31 @@
+type: object
+additionalProperties: false
+description: Thông tin riêng do tác giả chủ động cung cấp để đối sánh; không công khai.
+properties:
+  holderName:
+    type: string
+    maxLength: 100
+  schoolName:
+    type: string
+    maxLength: 160
+  classCode:
+    type: string
+    maxLength: 40
+  birthYear:
+    type: string
+    maxLength: 4
+  dateOfBirth:
+    type: string
+    maxLength: 10
+  academicYear:
+    type: string
+    maxLength: 40
+  documentNumber:
+    type: string
+    maxLength: 100
+  issuer:
+    type: string
+    maxLength: 160
+  text:
+    type: string
+    maxLength: 2000

@@ -8,6 +8,10 @@ import { sampleCampusGeo, searchRadius } from '@lost-found/post-rules/geo';
 import LostTimeRange, { dateTimeValue, lostTimeLabel, selectedDateTime, type TimeRange } from './LostTimeRange';
 import { PostLocationPicker } from '../geo/PostLocationFields';
 import { FoundPostError, postDraftApi, type Draft, type LostInput, type UploadStatus } from './found-post-api';
+import DocumentFields from './DocumentFields';
+import DocumentPhotoReview from './DocumentPhotoReview';
+import SignedPreviewImage from '../../shared/ui/SignedPreviewImage';
+import { isDocumentCategory, type DocumentDetails } from '@lost-found/post-rules/categories';
 
 type Step = 'details' | 'preview' | 'complete';
 type Api = ReturnType<typeof postDraftApi>;
@@ -39,6 +43,8 @@ export default function LostPostFlow({ token, resumeId, onBack, onLogin, onMyPos
   const [draft, setDraft] = useState<Draft>();
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
+  const [categoryId, setCategoryId] = useState('other');
+  const [documentDetails, setDocumentDetails] = useState<DocumentDetails>({});
   const [range, setRange] = useState<TimeRange>({ from: {}, to: {} });
   const [mapInteracting, setMapInteracting] = useState(false);
   const [location, setLocation] = useState<NonNullable<LostInput['location']> | null>(null);
@@ -105,6 +111,8 @@ export default function LostPostFlow({ token, resumeId, onBack, onLogin, onMyPos
       activeRequest(signal);
       remember(saved);
       setTitle(saved.title);
+      setCategoryId(saved.categoryId);
+      setDocumentDetails(saved.documentDetails ?? {});
       setDescription(saved.description);
       setRange({ from: dateTimeValue(new Date(saved.occurredAt)), to: dateTimeValue(new Date(saved.occurredUntil ?? saved.occurredAt)) });
       const location = saved.location?.kind === 'circle' ? saved.location : null;
@@ -166,7 +174,7 @@ export default function LostPostFlow({ token, resumeId, onBack, onLogin, onMyPos
     if (!from) throw new FoundPostError(400, 'occurredAt');
     if (!to) throw new FoundPostError(400, 'occurredUntil', 'Chọn ngày và giờ kết thúc.');
     if (to < from) throw new FoundPostError(400, 'occurredUntil');
-    const values = { title, description, occurredAt: from.toISOString(), occurredUntil: to.toISOString() };
+    const values = { title, description, categoryId, documentDetails: isDocumentCategory(categoryId) ? documentDetails : {}, occurredAt: from.toISOString(), occurredUntil: to.toISOString() };
     const id = knownDraft.current;
     if (id && verifyBeforeWrite.current) {
       const current = await api.draft(id);
@@ -250,7 +258,8 @@ export default function LostPostFlow({ token, resumeId, onBack, onLogin, onMyPos
   }
 
   const ready = draft?.location?.kind === 'circle'
-    && draft.photoUploadIds.every(id => photos.some(photo => photo.uploadId === id && photo.status === 'ready'));
+    && draft.photoUploadIds.every(id => photos.some(photo => photo.uploadId === id && photo.status === 'ready' &&
+      (!isDocumentCategory(draft.categoryId) || photo.documentProcessing?.status === 'approved')));
 
   function publish() {
     if (!draft || !ready) return;
@@ -266,7 +275,7 @@ export default function LostPostFlow({ token, resumeId, onBack, onLogin, onMyPos
   const photoRows = draft?.photoUploadIds.map((id, index) => {
     const photo = photos.find(value => value.uploadId === id);
     return <View style={styles.card} key={id}>
-      {photo && displayablePhoto(photo.previewUrl) && <Image source={{ uri: photo.previewUrl }}
+      {!isDocumentCategory(draft.categoryId) && photo && displayablePhoto(photo.previewUrl) && <SignedPreviewImage uri={photo.previewUrl}
         style={styles.photo} accessibilityLabel={`Ảnh ${index + 1}`} />}
       <Text>{`Ảnh ${index + 1} · ${photo ? photoMessages[photo.status] : 'Đang tải trạng thái'}`}</Text>
       {step === 'details' && <Button title="Gỡ ảnh" disabled={!!busy} onPress={() => removePhoto(id)} />}
@@ -297,6 +306,7 @@ export default function LostPostFlow({ token, resumeId, onBack, onLogin, onMyPos
             ? `VNU Xuân Thủy · Bán kính ${draft.location.radiusM} m` : fields.location}</Text>
         </View>
         {photoRows}
+        {isDocumentCategory(draft.categoryId) && draft.photoUploadIds.length > 0 && <DocumentPhotoReview token={token} ids={draft.photoUploadIds} onPhotos={setPhotos} />}
         {!ready && <Text accessibilityRole="alert" style={styles.error}>{draft.location ? fields.photoUploadIds : fields.location}</Text>}
         <Button title="Sửa thông tin" onPress={back} disabled={!!busy} />
         <Button title="Xác nhận báo mất" tone="primary" onPress={publish} disabled={!!busy || !ready} />
@@ -304,6 +314,7 @@ export default function LostPostFlow({ token, resumeId, onBack, onLogin, onMyPos
         <Button title="Thử tải lại bản nháp" onPress={loadDraft} disabled={!!busy} />
       </> : <>
         <Text style={styles.label}>Tiêu đề</Text>
+        <DocumentFields category={categoryId} onCategory={setCategoryId} details={documentDetails} onDetails={setDocumentDetails} disabled={!!busy} />
         <TextInput accessibilityLabel="Tiêu đề" value={title} onChangeText={setTitle} editable={!busy} style={styles.input} />
         {issue?.field === 'title' && <Text style={styles.error}>{issue.message}</Text>}
         <Text style={styles.label}>Mô tả</Text>
@@ -324,6 +335,9 @@ export default function LostPostFlow({ token, resumeId, onBack, onLogin, onMyPos
         </View>)}
         {issue?.field === 'photos' && <Text accessibilityRole="alert" style={styles.error}>{issue.message}</Text>}
         <Button title="Thêm ảnh" onPress={() => void addPhotos()} disabled={!!busy || pickingPhotos || photoCount >= 5} />
+        {isDocumentCategory(categoryId) && <Button title="Lưu ảnh để che và xem trước" disabled={!!busy || pickingPhotos}
+          onPress={() => run('Đang lưu ảnh…', async (api, signal) => { await save(api, signal); }, false, pendingPhotos.length)} />}
+        {draft && isDocumentCategory(draft.categoryId) && draft.photoUploadIds.length > 0 && <DocumentPhotoReview token={token} ids={draft.photoUploadIds} onPhotos={setPhotos} />}
       </>}
     </ScrollView>
     {step === 'details' && !issue?.unavailable && !issue?.unknown && (!resumeId || draft) && <View style={styles.footer}>

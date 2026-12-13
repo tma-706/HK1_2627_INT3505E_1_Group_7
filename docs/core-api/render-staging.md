@@ -27,7 +27,7 @@ psql -X --file infra/render/restrict-data-api.sql
 psql -X -c 'SELECT version FROM public.schema_migrations ORDER BY version;'
 ```
 
-Checkout này áp dụng migration 001–022, 024–028. Migration 020 bổ sung yêu cầu trao trả, báo cáo tranh chấp và lịch nhắc. Migration 022 chuyển tài khoản quản trị cũ thành thành viên và bỏ hai bảng cấp quyền quản trị. Có thể chạy lại để áp grant với cùng cấu hình. Kiểm tra quyền bằng hai phiên riêng. `\conninfo` cho thấy hostname, cổng và TLS. Lệnh `test` xác nhận role PostgreSQL của từng kết nối. Reader đọc được cột bảng tin và không có cột đọc tài khoản. Identity đọc được bảng tài khoản và phiên.
+Checkout này áp dụng migration 001–022, 024–029. Migration `029_document_processing_matching` dùng khóa ledger riêng và giữ nguyên các bản ghi lịch sử. Migration 020 bổ sung yêu cầu trao trả, báo cáo tranh chấp và lịch nhắc. Migration 022 chuyển tài khoản quản trị cũ thành thành viên và bỏ hai bảng cấp quyền quản trị. Có thể chạy lại để áp grant với cùng cấu hình. Kiểm tra quyền bằng hai phiên riêng. `\conninfo` cho thấy hostname, cổng và TLS. Lệnh `test` xác nhận role PostgreSQL của từng kết nối. Reader đọc được cột bảng tin và không có cột đọc tài khoản. Identity đọc được bảng tài khoản và phiên.
 
 ```bash
 (
@@ -88,7 +88,7 @@ psql -X --file infra/render/grant-image-worker.sql
 unset LF_IMAGE_WORKER_DB_PASSWORD
 ```
 
-Trong Render, đặt `LF_SUPABASE_URL` thành HTTPS origin của project, `LF_SUPABASE_STORAGE_BUCKET` thành tên bucket và `LF_SUPABASE_STORAGE_KEY` thành khóa Storage server-side. Đặt `LF_IMAGE_WORKER_DB_USER=core_image_worker.<project-ref>` cùng mật khẩu role. Giữ `LF_MEDIA_GRANT_SECRET` ổn định giữa các lần triển khai. Các gói APK chỉ cần URL Core.
+Trong Render, đặt `LF_SUPABASE_URL` thành HTTPS origin của project, `LF_SUPABASE_STORAGE_BUCKET` thành tên bucket và `LF_SUPABASE_STORAGE_KEY` thành khóa Storage server-side. Đặt `LF_IMAGE_WORKER_DB_USER=core_image_worker.<project-ref>` cùng mật khẩu role. Giữ `LF_MEDIA_GRANT_SECRET` ổn định giữa các lần triển khai. Các gói APK chỉ cần URL Core. Để bật luồng giấy tờ hoặc SigLIP 2, thêm cấu hình dịch vụ Python vào Core và áp lại grant worker sau migration 029. [Cấu hình dịch vụ Python](integration-contracts.md#ocr-và-đối-sánh)
 
 Core cấp grant multipart POST tối đa 300 giây. Android gửi form tới đích HTTPS của grant rồi xác nhận qua REST v1. Với Supabase staging, Core kiểm kích thước và SHA-256 trước khi ghi vào đường dẫn tạm duy nhất của grant. Xác nhận thành công ghi job vào PostgreSQL. Cùng tiến trình Core xử lý từng ảnh, thu hồi lease hết hạn và dọn upload bỏ dở. Render Free có thể ngủ khi không có yêu cầu đến. Job đang chờ sẽ tiếp tục khi dịch vụ thức dậy. Trình xử lý ảnh không cần biến môi trường mail. [Render Free](https://render.com/docs/free)
 

@@ -137,6 +137,14 @@ paths:
     $ref: ./paths/media.yaml#/~1uploads~1{uploadId}~1confirmations
   /uploads/{uploadId}:
     $ref: ./paths/media.yaml#/~1uploads~1{uploadId}
+  /uploads/{uploadId}/redaction-jobs:
+    $ref: ./paths/documents.yaml#/~1uploads~1{uploadId}~1redaction-jobs
+  /uploads/{uploadId}/redaction-approvals:
+    $ref: ./paths/documents.yaml#/~1uploads~1{uploadId}~1redaction-approvals
+  /item-categories:
+    $ref: ./paths/documents.yaml#/~1item-categories
+  /me/posts/{postId}/match-suggestions:
+    $ref: ./paths/ai.yaml#/~1me~1posts~1{postId}~1match-suggestions
 components:
   securitySchemes:
     CoreSession:
@@ -294,6 +302,12 @@ components:
       $ref: ./components/schemas/AuxiliaryUploadRequest.yaml
     UploadGrant:
       $ref: ./components/schemas/UploadGrant.yaml
+    DocumentDetails:
+      $ref: ./components/schemas/DocumentDetails.yaml
+    DocumentProcessing:
+      $ref: ./components/schemas/DocumentProcessing.yaml
+    MatchSuggestions:
+      $ref: ./components/schemas/MatchSuggestions.yaml
     UploadStatus:
       $ref: ./components/schemas/UploadStatus.yaml
     UploadConfirmation:

@@ -3,10 +3,11 @@ import pg from 'pg';
 import { loadOutboxKey } from './modules/identity/credentials.js';
 import { createEmailWorker, identitySender, resendDelivery } from './modules/identity/email-jobs.js';
 import { normalizeEmail } from './modules/identity/service.js';
-import { createMediaStorage } from './modules/media/storage.js';
+import { createMediaStorage, mediaStorageEnabled } from './modules/media/storage.js';
 import { createAvatarCleanup, createAvatarWorker, createPasswordChangeMailer } from './modules/profile/worker.js';
 import { deliverClaimNotifications, deliverReturnReminders } from './modules/conversations/message-notifications.js';
 import { createDraftImageWorker } from './modules/posts/draft-image-worker.js';
+import { startDocumentTasks } from './modules/documents/background.js';
 
 const key = loadOutboxKey(process.env.LF_IDENTITY_OUTBOX_KEY);
 const resendApiKey = process.env.LF_RESEND_API_KEY;
@@ -25,10 +26,11 @@ const emailTasks = deliver ? [
   createPasswordChangeMailer(db, deliver),
 ] : [];
 if (!deliver) console.info('Email delivery is disabled because Resend is not configured');
-const avatarStorage = process.env.LF_S3_ENDPOINT ? createMediaStorage(true) : undefined;
+const avatarStorage = mediaStorageEnabled() ? createMediaStorage(true) : undefined;
 const processAvatar = avatarStorage && createAvatarWorker(db, avatarStorage);
 const processDraftImage = avatarStorage && createDraftImageWorker(db, avatarStorage);
 const cleanupAvatar = avatarStorage && createAvatarCleanup(db, avatarStorage, Number(process.env.LF_AVATAR_RETENTION_HOURS ?? 24));
+const documentTasks = avatarStorage && startDocumentTasks(db, avatarStorage, console);
 let stopping = false;
 process.once('SIGINT', () => { stopping = true; });
 process.once('SIGTERM', () => { stopping = true; });
@@ -52,6 +54,7 @@ try {
     }
   }
 } finally {
+  await documentTasks?.stop();
   avatarStorage?.close();
   await db.end();
 }

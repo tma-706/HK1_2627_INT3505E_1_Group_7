@@ -64,4 +64,6 @@ properties:
         examples:
           - Ghi chú riêng
       - type: 'null'
+  documentDetails:
+    $ref: ./DocumentDetails.yaml
 minProperties: 1

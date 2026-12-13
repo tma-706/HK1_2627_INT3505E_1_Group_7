@@ -22,6 +22,15 @@ import { registerAvatarUploads, registerPublicAvatars } from './modules/profile/
 import { registerProfile } from './modules/profile/routes.js';
 import { registerClaimRoutes } from './modules/claims/claim-routes.js';
 import { registerConversationRoutes } from './modules/conversations/conversation-routes.js';
+import { registerDocumentRoutes } from './modules/documents/routes.js';
+import { startDocumentTasks } from './modules/documents/background.js';
+import { registerMatchingRoutes } from './modules/matching/routes.js';
+import { configuredSemanticMatcher } from './modules/matching/siglip.js';
+import { itemCategories } from '@lost-found/post-rules/categories';
+
+const semanticMatcher = configuredSemanticMatcher();
+const documentMatchingEnabled = Boolean(process.env.LF_MATCHING_SERVICE_URL);
+const documentProcessingEnabled = Boolean(process.env.LF_DOCUMENT_SERVICE_URL);
 
 const cursorSecret = process.env.LF_CURSOR_SECRET;
 if (!cursorSecret) throw new Error('LF_CURSOR_SECRET is required');
@@ -79,13 +88,15 @@ const imageWorkerDb = imageWorkerEnabled ? new pg.Pool({
 if (imageWorkerDb) {
   const workerStorage = createMediaStorage(true, origin.origin);
   let imageWorker: ReturnType<typeof startImageWorker> | undefined;
+  let documentTasks: ReturnType<typeof startDocumentTasks> | undefined;
   imageWorkerDb.on('error', () => app.log.error('Idle image worker PostgreSQL connection failed'));
   app.addHook('onReady', async () => {
     imageWorker = startImageWorker(imageWorkerDb, workerStorage, app.log,
       Number(process.env.LF_AVATAR_RETENTION_HOURS ?? 24));
+    documentTasks = startDocumentTasks(imageWorkerDb, workerStorage, app.log);
   });
   app.addHook('onClose', async () => {
-    await imageWorker?.stop();
+    await Promise.all([imageWorker?.stop(), documentTasks?.stop()]);
     workerStorage.close();
     await imageWorkerDb.end();
   });
@@ -114,6 +125,7 @@ if (identityDb && identity) {
   app.register(scope => registerVerificationRoutes(scope, identity));
   app.register(scope => registerClaimRoutes(scope, identity, cursorSecret, origin.origin, media));
   app.register(scope => registerConversationRoutes(scope, identity, cursorSecret));
+  app.register(scope => registerMatchingRoutes(scope, identity, documentMatchingEnabled, semanticMatcher));
 }
 
 const mediaDb = media && process.env.LF_MEDIA_LEGACY_FIXTURES === '1' && new pg.Pool({
@@ -133,9 +145,13 @@ if (media && mediaDb) {
   if (media.kind === 'supabase') app.register(scope => registerSupabaseMedia(scope, media));
   app.register(scope => registerAvatarUploads(scope, identity, media, draftPhotoHandlers(identity, media)));
   app.register(scope => registerDraftUploads(scope, identity, media));
+  app.register(scope => registerDocumentRoutes(scope, identity, media, documentProcessingEnabled));
   registerPublicAvatars(app, db, media);
 }
 registerPublicPostPhotos(app, db, media);
+app.get('/api/v1/item-categories', async () => ({ items: itemCategories.map(item => ({
+  ...item, matchingEnabled: item.strategy === 'document_fuzzy' ? documentMatchingEnabled : Boolean(semanticMatcher),
+})) }));
 
 app.get('/ready', async (_request, reply) => {
   try {

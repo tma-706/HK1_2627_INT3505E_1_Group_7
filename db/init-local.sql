@@ -270,4 +270,10 @@ SELECT NOT EXISTS (SELECT FROM public.schema_migrations WHERE version = '028') A
 \endif
 
 
+SELECT NOT EXISTS (SELECT FROM public.schema_migrations WHERE version = '029_document_processing_matching') AS apply_migration \gset
+\if :apply_migration
+    \ir migrations/029_document_processing_matching.sql
+    INSERT INTO public.schema_migrations VALUES ('029_document_processing_matching');
+\endif
+
 COMMIT;

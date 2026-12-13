@@ -13,6 +13,7 @@ export interface components {
             description: string;
             /** @example item-123 */
             categoryId: string;
+            documentDetails?: components["schemas"]["DocumentDetails"];
             /**
              * Format: date-time
              * @example 2026-11-24T05:00:00Z
@@ -71,6 +72,7 @@ export interface components {
             occurredUntil?: string;
             location?: components["schemas"]["LostPostLocation"];
             photoUploadIds?: string[];
+            documentDetails?: components["schemas"]["DocumentDetails"];
         } | {
             /** @constant */
             type: "found";
@@ -99,6 +101,7 @@ export interface components {
             custody: "heldByFinder" | "handedToAuthorities";
             /** @example Ghi chú riêng của người nhặt */
             privateNote?: string;
+            documentDetails?: components["schemas"]["DocumentDetails"];
         };
         /** @description Chỉ cập nhật các trường được gửi. Trường vắng mặt giữ nguyên giá trị hiện tại. */
         PostDraftUpdate: {
@@ -128,6 +131,7 @@ export interface components {
             custody?: "heldByFinder" | "handedToAuthorities";
             /** @description Gửi null để xóa ghi chú riêng nếu người gọi được phép sửa ghi chú. */
             privateNote?: string | null;
+            documentDetails?: components["schemas"]["DocumentDetails"];
         };
         VerificationQuestions: {
             questions: components["schemas"]["VerificationQuestion"][];
@@ -208,11 +212,20 @@ export interface components {
              * @example 2026-11-24T05:00:00Z
              */
             updatedAt: string;
-            /** @description Trường giữ tương thích cấu trúc phản hồi v1. Hiện chưa áp dụng che ảnh tự động. */
+            /** @description Trường giữ tương thích phản hồi v1. Trạng thái che giấy tờ nằm trong documentProcessing. */
             redactionMode: null;
             failureCode: string | null;
             /** @description URL xem trước có thời hạn, chỉ cấp sau khi kiểm quyền. Có thể null trước khi tạo bản xem trước. */
             previewUrl: string | null;
+            documentProcessing?: components["schemas"]["DocumentProcessing"] | null;
+        };
+        DocumentProcessing: {
+            /** Format: uuid */
+            jobId: string;
+            /** @enum {string} */
+            status: "queued" | "processing" | "needsReview" | "approved" | "blocked" | "failed";
+            previewUrl: string | null;
+            reviewReasons: string[];
         };
         Problem: {
             /**
@@ -253,6 +266,18 @@ export interface components {
         };
         /** @enum {string} */
         PostType: "lost" | "found";
+        /** @description Thông tin riêng do tác giả chủ động cung cấp để đối sánh; không công khai. */
+        DocumentDetails: {
+            holderName?: string;
+            schoolName?: string;
+            classCode?: string;
+            birthYear?: string;
+            dateOfBirth?: string;
+            academicYear?: string;
+            documentNumber?: string;
+            issuer?: string;
+            text?: string;
+        };
         /** @description Vị trí riêng theo loại bài. Tọa độ và bán kính chỉ thuộc dữ liệu chính chủ. */
         PostLocation: components["schemas"]["FoundPostLocation"] | components["schemas"]["LostPostLocation"];
         VerificationQuestion: {
