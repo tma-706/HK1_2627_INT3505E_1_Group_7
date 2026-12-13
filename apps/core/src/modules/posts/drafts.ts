@@ -12,6 +12,7 @@ import { draftQuestionWarnings } from './draft-question-warnings.js';
 import { currentDraftReview, draftPhotos, draftQuestions, ownDraft, reviewColumns, type Draft, type Review } from './draft-store.js';
 import type { PostStorage } from './post-photos.js';
 import { publishPost } from './publish-post.js';
+import { verificationSuggestions, type QuestionProvider } from './verification-suggestions.js';
 
 const drafts = `${api}/post-drafts`;
 type DraftParams = { draftId: string; reviewId?: string };
@@ -35,12 +36,13 @@ function values(draft: DraftFields) {
 }
 
 export async function registerPostDrafts(app: FastifyInstance, identity: IdentityService, origin: string,
-  storage?: PostStorage) {
+  storage?: PostStorage, provider?: QuestionProvider) {
   registerSessionErrors(app);
   app.addHook('onResponse', async (request, reply) => {
     const route = request.routeOptions.url;
     if ((request.method === 'GET' && route === drafts + '/:draftId') ||
-        route === drafts + '/:draftId/verification-questions') {
+        route === drafts + '/:draftId/verification-questions' ||
+        route === drafts + '/:draftId/verification-question-suggestions') {
       request.log.info({ route, status: reply.statusCode, elapsedMs: reply.elapsedTime }, 'Verification operation completed');
     }
   });
@@ -94,6 +96,20 @@ export async function registerPostDrafts(app: FastifyInstance, identity: Identit
     [draft.draft_id, draft.revision, randomUUID()]);
     return { body: { questions: await draftQuestions(context.client, draft.draft_id) } };
   });
+
+  app.post(drafts + '/:draftId/verification-question-suggestions',
+    verificationSuggestions(identity, async (request, context) => {
+      const draft = await ownDraft(context, (request.params as DraftParams).draftId, false, 'found');
+      if (draft.published_post_id) throw new OperationError(409);
+      const { rows: [review] } = await context.client.query<{ descriptionPreview: string }>(`
+        SELECT description_preview AS "descriptionPreview"
+        FROM public.draft_text_reviews WHERE draft_id = $1 AND revision = $2 AND publishable`,
+      [draft.draft_id, draft.revision]);
+      const attached = provider && review ? await draftPhotos(context.client, draft) : [];
+      const renditionKeys = attached.flatMap(photo => photo.status === 'ready' && photo.rendition_key ? [photo.rendition_key] : []);
+      return { revision: JSON.stringify([draft.revision, review?.descriptionPreview, renditionKeys]),
+        input: review ? { description: review.descriptionPreview, renditionKeys } : null };
+    }, provider, storage));
 
   add('POST', '/:draftId/text-redaction-reviews', async (request, context) => {
     const draft = await target(request, context, true);

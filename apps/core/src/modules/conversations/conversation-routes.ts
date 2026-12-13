@@ -3,10 +3,11 @@ import { api } from '../http.js';
 import type { IdentityService } from '../identity/service.js';
 import { registerSessionErrors, sessionHandler } from '../session-http.js';
 import {
-  agreeConversationHandover, cancelConversationMatch, getConversation, getConversationVerification, getMessage, listConversations, listMessages,
+  cancelConversationMatch, getConversation, getConversationVerification, getMessage, listConversations, listMessages,
   sendMessage,
 } from './claim-conversations.js';
 import { listMyNotifications } from './message-notifications.js';
+import { getMyReportReceipt, reportMessage } from './message-reports.js';
 
 const conversations = api + '/conversations';
 const conversation = conversations + '/:id';
@@ -22,8 +23,6 @@ export async function registerConversationRoutes(app: FastifyInstance, identity:
     ({ body: await listConversations(context, query(request), secret) })));
   app.get(conversation, sessionHandler(identity, false, async (request, context) =>
     ({ body: await getConversation(context, params(request).id) })));
-  app.put(conversation + '/handover-agreement', sessionHandler(identity, true, async (request, context) =>
-    ({ body: await agreeConversationHandover(context, params(request).id) })));
   app.put(conversation + '/match-cancellation', sessionHandler(identity, true, async (request, context) =>
     ({ body: await cancelConversationMatch(context, params(request).id) })));
   app.get(conversation + '/verification', sessionHandler(identity, false, async (request, context) =>
@@ -35,6 +34,13 @@ export async function registerConversationRoutes(app: FastifyInstance, identity:
     const location = `${conversations}/${encodeURIComponent(message.conversationId)}/messages/${encodeURIComponent(message.messageId)}`;
     return { status: 201, location, body: message };
   }));
+  app.post(messages + '/:messageId/reports', sessionHandler(identity, true, async (request, context) => {
+    const { id, messageId } = params(request);
+    const body = await reportMessage(context, id, messageId, request.body);
+    return { status: 201, location: `${api}/me/reports/${encodeURIComponent(body.reportId)}`, body };
+  }));
+  app.get(api + '/me/reports/:id', sessionHandler(identity, false, async (request, context) =>
+    ({ body: await getMyReportReceipt(context, params(request).id) })));
   app.get(messages + '/:messageId', sessionHandler(identity, false, async (request, context) => {
     const { id, messageId } = params(request);
     return { body: await getMessage(context, id, messageId) };

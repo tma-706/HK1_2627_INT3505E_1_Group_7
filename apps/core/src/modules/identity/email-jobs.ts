@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type { Pool } from 'pg';
-import { decryptToken } from './credentials.js';
+import { decryptToken, emailCode, type EmailPurpose } from './credentials.js';
 import { passwordResetMinutes, verificationMinutes } from './service.js';
 
 const maxAttempts = 4;
@@ -8,28 +8,23 @@ const leaseMs = 30_000;
 const retryDelayMs = 5000;
 
 type Job = { event_id: string; encrypted_token: string; lease_id: string; attempts: number };
-type Target = { email_normalized: string; expires_at: Date; invalidated: boolean };
-type EmailPurpose = 'verification' | 'passwordReset';
-type Send = (mail: { email: string; token: string; eventId: string }) => Promise<void>;
+type Target = { email_normalized: string; expires_at: Date; invalidated: boolean; has_otp: boolean };
+type Send = (mail: { email: string; token: string; eventId: string; code: string }) => Promise<void>;
 
-function identityMessage(linkUrl: URL, purpose: EmailPurpose, token: string) {
+function identityMessage(purpose: EmailPurpose, code: string) {
   const reset = purpose === 'passwordReset';
   const minutes = reset ? passwordResetMinutes : verificationMinutes;
-  const link = new URL(linkUrl);
-  link.hash = new URLSearchParams({ token }).toString();
   return {
     subject: reset ? 'Đặt lại mật khẩu Campus Lost & Found' : 'Xác thực email Campus Lost & Found',
-    text: reset
-      ? `Mở liên kết trong ${minutes} phút kể từ khi liên kết được cấp.\n${link.href}`
-      : `Sao chép toàn bộ đường link bên dưới, gồm cả phần #token.\n`
-        + `Mở app Campus Lost & Found, vào màn Kiểm tra email, chọn Nhập liên kết xác thực, dán đường link rồi bấm Xác thực email.\n`
-        + `Đường link có hiệu lực ${minutes} phút kể từ khi được cấp.\n\n${link.href}`,
+    text: `${reset ? 'Mã đặt lại mật khẩu của bạn là' : 'Mã xác thực email của bạn là'} ${code}.\n\n`
+      + `Nhập mã trong ứng dụng. Mã có hiệu lực ${minutes} phút kể từ khi được cấp.\n`
+      + 'Dùng mã mới nhất nếu bạn yêu cầu gửi lại.',
   };
 }
 
 export function resendDelivery(apiKey: string, from: string) {
-  return async (mail: { email: string; subject: string; text: string; idempotencyKey: string }) => {
-    const { email, subject, text, idempotencyKey } = mail;
+  return async (mail: { email: string; subject: string; text: string; html?: string; idempotencyKey: string }) => {
+    const { email, subject, text, html, idempotencyKey } = mail;
     const response = await fetch('https://api.resend.com/emails', {
       method: 'POST',
       headers: {
@@ -39,7 +34,7 @@ export function resendDelivery(apiKey: string, from: string) {
       },
       redirect: 'error',
       signal: AbortSignal.timeout(5000),
-      body: JSON.stringify({ from: `Campus Lost & Found <${from}>`, to: [email], subject, text }),
+      body: JSON.stringify({ from: `Campus Lost & Found <${from}>`, to: [email], subject, text, html }),
     });
     await response.body?.cancel();
     if (!response.ok) throw new Error('Identity email could not be delivered');
@@ -47,10 +42,10 @@ export function resendDelivery(apiKey: string, from: string) {
 }
 
 export function identitySender(
-  deliver: ReturnType<typeof resendDelivery>, linkUrl: URL, purpose: EmailPurpose = 'verification',
+  deliver: ReturnType<typeof resendDelivery>, purpose: EmailPurpose = 'verification',
 ): Send {
-  return ({ email, token, eventId }) => deliver({
-    email, ...identityMessage(linkUrl, purpose, token), idempotencyKey: `identity/${purpose}/${eventId}`,
+  return ({ email, eventId, code }) => deliver({
+    email, ...identityMessage(purpose, code), idempotencyKey: `identity/${purpose}/${eventId}`,
   });
 }
 
@@ -107,6 +102,7 @@ export function createEmailWorker(
       if (!job) return 'idle';
 
       const target = (await db.query<Target>(`SELECT account.email_normalized, token.expires_at,
+        token.otp_digest IS NOT NULL AS has_otp,
         (${invalidated}) AS invalidated
         FROM public.${jobs} job
         JOIN public.${tokens} token ON token.token_digest = job.token_digest
@@ -119,8 +115,14 @@ export function createEmailWorker(
         return 'closed';
       }
 
+      if (!target.has_otp) {
+        await complete(job, 'DEAD', 'superseded');
+        return 'closed';
+      }
       try {
-        await send({ email: target.email_normalized, token: decryptToken(job.encrypted_token, outboxKey, job.event_id), eventId: job.event_id });
+        const token = decryptToken(job.encrypted_token, outboxKey, job.event_id);
+        await send({ email: target.email_normalized, token, eventId: job.event_id,
+          code: emailCode(token, outboxKey) });
       } catch {
         const nextAttempt = new Date(now().getTime() + retryDelayMs * 2 ** (job.attempts - 1));
         if (job.attempts >= maxAttempts || nextAttempt >= target.expires_at) {

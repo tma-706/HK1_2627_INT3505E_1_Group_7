@@ -4,12 +4,15 @@ import { api } from '../http.js';
 import { sessionHandler, registerSessionErrors } from '../session-http.js';
 import { OperationError } from '../operation-error.js';
 import { verificationTexts } from './draft-policy.js';
+import type { PostStorage } from './post-photos.js';
 import { foundPost, publishedQuestions, replacePublishedQuestions, requireEditableQuestions } from './published-questions.js';
+import { verificationSuggestions, type QuestionProvider } from './verification-suggestions.js';
 
 const base = `${api}/posts/:postId`;
 const params = (request: FastifyRequest) => request.params as { postId: string };
 
-export async function registerVerificationRoutes(app: FastifyInstance, identity: IdentityService) {
+export async function registerVerificationRoutes(app: FastifyInstance, identity: IdentityService, provider?: QuestionProvider,
+  storage?: PostStorage) {
   registerSessionErrors(app);
   app.addHook('onResponse', async (request, reply) => {
     request.log.info({ route: request.routeOptions.url, status: reply.statusCode, elapsedMs: reply.elapsedTime },
@@ -27,4 +30,18 @@ export async function registerVerificationRoutes(app: FastifyInstance, identity:
     requireEditableQuestions(await foundPost(context, postId, 'author', 'write'));
     return { body: { questions: await replacePublishedQuestions(context.client, postId, verificationTexts(request.body)) } };
   }));
+  app.post(base + '/verification-question-suggestions', verificationSuggestions(identity, async (request, context, recheck) => {
+    const { postId } = params(request);
+    const post = await foundPost(context, postId, 'author', recheck ? 'share' : 'read');
+    requireEditableQuestions(post);
+    const publicData = post.visibility === 'visible';
+    const { rows } = publicData && provider ? await context.client.query<{ rendition_key: string }>(`
+      SELECT rendition_key FROM public.published_post_photos WHERE post_id = $1 ORDER BY position LIMIT 5`,
+    [postId]) : { rows: [] };
+    const renditionKeys = rows.map(photo => photo.rendition_key);
+    return {
+      revision: JSON.stringify([post.verification_revision, post.description, post.visibility, post.status, renditionKeys]),
+      input: publicData ? { description: post.description, renditionKeys } : null,
+    };
+  }, provider, storage));
 }

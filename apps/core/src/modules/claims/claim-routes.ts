@@ -1,9 +1,9 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
-import { readInteractionItem, type PostStorage } from '../posts/post-photos.js';
 import { api } from '../http.js';
 import type { IdentityService } from '../identity/service.js';
 import { registerSessionErrors, sessionHandler } from '../session-http.js';
 import { decideClaim, listMyClaims, listPostClaims } from './claim-decisions.js';
+import { decideFinderResponse, readFinderResponse } from './finder-response-decisions.js';
 import { claimQuestions, readVerificationClaim, submitVerificationClaim } from './verification-claims.js';
 
 const base = api + '/posts/:postId';
@@ -18,10 +18,8 @@ const verificationResponse = {
   },
 };
 
-export async function registerClaimRoutes(app: FastifyInstance, identity: IdentityService, secret: string, origin: string, storage?: PostStorage) {
+export async function registerClaimRoutes(app: FastifyInstance, identity: IdentityService, secret: string) {
   registerSessionErrors(app);
-  app.get(base + '/interaction-item', sessionHandler(identity, false, async (request, context) =>
-    ({ body: await readInteractionItem(context, params(request).postId, origin, storage) })));
   app.get(base + '/claim-questions', verificationResponse, sessionHandler(identity, false, async (request, context) =>
     ({ body: { questions: await claimQuestions(context, params(request).postId) } })));
   app.post(claims, { ...verificationResponse, bodyLimit: 24576 }, sessionHandler(identity, true, async (request, context) => {
@@ -42,4 +40,10 @@ export async function registerClaimRoutes(app: FastifyInstance, identity: Identi
     const { postId, claimId } = params(request);
     return { body: await decideClaim(context, postId, claimId, request.body) };
   }));
+
+  const responsePath = api + '/posts/:postId/finder-responses/:id';
+  app.get(responsePath, sessionHandler(identity, false, async (request, context) =>
+    ({ body: await readFinderResponse(context, params(request).postId, params(request).id) })));
+  app.post(responsePath + '/decisions', { bodyLimit: 1024 }, sessionHandler(identity, true, async (request, context) =>
+    ({ body: await decideFinderResponse(context, params(request).postId, params(request).id, request.body) })));
 }

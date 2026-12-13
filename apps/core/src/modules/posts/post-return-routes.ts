@@ -4,7 +4,7 @@ import { api } from '../http.js';
 import { sessionHandler, registerSessionErrors } from '../session-http.js';
 import { OperationError } from '../operation-error.js';
 import { bodyRecord, requiredText } from '../request-body.js';
-import { changeReturn, closePost, getReturnRequest, reopenPost } from './post-returns.js';
+import { changeReturn, closePost, getReturnRequest, reopenPost, reportReturn } from './post-returns.js';
 
 const params = (request: FastifyRequest) => request.params as { postId: string; requestId: string };
 
@@ -26,5 +26,21 @@ export async function registerPostReturns(app: FastifyInstance, identity: Identi
     const { agreed } = bodyRecord(request.body, ['agreed']);
     if (typeof agreed !== 'boolean') throw new OperationError(400);
     return { body: await changeReturn(context, params(request).postId, params(request).requestId, agreed) };
+  }));
+  app.post(posts + '/reports', sessionHandler(identity, true, async (request, context) => {
+    const input = bodyRecord(request.body, ['reason', 'returnRequestId', 'note']);
+    if (!Object.hasOwn(input, 'returnRequestId')) {
+      if (typeof input.reason !== 'string' || !['spam', 'fraud', 'harmfulContent', 'other'].includes(input.reason)) {
+        throw new OperationError(400);
+      }
+      if (input.note !== undefined) requiredText(input.note, 'note', 1, 4000);
+      const visible = await context.client.query(`
+        SELECT 1 FROM public.posts WHERE post_id = $1 AND type = 'found' AND status = 'open' AND visibility = 'visible'`,
+      [params(request).postId]);
+      // The UC22 public-report workflow is not enabled in this checkout.
+      throw new OperationError(visible.rowCount ? 503 : 404);
+    }
+    const body = await reportReturn(context, params(request).postId, request.body);
+    return { status: 201, location: api + '/me/reports/' + encodeURIComponent(body.reportId), body };
   }));
 }
