@@ -73,7 +73,7 @@ export function createGoogleIdentity(db: Pool, rateKey: Buffer,
     async cleanup() {
       await db.query(`DELETE FROM public.identity_google_challenges WHERE token_digest IN (
         SELECT token_digest FROM public.identity_google_challenges WHERE expires_at <= $1
-        ORDER BY expires_at LIMIT 1000 FOR UPDATE SKIP LOCKED)`, [now()]);
+        ORDER BY expires_at, token_digest LIMIT 1000)`, [now()]);
       await db.query(`DELETE FROM public.identity_google_rate_windows WHERE rate_key IN (
         SELECT rate_key FROM public.identity_google_rate_windows WHERE expires_at <= $1
         ORDER BY expires_at LIMIT 1000 FOR UPDATE SKIP LOCKED)`, [now()]);
