@@ -1,0 +1,109 @@
+erDiagram
+    identity_accounts {
+        uuid account_id PK
+        text email_normalized
+        text password_hash
+        timestamptz verified_at
+        text role
+        timestamptz moderation_until
+        timestamptz created_at
+    }
+    identity_email_jobs {
+        uuid event_id PK
+        bytea token_digest FK, UK
+        text encrypted_token
+        text state
+        int4 attempts
+        timestamptz next_attempt_at
+        uuid lease_id
+        timestamptz lease_until
+        text terminal_reason
+    }
+    identity_email_otp_windows {
+        text purpose PK
+        bytea email_digest PK
+        timestamptz[] failures
+        timestamptz locked_until
+        timestamptz discard_after
+    }
+    identity_email_receipts {
+        uuid request_id PK
+        timestamptz received_at
+    }
+    identity_google_challenges {
+        bytea token_digest PK
+        bytea nonce_digest
+        text purpose
+        bytea session_digest
+        timestamptz expires_at
+        text google_subject
+        text email_normalized
+    }
+    identity_google_links {
+        uuid account_id PK, FK
+        text google_subject
+        timestamptz retired_at
+    }
+    identity_google_rate_windows {
+        bytea rate_key PK
+        int4 attempts
+        timestamptz expires_at
+    }
+    identity_login_windows {
+        text email_normalized PK
+        timestamptz[] failures
+        timestamptz locked_until
+        timestamptz discard_after
+    }
+    identity_password_reset_jobs {
+        uuid event_id PK
+        bytea token_digest FK, UK
+        text encrypted_token
+        text state
+        int4 attempts
+        timestamptz next_attempt_at
+        uuid lease_id
+        timestamptz lease_until
+        text terminal_reason
+    }
+    identity_password_reset_tokens {
+        bytea token_digest PK
+        uuid account_id FK
+        timestamptz issued_at
+        timestamptz expires_at
+        timestamptz consumed_at
+        timestamptz revoked_at
+        bytea otp_digest
+    }
+    identity_password_reset_windows {
+        text email_normalized PK
+        timestamptz first_at
+        timestamptz[] resent_at
+        timestamptz discard_after
+    }
+    identity_resend_windows {
+        text email_normalized PK
+        timestamptz[] accepted_at
+    }
+    identity_sessions {
+        bytea token_digest PK
+        uuid account_id FK
+        timestamptz issued_at
+        timestamptz expires_at
+        timestamptz revoked_at
+        text auth_method
+    }
+    identity_verification_tokens {
+        bytea token_digest PK
+        uuid account_id FK
+        timestamptz issued_at
+        timestamptz expires_at
+        timestamptz consumed_at
+        bytea otp_digest
+    }
+    identity_verification_tokens ||--o| identity_email_jobs : "token_digest"
+    identity_accounts ||--o| identity_google_links : "account_id"
+    identity_password_reset_tokens ||--o| identity_password_reset_jobs : "token_digest"
+    identity_accounts ||--o{ identity_password_reset_tokens : "account_id"
+    identity_accounts ||--o{ identity_sessions : "account_id"
+    identity_accounts ||--o{ identity_verification_tokens : "account_id"

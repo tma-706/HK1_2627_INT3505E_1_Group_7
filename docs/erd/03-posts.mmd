@@ -1,0 +1,126 @@
+erDiagram
+    draft_photo_uploads {
+        text upload_id PK
+        uuid draft_id FK
+        text idempotency_key
+        text content_type
+        int4 size_bytes
+        text sha256
+        jsonb form_fields
+        timestamptz upload_expires_at
+        timestamptz confirmation_expires_at
+        text status
+        text source_version
+        text rendition_key
+        text[] public_clues
+        text failure_code
+        timestamptz updated_at
+        timestamptz next_attempt_at
+        int4 attempts
+        uuid lease_id
+        timestamptz lease_until
+        timestamptz cleaned_at
+    }
+    draft_text_reviews {
+        uuid review_id PK
+        uuid draft_id FK
+        int4 revision
+        text title_preview
+        text description_preview
+        text mode
+        bool publishable
+        int2 warning_count
+        timestamptz reviewed_at
+        text public_location_label_preview
+    }
+    draft_verification_questions {
+        uuid draft_id PK, FK
+        int2 position PK
+        uuid question_id UK
+        text text
+    }
+    geo_areas {
+        text area_id PK
+        text label
+        text status
+        text catalog_version
+    }
+    post_drafts {
+        uuid draft_id PK
+        uuid account_id FK
+        text type
+        text title
+        text description
+        text category_id
+        timestamptz occurred_at
+        text custody
+        text private_note
+        jsonb location
+        text area_id FK
+        text[] photo_ids
+        int4 revision
+        timestamptz updated_at
+        text published_post_id FK, UK
+        timestamptz occurred_until
+        text public_location_label
+        jsonb document_details
+    }
+    posts {
+        text post_id PK
+        text type
+        text title
+        text description
+        text category_id
+        text area_id
+        timestamptz occurred_at
+        timestamptz published_at
+        text status
+        text visibility
+        text author_display_name
+        text share_url
+        text custody
+        uuid author_account_id FK
+        text private_note
+        timestamptz first_claim_at
+        bool verification_history_unresolved
+        int8 verification_revision
+        timestamptz occurred_until
+        text public_location_label
+        timestamptz chat_read_only_since
+        timestamptz chat_history_before
+        timestamptz lifecycle_changed_at
+        text public_subarea_id
+    }
+    published_post_locations {
+        text post_id PK, FK
+        text post_type FK
+        float8 latitude
+        float8 longitude
+        float8 radius_m
+        text campus_version
+    }
+    published_post_photos {
+        text post_id PK, FK
+        text image_id UK
+        int2 position PK
+        text rendition_key
+    }
+    published_verification_questions {
+        text post_id PK, FK
+        int2 position PK
+        uuid question_id UK
+        text text
+    }
+    identity_accounts {
+        uuid account_id PK
+    }
+    post_drafts ||--o{ draft_photo_uploads : "draft_id"
+    post_drafts ||--o{ draft_text_reviews : "draft_id"
+    post_drafts ||--o{ draft_verification_questions : "draft_id"
+    geo_areas |o--o{ post_drafts : "area_id"
+    identity_accounts ||--o{ post_drafts : "account_id"
+    posts |o--o| post_drafts : "published_post_id"
+    identity_accounts |o--o{ posts : "author_account_id"
+    posts ||--o| published_post_locations : "post_id, post_type"
+    posts ||--o{ published_post_photos : "post_id"
+    posts ||--o{ published_verification_questions : "post_id"

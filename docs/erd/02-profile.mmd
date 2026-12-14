@@ -1,0 +1,58 @@
+erDiagram
+    password_change_mail_jobs {
+        uuid event_id PK
+        uuid account_id FK
+        text state
+        int4 attempts
+        timestamptz next_attempt_at
+        uuid lease_id
+        timestamptz lease_until
+    }
+    password_change_windows {
+        uuid account_id PK, FK
+        timestamptz[] failures
+        timestamptz locked_until
+    }
+    personal_profiles {
+        uuid account_id PK, FK
+        text display_name
+        uuid avatar_upload_id FK
+        uuid avatar_public_id UK
+    }
+    profile_audit {
+        uuid event_id PK
+        uuid actor_id
+        text action
+        uuid target_id
+        timestamptz occurred_at
+        text outcome
+    }
+    profile_uploads {
+        uuid upload_id PK
+        uuid account_id FK
+        text idempotency_key
+        text content_type
+        int4 size_bytes
+        text sha256
+        jsonb form_fields
+        timestamptz upload_expires_at
+        timestamptz confirmation_expires_at
+        text source_version
+        text rendition_key UK
+        text status
+        text failure_code
+        timestamptz cleaned_at
+        timestamptz updated_at
+        timestamptz next_attempt_at
+        uuid lease_id
+        timestamptz lease_until
+        int4 attempts
+    }
+    identity_accounts {
+        uuid account_id PK
+    }
+    identity_accounts ||--o{ password_change_mail_jobs : "account_id"
+    identity_accounts ||--o| password_change_windows : "account_id"
+    identity_accounts ||--o| personal_profiles : "account_id"
+    profile_uploads |o--o| personal_profiles : "account_id, avatar_upload_id"
+    identity_accounts ||--o{ profile_uploads : "account_id"

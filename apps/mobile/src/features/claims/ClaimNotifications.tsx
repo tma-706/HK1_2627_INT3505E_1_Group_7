@@ -64,17 +64,17 @@ export default function ClaimNotifications({ token, accountId, tabs, onBack, onL
       renderItem={({ item }) => {
         const postId = item.postId;
         if (!postId) return null;
-        const claim = item.event === 'newClaim';
-        if (item.event === 'newFinderResponse') return null;
+        const claim = item.event === 'newClaim' || item.event === 'claimDecision';
         const unseen = !isNotificationRead(accountId, item);
-        const title = claim ? 'Yêu cầu mới cho bài nhặt'
+        const title = item.event === 'claimDecision' ? 'Đã có kết quả yêu cầu nhận đồ'
+          : claim ? 'Yêu cầu mới cho bài nhặt'
           : item.reminderHours ? `Nhắc xác nhận sau ${item.reminderHours} giờ` : 'Nhắc xác nhận trao trả';
         const time = displayTime(item.createdAt, 'short');
         return <Pressable accessibilityRole="button" accessibilityLabel={[title, unseen && 'Chưa xem', time].filter(Boolean).join(', ')}
           onPress={() => {
             markNotificationRead(accountId, item);
             setItems(previous => previous.map(entry => entry.notificationId === item.notificationId ? { ...entry, read: true } : entry));
-            if (claim) selectClaim({ postId, claimId: item.resourceId, review: true });
+            if (claim) selectClaim({ postId, claimId: item.resourceId, review: item.event === 'newClaim' });
             else setTarget({ postId, requestId: item.resourceId });
           }}
           style={({ pressed }) => [notificationStyles.row, unseen && notificationStyles.unseen, pressed && claimListStyles.pressed]}>
@@ -85,7 +85,6 @@ export default function ClaimNotifications({ token, accountId, tabs, onBack, onL
               <Text style={[styles.heading, notificationStyles.title]}>{title}</Text>
             </View>
             {!!item.postTitle && <Text style={styles.muted}>{item.postTitle}</Text>}
-            {!claim && <Text style={styles.muted}>Đang chờ bạn xác nhận</Text>}
             <Text style={styles.muted}>{time}</Text>
           </View>
           <Icon name="next" color={colors.accent} size={18} />

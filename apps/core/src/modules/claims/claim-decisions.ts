@@ -17,7 +17,7 @@ type ClaimSummary = {
 type ClaimQuery = { cursor?: unknown; limit?: unknown; role?: unknown };
 
 // pg maps timestamps to millisecond Date values. Keep the full database sort key in the cursor.
-const cursorColumn = `to_char(c.created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS "cursorAt"`;
+const cursorColumn = `to_char(i.submitted_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS "cursorAt"`;
 
 export async function listPostClaims(context: SessionContext, postId: string, query: ClaimQuery, secret: string) {
   await foundPost(context, postId, 'author', 'share');
@@ -26,9 +26,9 @@ export async function listPostClaims(context: SessionContext, postId: string, qu
   const { limit, after, encode } = position;
   const { rows } = await context.client.query<ClaimSummary>(`
     SELECT ${claimColumns}, ${cursorColumn} FROM ${submittedClaims}
-    WHERE c.post_id = $1 AND i.author_readable
-      AND ($2::timestamptz IS NULL OR (c.created_at, c.claim_id) < ($2, $3::text))
-    ORDER BY c.created_at DESC, c.claim_id DESC LIMIT $4`, [postId, after?.[0], after?.[1], limit + 1]);
+    WHERE i.post_id = $1 AND i.author_readable
+      AND ($2::timestamptz IS NULL OR (i.submitted_at, i.claim_id) < ($2, $3::text))
+    ORDER BY i.submitted_at DESC, i.claim_id DESC LIMIT $4`, [postId, after?.[0], after?.[1], limit + 1]);
   return page(rows, limit, ({ cursorAt, ...row }) => row, row => encode(row.cursorAt, row.claimId));
 }
 
@@ -40,12 +40,12 @@ export async function listMyClaims({ client, accountId }: SessionContext, query:
   const { limit, after, encode } = position;
   const { rows } = await client.query<ClaimSummary & { role: 'sent' | 'received' }>(`
     SELECT ${claimColumns}, ${cursorColumn}, CASE WHEN i.sender_account_id = $1 THEN 'sent' ELSE 'received' END AS role
-    FROM ${submittedClaims} JOIN public.posts p ON p.post_id = c.post_id
+    FROM ${submittedClaims} JOIN public.posts p ON p.post_id = i.post_id
     WHERE (
       (i.sender_account_id = $1 AND ($2::text IS NULL OR $2 = 'sent')) OR
       (p.author_account_id = $1 AND i.author_readable AND ($2::text IS NULL OR $2 = 'received'))
-    ) AND ($3::timestamptz IS NULL OR (c.created_at, c.claim_id) < ($3, $4::text))
-    ORDER BY c.created_at DESC, c.claim_id DESC LIMIT $5`, [accountId, role, after?.[0], after?.[1], limit + 1]);
+    ) AND ($3::timestamptz IS NULL OR (i.submitted_at, i.claim_id) < ($3, $4::text))
+    ORDER BY i.submitted_at DESC, i.claim_id DESC LIMIT $5`, [accountId, role, after?.[0], after?.[1], limit + 1]);
   return page(rows, limit, ({ cursorAt, ...row }) => row, row => encode(row.cursorAt, row.claimId));
 }
 
@@ -61,7 +61,7 @@ export async function decideClaim(context: SessionContext, postId: string, claim
       SELECT 1 FROM public.post_interactions
       WHERE post_id = $1 AND interaction_kind = 'claim' AND status = 'approved'
     ) AS has_approval FROM ${submittedClaims}
-    WHERE c.post_id = $1 AND c.claim_id = $2 AND i.author_readable`, [postId, claimId]);
+    WHERE i.post_id = $1 AND i.claim_id = $2 AND i.author_readable`, [postId, claimId]);
   if (!claim) throw new OperationError(404);
   if (post.status !== 'open' || claim.status !== 'pending' || claim.has_approval) {
     throw new OperationError(409, undefined, 'CLAIM_DECISION_CONFLICT');
@@ -75,13 +75,13 @@ export async function decideClaim(context: SessionContext, postId: string, claim
       SET status = CASE WHEN interaction_id = $2 THEN $3 ELSE 'superseded' END
       WHERE interaction_kind = 'claim' AND post_id = $1 AND status = 'pending'
         AND (interaction_id = $2 OR $4::boolean)
-      RETURNING interaction_id, sender_account_id
+      RETURNING interaction_id, sender_account_id, submitted_at
     ), history AS (
       INSERT INTO public.post_interaction_events (event_id, interaction_kind, interaction_id, post_id, event_type, occurred_at)
       SELECT gen_random_uuid()::text, 'claim', interaction_id, $1, 'claimReviewed', $5 FROM decided
     )
-    INSERT INTO public.activity_notification_outbox (event, resource_id, recipient_account_id, created_at)
-    SELECT 'claimDecision', interaction_id, sender_account_id, $5 FROM decided`,
+    INSERT INTO public.notifications (notification_id, event, post_id, claim_id, recipient_account_id, created_at)
+    SELECT gen_random_uuid()::text, 'claimDecision', $1, interaction_id, sender_account_id, $5 FROM decided WHERE submitted_at IS NOT NULL`,
   [postId, claimId, approved ? 'approved' : 'rejected', approved, at]);
 
   if (approved) {

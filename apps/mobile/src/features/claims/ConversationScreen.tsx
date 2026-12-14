@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, AppState, FlatList, KeyboardAvoidingView, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Button, colors, Icon, Screen } from '../../shared/ui/MobileUI';
 import {
-  agreeConversationHandover, cancelConversationMatch, ClaimChatError, getConversation, getConversationVerification, listMessages, sendMessage, type Message,
+  cancelConversationMatch, ClaimChatError, getConversation, getConversationVerification, listMessages, sendMessage, type Message,
 } from './claim-chat-api';
 import { gatewayReadTimeoutMs } from '../../shared/api/gateway';
 import type { LocalSession } from '../identity/identity-api';
@@ -20,11 +20,6 @@ import {
 const refreshMs = 4_000;
 const maximumMessageLength = 2_000;
 
-const handoverCopy = {
-  owner: { question: 'Đó là đồ của bạn?', yes: 'Đồ của tôi', no: 'Không phải đồ của tôi' },
-  finder: { question: 'Bạn đồng ý trả món đồ?', yes: 'Đồng ý', no: 'Từ chối' },
-};
-
 export default function ConversationScreen({ conversationId, session, onBack }: {
   conversationId: string; session: LocalSession; onBack: () => void;
 }) {
@@ -32,7 +27,6 @@ export default function ConversationScreen({ conversationId, session, onBack }: 
   const [panelOpen, setPanelOpen] = useState(false);
   const [confirmCancel, setConfirmCancel] = useState(false);
   const [cancelError, setCancelError] = useState<string>();
-  const [refreshingHandover, setRefreshingHandover] = useState(false);
   useHardwareBack(() => {
     if (showReturn) { setShowReturn(false); return; }
     if (panelOpen) { setPanelOpen(false); return; }
@@ -83,7 +77,6 @@ export default function ConversationScreen({ conversationId, session, onBack }: 
         setVerification(verification?.value);
         setVerificationError(!verification?.value || verification.value.state === 'unavailable');
         setLastRead(version);
-        setRefreshingHandover(false);
       } else {
         setHistory(previous => {
           if (!previous) return previous;
@@ -194,27 +187,10 @@ export default function ConversationScreen({ conversationId, session, onBack }: 
   }
   const awaitingHandoverAgreement = Boolean(conversation?.awaitingMyHandoverAgreement);
   const canCancel = Boolean(conversation?.canCancelMatch && !readError);
-  const isLostOwner = returnActions && (conversation?.interactionType === 'claim' ? !returnActions.isAuthor : returnActions.isAuthor);
-  const copy = isLostOwner ? handoverCopy.owner : handoverCopy.finder;
-  const canAgree = Boolean(conversation?.canAgreeHandover && returnActions && !readError);
-  const waitingForCounterpart = Boolean(conversation?.myHandoverAgreement && !handoverCompleted && !readError);
-  const hasLegacyReturn = Boolean(returnActions?.activeReturnRequestId && !readError);
-  const canOpenPanel = !handoverCompleted && (canAgree || waitingForCounterpart || canCancel || hasLegacyReturn);
+  const hasRequest = Boolean(returnActions?.activeReturnRequestId);
+  const canViewReturn = !readError && (returnActions?.canStartReturn || hasRequest);
+  const canOpenPanel = !handoverCompleted && (canViewReturn || canCancel);
   const showPanel = canOpenPanel && panelOpen;
-
-  function agree() {
-    if (!canAgree || request.pending || refreshingHandover) return;
-    setWriteNotice('');
-    request.write(signal => agreeConversationHandover(token, conversationId, signal), updatedConversation => {
-      setPanelOpen(false);
-      setHistory(previous => previous && { ...previous, conversation: updatedConversation });
-      reloadAfterDecision();
-    }, error => {
-      setWriteNotice(requestError(error, 'Chưa xác nhận được ý kiến. Hãy tải lại hội thoại rồi thử lại.'));
-      setRefreshingHandover(true);
-      reloadAfterDecision();
-    });
-  }
 
   function showCancellation() {
     setPanelOpen(false);
@@ -222,7 +198,7 @@ export default function ConversationScreen({ conversationId, session, onBack }: 
     setConfirmCancel(true);
   }
 
-  if (showReturn && history && returnActions) return <PostReturnScreen key={conversationId} token={token}
+  if (showReturn && history && returnActions) return <PostReturnScreen returnOnly key={conversationId} token={token}
     postId={history.conversation.postId} initialActions={returnActions}
     postType={history.conversation.interactionType === 'claim' ? 'found' : 'lost'}
     readActions={async signal => (await getConversation(token, conversationId, signal)).returnActions}
@@ -239,15 +215,10 @@ export default function ConversationScreen({ conversationId, session, onBack }: 
       {handoverCompleted && <View style={chatStyles.finishedIcon}><HandoverIcon /></View>}
     </ConversationHeader>
     {showPanel && <ConversationPopover>
-      {canAgree ? <>
-        <Text accessibilityRole="header" style={chatStyles.panelTitle}>{copy.question}</Text>
-        <HandoverOption label={copy.yes} positive disabled={request.pending || refreshingHandover} onPress={agree} />
-        {canCancel && <HandoverOption label={copy.no} disabled={request.pending} onPress={showCancellation} />}
-      </> : <>
-        {waitingForCounterpart && <Text style={chatStyles.waiting}>Đang chờ bên còn lại xác nhận.</Text>}
-        {canCancel && <HandoverOption label="Huỷ ghép cặp" disabled={request.pending} onPress={showCancellation} />}
-        {hasLegacyReturn && <Button tone="plain" title="Chi tiết trao trả" onPress={() => setShowReturn(true)} />}
-      </>}
+      {canViewReturn && <HandoverOption positive disabled={request.pending}
+        label={awaitingHandoverAgreement ? 'Xác nhận trao trả' : hasRequest ? 'Chi tiết trao trả' : 'Trao trả đồ'}
+        onPress={() => { setPanelOpen(false); setShowReturn(true); }} />}
+      {canCancel && <HandoverOption label="Huỷ ghép cặp" disabled={request.pending} onPress={showCancellation} />}
     </ConversationPopover>}
     <HandoverDeclineConfirmation visible={confirmCancel} onClose={() => setConfirmCancel(false)}
       onConfirm={cancelMatch} pending={request.pending} disabled={!canCancel} error={cancelError ?? (confirmCancel && !canCancel
@@ -258,7 +229,6 @@ export default function ConversationScreen({ conversationId, session, onBack }: 
         <Text accessibilityRole="header" style={chatStyles.panelTitle}>Trao trả thành công</Text>
       </View>
       <Text style={chatStyles.successCopy}>Bài đã ẩn khỏi bảng tin.</Text>
-      <Text style={chatStyles.successCopy}>Đã huỷ các ghép cặp khác.</Text>
     </View>}
     <KeyboardAvoidingView style={chatStyles.body} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
       {readError && <Text accessibilityRole="alert" style={chatStyles.readNotice}>

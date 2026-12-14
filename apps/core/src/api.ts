@@ -21,6 +21,7 @@ import { registerPublicPostPhotos } from './modules/posts/post-photos.js';
 import { registerAvatarUploads, registerPublicAvatars } from './modules/profile/media.js';
 import { registerProfile } from './modules/profile/routes.js';
 import { registerClaimRoutes } from './modules/claims/claim-routes.js';
+import { deliverReturnReminders } from './modules/conversations/message-notifications.js';
 import { registerConversationRoutes } from './modules/conversations/conversation-routes.js';
 import { registerDocumentRoutes } from './modules/documents/routes.js';
 import { startDocumentTasks } from './application/workers/document-workers.js';
@@ -108,7 +109,10 @@ if (identityDb && identity) {
   const googleIdentity = googleClientId && createGoogleIdentity(identityDb,
     loadOutboxKey(process.env.LF_IDENTITY_OUTBOX_KEY), googleTokenVerifier(googleClientId));
   app.register(scope => registerGoogleRoutes(scope, googleIdentity || undefined));
+  const checkReminders = () => deliverReturnReminders(identityDb).catch(() => app.log.error('Return reminders failed'));
+  app.addHook('onReady', async () => { await checkReminders(); });
   const identityCleanup = setInterval(() => {
+    void checkReminders();
     void identity.prunePasswordSessions().catch(() => app.log.error('Identity session cleanup did not complete'));
     if (googleIdentity) void googleIdentity.cleanup().catch(() => app.log.error('Google Identity cleanup did not complete'));
   }, 60_000).unref();
@@ -160,8 +164,14 @@ app.get('/ready', async (_request, reply) => {
     await Promise.all([
       db.query('SELECT 1 FROM public.posts LIMIT 1'),
       identityDb?.query(`SELECT EXISTS (SELECT FROM public.identity_sessions),
-        EXISTS (SELECT FROM public.claim_conversations)`),
-      mediaDb ? mediaDb.query('SELECT 1 FROM public.media_uploads LIMIT 1') : undefined,
+        EXISTS (SELECT FROM public.claim_conversations),
+        EXISTS (SELECT event FROM public.notifications),
+        has_table_privilege(current_user, 'public.notifications', 'INSERT')
+          AND has_function_privilege(current_user, 'public.deliver_return_reminders()', 'EXECUTE') AS compatible`)
+        .then(result => {
+          if (!result.rows[0].compatible) throw new Error('Database workflow permissions missing');
+        }),
+      mediaDb ? mediaDb.query('SELECT 1 FROM media_fixture.media_uploads LIMIT 1') : undefined,
       media?.ready(),
       imageWorkerDb?.query(`SELECT EXISTS (SELECT cleaned_at FROM public.profile_uploads),
         EXISTS (SELECT cleaned_at FROM public.draft_photo_uploads)`),

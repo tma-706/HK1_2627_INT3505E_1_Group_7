@@ -7,7 +7,7 @@ import {
 } from 'react-native';
 import { Button, colors, Icon, Screen } from '../../shared/ui/MobileUI';
 import {
-  cancelConversationMatch, ClaimChatError, getMessagePreview, listConversations, type Conversation,
+  cancelConversationMatch, ClaimChatError, listConversations, type Conversation,
 } from './claim-chat-api';
 import { gatewayReadTimeoutMs } from '../../shared/api/gateway';
 import { conversationDate, requestError, styles, useHardwareBack, useWrite, withRequestTimeout } from './ClaimChatUI';
@@ -53,7 +53,7 @@ export default function ClaimInbox({ token, onBack, open, openNotifications, tab
     const controller = new AbortController();
     request.current = controller;
     setLoading(mode);
-    void withRequestTimeout(controller, gatewayReadTimeoutMs, signal => listConversations(token, next, signal))
+    void withRequestTimeout(controller, gatewayReadTimeoutMs, signal => listConversations(token, next, signal, true))
       .then(page => {
         if (request.current !== controller) return;
         setItems(previous => {
@@ -106,7 +106,7 @@ export default function ClaimInbox({ token, onBack, open, openNotifications, tab
   }
   return <Screen style={inboxStyles.screen}>
     <ConversationHeader title="Tin nhắn" onBack={onBack}>
-      <ConversationIconButton label={unseen ? `Thông báo, ${unseen} chưa xem` : 'Thông báo'} onPress={openNotifications}>
+      <ConversationIconButton label={unseen ? `Thông báo, ${unseen > 99 ? 'hơn 99' : unseen} chưa xem` : 'Thông báo'} onPress={openNotifications}>
         <Icon name="notifications" color={conversationColors.wine} size={26} />
         {unseen > 0 && <CountBadge count={unseen} />}
       </ConversationIconButton>
@@ -160,21 +160,10 @@ function ConversationRow({ conversation, token, unread, revision, selected, onOp
 }) {
   const row = useRef<ComponentRef<typeof Pressable>>(null);
   const post = useConversationItem(conversation.postId, token, revision);
-  const [preview, setPreview] = useState<string>();
   const cancelled = conversation.readOnlyReason === 'matchCancelled';
-  const { conversationId, updatedAt } = conversation;
-  useEffect(() => {
-    setPreview(undefined);
-    if (cancelled) return;
-    const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 15000);
-    void getMessagePreview(token, conversationId, controller.signal).then(value => {
-      if (!controller.signal.aborted) setPreview(value);
-    }).catch(() => {}).finally(() => clearTimeout(timeout));
-    return () => { clearTimeout(timeout); controller.abort(); };
-  }, [token, conversationId, updatedAt, cancelled, revision]);
+  const { updatedAt } = conversation;
   const title = post?.title ?? conversation.postTitle ?? (conversation.interactionType === 'claim' ? 'Yêu cầu nhận đồ' : 'Phản hồi tìm đồ');
-  const subtitle = cancelled ? 'Đã hủy ghép cặp' : preview;
+  const subtitle = cancelled ? 'Đã hủy ghép cặp' : conversation.lastMessage?.preview;
   const readOnly = conversation.mode === 'readOnly';
   const showActions = () => row.current?.measureInWindow((_x, y, _width, height) => onActions?.(y + height));
   return <Pressable ref={row} onPress={onOpen} onLongPress={onActions && showActions} accessibilityRole="button"

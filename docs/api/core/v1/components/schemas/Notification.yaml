@@ -49,6 +49,6 @@ properties:
 if:
   properties:
     event:
-      enum: [newClaim, newFinderResponse, returnReminder]
+      enum: [newClaim, claimDecision, newFinderResponse, returnReminder]
 then:
   required: [postId]

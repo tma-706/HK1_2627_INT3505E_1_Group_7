@@ -71,9 +71,6 @@ SELECT 'CREATE ROLE core_media LOGIN' WHERE NOT EXISTS (
 ALTER ROLE core_media PASSWORD :'media_password';
 GRANT CONNECT ON DATABASE :"database_name" TO core_media;
 GRANT USAGE ON SCHEMA public TO core_media;
-GRANT SELECT ON public.media_members, public.media_sessions, public.media_uploads TO core_media;
-GRANT INSERT ON public.media_uploads TO core_media;
-
 \getenv identity_password IDENTITY_DB_PASSWORD
 \getenv worker_password IDENTITY_WORKER_DB_PASSWORD
 SELECT 'CREATE ROLE core_identity LOGIN' WHERE NOT EXISTS (
@@ -282,4 +279,23 @@ SELECT NOT EXISTS (SELECT FROM public.schema_migrations WHERE version = '030_dis
     INSERT INTO public.schema_migrations VALUES ('030_dismissed_found_posts');
 \endif
 
+SELECT NOT EXISTS (SELECT FROM public.schema_migrations WHERE version = '031_unified_returns') AS apply_migration \gset
+\if :apply_migration
+    \ir migrations/031_unified_returns.sql
+    INSERT INTO public.schema_migrations VALUES ('031_unified_returns');
+\endif
+
+SELECT NOT EXISTS (SELECT FROM public.schema_migrations WHERE version = '032_delivery') AS apply_migration \gset
+\if :apply_migration
+    \ir migrations/032_delivery.sql
+    INSERT INTO public.schema_migrations VALUES ('032_delivery');
+\endif
+
+SELECT NOT EXISTS (SELECT FROM public.schema_migrations WHERE version = '033_compact_workflow') AS apply_migration \gset
+\if :apply_migration
+    \ir migrations/033_compact_workflow.sql
+    INSERT INTO public.schema_migrations VALUES ('033_compact_workflow');
+\endif
+
+GRANT SELECT (public_subarea_id) ON public.posts TO core_reader, core_identity;
 COMMIT;

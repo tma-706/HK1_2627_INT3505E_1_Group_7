@@ -611,9 +611,9 @@
         $ref: ../components/responses.yaml#/concealed
       '503':
         $ref: ../components/responses.yaml#/unavailable
-/me/me/dismissed-found-posts/{postId}:
+/me/dismissed-found-posts/{postId}:
   parameters:
-    - $ref: #/~1me~1posts~1{postId}/parameters/0
+    - $ref: '#/~1me~1posts~1{postId}/parameters/0'
   put:
     tags:
       - Bài đăng
@@ -650,7 +650,7 @@
         $ref: ../components/responses.yaml#/forbidden
       '503':
         $ref: ../components/responses.yaml#/unavailable
-/posts:
+/me/posts:
   get:
     tags:
       - Bài đăng
@@ -1270,7 +1270,7 @@
       kể từ startedAt. Xác nhận của bên khởi tạo đã được ghi khi tạo yêu cầu. Khi đủ hai xác nhận, Core cập nhật
       yêu cầu thành confirmed và bài thành returned trong cùng thao tác. Hội thoại chuyển sang chỉ đọc (UC19).
       Từ confirmationDueAt (startedAt cộng 72 giờ), yêu cầu còn chờ không nhận xác nhận và trả 409
-      RETURN_CONFIRMATION_CONFLICT. Bài vẫn pendingReturnConfirmation.
+      RETURN_CONFIRMATION_CONFLICT. Bài vẫn pendingReturnConfirmation. Nếu đối tác gửi lại xác nhận đã thành công cho cùng yêu cầu, Core trả trạng thái returned.
     operationId: confirmPostReturn
     x-use-cases:
       - UC10

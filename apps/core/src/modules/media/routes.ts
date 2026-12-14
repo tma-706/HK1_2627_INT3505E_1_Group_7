@@ -64,7 +64,7 @@ export async function registerMedia(app: FastifyInstance, db: Pool, storage: Ret
     const token = /^Bearer ([A-Za-z0-9._~+/-]+=*)$/i.exec(request.headers.authorization ?? '')?.[1];
     const session = token && (await db.query<Session>(`
       SELECT member.member_id, member.email_verified, member.locked, session.expires_at
-      FROM public.media_sessions AS session JOIN public.media_members AS member USING (member_id)
+      FROM media_fixture.media_sessions AS session JOIN media_fixture.media_members AS member USING (member_id)
       WHERE session.token_hash = $1 AND session.revoked_at IS NULL AND session.expires_at > now()
     `, [createHash('sha256').update(token).digest('hex')])).rows[0];
     if (!session) problem(reply, 401);
@@ -99,7 +99,7 @@ export async function registerMedia(app: FastifyInstance, db: Pool, storage: Ret
     if (!signed) return problem(reply, 401);
 
     const inserted = await db.query<Upload>(`
-      INSERT INTO public.media_uploads
+      INSERT INTO media_fixture.media_uploads
         (upload_id, owner_id, idempotency_key, purpose, content_type, size_bytes, sha256, object_key,
          form_fields, upload_expires_at, confirmation_expires_at)
       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $10::timestamptz + interval '10 minutes')
@@ -108,7 +108,7 @@ export async function registerMedia(app: FastifyInstance, db: Pool, storage: Ret
     `, [uploadId, session.member_id, idempotencyKey, body.purpose, image.content_type,
       image.size_bytes, image.sha256, image.object_key, JSON.stringify(signed.fields), signed.expiration]);
     const upload = inserted.rows[0] ?? (await db.query<Upload>(`
-      SELECT * FROM public.media_uploads WHERE owner_id = $1 AND idempotency_key = $2
+      SELECT * FROM media_fixture.media_uploads WHERE owner_id = $1 AND idempotency_key = $2
     `, [session.member_id, idempotencyKey])).rows[0];
     if (upload.purpose !== body.purpose || upload.content_type !== image.content_type ||
         upload.size_bytes !== image.size_bytes || upload.sha256 !== image.sha256) return problem(reply, 409);
@@ -129,7 +129,7 @@ export async function registerMedia(app: FastifyInstance, db: Pool, storage: Ret
     const { uploadId } = request.params;
     if (!/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(uploadId)) return problem(reply, 404);
     const { rows: [upload] } = await db.query<Upload>(`
-      SELECT * FROM public.media_uploads WHERE upload_id = $1 AND owner_id = $2
+      SELECT * FROM media_fixture.media_uploads WHERE upload_id = $1 AND owner_id = $2
     `, [uploadId, session.member_id]);
     if (!upload) return problem(reply, 404);
 

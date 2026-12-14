@@ -60,6 +60,13 @@ export async function loadUnreadMessages(accountId: string, token: string, signa
     for (const conversation of page.items) {
       const id = conversation.conversationId;
       const position = readPositions(accountId)[id];
+      const latest = conversation.lastMessage;
+      // Older Core versions omit the position. Keep the paged fallback for them.
+      if (latest === null || (latest && !isAfter(latest, position))) {
+        result[id] = 0;
+        cache.delete(id);
+        continue;
+      }
       const cached = cache.get(id);
       if (cached && cached.updatedAt === conversation.updatedAt && cached.position === position) {
         result[id] = cached.count;

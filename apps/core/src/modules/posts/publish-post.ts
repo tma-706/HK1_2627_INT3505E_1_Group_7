@@ -84,8 +84,10 @@ export async function publishPost(context: SessionContext, draftId: string, body
     await client.query(`INSERT INTO public.published_post_photos (post_id, image_id, position, rendition_key)
       VALUES ($1, $2, $3, $4)`, [postId, photo.imageId, index + 1, photo.key]);
   }
-  await client.query('INSERT INTO public.post_match_outbox (event_id, post_id, revision) VALUES ($1, $2, $3)',
-    [randomUUID(), postId, draft.revision]);
+  if (isDocumentCategory(draft.category_id)) {
+    await client.query('INSERT INTO public.post_match_outbox (event_id, post_id, revision) VALUES ($1, $2, $3)',
+      [randomUUID(), postId, draft.revision]);
+  }
   await client.query('UPDATE public.post_drafts SET published_post_id = $2, updated_at = $3 WHERE draft_id = $1',
     [draft.draft_id, postId, now]);
   return {

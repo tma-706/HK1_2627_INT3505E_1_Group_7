@@ -5,11 +5,13 @@ Bản bàn giao Android gọi Core HTTPS trên Render, dùng PostgreSQL và kho 
 - [Triển khai Core và kết nối Supabase hiện tại](docs/core-api/render-staging.md)
 - [OpenAPI của bản bàn giao](docs/api/core/v1/openapi.yaml)
 - [Phạm vi và use case](docs/core-api/scope.md)
+- [Demo matching Run 2 trên Mac](infra/demo/README.md)
 
-## Android staging Sprint 3
+## Nâng cấp database
 
-- APK Android ARM64 phiên bản 1.0.2 (version code 12), package `vn.campus.lostfound.staging`. [Tệp cài đặt](releases/android/Lost-and-Found-v1.0.2-Staging-arm64.apk)
-- Core staging dùng PostgreSQL đã áp dụng migration `030_dismissed_found_posts`. [Hướng dẫn triển khai](docs/core-api/render-staging.md)
+[ERD 033](docs/erd/README.md) gồm 41 bảng trong public. Schema lf_archive giữ 5 bảng lịch sử và media_fixture chứa 3 bảng thử nghiệm riêng.
+
+Core trong checkout này cần migration đến `033_compact_workflow`. Chạy `npm run test:workflow` để kiểm thử trên PostgreSQL tạm. Đọc [quy trình nâng cấp và khôi phục](docs/core-api/workflow-upgrade.md) trước khi triển khai. Mốc 028 bên dưới là bản nghiệm thu cũ.
 
 ## Bản chuẩn để phát triển
 
