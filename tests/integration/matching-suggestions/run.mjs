@@ -191,8 +191,9 @@ try {
   assert.ok(!ids(await request(owner, 'GET', suggestions(lost))).includes(claimed));
   assert.ok(ids(await request(stranger, 'GET', suggestions(strangerLost))).includes(claimed));
   await admin.query("UPDATE public.post_interactions SET status='approved' WHERE interaction_id=$1", [activeId]);
-  assert.ok(!ids(await request(stranger, 'GET', suggestions(strangerLost))).includes(claimed));
-  console.log('PASS pending claim excluded for sender and approved claim excluded for everyone');
+  assert.ok(!ids(await request(owner, 'GET', suggestions(lost))).includes(claimed));
+  assert.ok(ids(await request(stranger, 'GET', suggestions(strangerLost))).includes(claimed));
+  console.log('PASS pending and approved claims excluded for their sender while the Found post remains open');
 
   const lostDoc = await post(owner, 'lost', 'student_card', 'Lost card');
   const foundDoc = await post(finder, 'found', 'student_card', 'Found card');

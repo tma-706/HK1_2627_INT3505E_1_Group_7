@@ -1,4 +1,4 @@
-import { changeReturn, closePost, startableReturn } from '../posts/post-returns.js';
+import { changeReturn, startConversationReturn, startableReturn } from '../posts/post-returns.js';
 import { randomUUID } from 'node:crypto';
 import { page, pagePosition } from '../pagination.js';
 import type { SessionContext } from '../session-context.js';
@@ -18,6 +18,7 @@ type Conversation = {
   canAgreeHandover?: boolean;
   myHandoverAgreement?: boolean;
   awaitingMyHandoverAgreement?: boolean;
+  handoverStage?: 'identify' | 'awaitOwner' | 'awaitFinder' | 'agreeToReturn' | 'awaitReceipt' | 'confirmReceipt' | 'receiptExpired';
   postTitle?: string | null;
   readOnlyReason?: 'matchCancelled' | null;
 };
@@ -25,6 +26,16 @@ type Message = { messageId: string; conversationId: string; senderId: string; te
 
 const updatedAt = 'COALESCE(c.match_cancelled_at, GREATEST(c.updated_at, p.lifecycle_changed_at, p.chat_read_only_since))';
 const canConfirm = "(r.counterpart_id = $1 AND r.started_at > statement_timestamp() - interval '72 hours')";
+const viewerIsFinder = "((p.type = 'found') = (p.author_account_id = $1))";
+const handoverStage = `CASE
+  WHEN c.match_cancelled_at IS NOT NULL THEN NULL
+  WHEN ${startableReturn} THEN CASE
+    WHEN c.ownership_confirmed_at IS NULL THEN CASE WHEN ${viewerIsFinder} THEN 'awaitOwner' ELSE 'identify' END
+    WHEN ${viewerIsFinder} THEN 'agreeToReturn' ELSE 'awaitFinder' END
+  WHEN r.request_id IS NOT NULL AND c.ownership_confirmed_at IS NOT NULL THEN CASE
+    WHEN r.started_at <= statement_timestamp() - interval '72 hours' THEN 'receiptExpired'
+    WHEN ${viewerIsFinder} THEN 'awaitReceipt' ELSE 'confirmReceipt' END
+  END`;
 const canVote = `(c.match_cancelled_at IS NULL AND ((${startableReturn}) OR ${canConfirm}))`;
 const completed = "(c.match_cancelled_at IS NULL AND p.status = 'returned' AND i.status IN ('approved','accepted'))";
 // Only historical chat completions keep the original writable conversation.
@@ -36,13 +47,15 @@ const conversationColumns = `c.conversation_id AS "conversationId", c.post_id AS
   CASE WHEN c.claim_id IS NOT NULL THEN 'claim' ELSE 'finderResponse' END AS "interactionType",
   CASE WHEN c.match_cancelled_at IS NOT NULL OR (p.status IN ('closed', 'returned') AND NOT ${legacyWritable})
     THEN 'readOnly' ELSE 'readWrite' END AS mode,
-  (c.match_cancelled_at IS NULL AND p.status IN ('open', 'pendingReturnConfirmation')) AS "canCancelMatch",
+  (c.match_cancelled_at IS NULL AND (p.status = 'open' OR
+    (r.request_id IS NOT NULL AND c.ownership_confirmed_at IS NULL))) AS "canCancelMatch",
   CASE WHEN c.match_cancelled_at IS NOT NULL THEN 'matchCancelled' END AS "readOnlyReason",
   ${completed} AS "handoverCompleted",
   ${canVote} AS "canAgreeHandover",
   (${completed} OR r.initiator_id = $1) AS "myHandoverAgreement",
   (${canVote} AND ${canConfirm}) AS "awaitingMyHandoverAgreement",
-  CASE WHEN ${completed} AND p.type = 'found' AND p.visibility = 'visible' THEN p.title END AS "postTitle",
+  p.title AS "postTitle",
+  ${handoverStage} AS "handoverStage",
   ${updatedAt} AS "updatedAt"`;
 const conversations = `public.claim_conversations c
   JOIN public.posts p ON p.post_id = c.post_id
@@ -63,10 +76,10 @@ function requirePathId(id: string) {
 async function participantConversation({ client, accountId }: SessionContext, id: string, lock: false | true | 'write') {
   requirePathId(id);
   const { rows: [chat] } = await client.query<Conversation & {
-    startable: boolean; author: string; historyBefore: Date | null; historyExpired: boolean; postStatus: string; requestId: string | null;
+    author: string; sender: string; viewerIsFinder: boolean; ownershipConfirmed: boolean; historyBefore: Date | null; historyExpired: boolean; postStatus: string; requestId: string | null;
   }>(`SELECT ${conversationColumns},
-      ${startableReturn} AS startable,
-      p.author_account_id AS author, p.chat_history_before AS "historyBefore",
+      p.author_account_id AS author, i.sender_account_id AS sender, ${viewerIsFinder} AS "viewerIsFinder",
+      (c.ownership_confirmed_at IS NOT NULL) AS "ownershipConfirmed", p.chat_history_before AS "historyBefore",
       p.status AS "postStatus", r.request_id AS "requestId",
       ${historyExpired} AS "historyExpired"
     FROM ${conversations} AND c.conversation_id = $2
@@ -111,9 +124,10 @@ export async function listConversations(context: SessionContext, query: ChatQuer
 
 function conversationSummary({ conversationId, postId, interactionId, interactionType, mode, updatedAt,
   canCancelMatch, readOnlyReason, handoverCompleted, canAgreeHandover, myHandoverAgreement,
-  awaitingMyHandoverAgreement, postTitle }: Conversation) {
+  awaitingMyHandoverAgreement, postTitle, handoverStage }: Conversation) {
   return { conversationId, postId, interactionId, interactionType, mode, updatedAt,
     canCancelMatch, ...(readOnlyReason && { readOnlyReason }), ...(postTitle && { postTitle }),
+    ...(handoverStage && { handoverStage }),
     ...(handoverCompleted && { handoverCompleted }), ...(canAgreeHandover && { canAgreeHandover }),
     ...(myHandoverAgreement && { myHandoverAgreement }), ...(awaitingMyHandoverAgreement && { awaitingMyHandoverAgreement }) };
 }
@@ -125,19 +139,39 @@ export async function getConversation(context: SessionContext, id: string) {
   const isAuthor = chat.author === context.accountId;
   return { ...conversationSummary(chat),
     returnActions: chat.readOnlyReason ? undefined : {
-      isAuthor, canClose: isAuthor && chat.postStatus === 'open', canStartReturn: chat.startable,
+      isAuthor, canClose: isAuthor && chat.postStatus === 'open', canStartReturn: false,
       canReopen: false, activeReturnRequestId: chat.requestId,
     } };
 }
 
-export async function agreeConversationHandover(context: SessionContext, id: string) {
-  // Re-read after acquiring the same post lock used by claim review and cancellation.
+export async function agreeConversationHandover(context: SessionContext, id: string, body: unknown) {
+  const { step } = bodyRecord(body, ['step']);
+  if (step !== 'identify' && step !== 'agreeToReturn' && step !== 'confirmReceipt') throw new OperationError(400);
+
+  // Serialize decisions with submissions, approvals, competing returns and cancellation.
   await participantConversation(context, id, 'write');
   const chat = await participantConversation(context, id, false);
-  if (chat.handoverCompleted || chat.myHandoverAgreement) return getConversation(context, id);
-  if (!chat.canAgreeHandover) throw new OperationError(409);
-  if (chat.requestId) await changeReturn(context, chat.postId, chat.requestId);
-  else await closePost(context, chat.postId, { reason: 'returnedViaApp' });
+  const conflict = new OperationError(409);
+  if (chat.readOnlyReason || chat.viewerIsFinder !== (step === 'agreeToReturn')) throw conflict;
+  const stage = chat.handoverStage;
+  const recorded = step === 'identify' ? chat.ownershipConfirmed
+    : step === 'agreeToReturn' ? chat.ownershipConfirmed && Boolean(chat.requestId || chat.handoverCompleted)
+    : chat.ownershipConfirmed && chat.handoverCompleted;
+  if (recorded) return getConversation(context, id);
+  if (stage !== step || (step === 'confirmReceipt' && !chat.requestId)) throw conflict;
+
+  if (step === 'identify') {
+    await context.client.query(`
+      UPDATE public.claim_conversations SET ownership_confirmed_at = statement_timestamp(), updated_at = statement_timestamp()
+      WHERE conversation_id = $1`, [id]);
+  } else if (step === 'agreeToReturn') {
+    const claim = chat.interactionType === 'claim';
+    await startConversationReturn(context, chat.postId, {
+      kind: claim ? 'claim' : 'response', id: chat.interactionId, owner: claim ? chat.sender : chat.author,
+    });
+  } else {
+    await changeReturn(context, chat.postId, chat.requestId!);
+  }
   return getConversation(context, id);
 }
 

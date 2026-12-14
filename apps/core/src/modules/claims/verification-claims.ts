@@ -20,7 +20,7 @@ async function requireClaimEligibility(context: SessionContext, postId: string, 
   const { rows } = await context.client.query(`
     SELECT 1 FROM public.post_interactions
     WHERE post_id = $1 AND interaction_kind = 'claim'
-      AND (status = 'approved' OR (status = 'pending' AND sender_account_id = $2)) LIMIT 1`,
+      AND sender_account_id = $2 AND status IN ('pending', 'approved') LIMIT 1`,
   [postId, context.accountId]);
   if (rows.length) throw new OperationError(409, undefined, 'ACTIVE_CLAIM_OR_POST_UNAVAILABLE');
 }

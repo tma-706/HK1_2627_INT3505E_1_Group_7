@@ -23,7 +23,7 @@ export async function registerConversationRoutes(app: FastifyInstance, identity:
   app.get(conversation, sessionHandler(identity, false, async (request, context) =>
     ({ body: await getConversation(context, params(request).id) })));
   app.put(conversation + '/handover-agreement', sessionHandler(identity, true, async (request, context) =>
-    ({ body: await agreeConversationHandover(context, params(request).id) })));
+    ({ body: await agreeConversationHandover(context, params(request).id, request.body) })));
   app.put(conversation + '/match-cancellation', sessionHandler(identity, true, async (request, context) =>
     ({ body: await cancelConversationMatch(context, params(request).id) })));
   app.get(conversation + '/verification', sessionHandler(identity, false, async (request, context) =>

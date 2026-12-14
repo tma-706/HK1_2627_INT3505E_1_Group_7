@@ -18,12 +18,8 @@ export function eligibleFound(account: string) {
     AND p.author_account_id IS DISTINCT FROM ${account}
     AND NOT ${isDismissed('p.post_id')}
     AND NOT EXISTS (
-      SELECT 1 FROM public.post_interactions winner
-      WHERE winner.post_id=p.post_id AND winner.status IN ('approved','accepted')
-    )
-    AND NOT EXISTS (
       SELECT 1 FROM public.post_interactions claim
       WHERE claim.post_id=p.post_id AND claim.interaction_kind='claim'
-        AND claim.sender_account_id=${account} AND claim.status IN ('pending','rejected')
+        AND claim.sender_account_id=${account} AND claim.status IN ('pending','approved','rejected')
     )`;
 }

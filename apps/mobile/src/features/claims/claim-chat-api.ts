@@ -91,6 +91,12 @@ export function getConversation(token: string, conversationId: string, signal: A
   return request<Conversation>(token, conversationPath(conversationId), signal, 200);
 }
 
+export type HandoverStep = 'identify' | 'agreeToReturn' | 'confirmReceipt';
+
+export function confirmHandoverStep(token: string, conversationId: string, step: HandoverStep, signal: AbortSignal) {
+  return request<Conversation>(token, `${conversationPath(conversationId)}/handover-agreement`, signal, 200, { step }, 'PUT');
+}
+
 export function cancelConversationMatch(token: string, conversationId: string, signal: AbortSignal) {
   return request<Conversation>(token, `${conversationPath(conversationId)}/match-cancellation`, signal, 200, undefined, 'PUT');
 }

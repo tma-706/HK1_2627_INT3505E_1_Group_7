@@ -1072,16 +1072,12 @@
   post:
     tags:
       - Bài đăng
-    summary: Đóng bài hoặc khởi tạo xác nhận trao trả
+    summary: Đóng bài
     description: >-
-      Tài khoản đã xác thực email, có phiên hiệu lực. Core kiểm lại chính sách khóa và quyền theo tài nguyên.
-      Chỉ tác giả được đóng bài với lý do resolvedElsewhere, postedByMistake hoặc noLongerNeeded.
-      Thao tác thành công chuyển bài sang closed.
-      Với returnedViaApp, tác giả hoặc đối tác của tương tác đã được chấp nhận có thể khởi tạo khi bài đang open.
-      Khởi tạo ghi nhận xác nhận của người gọi và chuyển bài sang pendingReturnConfirmation trong cùng thao tác.
-      Hệ thống tạo thông báo nhắc cho bên còn lại tại mốc 24 và 48 giờ kể từ startedAt nếu yêu cầu vẫn đang chờ.
-      Tại mốc 7 ngày, yêu cầu vẫn chờ, bản chiếu của hai bên trả needsReview và bài vẫn pendingReturnConfirmation.
-      Hội thoại của bài closed chuyển sang chỉ đọc (UC19).
+      Chỉ tác giả có phiên hiệu lực và đã xác thực email được đóng bài.
+      Các lý do hỗ trợ là resolvedElsewhere, postedByMistake và noLongerNeeded.
+      Thao tác thành công chuyển bài sang closed và hội thoại sang chỉ đọc.
+      Luồng returnedViaApp dùng handover-agreement trong hội thoại. Gửi lý do này ở đây trả 409 cho tác giả.
     operationId: closePost
     x-use-cases:
       - UC10
@@ -1095,10 +1091,6 @@
           schema:
             $ref: ../components/schemas/ClosePost.yaml
           examples:
-            returnedViaApp:
-              summary: Khởi tạo xác nhận trao trả
-              value:
-                reason: returnedViaApp
             noLongerNeeded:
               summary: Đóng bài vì không còn nhu cầu
               value:
@@ -1118,28 +1110,6 @@
             schema:
               $ref: ../components/schemas/ClosureResult.yaml
             examples:
-              returnedViaApp:
-                summary: Chờ bên còn lại xác nhận trao trả
-                value:
-                  postId: item-123
-                  status: pendingReturnConfirmation
-                  visibility: visible
-                  updatedAt: '2026-11-24T05:00:00Z'
-                  returnRequest:
-                    requestId: item-123
-                    postId: item-123
-                    interactionId: item-123
-                    status: pending
-                    startedAt: '2026-11-24T05:00:00Z'
-                    confirmationDueAt: '2026-11-27T05:00:00Z'
-                    needsReviewAt: '2026-12-01T05:00:00Z'
-                    counterpartConfirmed: false
-                    viewerRole: initiator
-                    myCancellationConsent: null
-                    otherCancellationConsent: null
-                    canConfirm: false
-                    confirmationExpired: false
-                    needsReview: false
               noLongerNeeded:
                 summary: Bài đã đóng vì không còn nhu cầu
                 value:

@@ -84,8 +84,7 @@ export async function returnActions(client: SessionContext['client'], postId: st
   const { rows: [row] } = await client.query(`
     SELECT p.author_account_id = $2 AS "isAuthor",
       p.status = 'open' AND p.author_account_id = $2 AS "canClose",
-      (${startableReturn}) AND EXISTS (SELECT FROM public.post_interactions i WHERE i.post_id = p.post_id
-        AND ${accepted} AND $2 IN (p.author_account_id, i.sender_account_id)) AS "canStartReturn",
+      false AS "canStartReturn",
       COALESCE(p.author_account_id = $2 AND p.status = 'closed' AND p.visibility NOT IN ('hidden', 'removed')
         AND clock_timestamp() < p.lifecycle_changed_at + interval '168 hours'
         AND NOT EXISTS (SELECT FROM public.post_interactions WHERE post_id = p.post_id AND ${accepted}), false) AS "canReopen",
@@ -100,28 +99,41 @@ export async function closePost(context: SessionContext, postId: string, input: 
   if (reason !== 'returnedViaApp' && reason !== 'resolvedElsewhere' &&
       reason !== 'postedByMistake' && reason !== 'noLongerNeeded') throw new OperationError(400);
   const post = await lockPost(context, postId);
+  const { accountId } = context;
+  if (post.author_account_id !== accountId) throw new OperationError(404);
+  if (post.status !== 'open' || reason === 'returnedViaApp') throw new OperationError(409);
+  return updatePost(context, postId, 'closed', await now(context));
+}
+
+export async function startConversationReturn(context: SessionContext, postId: string, interaction: {
+  kind: 'claim' | 'response'; id: string; owner: string;
+}) {
+  // Caller holds the post lock and has rechecked the roles and ownership confirmation.
   const { client, accountId } = context;
   const at = await now(context);
-  if (reason !== 'returnedViaApp') {
-    if (post.author_account_id !== accountId) throw new OperationError(404);
-    if (post.status !== 'open') throw new OperationError(409);
-    return updatePost(context, postId, 'closed', at);
-  }
-  const { rows: [interaction] } = await client.query(`
-    SELECT interaction_kind, interaction_id, sender_account_id
-    FROM public.post_interactions
-    WHERE post_id = $1 AND ${accepted}`, [postId]);
-  if (post.author_account_id !== accountId && interaction?.sender_account_id !== accountId) throw new OperationError(404);
-  if (!post.author_account_id || !interaction || !post.startable) throw new OperationError(409);
-  const counterpart = accountId === post.author_account_id ? interaction.sender_account_id : post.author_account_id;
-  if (counterpart === accountId) throw new OperationError(409);
-  const { rows: [row] } = await client.query<ReturnRow>(`
+  await client.query(`
+    WITH competing AS (
+      UPDATE public.post_interactions
+      SET status = CASE WHEN status = 'pending' THEN 'superseded' ELSE 'withdrawn' END
+      WHERE post_id = $1 AND (interaction_kind, interaction_id) <> ($2, $3)
+        AND status IN ('pending', 'approved', 'accepted')
+      RETURNING interaction_kind, interaction_id, post_id, status
+    ), archived AS (
+      UPDATE public.claim_conversations c SET match_cancelled_at = $4
+      FROM competing i WHERE i.status = 'withdrawn' AND c.post_id = i.post_id
+        AND (CASE WHEN c.claim_id IS NOT NULL THEN 'claim' ELSE 'response' END, COALESCE(c.claim_id, c.response_id))
+          = (i.interaction_kind, i.interaction_id)
+    )
+    INSERT INTO public.post_interaction_events (event_id, interaction_kind, interaction_id, post_id, event_type, occurred_at)
+    SELECT gen_random_uuid()::text, interaction_kind, interaction_id, post_id,
+      CASE WHEN interaction_kind = 'claim' THEN 'claimReviewed' ELSE 'responseReviewed' END, $4 FROM competing`,
+  [postId, interaction.kind, interaction.id, at]);
+  await client.query(`
     INSERT INTO public.post_returns
       (request_id, post_id, interaction_kind, interaction_id, initiator_id, counterpart_id, started_at, status)
-    VALUES ($1, $2, $3, $4, $5, $6, $7, 'pending') RETURNING *`,
-  [randomUUID(), postId, interaction.interaction_kind, interaction.interaction_id, accountId, counterpart, at]);
-  return { ...await updatePost(context, postId, 'pendingReturnConfirmation', at),
-    returnRequest: participantView(context, { ...row, type: post.type, author_account_id: post.author_account_id, at }) };
+    VALUES ($1, $2, $3, $4, $5, $6, $7, 'pending')`,
+  [randomUUID(), postId, interaction.kind, interaction.id, accountId, interaction.owner, at]);
+  await updatePost(context, postId, 'pendingReturnConfirmation', at);
 }
 
 export async function reopenPost(context: SessionContext, postId: string) {
@@ -154,5 +166,9 @@ export async function changeReturn(context: SessionContext, postId: string, requ
     confirmation ? 'confirmed' : cancel ? 'cancelled' : 'pending', confirmation || cancel ? at : null]);
   if (!confirmation && !cancel) return { postId, status: post.status, visibility: post.visibility,
     updatedAt: at, activeReturnRequestId: requestId, canReopen: false };
+  if (cancel) await client.query(`
+    UPDATE public.claim_conversations SET ownership_confirmed_at = NULL
+    WHERE post_id = $1 AND COALESCE(claim_id, response_id) = $2 AND ownership_confirmed_at IS NOT NULL`,
+  [postId, row.interaction_id]);
   return { ...await updatePost(context, postId, confirmation ? 'returned' : 'open', at), activeReturnRequestId: null, canReopen: false };
 }

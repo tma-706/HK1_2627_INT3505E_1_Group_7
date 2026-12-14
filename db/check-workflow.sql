@@ -1,11 +1,13 @@
 \set ON_ERROR_STOP on
--- Run as migration owner after 036 or 037. Aggregate counts only.
+-- Run as migration owner after 036, 037 or 038. Aggregate counts only.
 BEGIN READ ONLY;
 SET LOCAL statement_timeout = '30s';
 DO $$
 DECLARE
     with_match_notifications boolean := EXISTS (
         SELECT FROM public.schema_migrations WHERE version = '037_lost_expiry_match_notifications');
+    with_handover boolean := EXISTS (
+        SELECT FROM public.schema_migrations WHERE version = '038_conversation_handover');
 BEGIN
     IF (SELECT count(*) FROM public.schema_migrations
         WHERE version IN ('031_unified_returns','032_delivery','033_compact_workflow',
@@ -14,7 +16,7 @@ BEGIN
         OR (SELECT count(*) FROM pg_tables WHERE schemaname='public') <> 41
         OR (SELECT count(*) FROM pg_attribute a JOIN pg_class c ON c.oid=a.attrelid
             WHERE c.relnamespace='public'::regnamespace AND c.relkind IN ('r','p')
-              AND a.attnum>0 AND NOT a.attisdropped) <> (CASE WHEN with_match_notifications THEN 309 ELSE 306 END)
+              AND a.attnum>0 AND NOT a.attisdropped) <> (CASE WHEN with_handover THEN 310 WHEN with_match_notifications THEN 309 ELSE 306 END)
         OR (SELECT count(*) FROM pg_constraint
             WHERE connamespace='public'::regnamespace AND contype='f') <> (CASE WHEN with_match_notifications THEN 48 ELSE 47 END)
         OR NOT has_column_privilege('core_reader','public.posts','public_subarea_id','SELECT')
@@ -32,6 +34,10 @@ BEGIN
            OR NOT has_column_privilege('core_identity','public.posts','lost_renewed_until','UPDATE')
         THEN RAISE EXCEPTION 'Missing Lost search permissions'; END IF;
     END IF;
+
+    IF with_handover AND (NOT has_column_privilege('core_identity','public.claim_conversations','ownership_confirmed_at','UPDATE')
+        OR to_regclass('public.post_interactions_accepted_sender_idx') IS NULL)
+    THEN RAISE EXCEPTION 'Missing handover permissions or index'; END IF;
 
     IF EXISTS (SELECT FROM public.posts p
         LEFT JOIN public.post_returns r ON p.post_id = r.post_id AND r.status = 'pending'

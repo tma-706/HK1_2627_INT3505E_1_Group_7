@@ -56,14 +56,11 @@ export async function decideClaim(context: SessionContext, postId: string, claim
   const { client } = context;
   // Use the same post lock as claim submission and verification question edits.
   const post = await foundPost(context, postId, 'author', 'write');
-  const { rows: [claim] } = await client.query<{ status: string; has_approval: boolean }>(`
-    SELECT i.status, EXISTS (
-      SELECT 1 FROM public.post_interactions
-      WHERE post_id = $1 AND interaction_kind = 'claim' AND status = 'approved'
-    ) AS has_approval FROM ${submittedClaims}
+  const { rows: [claim] } = await client.query<{ status: string }>(`
+    SELECT i.status FROM ${submittedClaims}
     WHERE i.post_id = $1 AND i.claim_id = $2 AND i.author_readable`, [postId, claimId]);
   if (!claim) throw new OperationError(404);
-  if (post.status !== 'open' || claim.status !== 'pending' || claim.has_approval) {
+  if (post.status !== 'open' || claim.status !== 'pending') {
     throw new OperationError(409, undefined, 'CLAIM_DECISION_CONFLICT');
   }
 
@@ -72,17 +69,17 @@ export async function decideClaim(context: SessionContext, postId: string, claim
   await client.query(`
     WITH decided AS (
       UPDATE public.post_interactions
-      SET status = CASE WHEN interaction_id = $2 THEN $3 ELSE 'superseded' END
+      SET status = $3
       WHERE interaction_kind = 'claim' AND post_id = $1 AND status = 'pending'
-        AND (interaction_id = $2 OR $4::boolean)
+        AND interaction_id = $2
       RETURNING interaction_id, sender_account_id, submitted_at
     ), history AS (
       INSERT INTO public.post_interaction_events (event_id, interaction_kind, interaction_id, post_id, event_type, occurred_at)
-      SELECT gen_random_uuid()::text, 'claim', interaction_id, $1, 'claimReviewed', $5 FROM decided
+      SELECT gen_random_uuid()::text, 'claim', interaction_id, $1, 'claimReviewed', $4 FROM decided
     )
     INSERT INTO public.notifications (notification_id, event, post_id, claim_id, recipient_account_id, created_at)
-    SELECT gen_random_uuid()::text, 'claimDecision', $1, interaction_id, sender_account_id, $5 FROM decided WHERE submitted_at IS NOT NULL`,
-  [postId, claimId, approved ? 'approved' : 'rejected', approved, at]);
+    SELECT gen_random_uuid()::text, 'claimDecision', $1, interaction_id, sender_account_id, $4 FROM decided WHERE submitted_at IS NOT NULL`,
+  [postId, claimId, approved ? 'approved' : 'rejected', at]);
 
   if (approved) {
     await client.query(`INSERT INTO public.claim_conversations (conversation_id, claim_id, post_id, updated_at)

@@ -471,14 +471,25 @@
     summary: Đồng ý trao trả trong hội thoại
     operationId: agreeConversationHandover
     description: >-
-      Chỉ hai bên của cặp hiện hành có thể đồng ý. Gọi lặp không ghi thêm lựa chọn.
-      Lượt đầu tạo yêu cầu chung với màn hình bài đăng và chuyển bài sang pendingReturnConfirmation.
-      Bên còn lại có 72 giờ để xác nhận. Sau khi xác nhận, bài chuyển sang returned và chat chỉ đọc.
-      Các cặp hoàn tất bằng chat trước migration 031 giữ nguyên mode readWrite.
+      Người mất xác nhận đồ của mình khi bài còn mở. Người nhặt đồng ý trả thì bài dừng nhận yêu cầu,
+      yêu cầu khác hết hiệu lực và các cặp khác bị hủy. Người mất xác nhận đã nhận đồ trong 72 giờ
+      để hoàn tất trao trả và chuyển hội thoại sang chỉ đọc. Gọi lặp bước đã ghi nhận không tạo yêu cầu mới.
     x-use-cases: [UC10, UC19]
     x-access: member
     security:
       - CoreSession: []
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            additionalProperties: false
+            required: [step]
+            properties:
+              step:
+                type: string
+                enum: [identify, agreeToReturn, confirmReceipt]
     responses:
       '200':
         description: Đã ghi nhận hoặc trả lại lựa chọn đã lưu.

@@ -176,7 +176,7 @@ app.get('/ready', async (_request, reply) => {
     await Promise.all([
       db.query('SELECT 1 FROM public.posts LIMIT 1'),
       identityDb?.query(`SELECT EXISTS (SELECT FROM public.identity_sessions),
-        EXISTS (SELECT FROM public.claim_conversations),
+        EXISTS (SELECT ownership_confirmed_at FROM public.claim_conversations),
         EXISTS (SELECT suggested_found_post_id FROM public.notifications),
         EXISTS (SELECT lost_renewed_until FROM public.posts),
         has_table_privilege(current_user, 'public.notifications', 'INSERT')

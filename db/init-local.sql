@@ -317,5 +317,11 @@ SELECT NOT EXISTS (SELECT FROM public.schema_migrations WHERE version = '037_los
     INSERT INTO public.schema_migrations VALUES ('037_lost_expiry_match_notifications');
 \endif
 
+SELECT NOT EXISTS (SELECT FROM public.schema_migrations WHERE version = '038_conversation_handover') AS apply_migration \gset
+\if :apply_migration
+    \ir migrations/038_conversation_handover.sql
+    INSERT INTO public.schema_migrations VALUES ('038_conversation_handover');
+\endif
+
 GRANT SELECT (public_subarea_id) ON public.posts TO core_reader, core_identity;
 COMMIT;

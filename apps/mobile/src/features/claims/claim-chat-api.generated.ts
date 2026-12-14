@@ -91,7 +91,12 @@ export interface components {
             awaitingMyHandoverAgreement?: boolean;
             /** @description Có giá trị true cho đúng hội thoại đã được cả hai bên xác nhận trao trả. Quyền gửi tin phụ thuộc vào mode. */
             handoverCompleted?: boolean;
-            /** @description Tiêu đề bài Found đang có visibility visible sau khi chính hội thoại này hoàn tất trao trả. */
+            /**
+             * @description Bước trao trả hiện tại theo vai trò của người gọi.
+             * @enum {string}
+             */
+            handoverStage?: "identify" | "awaitOwner" | "awaitFinder" | "agreeToReturn" | "awaitReceipt" | "confirmReceipt" | "receiptExpired";
+            /** @description Tiêu đề bài của hội thoại mà người gọi được tham gia. */
             postTitle?: string;
             /** @description Vị trí tin mới nhất còn được đọc trong danh sách hội thoại. Chỉ trả đoạn xem trước khi yêu cầu và cặp chưa hủy. */
             lastMessage?: {

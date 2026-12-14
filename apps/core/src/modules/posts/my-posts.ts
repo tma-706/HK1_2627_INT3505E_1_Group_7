@@ -41,8 +41,8 @@ const authorReadable = 'i.post_id = p.post_id AND i.author_readable';
 const interactionColumns = `
   (SELECT count(*)::integer FROM public.post_interactions i
     WHERE ${authorReadable} AND i.status = 'pending') AS "pendingCount",
-  (SELECT i.interaction_id FROM public.post_interactions i
-    WHERE ${authorReadable} AND i.status IN ('approved', 'accepted')) AS "acceptedInteractionId"`;
+  (SELECT min(i.interaction_id) FROM public.post_interactions i
+    WHERE ${authorReadable} AND i.status IN ('approved', 'accepted') HAVING count(*) = 1) AS "acceptedInteractionId"`;
 
 function postDto({ custody, privateNote, occurredUntil, lostSearchExpiresAt, pendingCount, publicLocationLabel, ...post }: PostRow, photos: ReturnType<typeof postPhoto>[] = []) {
   return {

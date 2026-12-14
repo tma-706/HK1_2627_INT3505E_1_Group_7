@@ -1,16 +1,17 @@
 import { markConversationRead } from './message-read-state';
 import PostReturnScreen from '../returns/PostReturnScreen';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, AppState, FlatList, KeyboardAvoidingView, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, AppState, FlatList, Keyboard, KeyboardAvoidingView, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Button, colors, Icon, Screen } from '../../shared/ui/MobileUI';
 import {
-  cancelConversationMatch, ClaimChatError, getConversation, getConversationVerification, listMessages, sendMessage, type Message,
+  cancelConversationMatch, ClaimChatError, confirmHandoverStep, getConversation, getConversationVerification, listMessages, sendMessage, type HandoverStep, type Message,
 } from './claim-chat-api';
 import { gatewayReadTimeoutMs } from '../../shared/api/gateway';
 import type { LocalSession } from '../identity/identity-api';
 import { conversationDate, displayTime, requestError, styles, useHardwareBack, useWrite, withRequestTimeout } from './ClaimChatUI';
 import { latestHistory, type History } from './conversation-history';
 import { useConversationItem } from './ConversationItem';
+import { AgreeToReturnSheet, ConversationHandover } from './ConversationHandover';
 
 import {
   ConversationHeader, ConversationIconButton, ConversationPopover, HandoverDeclineConfirmation,
@@ -27,6 +28,8 @@ export default function ConversationScreen({ conversationId, session, onBack }: 
   const [panelOpen, setPanelOpen] = useState(false);
   const [confirmCancel, setConfirmCancel] = useState(false);
   const [cancelError, setCancelError] = useState<string>();
+  const [agreeSheetOpen, setAgreeSheetOpen] = useState(false);
+  const [handoverError, setHandoverError] = useState<string>();
   useHardwareBack(() => {
     if (showReturn) { setShowReturn(false); return; }
     if (panelOpen) { setPanelOpen(false); return; }
@@ -157,6 +160,26 @@ export default function ConversationScreen({ conversationId, session, onBack }: 
     read();
   }
 
+  function writeHandover(step: HandoverStep) {
+    if (conversation?.handoverStage !== step || readError || request.pending) return;
+    setHandoverError(undefined);
+    request.write(signal => confirmHandoverStep(token, conversationId, step, signal), updatedConversation => {
+      setAgreeSheetOpen(false);
+      setHistory(previous => previous && { ...previous, conversation: updatedConversation });
+      reloadAfterDecision();
+    }, error => {
+      setHandoverError(requestError(error, 'Chưa xác nhận được thao tác. Hãy thử lại.'));
+      reloadAfterDecision();
+    });
+  }
+
+  function onHandoverAction(step: HandoverStep) {
+    Keyboard.dismiss();
+    setHandoverError(undefined);
+    if (step === 'agreeToReturn') setAgreeSheetOpen(true);
+    else writeHandover(step);
+  }
+
   function cancelMatch() {
     if (!canCancel || request.pending) return;
     setCancelError(undefined);
@@ -188,7 +211,14 @@ export default function ConversationScreen({ conversationId, session, onBack }: 
   const awaitingHandoverAgreement = Boolean(conversation?.awaitingMyHandoverAgreement);
   const canCancel = Boolean(conversation?.canCancelMatch && !readError);
   const hasRequest = Boolean(returnActions?.activeReturnRequestId);
-  const canViewReturn = !readError && (returnActions?.canStartReturn || hasRequest);
+  const handoverStage = conversation?.handoverStage;
+  const canViewReturn = !readError && (!handoverStage || handoverStage === 'receiptExpired')
+    && (returnActions?.canStartReturn || hasRequest);
+  const showAgreement = agreeSheetOpen && handoverStage === 'agreeToReturn' && !readError;
+  useEffect(() => {
+    if (handoverStage !== 'agreeToReturn') setAgreeSheetOpen(false);
+    setHandoverError(undefined);
+  }, [handoverStage]);
   const canOpenPanel = !handoverCompleted && (canViewReturn || canCancel);
   const showPanel = canOpenPanel && panelOpen;
 
@@ -208,7 +238,7 @@ export default function ConversationScreen({ conversationId, session, onBack }: 
   return <Screen style={chatStyles.screen}>
     <ConversationHeader title={item?.title ?? conversation?.postTitle ?? 'Món đồ'} photo={conversation && { uri: item?.photoUrl }} onBack={onBack}>
       {canOpenPanel && <ConversationIconButton
-        label={awaitingHandoverAgreement ? 'Trao trả. Bên kia đã đồng ý' : 'Trao trả'}
+        label={!canViewReturn ? 'Thao tác hội thoại' : awaitingHandoverAgreement ? 'Trao trả. Bên kia đã đồng ý' : 'Trao trả'}
         disabled={request.pending} onPress={() => setPanelOpen(!showPanel)}>
         <HandoverIcon awaiting={awaitingHandoverAgreement} />
       </ConversationIconButton>}
@@ -223,6 +253,11 @@ export default function ConversationScreen({ conversationId, session, onBack }: 
     <HandoverDeclineConfirmation visible={confirmCancel} onClose={() => setConfirmCancel(false)}
       onConfirm={cancelMatch} pending={request.pending} disabled={!canCancel} error={cancelError ?? (confirmCancel && !canCancel
         ? 'Cặp này không còn khả dụng để huỷ.' : undefined)} />
+    {handoverStage && !readError && <ConversationHandover stage={handoverStage} pending={request.pending}
+      error={showAgreement ? undefined : handoverError} onAction={onHandoverAction} />}
+    <AgreeToReturnSheet visible={showAgreement} pending={request.pending} error={handoverError}
+      onClose={() => { setAgreeSheetOpen(false); setHandoverError(undefined); }}
+      onConfirm={() => writeHandover('agreeToReturn')} />
     {handoverCompleted && <View accessibilityLiveRegion="polite" style={chatStyles.success}>
       <View style={chatStyles.successTitle}>
         <Text accessible={false} style={chatStyles.successCheck}>✓</Text>

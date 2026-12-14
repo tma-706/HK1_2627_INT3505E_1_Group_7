@@ -54,7 +54,7 @@ async function request(user, method, path, payload, status = 200) {
   return response.json();
 }
 const get = (user, path) => request(user, 'GET', path);
-const agree = (user, chat, status) => request(user, 'PUT', chat + '/handover-agreement', undefined, status);
+const agree = (user, chat, step, status) => request(user, 'PUT', chat + '/handover-agreement', { step }, status);
 const start = (user, post, status) => request(user, 'POST', post + '/closures', { reason: 'returnedViaApp' }, status);
 const confirm = (user, post, requestId, status) => request(user, 'POST', post + '/return-confirmations', { requestId }, status);
 const cancel = (user, post, id) => request(user, 'PUT', post + '/return-requests/' + id + '/my-cancellation', { agreed: true });
@@ -66,10 +66,17 @@ async function match(author, sender) {
     VALUES ($1,'found','Found','Test item','other','vnu-xuan-thuy',now(),now(),'open','visible','Test',
       'https://example.test/post','heldByFinder',$2)`, [id, author.id]);
   await admin.query("INSERT INTO published_verification_questions(post_id,position,question_id,text) VALUES ($1,1,$2,'Color?')", [id, questionId]);
-  const claim = await request(sender, 'POST', post + '/claims', { answers: [{ questionId, answer: 'blue' }] }, 201);
+  const chat = await approveClaim(author, sender, post, questionId);
+  return { id, post, chat, questionId };
+}
+async function submitClaim(sender, post, questionId, expected = 201) {
+  return request(sender, 'POST', post + '/claims', { answers: [{ questionId, answer: 'blue' }] }, expected);
+}
+async function approveClaim(author, sender, post, questionId) {
+  const claim = await submitClaim(sender, post, questionId);
   const decision = await request(author, 'POST', post + '/claims/' + claim.claimId + '/decisions', { decision: 'approve' });
   assert.ok(decision.conversationId);
-  return { id, post, chat: 'conversations/' + decision.conversationId };
+  return 'conversations/' + decision.conversationId;
 }
 
 try {
@@ -153,7 +160,7 @@ try {
   assert.deepEqual((await inbox(b)).map(n => n.event), ['claimDecision']);
   assert.deepEqual(await inbox(outsider), []);
   assert.equal((await admin.query("SELECT 1 FROM pg_namespace WHERE nspname IN ('lf_archive','media_fixture')")).rowCount, 0);
-  await agree(outsider, first.chat, 404);
+  await agree(outsider, first.chat, 'identify', 404);
   assert.equal((await get(a, 'conversations')).items[0].lastMessage, null);
   const message = await request(b, 'POST', first.chat + '/messages', { text: 'x'.repeat(200) }, 201);
   const latest = (await get(a, 'conversations')).items[0].lastMessage;
@@ -161,66 +168,75 @@ try {
   assert.equal(latest.preview, undefined);
   assert.equal((await get(a, 'conversations?preview=true')).items[0].lastMessage.preview.length, 160);
   assert.deepEqual((await get(outsider, 'conversations?preview=true')).items, []);
-  const votes = await Promise.all([agree(a, first.chat), agree(a, first.chat)]);
-  const rid = votes[0].returnActions.activeReturnRequestId;
-  assert.ok(rid && votes.every(v => v.returnActions.activeReturnRequestId === rid && !v.returnActions.canStartReturn));
+  assert.equal((await get(b, first.chat)).handoverStage, 'identify');
+  assert.equal((await get(a, first.chat)).handoverStage, 'awaitOwner');
+  await agree(a, first.chat, 'identify', 409);
+  await agree(a, first.chat, 'agreeToReturn', 409);
+  await agree(b, first.chat, 'confirmReceipt', 409);
   await start(a, first.post, 409);
+  assert.equal((await agree(b, first.chat, 'identify')).handoverStage, 'awaitFinder');
+  await agree(b, first.chat, 'identify');
+  assert.equal((await get(a, first.chat)).handoverStage, 'agreeToReturn');
+  assert.equal((await get(a, 'me/posts/' + first.id)).status, 'open');
+
+  const competing = await approveClaim(a, outsider, first.post, first.questionId);
+  await agree(outsider, competing, 'identify');
+  assert.equal((await get(a, 'me/posts/' + first.id)).acceptedInteractionId, null);
+  const pendingSender = await account();
+  const pendingClaim = await submitClaim(pendingSender, first.post, first.questionId);
+  assert.equal((await get(a, 'me/posts/' + first.id)).newClaimCount, 1);
+  assert.equal((await get(outsider, competing)).mode, 'readWrite');
+
+  const votes = await Promise.all([
+    agree(a, first.chat, 'agreeToReturn'), agree(a, first.chat, 'agreeToReturn'),
+  ]);
+  const rid = votes[0].returnActions.activeReturnRequestId;
+  assert.ok(rid && votes.every(v => v.returnActions.activeReturnRequestId === rid && v.handoverStage === 'awaitReceipt'));
+  assert.equal((await get(a, 'me/posts/' + first.id)).status, 'pendingReturnConfirmation');
+  assert.equal((await get(a, 'me/posts/' + first.id)).newClaimCount, 0);
+  await submitClaim(await account(), first.post, first.questionId, 409);
+  assert.equal((await get(pendingSender, first.post + '/claims/' + pendingClaim.claimId)).status, 'superseded');
+  assert.equal((await get(outsider, competing)).readOnlyReason, 'matchCancelled');
+  await agree(a, competing, 'agreeToReturn', 409);
+  await request(outsider, 'POST', competing + '/messages', { text: 'too late' }, 409);
   await confirm(outsider, first.post, rid, 404);
   await confirm(a, first.post, rid, 409);
-  assert.ok((await get(b, first.chat)).awaitingMyHandoverAgreement);
-  await Promise.all([confirm(b, first.post, rid), agree(b, first.chat)]);
-  await confirm(b, first.post, rid);
+  assert.equal((await get(b, first.chat)).handoverStage, 'confirmReceipt');
+  await request(b, 'POST', first.chat + '/messages', { text: 'Ready to collect' }, 201);
+  await Promise.all([confirm(b, first.post, rid), agree(b, first.chat, 'confirmReceipt')]);
+  await agree(b, first.chat, 'confirmReceipt');
   const finished = await get(a, first.chat);
   assert.ok(finished.handoverCompleted && finished.mode === 'readOnly' && !finished.canCancelMatch);
+  assert.equal((await get(a, 'me/posts/' + first.id)).status, 'returned');
   await request(a, 'POST', first.chat + '/messages', { text: 'too late' }, 409);
-  console.log('PASS inbox isolation, duplicate start, concurrent cross-screen confirmation, read-only chat');
+  console.log('PASS three handover steps, concurrent replay, continued intake, cancelled competing matches and read-only completion');
 
   await admin.query("UPDATE posts SET chat_read_only_since=now()-interval '13 months' WHERE post_id=$1", [first.id]);
   assert.equal((await get(a, 'conversations?preview=true')).items[0].lastMessage, null);
   console.log('PASS opt-in previews, participant isolation and history expiry');
 
   const second = await match(a, b);
-  const r = (await start(b, second.post)).returnRequest.requestId;
+  await agree(b, second.chat, 'identify');
+  const r = (await agree(a, second.chat, 'agreeToReturn')).returnActions.activeReturnRequestId;
   assert.equal((await get(a, second.chat)).returnActions.activeReturnRequestId, r);
   await admin.query("UPDATE post_returns SET started_at=now()-interval '49 hours' WHERE request_id=$1", [r]);
   await Promise.all([core.query('SELECT deliver_return_reminders()'), worker.query('SELECT deliver_return_reminders()')]);
-  assert.deepEqual((await inbox(a)).filter(n => n.resourceId === r).map(n => n.reminderHours).sort(), [24, 48]);
+  assert.deepEqual((await inbox(b)).filter(n => n.resourceId === r).map(n => n.reminderHours).sort(), [24, 48]);
   await admin.query("UPDATE post_returns SET started_at=now()-interval '73 hours' WHERE request_id=$1", [r]);
-  assert.ok(!(await get(a, second.chat)).canAgreeHandover);
-  await agree(a, second.chat, 409);
-  await confirm(a, second.post, r, 409);
+  assert.equal((await get(b, second.chat)).handoverStage, 'receiptExpired');
+  await agree(b, second.chat, 'confirmReceipt', 409);
+  await confirm(b, second.post, r, 409);
+  await request(a, 'PUT', second.chat + '/match-cancellation', undefined, 409);
   assert.equal((await cancel(a, second.post, r)).status, 'pendingReturnConfirmation');
   assert.equal((await cancel(b, second.post, r)).status, 'open');
-  assert.ok((await get(b, second.chat)).returnActions.canStartReturn);
-  await start(a, second.post);
+  assert.equal((await get(b, second.chat)).handoverStage, 'identify');
   await request(a, 'POST', second.chat + '/messages', { text: 'before cancellation' }, 201);
   const cancelled = await request(b, 'PUT', second.chat + '/match-cancellation');
   const oldChat = (await get(a, 'conversations?preview=true')).items.find(c => c.conversationId === cancelled.conversationId);
   assert.equal(oldChat.lastMessage.preview, undefined);
   assert.equal(cancelled.readOnlyReason, 'matchCancelled');
   assert.equal((await admin.query('SELECT status FROM posts WHERE post_id=$1', [second.id])).rows[0].status, 'open');
-  console.log('PASS reminder deduplication, timeout, mutual cancellation and match cancellation');
-
-  const third = await match(a, b);
-  await start(b, third.post);
-  assert.equal((await agree(a, third.chat)).mode, 'readOnly');
-  assert.equal((await admin.query("SELECT count(*)::int AS n FROM post_returns WHERE post_id=$1 AND status='confirmed'", [third.id])).rows[0].n, 1);
-  console.log('PASS post to chat confirmation');
-
-  const race = await match(a, b);
-  const active = (await start(a, race.post)).returnRequest.requestId;
-  const responses = await Promise.all([
-    app.inject({ method: 'POST', url: '/api/v1/' + race.post + '/return-confirmations',
-      headers: { authorization: 'Bearer ' + b.token }, payload: { requestId: active } }),
-    app.inject({ method: 'PUT', url: '/api/v1/' + race.chat + '/match-cancellation',
-      headers: { authorization: 'Bearer ' + a.token } }),
-  ]);
-  assert.deepEqual(responses.map(r => r.statusCode).sort(), [200, 409]);
-  const state = (await admin.query(`SELECT p.status AS post, r.status AS request FROM posts p
-    JOIN post_returns r USING(post_id) WHERE r.request_id=$1`, [active])).rows[0];
-  assert.deepEqual(state, responses[0].statusCode === 200
-    ? { post: 'returned', request: 'confirmed' } : { post: 'open', request: 'cancelled' });
-  console.log('PASS simultaneous confirmation and match cancellation by different accounts');
+  console.log('PASS reminder deduplication, return expiry, mutual cancellation, reset and match cancellation');
 } finally {
   await app.close();
   await Promise.all([admin.end(), core.end(), worker.end()]);

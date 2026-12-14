@@ -55,6 +55,7 @@ export interface components {
             newClaimCount: number;
             /** @description Số phản hồi ở trạng thái pending trên bài Lost mà tác giả có quyền xem, tính mỗi responseId một lần. Giá trị bằng 0 trên bài Found. */
             newResponseCount: number;
+            /** @description ID nếu chỉ có một tương tác đã duyệt. Khi có nhiều cặp đang chat, giá trị là null. */
             acceptedInteractionId: string | null;
             /** @enum {string} */
             custody?: "heldByFinder" | "handedToAuthorities";

@@ -1,5 +1,5 @@
 erDiagram
-%% Migration 036 · public · 41 tables · 306 columns · 47 foreign keys
+%% Migration 038 · public · 41 tables · 310 columns · 48 foreign keys
     claim_conversations {
         text conversation_id PK
         text claim_id FK, UK
@@ -10,6 +10,7 @@ erDiagram
         timestamptz match_cancelled_at
         uuid handover_first_agreed_by FK
         timestamptz handover_completed_at
+        timestamptz ownership_confirmed_at
     }
     claim_verification_answers {
         text claim_id PK, FK
