@@ -99,7 +99,7 @@ jobs:
             --test-reporter-destination=stdout \
             --test-reporter=junit \
             --test-reporter-destination=test-results/core-api.integration.junit.xml \
-            tests/integration/core-api.test.mjs
+            integration/core-api.test.mjs
 
       - name: Capture PostgreSQL service logs on failure
         if: failure() || steps.integration.outcome == 'failure'
