@@ -9,11 +9,11 @@ const windowMs = 30 * 24 * 60 * 60 * 1000;
 type Answer = { questionId: string; answer: string };
 type Claim = { claimId: string; postId: string; status: string; createdAt: Date; updatedAt: Date };
 
-export const claimColumns = `c.claim_id AS "claimId", c.post_id AS "postId", i.status, c.created_at AS "createdAt",
-  GREATEST(c.created_at, (SELECT max(e.occurred_at) FROM public.post_interaction_events e
+export const claimColumns = `i.claim_id AS "claimId", i.post_id AS "postId", i.status, i.submitted_at AS "createdAt",
+  GREATEST(i.submitted_at, (SELECT max(e.occurred_at) FROM public.post_interaction_events e
     WHERE (e.interaction_kind, e.interaction_id, e.post_id) = (i.interaction_kind, i.interaction_id, i.post_id))) AS "updatedAt"`;
-export const submittedClaims = `public.claim_submissions c JOIN public.post_interactions i
-  ON (i.interaction_kind, i.interaction_id, i.post_id) = ('claim', c.claim_id, c.post_id)`;
+export const submittedClaims = `(SELECT interaction_kind, interaction_id, claim_id, post_id, submitted_at,
+    sender_account_id, status, author_readable FROM public.post_interactions WHERE submitted_at IS NOT NULL) i`;
 
 async function requireClaimEligibility(context: SessionContext, postId: string, write: boolean) {
   await foundPost(context, postId, 'claimant', write ? 'write' : 'share');
@@ -77,10 +77,8 @@ export async function submitVerificationClaim(context: SessionContext, postId: s
   const claimId = randomUUID();
   await client.query(`
     INSERT INTO public.post_interactions (interaction_kind, interaction_id, post_id, post_type,
-      sender_account_id, status, author_readable)
-    VALUES ('claim', $1, $2, 'found', $3, 'pending', true)`, [claimId, postId, accountId]);
-  await client.query(`INSERT INTO public.claim_submissions (claim_id, post_id, created_at)
-    VALUES ($1, $2, $3)`, [claimId, postId, at]);
+      sender_account_id, status, author_readable, submitted_at)
+    VALUES ('claim', $1, $2, 'found', $3, 'pending', true, $4)`, [claimId, postId, accountId, at]);
   for (const { questionId, answer } of answers) {
     await client.query(`
       INSERT INTO public.claim_verification_answers (claim_id, post_id, question_id, answer)
@@ -90,8 +88,8 @@ export async function submitVerificationClaim(context: SessionContext, postId: s
     INSERT INTO public.post_interaction_events (event_id, interaction_kind, interaction_id, post_id, event_type, occurred_at)
     VALUES ($1, 'claim', $2, $3, 'claimSubmitted', $4)`, [randomUUID(), claimId, postId, at]);
   await client.query(`
-    INSERT INTO public.activity_notification_outbox (event, resource_id, recipient_account_id, created_at)
-    SELECT 'newClaim', $1, author_account_id, $3 FROM public.posts WHERE post_id = $2`, [claimId, postId, at]);
+    INSERT INTO public.notifications (notification_id, event, post_id, claim_id, recipient_account_id, created_at)
+    SELECT gen_random_uuid()::text, 'newClaim', post_id, $1, author_account_id, $3 FROM public.posts WHERE post_id = $2`, [claimId, postId, at]);
   await client.query(`UPDATE public.posts SET first_claim_at = $2
     WHERE post_id = $1 AND first_claim_at IS NULL`, [postId, at]);
   return claimView(client, { claimId, postId, status: 'pending', createdAt: at, updatedAt: at });
@@ -111,9 +109,9 @@ export async function readVerificationClaim(context: SessionContext, postId: str
   const { rows: [claim] } = await context.client.query<Claim & { conversationId: string | null }>(`
     SELECT ${claimColumns}, chat.conversation_id AS "conversationId"
     FROM ${submittedClaims}
-    JOIN public.posts p ON p.post_id = c.post_id
-    LEFT JOIN public.claim_conversations chat ON chat.claim_id = c.claim_id AND i.status = 'approved'
-    WHERE c.claim_id = $1 AND c.post_id = $2
+    JOIN public.posts p ON p.post_id = i.post_id
+    LEFT JOIN public.claim_conversations chat ON chat.claim_id = i.claim_id AND i.status = 'approved'
+    WHERE i.claim_id = $1 AND i.post_id = $2
       AND (i.sender_account_id = $3 OR (p.author_account_id = $3 AND i.author_readable))`, [claimId, postId, context.accountId]);
   if (!claim) throw new OperationError(404);
   return claimView(context.client, claim);

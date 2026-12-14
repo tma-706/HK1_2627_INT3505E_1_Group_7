@@ -1,9 +1,9 @@
 import { setTimeout as delay } from 'node:timers/promises';
 import type { Pool } from 'pg';
-import type { PostStorage } from '../posts/post-photos.js';
-import { configuredDocumentMatcher, configuredDocumentProcessor } from './providers.js';
-import { createDocumentWorker } from './worker.js';
-import { createMatchingWorker } from '../matching/worker.js';
+import type { PostStorage } from '../../modules/posts/post-photos.js';
+import { configuredDocumentMatcher, configuredDocumentProcessor } from '../../modules/documents/providers.js';
+import { createDocumentWorker } from '../../modules/documents/worker.js';
+import { createMatchingWorker } from '../../modules/matching/worker.js';
 
 /** Independent lanes: slow OCR cannot block avatar/email processing or lightweight matching. */
 export function startDocumentTasks(db: Pool, storage: PostStorage, logger: Pick<Console, 'error'>) {

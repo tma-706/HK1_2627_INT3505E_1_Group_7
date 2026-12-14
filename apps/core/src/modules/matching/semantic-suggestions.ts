@@ -1,6 +1,6 @@
 import type { PoolClient } from 'pg';
 import { documentCategoryIds } from '@lost-found/post-rules/categories';
-import { maskText } from '@lost-found/post-rules/text';
+import { foundPublicDescription, maskText } from '@lost-found/post-rules/text';
 import { OperationError } from '../operation-error.js';
 import type { SessionContext } from '../session-context.js';
 import { setFoundPostViewer } from '../posts/dismissed-found-posts.js';
@@ -12,24 +12,34 @@ const suggestionLimit = 5;
 export type SemanticMatcher = { rank: SemanticRank; minScore: number };
 type SemanticItem = { postId: string; title: string; score: number };
 type RankedCandidates = { snapshots: Map<string, Snapshot>; scores: Awaited<ReturnType<SemanticRank>> };
+type FoundSnapshot = Snapshot & { privateNote: string | null };
+const foundSnapshotColumns = snapshotColumns + ', private_note AS "privateNote"';
 
 export const semanticView = (state: 'disabled' | 'ready', items: SemanticItem[] = []) =>
   ({ strategy: 'semantic' as const, state, items });
 
 export async function readSemanticCandidates(client: PoolClient, accountId: string, lost: Snapshot) {
-  const { rows } = await client.query<Snapshot>(`SELECT ${snapshotColumns} FROM public.posts p
+  const { rows } = await client.query<FoundSnapshot>(`SELECT ${foundSnapshotColumns} FROM public.posts p
     WHERE ${eligibleFound('$4')} AND NOT (category_id=ANY($1::text[]))
     ORDER BY (category_id=$2 AND $2 NOT IN ('uncategorized', 'other')) DESC, published_at DESC, post_id DESC
     LIMIT $3`, [documentCategoryIds, lost.categoryId, candidateLimit, accountId]);
   return rows;
 }
 
-export async function rankCandidates({ rank, minScore }: SemanticMatcher, lost: Snapshot, candidates: Snapshot[]): Promise<RankedCandidates> {
-  // The Found form uses a generic description, so the public title is also an input.
-  const scores = await rank(maskText(lost.description), candidates.map(candidate => ({
-    postId: candidate.postId, description: maskText(candidate.title + '\n' + candidate.description),
+function matchingText(title: string, description: string) {
+  return maskText([title, description].filter(Boolean).join('\n'));
+}
+
+function foundSnapshot({ privateNote, ...post }: FoundSnapshot): Snapshot {
+  return { ...post, description: privateNote?.trim() || foundPublicDescription(post.description) };
+}
+
+export async function rankCandidates({ rank, minScore }: SemanticMatcher, lost: Snapshot, candidates: FoundSnapshot[]): Promise<RankedCandidates> {
+  const matchingPosts = candidates.map(foundSnapshot);
+  const scores = await rank(matchingText(lost.title, lost.description), matchingPosts.map(candidate => ({
+    postId: candidate.postId, description: matchingText(candidate.title, candidate.description),
   })));
-  const snapshots = new Map(candidates.map(candidate => [candidate.postId, candidate]));
+  const snapshots = new Map(matchingPosts.map(candidate => [candidate.postId, candidate]));
   const seen = new Set<string>();
   if (scores.length !== candidates.length) throw new Error('Invalid candidate score set');
   for (const item of scores) {
@@ -50,10 +60,10 @@ export async function readRankedSuggestions({ client, accountId }: SessionContex
   const current = await ownOpenLost(client, accountId, lost.postId);
   if (!sameSnapshot(current, lost)) throw new OperationError(409);
   await setFoundPostViewer(client, accountId);
-  const { rows } = await client.query<Snapshot>(`SELECT ${snapshotColumns} FROM public.posts p
+  const { rows } = await client.query<FoundSnapshot>(`SELECT ${foundSnapshotColumns} FROM public.posts p
     WHERE ${eligibleFound('$3')} AND post_id=ANY($1::text[]) AND NOT (category_id=ANY($2::text[]))`,
   [ranked.scores.map(item => item.candidatePostId), documentCategoryIds, accountId]);
-  const visible = new Map(rows.map(row => [row.postId, row]));
+  const visible = new Map(rows.map(foundSnapshot).map(row => [row.postId, row]));
   return ranked.scores.flatMap(({ candidatePostId, score }) => {
     const post = visible.get(candidatePostId);
     const snapshot = ranked.snapshots.get(candidatePostId);

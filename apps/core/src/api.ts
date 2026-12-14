@@ -6,10 +6,9 @@ import { registerPasswordResetPage } from './modules/identity/reset-page.js';
 import { registerGoogleRoutes } from './modules/identity/google-routes.js';
 import { createGoogleIdentity, googleTokenVerifier } from './modules/identity/google.js';
 import { createIdentityService } from './modules/identity/service.js';
-import { registerMedia } from './modules/media/routes.js';
 import { createMediaStorage, mediaStorageEnabled } from './modules/media/storage.js';
 import { registerSupabaseMedia } from './modules/media/supabase-routes.js';
-import { startImageWorker } from './modules/media/image-runner.js';
+import { startImageWorker } from './application/workers/image-worker.js';
 import { registerMyPosts } from './modules/posts/my-posts.js';
 import { registerPostReturns } from './modules/posts/post-return-routes.js';
 import { registerPosts } from './modules/posts/feed.js';
@@ -21,9 +20,10 @@ import { registerPublicPostPhotos } from './modules/posts/post-photos.js';
 import { registerAvatarUploads, registerPublicAvatars } from './modules/profile/media.js';
 import { registerProfile } from './modules/profile/routes.js';
 import { registerClaimRoutes } from './modules/claims/claim-routes.js';
+import { deliverReturnReminders } from './modules/conversations/message-notifications.js';
 import { registerConversationRoutes } from './modules/conversations/conversation-routes.js';
 import { registerDocumentRoutes } from './modules/documents/routes.js';
-import { startDocumentTasks } from './modules/documents/background.js';
+import { startDocumentTasks } from './application/workers/document-workers.js';
 import { registerMatchingRoutes } from './modules/matching/routes.js';
 import { registerDismissalRoutes } from './modules/posts/dismissal-routes.js';
 import { configuredSemanticMatcher } from './modules/matching/siglip.js';
@@ -108,7 +108,10 @@ if (identityDb && identity) {
   const googleIdentity = googleClientId && createGoogleIdentity(identityDb,
     loadOutboxKey(process.env.LF_IDENTITY_OUTBOX_KEY), googleTokenVerifier(googleClientId));
   app.register(scope => registerGoogleRoutes(scope, googleIdentity || undefined));
+  const checkReminders = () => deliverReturnReminders(identityDb).catch(() => app.log.error('Return reminders failed'));
+  app.addHook('onReady', async () => { await checkReminders(); });
   const identityCleanup = setInterval(() => {
+    void checkReminders();
     void identity.prunePasswordSessions().catch(() => app.log.error('Identity session cleanup did not complete'));
     if (googleIdentity) void googleIdentity.cleanup().catch(() => app.log.error('Google Identity cleanup did not complete'));
   }, 60_000).unref();
@@ -130,20 +133,10 @@ if (identityDb && identity) {
   app.register(scope => registerMatchingRoutes(scope, identity, documentMatchingEnabled, semanticMatcher));
 }
 
-const mediaDb = media && process.env.LF_MEDIA_LEGACY_FIXTURES === '1' && new pg.Pool({
-  ...poolConfig(1800, 2000),
-  user: 'core_media', password: process.env.LF_MEDIA_DB_PASSWORD,
-});
 if (media) {
   app.addHook('onClose', async () => { media.close(); });
 }
-if (media && mediaDb) {
-  mediaDb.on('error', () => app.log.error('Idle media PostgreSQL connection failed'));
-  app.addHook('onClose', async () => {
-    await mediaDb.end();
-  });
-  app.register(scope => registerMedia(scope, mediaDb, media));
-} else if (media && identity) {
+if (media && identity) {
   if (media.kind === 'supabase') app.register(scope => registerSupabaseMedia(scope, media));
   app.register(scope => registerAvatarUploads(scope, identity, media, draftPhotoHandlers(identity, media)));
   app.register(scope => registerDraftUploads(scope, identity, media));
@@ -160,8 +153,13 @@ app.get('/ready', async (_request, reply) => {
     await Promise.all([
       db.query('SELECT 1 FROM public.posts LIMIT 1'),
       identityDb?.query(`SELECT EXISTS (SELECT FROM public.identity_sessions),
-        EXISTS (SELECT FROM public.claim_conversations)`),
-      mediaDb ? mediaDb.query('SELECT 1 FROM public.media_uploads LIMIT 1') : undefined,
+        EXISTS (SELECT FROM public.claim_conversations),
+        EXISTS (SELECT event FROM public.notifications),
+        has_table_privilege(current_user, 'public.notifications', 'INSERT')
+          AND has_function_privilege(current_user, 'public.deliver_return_reminders()', 'EXECUTE') AS compatible`)
+        .then(result => {
+          if (!result.rows[0].compatible) throw new Error('Database workflow permissions missing');
+        }),
       media?.ready(),
       imageWorkerDb?.query(`SELECT EXISTS (SELECT cleaned_at FROM public.profile_uploads),
         EXISTS (SELECT cleaned_at FROM public.draft_photo_uploads)`),

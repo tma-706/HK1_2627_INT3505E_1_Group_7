@@ -72,11 +72,6 @@ export function timeLeft(seconds: number) {
   return Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0');
 }
 
-export function retryDeadline(response: Response) {
-  const retry = Number(response.headers.get('Retry-After'));
-  return Date.now() + (Number.isInteger(retry) && retry > 0 && retry <= 900 ? retry : 900) * 1000;
-}
-
 export function Resend({ seconds, pending, onPress }: { seconds: number; pending: boolean; onPress: () => void }) {
   return <Button title={seconds ? 'Gửi lại sau ' + timeLeft(seconds) : 'Gửi lại mã'}
     tone="plain" onPress={onPress} disabled={pending || seconds > 0} />;

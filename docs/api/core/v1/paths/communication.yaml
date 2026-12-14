@@ -17,6 +17,10 @@
     security:
       - CoreSession: []
     parameters:
+      - name: preview
+        in: query
+        schema: {type: boolean, default: false}
+        description: Kèm tối đa 160 ký tự tin nhắn mới nhất còn được phép xem.
       - $ref: ../components/parameters/Cursor.yaml
       - $ref: ../components/parameters/Limit.yaml
     responses:
@@ -68,7 +72,7 @@
     description: >-
       Tài khoản đã xác thực email, có phiên hiệu lực. Core kiểm lại chính sách khóa và quyền theo tài nguyên.
       Chỉ hai bên của hội thoại, kể cả sau khi cặp đã bị hủy. Dùng conversationId được cấp
-      khi tạo hội thoại. mode là readOnly khi bài closed, returned hoặc cặp đã hủy.
+      khi tạo hội thoại. mode là readOnly khi bài closed, returned hoặc cặp đã hủy. Hội thoại hoàn tất trong chat trước migration 031 giữ quyền ghi.
       Cặp đã hủy trả readOnlyReason matchCancelled và canCancelMatch false.
     operationId: getConversation
     x-use-cases:
@@ -275,10 +279,9 @@
     summary: Gửi tin nhắn văn bản
     description: >-
       Tài khoản đã xác thực email, có phiên hiệu lực. Core kiểm lại chính sách khóa và quyền theo tài nguyên.
-      Chỉ hai bên được gửi khi hội thoại còn cho ghi. Nếu cặp đã hủy hoặc bài closed hoặc returned,
+      Chỉ hai bên được gửi khi hội thoại còn cho ghi. Nếu mode là readOnly,
       trả 409 STATE_CONFLICT, không ghi tin nhắn hay sự kiện. Chỉ nhận trường text dài từ 1 đến 2.000 điểm mã Unicode, có ký tự khác khoảng trắng
-      và không chứa NUL. Tin đã gửi giữ nguyên nội dung. Core lưu tin nhắn và ghi sự kiện newMessage cho đối tác
-      trong cùng giao dịch. Kết quả 201 xác nhận giao dịch đã hoàn tất. UC20 xử lý thông báo bất đồng bộ.
+      và không chứa NUL. Tin đã gửi giữ nguyên nội dung. Core lưu tin nhắn và cập nhật thời điểm hội thoại trong cùng giao dịch. Kết quả 201 xác nhận giao dịch đã hoàn tất.
     operationId: sendMessage
     x-use-cases:
       - UC19
@@ -405,9 +408,10 @@
     summary: Xem thông báo
     description: >-
       Tài khoản đã xác thực email, có phiên hiệu lực. Core kiểm lại chính sách khóa và quyền theo tài nguyên.
-      Chỉ thông báo của tài khoản hiện tại, mới nhất trước rồi ID giảm dần. Với UC10, returnReminder dùng
+      Chỉ thông báo của tài khoản hiện tại, mới nhất trước rồi ID giảm dần.
+      newClaim dành cho tác giả, claimDecision dành cho người gửi. resourceId là ID claim. Với UC10, returnReminder dùng
       resourceId là ID yêu cầu trao trả. Hệ thống tạo một thông báo cho bên cần xác nhận ở mỗi mốc
-      24 và 48 giờ nếu yêu cầu còn chờ tại mốc đó. Trạng thái email và gửi lại thuộc Worker.
+      24 và 48 giờ nếu yêu cầu còn chờ và chưa hết hạn khi worker xử lý. Trạng thái email và gửi lại thuộc Worker.
     operationId: listMyNotifications
     x-use-cases:
       - UC20
@@ -435,7 +439,8 @@
             example:
               items:
                 - notificationId: item-123
-                  event: newMessage
+                  event: claimDecision
+                  postId: item-123
                   resourceId: item-123
                   createdAt: '2026-11-24T05:00:00Z'
                   read: true
@@ -460,9 +465,9 @@
     operationId: agreeConversationHandover
     description: >-
       Chỉ hai bên của cặp hiện hành có thể đồng ý. Gọi lặp không ghi thêm lựa chọn.
-      Khi một bên đồng ý, bài vẫn open và bên còn lại nhận awaitingMyHandoverAgreement.
-      Khi cả hai đồng ý, Core chuyển bài sang returned, hủy các cặp khác và giữ mode readWrite
-      cho hội thoại trao trả thành công. Chỉ hội thoại đó có handoverCompleted.
+      Lượt đầu tạo yêu cầu chung với màn hình bài đăng và chuyển bài sang pendingReturnConfirmation.
+      Bên còn lại có 72 giờ để xác nhận. Sau khi xác nhận, bài chuyển sang returned và chat chỉ đọc.
+      Các cặp hoàn tất bằng chat trước migration 031 giữ nguyên mode readWrite.
     x-use-cases: [UC10, UC19]
     x-access: member
     security:

@@ -1,8 +1,8 @@
 import { setTimeout as delay } from 'node:timers/promises';
 import type { Pool } from 'pg';
-import { createDraftImageWorker, createDraftUploadCleanup } from '../posts/draft-image-worker.js';
-import type { AvatarStorage } from '../profile/media.js';
-import { createAvatarCleanup, createAvatarWorker } from '../profile/worker.js';
+import { createDraftImageWorker, createDraftUploadCleanup } from '../../modules/posts/draft-image-worker.js';
+import type { AvatarStorage } from '../../modules/profile/media.js';
+import { createAvatarCleanup, createAvatarWorker } from '../../modules/profile/worker.js';
 
 export function startImageWorker(
   db: Pool, storage: AvatarStorage, logger: Pick<Console, 'error' | 'info'>, retentionHours = 24,

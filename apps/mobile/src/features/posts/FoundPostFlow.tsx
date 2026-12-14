@@ -37,7 +37,6 @@ function checkActive(signal: AbortSignal) {
 }
 
 // Required by the existing public-post API. Never populate this with the author's private note.
-const defaultPublicDescription = 'Bài báo nhặt đồ trong khuôn viên.';
 
 export default function FoundPostFlow({ token, resumeId, resumeQuestions, onBack, onLogin, onMyPosts, onDraftKnown }: {
   token: string; resumeId?: string; resumeQuestions?: boolean; onBack: () => void;
@@ -180,7 +179,7 @@ export default function FoundPostFlow({ token, resumeId, resumeQuestions, onBack
     if (id && verifyBeforeWrite.current) await api.draft(id);
     let saved = id
       ? await api.update(id, { ...base, location })
-      : await api.create({ type: 'found', ...base, description: defaultPublicDescription,
+      : await api.create({ type: 'found', ...base, description: '',
         custody: 'heldByFinder', ...(location && { location }) });
     checkActive(signal);
     verifyBeforeWrite.current = false;
@@ -326,7 +325,7 @@ export default function FoundPostFlow({ token, resumeId, resumeQuestions, onBack
   }
 
   const actions = !issue?.denied && !issue?.unknown;
-  const hasLegacyPublicDescription = Boolean(draft && draft.description !== defaultPublicDescription);
+  const hasLegacyPublicDescription = Boolean(draft?.description.trim());
   return <Screen>
     <Header title={step === 'complete' ? 'Đã đăng bài' : step === 'preview' ? 'Xem trước' : 'Đăng bài nhặt'}
       onBack={back} disabled={busy || pickingPhotos} />

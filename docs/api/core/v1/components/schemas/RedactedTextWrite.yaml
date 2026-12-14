@@ -18,7 +18,6 @@ properties:
       - Ví vải màu xanh
   descriptionPreview:
     type: string
-    minLength: 1
     maxLength: 2000
     examples:
       - Ví vải màu xanh được tìm thấy gần thư viện.

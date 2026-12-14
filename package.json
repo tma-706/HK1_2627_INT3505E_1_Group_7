@@ -13,6 +13,7 @@
     "generate:found-post": "node apps/mobile/generate-found-post-types.mjs",
     "generate:my-posts": "node apps/mobile/generate-my-posts-types.mjs",
     "generate:claim-chat": "node apps/mobile/generate-claim-chat-types.mjs",
+    "test:workflow": "sh tests/integration/workflow/run.sh",
     "check:clients": "npm run check --workspaces --if-present"
   },
   "devDependencies": {

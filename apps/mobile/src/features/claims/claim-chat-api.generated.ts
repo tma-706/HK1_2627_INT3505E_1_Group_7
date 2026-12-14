@@ -89,10 +89,17 @@ export interface components {
             myHandoverAgreement?: boolean;
             /** @description Có giá trị true khi bên kia đã đồng ý và đang chờ người gọi, dùng để hiện dấu chấm than. */
             awaitingMyHandoverAgreement?: boolean;
-            /** @description Có giá trị true cho đúng hội thoại đã được cả hai bên xác nhận trao trả và vẫn có thể gửi tin. */
+            /** @description Có giá trị true cho đúng hội thoại đã được cả hai bên xác nhận trao trả. Quyền gửi tin phụ thuộc vào mode. */
             handoverCompleted?: boolean;
             /** @description Tiêu đề bài Found đang có visibility visible sau khi chính hội thoại này hoàn tất trao trả. */
             postTitle?: string;
+            /** @description Vị trí tin mới nhất còn được đọc trong danh sách hội thoại. Chỉ trả đoạn xem trước khi yêu cầu và cặp chưa hủy. */
+            lastMessage?: {
+                messageId: string;
+                /** Format: date-time */
+                sentAt: string;
+                preview?: string;
+            } | null;
         };
         ConversationPage: {
             items: components["schemas"]["Conversation"][];

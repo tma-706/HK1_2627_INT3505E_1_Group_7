@@ -64,16 +64,6 @@ GRANT SELECT (post_id, type, title, description, category_id, area_id, occurred_
     status, visibility, author_display_name, author_account_id, share_url, custody)
     ON public.posts TO core_reader;
 
-\getenv media_password MEDIA_DB_PASSWORD
-SELECT 'CREATE ROLE core_media LOGIN' WHERE NOT EXISTS (
-    SELECT FROM pg_roles WHERE rolname = 'core_media'
-) \gexec
-ALTER ROLE core_media PASSWORD :'media_password';
-GRANT CONNECT ON DATABASE :"database_name" TO core_media;
-GRANT USAGE ON SCHEMA public TO core_media;
-GRANT SELECT ON public.media_members, public.media_sessions, public.media_uploads TO core_media;
-GRANT INSERT ON public.media_uploads TO core_media;
-
 \getenv identity_password IDENTITY_DB_PASSWORD
 \getenv worker_password IDENTITY_WORKER_DB_PASSWORD
 SELECT 'CREATE ROLE core_identity LOGIN' WHERE NOT EXISTS (
@@ -282,4 +272,44 @@ SELECT NOT EXISTS (SELECT FROM public.schema_migrations WHERE version = '030_dis
     INSERT INTO public.schema_migrations VALUES ('030_dismissed_found_posts');
 \endif
 
+SELECT NOT EXISTS (SELECT FROM public.schema_migrations WHERE version = '031_unified_returns') AS apply_migration \gset
+\if :apply_migration
+    \ir migrations/031_unified_returns.sql
+    INSERT INTO public.schema_migrations VALUES ('031_unified_returns');
+\endif
+
+SELECT NOT EXISTS (SELECT FROM public.schema_migrations WHERE version = '032_delivery') AS apply_migration \gset
+\if :apply_migration
+    \ir migrations/032_delivery.sql
+    INSERT INTO public.schema_migrations VALUES ('032_delivery');
+\endif
+
+SELECT NOT EXISTS (SELECT FROM public.schema_migrations WHERE version = '033_compact_workflow') AS apply_migration \gset
+\if :apply_migration
+    -- Historical 033 grants require a role only during the upgrade.
+    SELECT 'CREATE ROLE core_media NOLOGIN' WHERE NOT EXISTS (
+        SELECT FROM pg_roles WHERE rolname='core_media'
+    ) \gexec
+    \ir migrations/033_compact_workflow.sql
+    INSERT INTO public.schema_migrations VALUES ('033_compact_workflow');
+\endif
+
+SELECT NOT EXISTS (SELECT FROM public.schema_migrations WHERE version = '034_found_public_description') AS apply_migration \gset
+\if :apply_migration
+    \ir migrations/034_found_public_description.sql
+    INSERT INTO public.schema_migrations VALUES ('034_found_public_description');
+\endif
+
+SELECT NOT EXISTS (SELECT FROM public.schema_migrations WHERE version = '035_cleanup_staging_schema') AS apply_migration \gset
+\if :apply_migration
+    \ir migrations/035_cleanup_staging_schema.sql
+    INSERT INTO public.schema_migrations VALUES ('035_cleanup_staging_schema');
+\endif
+
+SELECT NOT EXISTS (SELECT FROM public.schema_migrations WHERE version = '036_remove_legacy_schemas') AS apply_migration \gset
+\if :apply_migration
+    \ir apply-036.sql
+\endif
+
+GRANT SELECT (public_subarea_id) ON public.posts TO core_reader, core_identity;
 COMMIT;

@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { isDocumentCategory } from '@lost-found/post-rules/categories';
 import { sampleCampusGeo, validatePostLocation } from '@lost-found/post-rules/geo';
-import { maskText, publishableText } from '@lost-found/post-rules/text';
+import { foundPublicDescription, maskText, publishableText } from '@lost-found/post-rules/text';
 import { api } from '../http.js';
 import type { SessionContext } from '../session-context.js';
 import { OperationError } from '../operation-error.js';
@@ -34,7 +34,7 @@ export async function publishPost(context: SessionContext, draftId: string, body
     if (error instanceof OperationError && error.status === 404) throw new OperationError(422, 'textReviewId', 'TEXT_REDACTION_REQUIRED');
     throw error;
   });
-  if (isFound && (!review || !review.publishable || !publishableText(review.titlePreview, review.descriptionPreview) || (review.publicLocationLabelPreview !== null && maskText(review.publicLocationLabelPreview) !== review.publicLocationLabelPreview))) {
+  if (isFound && (!review || !review.publishable || !publishableText(review.titlePreview, review.descriptionPreview, true) || (review.publicLocationLabelPreview !== null && maskText(review.publicLocationLabelPreview) !== review.publicLocationLabelPreview))) {
     throw new OperationError(422, 'textReviewId', 'TEXT_REDACTION_REQUIRED');
   }
   const attached = await draftPhotos(client, draft, true);
@@ -52,7 +52,7 @@ export async function publishPost(context: SessionContext, draftId: string, body
     throw new OperationError(422, 'photoUploadIds', 'PHOTOS_NOT_READY');
   }
   const title = isFound && review ? review.titlePreview : draft.title;
-  const description = isFound && review ? review.descriptionPreview : draft.description;
+  const description = isFound && review ? foundPublicDescription(review.descriptionPreview) : draft.description;
   const postId = randomUUID();
   const locationPath = `${api}/me/posts/${postId}`;
   const responsePhotos = await Promise.all(renditions.map(photo => isFound
@@ -84,8 +84,10 @@ export async function publishPost(context: SessionContext, draftId: string, body
     await client.query(`INSERT INTO public.published_post_photos (post_id, image_id, position, rendition_key)
       VALUES ($1, $2, $3, $4)`, [postId, photo.imageId, index + 1, photo.key]);
   }
-  await client.query('INSERT INTO public.post_match_outbox (event_id, post_id, revision) VALUES ($1, $2, $3)',
-    [randomUUID(), postId, draft.revision]);
+  if (isDocumentCategory(draft.category_id)) {
+    await client.query('INSERT INTO public.post_match_outbox (event_id, post_id, revision) VALUES ($1, $2, $3)',
+      [randomUUID(), postId, draft.revision]);
+  }
   await client.query('UPDATE public.post_drafts SET published_post_id = $2, updated_at = $3 WHERE draft_id = $1',
     [draft.draft_id, postId, now]);
   return {

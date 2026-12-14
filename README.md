@@ -5,6 +5,13 @@ Bản bàn giao Android gọi Core HTTPS trên Render, dùng PostgreSQL và kho 
 - [Triển khai Core và kết nối Supabase hiện tại](docs/core-api/render-staging.md)
 - [OpenAPI của bản bàn giao](docs/api/core/v1/openapi.yaml)
 - [Phạm vi và use case](docs/core-api/scope.md)
+- [Demo matching Run 2 trên Mac](infra/demo/README.md)
+
+## Nâng cấp database
+
+[ERD 036](docs/erd/README.md) có 41 bảng ứng dụng trong `public`, gồm cả bảng phiên bản. Hai schema phụ đã được gỡ. Khi nâng từ 035 có dữ liệu, cần sao lưu ra ngoài và kiểm chứng bản phục hồi trước khi chạy 036.
+
+Phiên bản schema của checkout này là `036_remove_legacy_schemas`. Chạy `npm run test:workflow` để kiểm thử trên PostgreSQL tạm. Đọc [quy trình nâng cấp và khôi phục](docs/core-api/workflow-upgrade.md) trước khi triển khai. Mốc 028 bên dưới là bản nghiệm thu cũ.
 
 ## Bản chuẩn để phát triển
 

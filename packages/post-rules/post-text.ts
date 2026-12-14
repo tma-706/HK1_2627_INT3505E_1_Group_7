@@ -8,8 +8,14 @@ export function draftText(value: unknown, min: number, max: number): value is st
 // without receiving private notes, exact coordinates or other draft-only fields.
 const sensitive = /[\p{L}\d._%+-]+@[\p{L}\d.-]+\.[\p{L}]{2,}|https?:\/\/[^\s]+|(?:\+?\d[\s().-]*){8,}\d/giu;
 export const maskText = (text: string) => text.replace(sensitive, '[đã che]');
-export function publishableText(title: string, description: string) {
-  return draftText(title, 1, 100) && draftText(description, 1, 2000) &&
+export function foundPublicDescription(text: string) {
+  // Older app versions submitted this sentence instead of a public description.
+  return text.trim() === 'Bài báo nhặt đồ trong khuôn viên.' || !text.trim() ? '' : text;
+}
+
+export function publishableText(title: string, description: string, allowEmptyDescription = false) {
+  return draftText(title, 1, 100) &&
+    ((allowEmptyDescription && description === '') || draftText(description, 1, 2000)) &&
     maskText(title) === title && maskText(description) === description;
 }
 

@@ -1,0 +1,43 @@
+erDiagram
+    claim_verification_answers {
+        text claim_id PK, FK
+        text post_id FK
+        uuid question_id PK, FK
+        text answer
+    }
+    post_interaction_events {
+        text event_id PK
+        text interaction_kind FK
+        text interaction_id FK
+        text post_id FK
+        text event_type
+        timestamptz occurred_at
+    }
+    post_interactions {
+        text interaction_kind PK
+        text interaction_id PK
+        text post_id FK
+        text post_type FK
+        uuid sender_account_id FK
+        text status
+        bool author_readable
+        timestamptz submitted_at
+        text claim_id
+    }
+    published_verification_questions {
+        text post_id PK, FK
+        int2 position PK
+        uuid question_id UK
+    }
+    identity_accounts {
+        uuid account_id PK
+    }
+    posts {
+        text post_id PK
+        text type
+    }
+    post_interactions ||--o{ claim_verification_answers : "claim_id, post_id"
+    published_verification_questions ||--o{ claim_verification_answers : "post_id, question_id"
+    post_interactions ||--o{ post_interaction_events : "interaction_kind, interaction_id, post_id"
+    identity_accounts ||--o{ post_interactions : "sender_account_id"
+    posts ||--o{ post_interactions : "post_id, post_type"

@@ -62,8 +62,18 @@ properties:
     description: Có giá trị true khi bên kia đã đồng ý và đang chờ người gọi, dùng để hiện dấu chấm than.
   handoverCompleted:
     type: boolean
-    description: Có giá trị true cho đúng hội thoại đã được cả hai bên xác nhận trao trả và vẫn có thể gửi tin.
+    description: Có giá trị true cho đúng hội thoại đã được cả hai bên xác nhận trao trả. Quyền gửi tin phụ thuộc vào mode.
   postTitle:
     type: string
     minLength: 1
     description: Tiêu đề bài Found đang có visibility visible sau khi chính hội thoại này hoàn tất trao trả.
+
+  lastMessage:
+    description: Vị trí tin mới nhất còn được đọc trong danh sách hội thoại. Chỉ trả đoạn xem trước khi yêu cầu và cặp chưa hủy.
+    type: [object, 'null']
+    additionalProperties: false
+    required: [messageId, sentAt]
+    properties:
+      messageId: {type: string, minLength: 1}
+      sentAt: {type: string, format: date-time}
+      preview: {type: string, maxLength: 160}

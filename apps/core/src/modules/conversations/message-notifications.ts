@@ -8,22 +8,19 @@ export async function listMyNotifications(context: SessionContext, query: { curs
   const position = pagePosition(query, secret, ['listMyNotifications', accountId, 'createdAt:notificationId:desc']);
   if (!position) throw new OperationError(400);
   const { limit, after, encode } = position;
+  await client.query("SELECT set_config('app.notification_recipient', $1, true)", [accountId]);
   const { rows } = await client.query<{ createdAt: Date; notificationId: string }>(`
-    SELECT notification_id AS "notificationId", event, resource_id AS "resourceId",
-      created_at AS "createdAt", false AS read, post_id AS "postId", title AS "postTitle", hours AS "reminderHours"
-    FROM (
-      SELECT n.notification_id, 'newClaim' AS event, n.claim_id AS resource_id, n.created_at, c.post_id, p.title,
-        NULL::integer AS hours
-      FROM public.claim_notifications n JOIN public.claim_submissions c USING (claim_id)
-      JOIN public.posts p ON p.post_id = c.post_id
-      WHERE n.recipient_account_id = $1 AND p.author_account_id = $1
-      UNION ALL
-      SELECT r.notification_id, 'returnReminder', r.request_id, r.created_at, r.post_id,
-        CASE WHEN p.author_account_id = $1 OR p.visibility = 'visible' THEN p.title END, r.hours
-      FROM public.return_reminders r JOIN public.posts p ON p.post_id = r.post_id WHERE r.recipient_id = $1
-    ) notifications WHERE true
-      AND ($2::timestamptz IS NULL OR (created_at, notification_id) < ($2, $3::text))
-    ORDER BY created_at DESC, notification_id DESC LIMIT $4`, [accountId, after?.[0], after?.[1], limit + 1]);
+    SELECT n.notification_id AS "notificationId", n.event, COALESCE(n.claim_id, n.request_id) AS "resourceId",
+      n.created_at AS "createdAt", false AS read, n.post_id AS "postId", n.hours AS "reminderHours",
+      CASE WHEN p.author_account_id = $1 OR p.visibility = 'visible' THEN p.title END AS "postTitle"
+    FROM public.notifications n JOIN public.posts p ON p.post_id = n.post_id
+    WHERE n.recipient_account_id = $1 AND (
+      n.event = 'returnReminder' OR (n.event = 'newClaim' AND p.author_account_id = $1)
+      OR (n.event = 'claimDecision' AND EXISTS (
+        SELECT FROM public.post_interactions i WHERE i.claim_id = n.claim_id AND i.post_id = n.post_id
+          AND i.sender_account_id = $1)))
+      AND ($2::timestamptz IS NULL OR (n.created_at, n.notification_id) < ($2, $3::text))
+    ORDER BY n.created_at DESC, n.notification_id DESC LIMIT $4`, [accountId, after?.[0], after?.[1], limit + 1]);
   return page(rows, limit, ({ postTitle, reminderHours, ...row }: typeof rows[number] & {
     postTitle?: string | null; reminderHours?: 24 | 48 | null;
   }) => ({ ...row, ...(postTitle && { postTitle }), ...(reminderHours && { reminderHours }) }),
@@ -32,21 +29,4 @@ export async function listMyNotifications(context: SessionContext, query: { curs
 
 export async function deliverReturnReminders(pool: Pool) {
   await pool.query('SELECT public.deliver_return_reminders()');
-}
-
-export async function deliverClaimNotifications(pool: Pool) {
-  const { rowCount } = await pool.query(`
-    WITH pending AS (
-      SELECT resource_id, recipient_account_id
-      FROM public.activity_notification_outbox WHERE event = 'newClaim'
-      ORDER BY created_at, resource_id, recipient_account_id LIMIT 50
-    ), drained AS (
-      DELETE FROM public.activity_notification_outbox o USING pending p
-      WHERE o.event = 'newClaim' AND (o.resource_id, o.recipient_account_id) = (p.resource_id, p.recipient_account_id)
-      RETURNING o.resource_id, o.recipient_account_id, o.created_at
-    )
-    INSERT INTO public.claim_notifications (notification_id, claim_id, recipient_account_id, created_at)
-    SELECT gen_random_uuid()::text, resource_id, recipient_account_id, created_at FROM drained
-    ON CONFLICT (claim_id, recipient_account_id) DO NOTHING`);
-  return rowCount ? 'delivered' : 'idle';
 }
