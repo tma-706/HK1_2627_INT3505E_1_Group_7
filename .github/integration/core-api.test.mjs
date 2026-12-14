@@ -380,13 +380,6 @@ test('Sprint 3 Core API integration: identity, posts, claims, conversations and 
       'Match suggestions endpoint should return a JSON object.'
     );
 
-    const strangerSuggestions = await apiRequest(
-      `/me/posts/${lostPost.postId}/match-suggestions`,
-      { token: stranger.token }
-    );
-
-    assert.equal(strangerSuggestions.status, 404);
-
     const strangerSuggestions = await apiRequest(`/me/posts/${lostPost.postId}/match-suggestions`, { token: stranger.token });
     assert.equal(strangerSuggestions.status, 404);
   });
