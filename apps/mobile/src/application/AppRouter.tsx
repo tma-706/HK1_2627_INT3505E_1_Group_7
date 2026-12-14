@@ -1,8 +1,7 @@
-import { loadUnreadMessages, subscribeMessageReads, type CachedCount, type UnreadMessages } from '../features/claims/message-read-state';
 import MainTabs, { type MainTab } from '../shared/ui/MainTabs';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import {
-  ActivityIndicator, AppState, BackHandler, Pressable, StyleSheet, Text, View,
+  ActivityIndicator, BackHandler, Pressable, StyleSheet, Text, View,
 } from 'react-native';
 import { Button, colors, Header, Icon, Screen as MobileScreen } from '../shared/ui/MobileUI';
 import {
@@ -17,12 +16,13 @@ import PasswordResetFlow from '../features/identity/PasswordResetFlow';
 import { clearStagingSession, restoreStagingSession, saveStagingSession } from '../features/identity/staging-session';
 import type { FeedActions } from '../features/discovery/Feed';
 import { gatewayReadTimeoutMs } from '../shared/api/gateway';
-import { getMyPost, MyPostsError } from '../features/posts/my-posts-api';
-import { readWithTimeout } from '../shared/api/read-with-timeout';
 import ClaimChatFlow, { type ClaimChatTarget } from '../features/claims/ClaimChatFlow';
 import PostDetail from '../features/discovery/PostDetail';
 import ProfileFlow from '../features/profile/ProfileFlow';
 import MyPostsFlow from '../features/posts/MyPostsFlow';
+import { useSuggestionRemovals } from '../features/matching/use-suggestion-removals';
+import { useUnreadMessages } from '../features/claims/use-unread-messages';
+import { usePostClaimAccess } from '../features/discovery/use-post-claim-access';
 import FoundPostFlow from '../features/posts/FoundPostFlow';
 import FoundPostSearch from '../features/discovery/FoundPostSearch';
 import LostPostFlow from '../features/posts/LostPostFlow';
@@ -49,36 +49,13 @@ export default function AppRouter({ feed }: { feed: (actions: FeedActions) => Re
   const [invalidField, setInvalidField] = useState<'email' | 'password' | 'code'>();
   const [loginRetryByEmail, setLoginRetryByEmail] = useState<Record<string, number>>({});
   const [session, setSession] = useState<LocalSession>();
-  const [messageCounts, setMessageCounts] = useState<{ accountId: string; counts: UnreadMessages }>();
-  const accountId = session?.accountId;
-  const messageToken = session?.accessToken;
-  const unreadMessages = messageCounts && messageCounts.accountId === accountId ? messageCounts.counts : undefined;
-  useEffect(() => {
-    if (!accountId || !messageToken) return;
-    const cache = new Map<string, CachedCount>();
-    let request: AbortController | undefined;
-    function refresh() {
-      if (AppState.currentState !== 'active' || !accountId || !messageToken) return;
-      request?.abort();
-      const controller = new AbortController();
-      request = controller;
-      const deadline = setTimeout(() => controller.abort(), gatewayReadTimeoutMs);
-      void loadUnreadMessages(accountId, messageToken, controller.signal, cache).then(counts => {
-        if (!controller.signal.aborted) setMessageCounts({ accountId, counts });
-      }).catch(() => {}).finally(() => clearTimeout(deadline));
-    }
-    refresh();
-    const timer = setInterval(refresh, 25_000);
-    const foreground = AppState.addEventListener('change', state => { if (state === 'active') refresh(); });
-    const unsubscribe = subscribeMessageReads(refresh);
-    return () => { request?.abort(); clearInterval(timer); foreground.remove(); unsubscribe(); };
-  }, [accountId, messageToken]);
+  const token = session?.accessToken;
+  const unreadMessages = useUnreadMessages(session?.accountId, token);
+  const { revision: foundFeedRevision, ...dismissalActions } = useSuggestionRemovals(token);
   const [startup, setStartup] = useState<'loading' | 'ready' | 'failed'>('loading');
   const [postId, setPostId] = useState<string>();
   const [claimTarget, setClaimTarget] = useState<ClaimChatTarget>();
   const uncertainClaims = useRef(new Set<string>());
-  const [claimAccess, setClaimAccess] = useState<{ postId: string; token: string; kind: 'owner' | 'claimant' | 'error' }>();
-  const [accessAttempt, setAccessAttempt] = useState(0);
   const [now, setNow] = useState(Date.now);
   const active = useRef<AbortController | null>(null);
   const normalizedEmail = email.trim().toLowerCase();
@@ -250,24 +227,8 @@ export default function AppRouter({ feed }: { feed: (actions: FeedActions) => Re
     return () => clearTimeout(expiryTimer);
   }, [claimTarget, invalidateSession, screen, session?.expiresAt]);
 
-  const token = session?.accessToken;
-  useEffect(() => {
-    if (screen !== 'detail' || !postId || !token) return;
-    setClaimAccess(undefined);
-    return readWithTimeout<'owner' | 'claimant' | 'expired'>(async signal => {
-      try {
-        await getMyPost(token, postId, signal);
-        return 'owner';
-      } catch (error) {
-        if (error instanceof MyPostsError && error.status === 404) return 'claimant';
-        if (error instanceof MyPostsError && error.status === 401) return 'expired';
-        throw error;
-      }
-    }, kind => {
-      if (kind === 'expired') invalidateSession();
-      else setClaimAccess({ postId, token, kind });
-    }, () => setClaimAccess({ postId, token, kind: 'error' }), gatewayReadTimeoutMs);
-  }, [accessAttempt, invalidateSession, postId, screen, token]);
+  const { access: claimAccess, retry: retryClaimAccess } =
+    usePostClaimAccess(screen === 'detail' ? postId : undefined, token, invalidateSession);
 
   function edit(field: 'email' | 'password', value: string) {
     cancel();
@@ -494,7 +455,7 @@ export default function AppRouter({ feed }: { feed: (actions: FeedActions) => Re
       pointerEvents={screen === 'search' ? 'auto' : 'none'}
       accessibilityElementsHidden={screen !== 'search'}
       importantForAccessibility={screen === 'search' ? 'auto' : 'no-hide-descendants'}>
-      <FoundPostSearch visible={screen === 'search'} onBack={openFeed} onOpenPost={id => {
+      <FoundPostSearch token={token} feedRevision={foundFeedRevision} visible={screen === 'search'} onBack={openFeed} onOpenPost={id => {
         setPostId(id);
         navigate('detail');
       }} />
@@ -530,6 +491,7 @@ export default function AppRouter({ feed }: { feed: (actions: FeedActions) => Re
       },
       renderTabs: refresh => renderTabs('feed', refresh),
       signedIn: Boolean(session),
+      token,
       pending,
       message: feedback?.message,
     });
@@ -616,7 +578,7 @@ export default function AppRouter({ feed }: { feed: (actions: FeedActions) => Re
       navigate('detail');
     }
 
-    if (screen === 'myPosts') return session ? <MyPostsFlow key={session.accessToken} token={session.accessToken}
+    if (screen === 'myPosts') return session ? <MyPostsFlow key={session.accessToken} token={session.accessToken} {...dismissalActions}
       initialType={myPostTarget?.type} initialPostId={myPostTarget?.postId}
       initialEditQuestions={myPostTarget?.editQuestions} onOpenSuggestedPost={openSuggestedPost}
       onBack={() => {
@@ -628,12 +590,12 @@ export default function AppRouter({ feed }: { feed: (actions: FeedActions) => Re
 
     if (screen === 'profile') return session ? <ProfileFlow key={session.accessToken} token={session.accessToken}
       onBack={openFeed} onLogout={logout} logoutPending={pending} logoutMessage={feedback?.message}
-      renderPosts={identity => <MyPostsFlow token={session.accessToken}
+      renderPosts={identity => <MyPostsFlow token={session.accessToken} {...dismissalActions}
         profileHeader={identity} profileTabs={renderTabs('profile')} onBack={openFeed} onOpenSuggestedPost={openSuggestedPost}
         onLogin={() => loginForPosts('profile')} onQuestionLogin={id => loginForQuestions(id, true)} />}
       onLogin={invalidateSession} /> : null;
     if (screen === 'detail' && postId) {
-      const access = claimAccess?.postId === postId && claimAccess.token === token ? claimAccess.kind : undefined;
+      const access = claimAccess;
       const mayRequestClaim = !session || access === 'claimant';
       const fromSuggestions = suggestedDetail.current?.foundId === postId
         && suggestedDetail.current.accountId === session?.accountId;
@@ -654,7 +616,7 @@ export default function AppRouter({ feed }: { feed: (actions: FeedActions) => Re
           }
         } : undefined}
         onReviewClaims={access === 'owner' ? () => openClaimChat({ screen: 'review', postId }) : undefined}
-        claimAccessError={access === 'error' ? () => setAccessAttempt(current => current + 1) : undefined} />;
+        claimAccessError={access === 'error' ? retryClaimAccess : undefined} />;
     }
     if (screen === 'detail') return null;
     if (screen === 'login' && googlePreview) return <IdentityLayout title="Đăng ký bằng Google" onBack={cancelGooglePreview}>

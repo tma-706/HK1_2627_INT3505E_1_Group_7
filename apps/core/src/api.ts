@@ -25,6 +25,7 @@ import { registerConversationRoutes } from './modules/conversations/conversation
 import { registerDocumentRoutes } from './modules/documents/routes.js';
 import { startDocumentTasks } from './modules/documents/background.js';
 import { registerMatchingRoutes } from './modules/matching/routes.js';
+import { registerDismissalRoutes } from './modules/posts/dismissal-routes.js';
 import { configuredSemanticMatcher } from './modules/matching/siglip.js';
 import { itemCategories } from '@lost-found/post-rules/categories';
 
@@ -125,6 +126,7 @@ if (identityDb && identity) {
   app.register(scope => registerVerificationRoutes(scope, identity));
   app.register(scope => registerClaimRoutes(scope, identity, cursorSecret, origin.origin, media));
   app.register(scope => registerConversationRoutes(scope, identity, cursorSecret));
+  app.register(scope => registerDismissalRoutes(scope, identity));
   app.register(scope => registerMatchingRoutes(scope, identity, documentMatchingEnabled, semanticMatcher));
 }
 
@@ -169,9 +171,9 @@ app.get('/ready', async (_request, reply) => {
     return reply.code(503).send({ status: 'unavailable' });
   }
 });
-registerPosts(app, db, cursorSecret, origin.origin);
+registerPosts(app, db, cursorSecret, origin.origin, identity);
 registerPublicShare(app);
 
 process.once('SIGTERM', () => void app.close());
 process.once('SIGINT', () => void app.close());
-await app.listen({ host: '0.0.0.0', port });
+await app.listen({ host: process.env.LF_HTTP_HOST ?? '0.0.0.0', port });

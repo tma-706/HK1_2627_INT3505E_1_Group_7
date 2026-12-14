@@ -8,7 +8,7 @@ import { sampleCampusGeo, searchRadius } from '@lost-found/post-rules/geo';
 import LostTimeRange, { dateTimeValue, lostTimeLabel, selectedDateTime, type TimeRange } from './LostTimeRange';
 import { PostLocationPicker } from '../geo/PostLocationFields';
 import { FoundPostError, postDraftApi, type Draft, type LostInput, type UploadStatus } from './found-post-api';
-import DocumentFields from './DocumentFields';
+import DocumentFields, { postTitle } from './DocumentFields';
 import DocumentPhotoReview from './DocumentPhotoReview';
 import SignedPreviewImage from '../../shared/ui/SignedPreviewImage';
 import { isDocumentCategory, type DocumentDetails } from '@lost-found/post-rules/categories';
@@ -17,6 +17,7 @@ type Step = 'details' | 'preview' | 'complete';
 type Api = ReturnType<typeof postDraftApi>;
 type Issue = { message: string; field?: string; unavailable?: boolean; unknown?: boolean };
 const fields: Record<string, string> = {
+  categoryId: 'Chọn loại đồ.',
   title: 'Nhập tiêu đề, tối đa 100 ký tự.',
   description: 'Nhập mô tả, tối đa 2.000 ký tự.',
   occurredAt: 'Chọn ngày và giờ bắt đầu của khoảng thời gian mất.',
@@ -41,9 +42,9 @@ export default function LostPostFlow({ token, resumeId, onBack, onLogin, onMyPos
 }) {
   const [step, setStep] = useState<Step>('details');
   const [draft, setDraft] = useState<Draft>();
-  const [title, setTitle] = useState('');
+  const [customTitle, setCustomTitle] = useState('');
   const [description, setDescription] = useState('');
-  const [categoryId, setCategoryId] = useState('other');
+  const [categoryId, setCategoryId] = useState('');
   const [documentDetails, setDocumentDetails] = useState<DocumentDetails>({});
   const [range, setRange] = useState<TimeRange>({ from: {}, to: {} });
   const [mapInteracting, setMapInteracting] = useState(false);
@@ -110,7 +111,7 @@ export default function LostPostFlow({ token, resumeId, onBack, onLogin, onMyPos
       const saved = await api.draft(resumeId);
       activeRequest(signal);
       remember(saved);
-      setTitle(saved.title);
+      setCustomTitle(saved.title);
       setCategoryId(saved.categoryId);
       setDocumentDetails(saved.documentDetails ?? {});
       setDescription(saved.description);
@@ -165,6 +166,8 @@ export default function LostPostFlow({ token, resumeId, onBack, onLogin, onMyPos
   });
 
   async function save(api: Api, signal: AbortSignal) {
+    if (!categoryId) throw new FoundPostError(400, 'categoryId');
+    const title = postTitle(categoryId, customTitle, draft);
     if ([...title].length > 100 || !title.trim()) throw new FoundPostError(400, 'title');
     if ([...description].length > 2000 || !description.trim()) {
       throw new FoundPostError(400, 'description');
@@ -286,7 +289,8 @@ export default function LostPostFlow({ token, resumeId, onBack, onLogin, onMyPos
     <Header title="Báo mất" onBack={back} disabled={!!busy || pickingPhotos} />
     <ScrollView scrollEnabled={!mapInteracting} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
       {!!busy && <View style={styles.status}><ActivityIndicator /><Text accessibilityLiveRegion="polite">{busy}</Text></View>}
-      {issue && issue.field !== 'photos' && <Text accessibilityRole="alert" style={styles.error}>{issue.message}</Text>}
+      {issue && issue.field !== 'photos' && (step !== 'details' || !['title', 'categoryId'].includes(issue.field ?? '')) &&
+        <Text accessibilityRole="alert" style={styles.error}>{issue.message}</Text>}
       {!!notice && <Text accessibilityLiveRegion="polite" style={styles.callout}>{notice}</Text>}
       {issue?.unavailable ? null : issue?.unknown ? <>
         <Button title="Kiểm tra bài của tôi" onPress={() => onMyPosts()} />
@@ -313,17 +317,15 @@ export default function LostPostFlow({ token, resumeId, onBack, onLogin, onMyPos
       </> : resumeId && !draft ? <>
         <Button title="Thử tải lại bản nháp" onPress={loadDraft} disabled={!!busy} />
       </> : <>
-        <Text style={styles.label}>Tiêu đề</Text>
-        <DocumentFields category={categoryId} onCategory={setCategoryId} details={documentDetails} onDetails={setDocumentDetails} disabled={!!busy} />
-        <TextInput accessibilityLabel="Tiêu đề" value={title} onChangeText={setTitle} editable={!busy} style={styles.input} />
-        {issue?.field === 'title' && <Text style={styles.error}>{issue.message}</Text>}
+        <DocumentFields category={categoryId} title={customTitle} details={documentDetails} onDetails={setDocumentDetails}
+          error={issue?.field === 'title' || issue?.field === 'categoryId' ? issue.message : undefined}
+          onCategory={value => { setCategoryId(value); setIssue(undefined); }} onTitle={setCustomTitle} disabled={!!busy} />
         <Text style={styles.label}>Mô tả</Text>
         <TextInput accessibilityLabel="Mô tả" value={description} onChangeText={setDescription}
           editable={!busy} multiline style={[styles.input, styles.multiline]} />
         {issue?.field === 'description' && <Text style={styles.error}>{issue.message}</Text>}
-        <Text style={styles.label}>Khu vực mất</Text>
-        <PostLocationPicker onMapInteraction={setMapInteracting} campus={sampleCampusGeo} type="lost" circle={location} onCircleChange={setLocation} />
-        {location && <Button title="Bỏ khu vực" tone="plain" onPress={() => setLocation(null)} disabled={!!busy} />}
+        <PostLocationPicker onMapInteraction={setMapInteracting} campus={sampleCampusGeo} type="lost" circle={location}
+          onCircleChange={setLocation} onClear={() => setLocation(null)} disabled={!!busy} />
         <LostTimeRange range={range} onChange={setRange} disabled={!!busy} />
         <Text style={styles.label}>Ảnh tùy chọn · {photoCount}/5</Text>
         {photoRows}

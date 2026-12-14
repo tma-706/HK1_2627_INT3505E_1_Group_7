@@ -611,7 +611,46 @@
         $ref: ../components/responses.yaml#/concealed
       '503':
         $ref: ../components/responses.yaml#/unavailable
-/me/posts:
+/me/me/dismissed-found-posts/{postId}:
+  parameters:
+    - $ref: #/~1me~1posts~1{postId}/parameters/0
+  put:
+    tags:
+      - Bài đăng
+    summary: Xoá một bài nhặt khỏi gợi ý và Bản tin của tôi
+    description: Lưu lựa chọn theo tài khoản cho một bài Found. Gọi lại với cùng bài giữ nguyên kết quả.
+    operationId: dismissFoundPost
+    responses:
+      '204':
+        description: Bài nhặt đã bị loại khỏi gợi ý và Bản tin của người gọi.
+      '400':
+        $ref: ../components/responses.yaml#/invalidRequest
+      '401':
+        $ref: ../components/responses.yaml#/unauthorized
+      '403':
+        $ref: ../components/responses.yaml#/forbidden
+      '404':
+        $ref: ../components/responses.yaml#/concealed
+      '503':
+        $ref: ../components/responses.yaml#/unavailable
+  delete:
+    tags:
+      - Bài đăng
+    summary: Hoàn tác xoá gợi ý
+    description: Xoá lựa chọn của tài khoản. Bài được xét lại theo các điều kiện hiển thị và đối sánh hiện hành.
+    operationId: restoreFoundPost
+    responses:
+      '204':
+        description: Tài khoản không còn lưu lựa chọn xoá cho bài này.
+      '400':
+        $ref: ../components/responses.yaml#/invalidRequest
+      '401':
+        $ref: ../components/responses.yaml#/unauthorized
+      '403':
+        $ref: ../components/responses.yaml#/forbidden
+      '503':
+        $ref: ../components/responses.yaml#/unavailable
+/posts:
   get:
     tags:
       - Bài đăng
@@ -1390,7 +1429,8 @@
       - Bài đăng
     summary: Xem bảng tin và tìm bài công khai
     description: >-
-      Khách và người dùng đã đăng nhập cùng đọc bản công khai. Core chỉ trả Found đang open và visible ở mỗi trang.
+      Core chỉ trả Found đang open và visible ở mỗi trang. Khi gửi phiên hợp lệ, Core loại các bài Found
+      mà tài khoản đã xoá khỏi gợi ý. Yêu cầu của khách vẫn đọc các bài công khai đủ điều kiện.
       Bảng tin UC11 và tìm kiếm UC12 gửi type=found ở trang đầu và mọi trang tiếp theo.
       type=lost vẫn hợp lệ và trả trang rỗng. Core kết hợp các bộ lọc được gửi bằng AND. Tìm kiếm chỉ đọc bản công khai đã xử lý và độc lập với
       matching AI (UC21). Với UC12, Mobile bỏ q, from và to tương ứng với tiêu chí để trống. Mobile chỉ gửi
@@ -1403,7 +1443,7 @@
       (bán kính Trái Đất 6.371.008,8 m) từ tâm tìm kiếm đến điểm đại diện nhỏ hơn hoặc bằng searchRadiusM.
       Phản hồi PublicPostPage giữ areaId và bỏ tọa độ, khoảng cách và mã tiểu khu tìm kiếm. Bộ lọc areaId vẫn so khớp mã chính xác và có thể kết hợp với vòng tròn.
 
-      Cursor gắn với q, type, categoryId, areaId, from, to, sort và limit hiệu lực. Cursor vòng tròn còn gắn với
+      Cursor gắn với tài khoản hoặc phiên bản dành cho khách, q, type, categoryId, areaId, from, to, sort và limit hiệu lực. Cursor vòng tròn còn gắn với
       ba giá trị số đã chuẩn hóa và phiên bản hình học tìm kiếm. Cursor sai phạm vi, bộ lọc không hợp lệ,
       thiếu một phần bộ ba, lặp tham số vòng tròn hoặc dùng vòng tròn thiếu type=found trả 400.
       Khi đổi tham số hoặc tải lại trang đầu, bỏ cursor.
@@ -1419,7 +1459,9 @@
       - UC11
       - UC12
     x-access: guest
-    security: []
+    security:
+      - {}
+      - CoreSession: []
     parameters:
       - $ref: ../components/parameters/Cursor.yaml
       - $ref: ../components/parameters/Limit.yaml
@@ -1573,5 +1615,9 @@
             required: true
       '400':
         $ref: ../components/responses.yaml#/invalidRequest
+      '401':
+        $ref: ../components/responses.yaml#/unauthorized
+      '403':
+        $ref: ../components/responses.yaml#/forbidden
       '503':
         $ref: ../components/responses.yaml#/unavailable

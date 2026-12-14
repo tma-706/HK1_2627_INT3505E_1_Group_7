@@ -16,6 +16,7 @@ export async function loadPublicPosts(
   cursor?: string,
   { q, from, to, areaId, searchLat, searchLng, searchRadiusM }: FoundPostSearchQuery = {},
   request = (url: string, options: RequestInit) => fetch(url, options),
+  accessToken?: string,
 ) {
   const origin = gatewayUrl?.trim().replace(/\/+$/, '');
   if (!origin || !/^https:\/\/[^/?#@]+$/i.test(origin)) {
@@ -32,7 +33,7 @@ export async function loadPublicPosts(
   if (to !== undefined) query.set('to', to);
   if (cursor !== undefined) query.set('cursor', cursor);
   const response = await request(`${origin}/api/v1/posts?${query}`, {
-    headers: { Accept: 'application/json' },
+    headers: { Accept: 'application/json', ...(accessToken && { Authorization: `Bearer ${accessToken}` }) },
     signal,
   });
   if (!response.ok) throw new PublicFeedError(response.status);

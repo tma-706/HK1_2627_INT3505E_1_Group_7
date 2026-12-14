@@ -332,6 +332,7 @@
       SigLIP 2 trả tối đa 5 gợi ý, xếp hạng tối đa 200 bài Found đang mở và hiển thị ngoài nhóm giấy tờ.
       Core ưu tiên bài cùng danh mục cụ thể rồi đến bài mới hơn. Bài Lost cũ chưa có danh mục dùng SigLIP 2.
       Dữ liệu đưa vào SigLIP 2 gồm mô tả Lost và tiêu đề, mô tả công khai của Found sau khi xử lý văn bản.
+      Cả hai nhánh loại bài Found của chính người xem, bài họ đã xoá khỏi gợi ý và bài đã từ chối yêu cầu nhận đồ của họ.
       Trả 409 nếu nội dung hoặc category của bài Lost đổi trong lúc SigLIP 2 xếp hạng.
     operationId: listMatchSuggestions
     x-use-cases: [UC05, UC21]

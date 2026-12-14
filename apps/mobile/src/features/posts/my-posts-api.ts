@@ -7,7 +7,6 @@ export type MyPostPage = Schemas['MyPostPage'];
 export type HistoryPage = Schemas['MyPostInteractionHistory'];
 export type HistoryEvent = Schemas['MyPostInteractionEvent'];
 export type PostType = MyPost['type'];
-export type MatchSuggestions = Schemas['MatchSuggestions'];
 
 export class MyPostsError extends Error {
   constructor(readonly status: number) {
@@ -35,8 +34,4 @@ export function getMyPost(token: string, id: string, signal: AbortSignal) {
 export function listMyPostHistory(token: string, id: string, cursor: string | null, signal: AbortSignal) {
   const path = 'me/posts/' + encodeURIComponent(id) + '/interaction-history';
   return get<HistoryPage>(path + (cursor ? '?cursor=' + encodeURIComponent(cursor) : ''), token, signal);
-}
-
-export function listMatchSuggestions(token: string, id: string, signal: AbortSignal) {
-  return get<MatchSuggestions>('me/posts/' + encodeURIComponent(id) + '/match-suggestions', token, signal);
 }

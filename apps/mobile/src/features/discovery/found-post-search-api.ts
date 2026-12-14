@@ -5,8 +5,8 @@ import { gatewayFetch, gatewayOrigin } from '../../shared/api/gateway';
 const legacyMinimum = 5;
 const publicSearchPoints = Object.values(xuanThuyDemoSearchPoints);
 
-export async function loadFoundPostSearch(query: FoundPostSearchQuery, signal: AbortSignal, cursor?: string) {
-  const load = (filters: FoundPostSearchQuery) => loadPublicPosts(gatewayOrigin, signal, cursor, filters, gatewayFetch);
+export async function loadFoundPostSearch(query: FoundPostSearchQuery, signal: AbortSignal, cursor?: string, token?: string) {
+  const load = (filters: FoundPostSearchQuery) => loadPublicPosts(gatewayOrigin, signal, cursor, filters, gatewayFetch, token);
   try {
     return await load(query);
   } catch (error) {

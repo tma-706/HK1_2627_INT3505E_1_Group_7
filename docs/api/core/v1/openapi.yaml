@@ -145,6 +145,8 @@ paths:
     $ref: ./paths/documents.yaml#/~1item-categories
   /me/posts/{postId}/match-suggestions:
     $ref: ./paths/ai.yaml#/~1me~1posts~1{postId}~1match-suggestions
+  /me/dismissed-found-posts/{postId}:
+    $ref: ./paths/posts.yaml#/~1me~1dismissed-found-posts~1{postId}
 components:
   securitySchemes:
     CoreSession:

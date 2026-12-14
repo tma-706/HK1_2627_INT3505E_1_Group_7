@@ -13,6 +13,7 @@ export type FeedActions = {
   openPost: (postId: string) => void;
   renderTabs: (refresh: () => void) => ReactNode;
   signedIn: boolean;
+  token?: string;
   pending: boolean;
   message?: string;
 };
@@ -48,7 +49,7 @@ function Loading({ label }: { label: string }) {
 
 export default function Feed({
   openRegistration, openLogin, openSearch, openPost, renderTabs,
-  signedIn, pending, message,
+  signedIn, token, pending, message,
 }: FeedActions) {
   const [state, setState] = useState<FeedState>({ busy: 'initial' });
   const currentState = useRef(state);
@@ -105,16 +106,17 @@ export default function Feed({
       fail();
       request.controller.abort();
     }, gatewayReadTimeoutMs);
-    void loadPublicPosts(gatewayOrigin, request.controller.signal, mode === 'more' ? cursor ?? undefined : undefined, {}, gatewayFetch)
+    void loadPublicPosts(gatewayOrigin, request.controller.signal, mode === 'more' ? cursor ?? undefined : undefined, {}, gatewayFetch, token)
       .then(page => settle({
         page: { items: mergePosts(mode === 'more' ? previous.page?.items ?? [] : [], page.items), nextCursor: page.nextCursor },
       }), fail);
-  }, [cancel, update]);
+  }, [cancel, token, update]);
 
   useLayoutEffect(() => {
+    update({ busy: 'initial' });
     load('initial');
     return cancel;
-  }, [cancel, load]);
+  }, [cancel, load, update]);
 
   function refresh() {
     list.current?.scrollToOffset({ offset: 0, animated: false });

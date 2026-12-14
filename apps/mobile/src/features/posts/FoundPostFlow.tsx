@@ -8,7 +8,7 @@ import { FeedPostDetails } from '../discovery/PostDetail';
 import { DateTimeFields, dateTimeValue, selectedDateTime, type DateTimeValue } from './LostTimeRange';
 import { PostLocationPicker } from '../geo/PostLocationFields';
 import VerificationQuestionEditor from './VerificationQuestionEditor';
-import DocumentFields from './DocumentFields';
+import DocumentFields, { postTitle } from './DocumentFields';
 import DocumentPhotoReview from './DocumentPhotoReview';
 import { isDocumentCategory, type DocumentDetails } from '@lost-found/post-rules/categories';
 import { foundPostApi, FoundPostError, type Draft, type FoundInput, type Review, type UploadStatus } from './found-post-api';
@@ -17,6 +17,7 @@ type Step = 'details' | 'questions' | 'preview' | 'complete';
 type SessionApi = ReturnType<typeof foundPostApi>;
 type Issue = { message: string; field?: string; unknown?: boolean; denied?: boolean; loginRequired?: boolean };
 const fieldMessages: Record<string, string> = {
+  categoryId: 'Chọn loại đồ.',
   title: 'Nhập tiêu đề, tối đa 100 ký tự.',
   description: 'Nhập mô tả, tối đa 2.000 ký tự.',
   publicLocationLabel: 'Địa điểm hiển thị tối đa 100 ký tự.',
@@ -45,9 +46,9 @@ export default function FoundPostFlow({ token, resumeId, resumeQuestions, onBack
 }) {
   const [step, setStep] = useState<Step>('details');
   const [draft, setDraft] = useState<Draft>();
-  const [title, setTitle] = useState('');
+  const [customTitle, setCustomTitle] = useState('');
   const [privateNote, setPrivateNote] = useState('');
-  const [categoryId, setCategoryId] = useState('other');
+  const [categoryId, setCategoryId] = useState('');
   const [documentDetails, setDocumentDetails] = useState<DocumentDetails>({});
   const [publicLocationLabel, setPublicLocationLabel] = useState('');
   const [occurredAt, setOccurredAt] = useState<DateTimeValue>({});
@@ -79,7 +80,7 @@ export default function FoundPostFlow({ token, resumeId, resumeQuestions, onBack
     setTextEdit(undefined);
     setStatuses([]);
     setPendingPhotos([]);
-    setTitle('');
+    setCustomTitle('');
     setPrivateNote('');
     setPublicLocationLabel('');
     setLocation(null);
@@ -133,7 +134,7 @@ export default function FoundPostFlow({ token, resumeId, resumeQuestions, onBack
       const saved = await api.draft(resumeId);
       checkActive(signal);
       remember(saved);
-      setTitle(saved.title);
+      setCustomTitle(saved.title);
       setCategoryId(saved.categoryId);
       setDocumentDetails(saved.documentDetails ?? {});
       setPrivateNote(saved.privateNote ?? '');
@@ -169,6 +170,9 @@ export default function FoundPostFlow({ token, resumeId, resumeQuestions, onBack
   });
 
   async function save(api: SessionApi, signal: AbortSignal) {
+    if (!categoryId) throw new FoundPostError(400, 'categoryId');
+    const title = postTitle(categoryId, customTitle, draft);
+    if (!title.trim() || [...title].length > 100) throw new FoundPostError(400, 'title');
     const selected = selectedDateTime(occurredAt);
     if (!selected) throw new FoundPostError(400, 'occurredAt');
     const base = { title, categoryId, documentDetails: isDocumentCategory(categoryId) ? documentDetails : {}, occurredAt: selected.toISOString(), privateNote, publicLocationLabel: publicLocationLabel.trim() };
@@ -329,14 +333,15 @@ export default function FoundPostFlow({ token, resumeId, resumeQuestions, onBack
     <ScrollView scrollEnabled={!mapInteracting} contentContainerStyle={step === 'preview' ? styles.previewBody : styles.body} keyboardShouldPersistTaps="handled">
       {busy && <ActivityIndicator accessibilityLabel="Đang xử lý" color={colors.accent} />}
       {notice && <Text accessibilityRole="alert" style={styles.info}>{notice}</Text>}
-      {issue && !(step === 'details' && issue.field === 'photos') &&
+      {issue && !(step === 'details' && ['photos', 'title', 'categoryId'].includes(issue.field ?? '')) &&
         <Text accessibilityRole="alert" style={styles.error}>{issue.message}</Text>}
       {issue?.loginRequired && <Button title="Đăng nhập lại" onPress={() => onLogin(knownDraft.current, true)} />}
       {issue?.unknown && <Button title="Kiểm tra Bài viết của tôi" onPress={() => onMyPosts()} />}
       {actions && step === 'details' && <>
         <Text style={styles.step}>1. Thông tin</Text>
-        {input('Tiêu đề', 'title', title, setTitle)}
-        <DocumentFields category={categoryId} onCategory={setCategoryId} details={documentDetails} onDetails={setDocumentDetails} disabled={busy} postType="found" />
+        <DocumentFields category={categoryId} title={customTitle} details={documentDetails} onDetails={setDocumentDetails}
+          error={issue?.field === 'title' || issue?.field === 'categoryId' ? issue.message : undefined}
+          onCategory={value => { setCategoryId(value); setIssue(undefined); }} onTitle={setCustomTitle} disabled={busy} postType="found" />
         {input('Mô tả', 'privateNote', privateNote, setPrivateNote, true, 'Thông tin này không được công khai.')}
         <Text style={styles.label}>Điểm nhặt</Text>
         <PostLocationPicker onMapInteraction={setMapInteracting} campus={sampleCampusGeo} type="found" point={location?.point}

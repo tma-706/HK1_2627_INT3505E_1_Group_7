@@ -276,4 +276,10 @@ SELECT NOT EXISTS (SELECT FROM public.schema_migrations WHERE version = '029_doc
     INSERT INTO public.schema_migrations VALUES ('029_document_processing_matching');
 \endif
 
+SELECT NOT EXISTS (SELECT FROM public.schema_migrations WHERE version = '030_dismissed_found_posts') AS apply_migration \gset
+\if :apply_migration
+    \ir migrations/030_dismissed_found_posts.sql
+    INSERT INTO public.schema_migrations VALUES ('030_dismissed_found_posts');
+\endif
+
 COMMIT;
