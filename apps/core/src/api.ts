@@ -1,3 +1,4 @@
+import { setTimeout as delay } from 'node:timers/promises';
 import Fastify from 'fastify';
 import pg, { type PoolConfig } from 'pg';
 import { loadOutboxKey } from './modules/identity/credentials.js';
@@ -26,6 +27,7 @@ import { registerDocumentRoutes } from './modules/documents/routes.js';
 import { startDocumentTasks } from './application/workers/document-workers.js';
 import { registerMatchingRoutes } from './modules/matching/routes.js';
 import { registerDismissalRoutes } from './modules/posts/dismissal-routes.js';
+import { createSemanticWorker } from './modules/matching/semantic-worker.js';
 import { configuredSemanticMatcher } from './modules/matching/siglip.js';
 import { itemCategories } from '@lost-found/post-rules/categories';
 
@@ -104,6 +106,27 @@ if (imageWorkerDb) {
 }
 
 if (identityDb && identity) {
+  if (semanticMatcher) {
+    const processMatch = createSemanticWorker(identityDb, semanticMatcher);
+    const controller = new AbortController();
+    let running: Promise<void>;
+    app.addHook('onReady', async () => {
+      running = (async () => {
+        while (!controller.signal.aborted) {
+          let idle = true;
+          try {
+            const result = await processMatch();
+            idle = result === 'idle';
+            if (result === 'failed') app.log.error('Semantic matching job exhausted its retries');
+          } catch { app.log.error('Semantic matching worker could not process a job'); }
+          if (idle && !controller.signal.aborted) {
+            await delay(1000, undefined, { signal: controller.signal }).catch(() => {});
+          }
+        }
+      })();
+    });
+    app.addHook('onClose', async () => { controller.abort(); await running; });
+  }
   const googleClientId = process.env.LF_GOOGLE_WEB_CLIENT_ID;
   const googleIdentity = googleClientId && createGoogleIdentity(identityDb,
     loadOutboxKey(process.env.LF_IDENTITY_OUTBOX_KEY), googleTokenVerifier(googleClientId));
@@ -154,7 +177,8 @@ app.get('/ready', async (_request, reply) => {
       db.query('SELECT 1 FROM public.posts LIMIT 1'),
       identityDb?.query(`SELECT EXISTS (SELECT FROM public.identity_sessions),
         EXISTS (SELECT FROM public.claim_conversations),
-        EXISTS (SELECT event FROM public.notifications),
+        EXISTS (SELECT suggested_found_post_id FROM public.notifications),
+        EXISTS (SELECT lost_renewed_until FROM public.posts),
         has_table_privilege(current_user, 'public.notifications', 'INSERT')
           AND has_function_privilege(current_user, 'public.deliver_return_reminders()', 'EXECUTE') AS compatible`)
         .then(result => {

@@ -84,7 +84,7 @@ export function listConversations(token: string, cursor: string | null, signal: 
 }
 
 export function listNotifications(token: string, cursor: string | null, signal: AbortSignal) {
-  return request<Schemas['NotificationPage']>(token, pagePath('me/notifications', cursor), signal, 200);
+  return request<Schemas['NotificationPage']>(token, pagePath('me/notifications?matchSuggestions=true', cursor), signal, 200);
 }
 
 export function getConversation(token: string, conversationId: string, signal: AbortSignal) {

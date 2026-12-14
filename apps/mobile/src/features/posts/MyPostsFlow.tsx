@@ -8,7 +8,7 @@ import VerificationQuestionEditor from './VerificationQuestionEditor';
 import MatchSuggestionsPanel from '../matching/MatchSuggestionsPanel';
 import type { SuggestionRemoval } from '../matching/use-suggestion-removals';
 import {
-  getMyPost, listMyPostHistory, listMyPosts, MyPostsError, type HistoryEvent, type MyPost, type PostType,
+  getMyPost, listMyPostHistory, listMyPosts, MyPostsError, renewLostSearch, type HistoryEvent, type MyPost, type PostType,
 } from './my-posts-api';
 
 type Mode = 'initial' | 'refresh' | 'more';
@@ -65,11 +65,19 @@ function PostPhoto({ photo, full = false }: { photo?: MyPost['photos'][number]; 
     : <View style={[frame, styles.placeholder]}><Text style={styles.muted}>Ảnh</Text></View>;
 }
 
+function lostExpired(post: MyPost) {
+  return post.status === 'open' && !!post.lostSearchExpiresAt && +new Date(post.lostSearchExpiresAt) <= Date.now();
+}
+
+function postStatus(post: MyPost) {
+  return lostExpired(post) ? 'Hết hạn' : statuses[post.status];
+}
+
 function PostFacts({ post }: { post: MyPost }) {
   const count = post.type === 'found' ? post.newClaimCount : post.newResponseCount;
   return <>
     <Text style={styles.muted}>Đăng {new Date(post.publishedAt).toLocaleDateString('vi-VN')}</Text>
-    <Text style={styles.muted}>Xử lý · {statuses[post.status]}</Text>
+    <Text style={styles.muted}>Xử lý · {postStatus(post)}</Text>
     <Text style={styles.muted}>Hiển thị · {visibilities[post.visibility]}</Text>
     <Text style={styles.count}>{count} {post.type === 'found' ? 'yêu cầu nhận đồ' : 'phản hồi'} chờ duyệt</Text>
   </>;
@@ -86,9 +94,10 @@ function pageMessage(failure: Failure, history = false) {
 }
 
 export default function MyPostsFlow({ token, onBack, onLogin, onQuestionLogin, initialType = 'lost', initialPostId,
-  initialEditQuestions = false, profileHeader, profileTabs, onOpenSuggestedPost, suggestionRemovals, onDismissed, onRestored, onCloseNotice }: {
+  initialEditQuestions = false, focusSuggestions, profileHeader, profileTabs, onOpenSuggestedPost, suggestionRemovals, onDismissed, onRestored, onCloseNotice }: {
   token: string; onBack: () => void; onLogin: () => void; initialType?: PostType; initialPostId?: string;
   onQuestionLogin: (postId: string) => void; initialEditQuestions?: boolean;
+  focusSuggestions?: boolean;
   profileHeader?: ReactNode; profileTabs?: ReactNode;
   onOpenSuggestedPost: (foundId: string, lostId: string) => void;
   suggestionRemovals?: SuggestionRemoval[];
@@ -101,12 +110,16 @@ export default function MyPostsFlow({ token, onBack, onLogin, onQuestionLogin, i
   const [selected, setSelected] = useState<string>();
   const [detail, setDetail] = useState<MyPost>();
   const [returnTarget, setReturnTarget] = useState<string>();
+  const [renewal, setRenewal] = useState<'pending' | 'done' | 'failed'>();
+  const [, refreshDeadline] = useState(0);
   const [detailError, setDetailError] = useState<number>();
   const [editingQuestions, setEditingQuestions] = useState(initialEditQuestions);
   const [questionLoginTarget, setQuestionLoginTarget] = useState<string>();
   const [history, setHistory] = useState<Page<HistoryEvent>>(emptyPage);
   const [terminal, setTerminal] = useState<401 | 403>();
   const [renderMeasure, setRenderMeasure] = useState<number>();
+  const detailRef = useRef<FlatList<HistoryEvent>>(null);
+  const focusedSuggestions = useRef(false);
   const listRef = useRef<FlatList<MyPost>>(null);
   const active = useRef<Request | null>(null);
   const context = useRef<{ type: PostType; post?: string; terminal?: 401 | 403 }>({ type: initialType });
@@ -210,12 +223,34 @@ export default function MyPostsFlow({ token, onBack, onLogin, onQuestionLogin, i
     setList(previous => ({ ...previous, busy: undefined }));
     setDetail(undefined);
     setDetailError(undefined);
+    setRenewal(undefined);
     setHistory(emptyPage());
     request(signal => getMyPost(token, id, signal), post => {
       setDetail(post);
       if (post.type === 'found') loadHistory(id, 'initial');
     }, denyDetail);
   }
+
+  function renew(post: MyPost) {
+    if (active.current) return;
+    setRenewal('pending');
+    request(signal => renewLostSearch(token, post.postId, signal), ({ lostSearchExpiresAt }) => {
+      setDetail({ ...post, lostSearchExpiresAt });
+      setList(previous => ({
+        ...previous,
+        items: previous.items.map(item => item.postId === post.postId ? { ...item, lostSearchExpiresAt } : item),
+      }));
+      setRenewal('done');
+    }, () => setRenewal('failed'));
+  }
+
+  useEffect(() => {
+    if (detail?.status !== 'open' || !detail.lostSearchExpiresAt) return;
+    const remaining = +new Date(detail.lostSearchExpiresAt) - Date.now();
+    if (remaining <= 0) return;
+    const timer = setTimeout(() => refreshDeadline(value => value + 1), remaining);
+    return () => clearTimeout(timer);
+  }, [detail]);
 
   function selectTab(filter: PostType) {
     if (context.current.type === filter) return;
@@ -229,7 +264,7 @@ export default function MyPostsFlow({ token, onBack, onLogin, onQuestionLogin, i
   function back() {
     if (editingQuestions && detail) { setEditingQuestions(false); return; }
     if (terminal === 401) { onLogin(); return; }
-    if (terminal === 403 || !context.current.post) { cancel(); onBack(); return; }
+    if (terminal === 403 || !context.current.post || (focusSuggestions && selected === initialPostId)) { cancel(); onBack(); return; }
     cancel();
     context.current.post = undefined;
     restoreOffset.current = offset.current;
@@ -362,7 +397,7 @@ export default function MyPostsFlow({ token, onBack, onLogin, onQuestionLogin, i
             : detailError === 400 ? 'Không thể mở bài viết.' : 'Chưa tải được chi tiết bài viết.'}
             action={detailError === 400 || detailError === 403 || detailError === 404 ? 'Quay lại danh sách' : 'Thử lại'}
             onPress={detailError === 400 || detailError === 403 || detailError === 404 ? back : () => openDetail(selected)} />
-          : !detail ? <Loading /> : <FlatList key={selected} data={history.items} keyExtractor={event => event.eventId}
+          : !detail ? <Loading /> : <FlatList ref={detailRef} key={selected} data={history.items} keyExtractor={event => event.eventId}
             contentContainerStyle={styles.list} style={styles.content} onEndReachedThreshold={0.25}
             onEndReached={() => {
               if (detail.type === 'found' && !history.error && !history.busy) loadHistory(selected, 'more', history.cursor);
@@ -372,7 +407,7 @@ export default function MyPostsFlow({ token, onBack, onLogin, onQuestionLogin, i
                 <Text accessibilityRole="header" style={styles.itemTitle}>{detail.title}</Text>
                 <View style={styles.detailMeta}>
                   <Text style={styles.muted}>{detail.type === 'found' ? 'Bài nhặt' : 'Bài mất'} · Đăng {new Date(detail.publishedAt).toLocaleDateString('vi-VN')}</Text>
-                  <Text style={styles.statusPill}>{statuses[detail.status]}</Text>
+                  <Text style={styles.statusPill}>{postStatus(detail)}</Text>
                 </View>
                 {detail.photos.length > 0 && <View style={styles.gallery}>
                   {detail.photos.map(photo => <View key={photo.imageId + ':' + photo.url}
@@ -401,11 +436,27 @@ export default function MyPostsFlow({ token, onBack, onLogin, onQuestionLogin, i
                 </View>}
                 {detail.type === 'found' && <Button title="Sửa câu hỏi xác minh" onPress={() => setEditingQuestions(true)} />}
               </View>
-              {detail.type === 'lost' && detail.status === 'open' && detail.visibility === 'visible' &&
-                <MatchSuggestionsPanel key={detail.postId} token={token} postId={detail.postId} onLogin={onLogin}
-                  removals={suggestionRemovals} onDismissed={onDismissed} onRestored={onRestored}
-                  onCloseNotice={onCloseNotice}
-                  onOpen={id => onOpenSuggestedPost(id, detail.postId)} />}
+              {detail.status === 'open' && detail.lostSearchExpiresAt && <>
+                <Text style={styles.muted}>Hạn tìm · {foundTimeLabel(detail.lostSearchExpiresAt)}</Text>
+                {lostExpired(detail) && detail.visibility === 'visible' && <>
+                  <Button title="Tìm tiếp" disabled={renewal === 'pending'} onPress={() => renew(detail)} />
+                  <Text style={styles.muted}>Mở lại tìm kiếm thêm 14 ngày.</Text>
+                </>}
+                {renewal === 'done' && <Text accessibilityLiveRegion="polite">Đã gia hạn 14 ngày.</Text>}
+                {renewal === 'failed' && <Text accessibilityRole="alert">Chưa gia hạn được. Hãy thử lại.</Text>}
+              </>}
+              {detail.type === 'lost' && detail.status === 'open' && detail.visibility === 'visible' && !lostExpired(detail) &&
+                <View onLayout={event => {
+                  if (!focusSuggestions || focusedSuggestions.current) return;
+                  focusedSuggestions.current = true;
+                  const { y } = event.nativeEvent.layout;
+                  requestAnimationFrame(() => detailRef.current?.scrollToOffset({ offset: y, animated: false }));
+                }}>
+                  <MatchSuggestionsPanel key={detail.postId} token={token} postId={detail.postId} onLogin={onLogin}
+                    removals={suggestionRemovals} onDismissed={onDismissed} onRestored={onRestored}
+                    onCloseNotice={onCloseNotice}
+                    onOpen={id => onOpenSuggestedPost(id, detail.postId)} />
+                </View>}
               {detail.returnActions && <Pressable accessibilityRole="button" accessibilityLabel="Đóng bài và trao trả"
                 onPress={() => setReturnTarget(detail.postId)}
                 style={({ pressed }) => [styles.close, pressed && styles.closePressed]}>

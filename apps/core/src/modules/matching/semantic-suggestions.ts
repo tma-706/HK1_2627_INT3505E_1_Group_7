@@ -2,7 +2,6 @@ import type { PoolClient } from 'pg';
 import { documentCategoryIds } from '@lost-found/post-rules/categories';
 import { foundPublicDescription, maskText } from '@lost-found/post-rules/text';
 import { OperationError } from '../operation-error.js';
-import type { SessionContext } from '../session-context.js';
 import { setFoundPostViewer } from '../posts/dismissed-found-posts.js';
 import { eligibleFound, ownOpenLost, snapshotColumns, type Snapshot } from './suggestion-posts.js';
 import type { SemanticRank } from './siglip.js';
@@ -56,7 +55,7 @@ function sameSnapshot(a: Snapshot, b: Snapshot) {
   return a.categoryId === b.categoryId && a.title === b.title && a.description === b.description;
 }
 
-export async function readRankedSuggestions({ client, accountId }: SessionContext, lost: Snapshot, ranked: RankedCandidates) {
+export async function readRankedSuggestions(client: PoolClient, accountId: string, lost: Snapshot, ranked: RankedCandidates) {
   const current = await ownOpenLost(client, accountId, lost.postId);
   if (!sameSnapshot(current, lost)) throw new OperationError(409);
   await setFoundPostViewer(client, accountId);

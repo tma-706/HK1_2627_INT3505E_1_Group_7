@@ -12,7 +12,7 @@ const conversations = api + '/conversations';
 const conversation = conversations + '/:id';
 const messages = conversation + '/messages';
 const params = (request: FastifyRequest) => request.params as { id: string; messageId: string };
-const query = (request: FastifyRequest) => request.query as { cursor?: unknown; limit?: unknown };
+const query = (request: FastifyRequest) => request.query as { cursor?: unknown; limit?: unknown; matchSuggestions?: unknown };
 
 export async function registerConversationRoutes(app: FastifyInstance, identity: IdentityService, secret: string) {
   registerSessionErrors(app);

@@ -226,6 +226,7 @@ erDiagram
         text claim_id FK
         text request_id FK
         int4 hours
+        text suggested_found_post_id FK
     }
     password_change_mail_jobs {
         uuid event_id PK
@@ -296,6 +297,7 @@ erDiagram
         uuid lease_id
         timestamptz lease_until
         text delivery_status
+        text after_lost_id
     }
     post_returns {
         text request_id PK
@@ -335,6 +337,7 @@ erDiagram
         timestamptz chat_history_before
         timestamptz lifecycle_changed_at
         text public_subarea_id
+        timestamptz lost_renewed_until
     }
     profile_audit {
         uuid event_id PK
@@ -426,6 +429,7 @@ erDiagram
     post_interactions ||--o{ post_interaction_events : "interaction_kind, interaction_id, post_id"
     identity_accounts ||--o{ post_interactions : "sender_account_id"
     posts ||--o{ post_interactions : "post_id, post_type"
+    posts |o--o{ notifications : "suggested_found_post_id"
     posts ||--o{ post_match_outbox : "post_id"
     identity_accounts ||--o{ post_returns : "initiator_id"
     identity_accounts ||--o{ post_returns : "counterpart_id"

@@ -149,7 +149,7 @@ export interface components {
             /** @enum {string} */
             event: "newClaim" | "newFinderResponse" | "claimDecision" | "finderResponseDecision" | "matchSuggestion" | "reportDecision" | "postHidden" | "postRemoved" | "returnReminder" | "appealDecision";
             /**
-             * @description ID yêu cầu nhận đồ, phản hồi tìm đồ hoặc yêu cầu trao trả tương ứng.
+             * @description ID yêu cầu nhận đồ, phản hồi tìm đồ, yêu cầu trao trả hoặc bài Lost của matchSuggestion.
              * @example item-123
              */
             resourceId: string;
@@ -161,6 +161,8 @@ export interface components {
             read: boolean;
             postId?: string;
             postTitle?: string;
+            /** @description Tiêu đề công khai của bài Found khi gợi ý còn khả dụng. */
+            suggestionTitle?: string;
             /** @enum {integer} */
             reminderHours?: 24 | 48;
         };

@@ -809,6 +809,45 @@
         $ref: ../components/responses.yaml#/concealed
       '503':
         $ref: ../components/responses.yaml#/unavailable
+/me/posts/{postId}/search-renewal:
+  put:
+    tags:
+      - Bài đăng
+    summary: Tìm tiếp cho bài Lost
+    description: >-
+      Chủ bài Lost đang mở và hiển thị có thể tìm tiếp khi hết hạn. Hạn mới là 14 ngày kể từ lúc gia hạn.
+      Gọi lại khi bài còn hạn trả về hạn hiện tại.
+    operationId: renewLostSearch
+    security:
+      - CoreSession: []
+    parameters:
+      - name: postId
+        in: path
+        required: true
+        schema:
+          type: string
+    responses:
+      '200':
+        description: Hạn nhận gợi ý hiện tại.
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [lostSearchExpiresAt]
+              properties:
+                lostSearchExpiresAt:
+                  type: string
+                  format: date-time
+      '401':
+        $ref: ../components/responses.yaml#/unauthorized
+      '403':
+        $ref: ../components/responses.yaml#/forbidden
+      '404':
+        $ref: ../components/responses.yaml#/concealed
+      '409':
+        description: Bài đã đóng, đã trao trả hoặc không hiển thị.
+      '503':
+        $ref: ../components/responses.yaml#/unavailable
 /me/posts/{postId}/location:
   parameters:
     - name: postId

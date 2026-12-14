@@ -1,8 +1,11 @@
 \set ON_ERROR_STOP on
--- Run as migration owner after 036. Aggregate counts only.
+-- Run as migration owner after 036 or 037. Aggregate counts only.
 BEGIN READ ONLY;
 SET LOCAL statement_timeout = '30s';
 DO $$
+DECLARE
+    with_match_notifications boolean := EXISTS (
+        SELECT FROM public.schema_migrations WHERE version = '037_lost_expiry_match_notifications');
 BEGIN
     IF (SELECT count(*) FROM public.schema_migrations
         WHERE version IN ('031_unified_returns','032_delivery','033_compact_workflow',
@@ -11,9 +14,9 @@ BEGIN
         OR (SELECT count(*) FROM pg_tables WHERE schemaname='public') <> 41
         OR (SELECT count(*) FROM pg_attribute a JOIN pg_class c ON c.oid=a.attrelid
             WHERE c.relnamespace='public'::regnamespace AND c.relkind IN ('r','p')
-              AND a.attnum>0 AND NOT a.attisdropped) <> 306
+              AND a.attnum>0 AND NOT a.attisdropped) <> (CASE WHEN with_match_notifications THEN 309 ELSE 306 END)
         OR (SELECT count(*) FROM pg_constraint
-            WHERE connamespace='public'::regnamespace AND contype='f') <> 47
+            WHERE connamespace='public'::regnamespace AND contype='f') <> (CASE WHEN with_match_notifications THEN 48 ELSE 47 END)
         OR NOT has_column_privilege('core_reader','public.posts','public_subarea_id','SELECT')
         OR NOT has_column_privilege('core_identity','public.post_interactions','submitted_at','SELECT')
         OR to_regnamespace('lf_archive') IS NOT NULL OR to_regnamespace('media_fixture') IS NOT NULL
@@ -22,6 +25,13 @@ BEGIN
         OR NOT has_function_privilege('identity_worker','public.deliver_return_reminders()','EXECUTE')
         OR has_column_privilege('core_identity','public.claim_conversations','handover_first_agreed_by','UPDATE')
     THEN RAISE EXCEPTION 'Unexpected workflow version or permissions'; END IF;
+
+    IF with_match_notifications THEN
+        IF NOT has_function_privilege('core_identity','public.notify_match_suggestion(text,text)','EXECUTE')
+           OR NOT has_function_privilege('identity_worker','public.notify_match_suggestion(text,text)','EXECUTE')
+           OR NOT has_column_privilege('core_identity','public.posts','lost_renewed_until','UPDATE')
+        THEN RAISE EXCEPTION 'Missing Lost search permissions'; END IF;
+    END IF;
 
     IF EXISTS (SELECT FROM public.posts p
         LEFT JOIN public.post_returns r ON p.post_id = r.post_id AND r.status = 'pending'

@@ -16,6 +16,10 @@ required:
   - newResponseCount
   - acceptedInteractionId
 properties:
+  lostSearchExpiresAt:
+    type: string
+    format: date-time
+    description: Hạn nhận gợi ý của bài Lost. Mốc đầu tiên là 14 ngày sau occurredAt.
   returnActions:
     $ref: ./ReturnActions.yaml
   postId:

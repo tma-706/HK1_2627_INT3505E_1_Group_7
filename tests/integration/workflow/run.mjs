@@ -9,6 +9,7 @@ import { registerAvatarUploads } from '../../../apps/core/dist/modules/profile/m
 import { registerDraftUploads, draftPhotoHandlers } from '../../../apps/core/dist/modules/posts/draft-images.js';
 import { registerPostDrafts } from '../../../apps/core/dist/modules/posts/drafts.js';
 import { sampleCampusGeo } from '@lost-found/post-rules/geo';
+import { registerMyPosts } from '../../../apps/core/dist/modules/posts/my-posts.js';
 import { registerPostReturns } from '../../../apps/core/dist/modules/posts/post-return-routes.js';
 
 const require = createRequire(new URL('../../../apps/core/package.json', import.meta.url));
@@ -25,6 +26,7 @@ app.register(scope => registerClaimRoutes(scope, identity, 'cursor', 'https://ex
 app.register(scope => registerConversationRoutes(scope, identity, 'cursor'));
 app.register(scope => registerPostDrafts(scope, identity, 'https://example.test'));
 app.register(scope => registerPostReturns(scope, identity));
+app.register(scope => registerMyPosts(scope, identity, 'cursor', 'https://example.test'));
 // Exercise the actual upload routes and PostgreSQL roles without issuing external storage requests.
 const storage = {
   uploadEndpoint: 'https://example.test/upload',
@@ -118,9 +120,34 @@ try {
     }
     const published = await request(a, 'POST', 'post-drafts/' + draft.draftId + '/publications', {}, 201);
     const queued = await admin.query("SELECT 1 FROM post_match_outbox WHERE post_id=$1 AND delivery_status='queued'", [published.postId]);
-    assert.equal(queued.rowCount, document ? 1 : 0);
+    assert.equal(queued.rowCount, 1);
   }
-  console.log('PASS only document publications enqueue matching jobs');
+  console.log('PASS all publications enqueue matching jobs');
+
+  const lostId = randomUUID(), foundId = randomUUID();
+  await admin.query(`INSERT INTO posts(post_id,type,title,description,category_id,area_id,occurred_at,published_at,
+    status,visibility,author_display_name,share_url,custody,author_account_id)
+    VALUES ($1,'lost','Lost search','Test item','other','vnu-xuan-thuy',now()-interval '15 days',now(),
+      'open','visible','Test','https://example.test/lost',NULL,$3),
+    ($2,'found','Found item','Test item','other','vnu-xuan-thuy',now(),now(),
+      'open','visible','Test','https://example.test/found','heldByFinder',$4)`, [lostId, foundId, a.id, b.id]);
+  const lostPath = 'me/posts/' + lostId;
+  const notifyMatch = () => worker.query('SELECT public.notify_match_suggestion($1,$2)', [lostId, foundId]);
+  const matchingInbox = async user => (await get(user, 'me/notifications?matchSuggestions=true')).items;
+  assert.ok(Date.parse((await get(a, lostPath)).lostSearchExpiresAt) < Date.now());
+  await notifyMatch();
+  assert.deepEqual(await matchingInbox(a), []);
+  await request(b, 'PUT', lostPath + '/search-renewal', undefined, 404);
+  const renewed = await request(a, 'PUT', lostPath + '/search-renewal');
+  assert.ok(Date.parse(renewed.lostSearchExpiresAt) > Date.now() + 13 * 86_400_000);
+  assert.deepEqual(await request(a, 'PUT', lostPath + '/search-renewal'), renewed);
+  await notifyMatch();
+  await notifyMatch();
+  assert.deepEqual((await matchingInbox(a)).map(item => [item.event, item.postId, item.suggestionTitle]),
+    [['matchSuggestion', lostId, 'Found item']]);
+  assert.deepEqual(await matchingInbox(outsider), []);
+  assert.deepEqual(await inbox(a), []);
+  console.log('PASS Lost expiry, renewal, and inbox deduplication and compatibility');
   const first = await match(a, b);
   assert.deepEqual((await inbox(a)).map(n => n.event), ['newClaim']);
   assert.deepEqual((await inbox(b)).map(n => n.event), ['claimDecision']);

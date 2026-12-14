@@ -4,6 +4,11 @@ export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
         MyPost: {
+            /**
+             * Format: date-time
+             * @description Hạn nhận gợi ý của bài Lost. Mốc đầu tiên là 14 ngày sau occurredAt.
+             */
+            lostSearchExpiresAt?: string;
             returnActions?: components["schemas"]["ReturnActions"];
             /** @example item-123 */
             postId: string;

@@ -30,4 +30,8 @@ SELECT to_regclass('public.document_processing_jobs') IS NOT NULL AS document_pr
     ALTER POLICY document_profiles_background ON public.document_post_profiles TO identity_worker, core_image_worker;
     ALTER POLICY document_suggestions_background ON public.document_match_suggestions TO identity_worker, core_image_worker;
 \endif
+SELECT to_regprocedure('public.notify_match_suggestion(text,text)') IS NOT NULL AS match_notifications_installed \gset
+\if :match_notifications_installed
+    GRANT EXECUTE ON FUNCTION public.notify_match_suggestion(text,text) TO core_image_worker;
+\endif
 COMMIT;

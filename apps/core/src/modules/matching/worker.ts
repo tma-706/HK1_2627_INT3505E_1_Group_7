@@ -143,6 +143,12 @@ export function createMatchingWorker(db: Pool, provider: DocumentMatcher) {
               matcher_version=EXCLUDED.matcher_version,updated_at=now()
             WHERE document_match_suggestions.lost_revision <= EXCLUDED.lost_revision
               AND document_match_suggestions.found_revision <= EXCLUDED.found_revision`, [JSON.stringify(records)]);
+          await client.query(`SELECT public.notify_match_suggestion(m.lost_post_id, m.found_post_id)
+            FROM public.document_match_suggestions m
+            JOIN jsonb_to_recordset($1::jsonb) AS x(lost_id text,found_id text,lost_revision integer,found_revision integer)
+              ON (m.lost_post_id,m.found_post_id,m.lost_revision,m.found_revision)
+                = (x.lost_id,x.found_id,x.lost_revision,x.found_revision)
+            ORDER BY m.lost_post_id,m.found_post_id`, [JSON.stringify(records)]);
         }
         await finish(client);
       });

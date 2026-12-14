@@ -10,8 +10,9 @@ import { useConversationItem } from './ConversationItem';
 import PostReturnScreen from '../returns/PostReturnScreen';
 import type { ClaimSelection } from './ClaimDetail';
 
-export default function ClaimNotifications({ token, accountId, tabs, onBack, onLogin, selectClaim }: {
+export default function ClaimNotifications({ token, accountId, tabs, onBack, onLogin, selectClaim, openSuggestions }: {
   token: string; accountId: string; tabs?: ReactNode; onBack: () => void; onLogin: () => void; selectClaim: (claim: ClaimSelection) => void;
+  openSuggestions: (lostPostId: string) => void;
 }) {
   const [target, setTarget] = useState<{ postId: string; requestId: string; response?: boolean }>();
   const [items, setItems] = useState<Notification[]>([]);
@@ -65,8 +66,10 @@ export default function ClaimNotifications({ token, accountId, tabs, onBack, onL
         const postId = item.postId;
         if (!postId) return null;
         const claim = item.event === 'newClaim' || item.event === 'claimDecision';
+        const match = item.event === 'matchSuggestion';
         const unseen = !isNotificationRead(accountId, item);
-        const title = item.event === 'claimDecision' ? 'Đã có kết quả yêu cầu nhận đồ'
+        const title = match ? (item.suggestionTitle ? 'Có gợi ý mới' : 'Gợi ý từng được tìm thấy')
+          : item.event === 'claimDecision' ? 'Đã có kết quả yêu cầu nhận đồ'
           : claim ? 'Yêu cầu mới cho bài nhặt'
           : item.reminderHours ? `Nhắc xác nhận sau ${item.reminderHours} giờ` : 'Nhắc xác nhận trao trả';
         const time = displayTime(item.createdAt, 'short');
@@ -75,15 +78,17 @@ export default function ClaimNotifications({ token, accountId, tabs, onBack, onL
             markNotificationRead(accountId, item);
             setItems(previous => previous.map(entry => entry.notificationId === item.notificationId ? { ...entry, read: true } : entry));
             if (claim) selectClaim({ postId, claimId: item.resourceId, review: item.event === 'newClaim' });
+            else if (match) openSuggestions(postId);
             else setTarget({ postId, requestId: item.resourceId });
           }}
           style={({ pressed }) => [notificationStyles.row, unseen && notificationStyles.unseen, pressed && claimListStyles.pressed]}>
-          <NotificationPhoto postId={postId} token={token} revision={photoRevision} />
+          {match ? <ConversationPhoto size={52} /> : <NotificationPhoto postId={postId} token={token} revision={photoRevision} />}
           <View style={notificationStyles.copy}>
             <View style={notificationStyles.titleLine}>
               {unseen && <View style={notificationStyles.dot} />}
               <Text style={[styles.heading, notificationStyles.title]}>{title}</Text>
             </View>
+            {!!item.suggestionTitle && <Text style={styles.muted}>{item.suggestionTitle}</Text>}
             {!!item.postTitle && <Text style={styles.muted}>{item.postTitle}</Text>}
             <Text style={styles.muted}>{time}</Text>
           </View>

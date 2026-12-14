@@ -9,6 +9,7 @@ import { bodyRecord, requiredText } from '../request-body.js';
 import { draftQuestionWarnings } from './draft-question-warnings.js';
 import { currentDraftReview, draftPhotos, draftQuestions, ownDraft } from './draft-store.js';
 import { postPhoto, privatePostPhoto, type PostStorage } from './post-photos.js';
+import { lostSearchWindow } from './lost-expiry.js';
 import { approvedDocumentRenditions } from '../documents/reviews.js';
 
 export async function publishPost(context: SessionContext, draftId: string, body: unknown, origin: string, storage?: PostStorage) {
@@ -84,16 +85,15 @@ export async function publishPost(context: SessionContext, draftId: string, body
     await client.query(`INSERT INTO public.published_post_photos (post_id, image_id, position, rendition_key)
       VALUES ($1, $2, $3, $4)`, [postId, photo.imageId, index + 1, photo.key]);
   }
-  if (isDocumentCategory(draft.category_id)) {
-    await client.query('INSERT INTO public.post_match_outbox (event_id, post_id, revision) VALUES ($1, $2, $3)',
-      [randomUUID(), postId, draft.revision]);
-  }
+  await client.query('INSERT INTO public.post_match_outbox (event_id, post_id, revision) VALUES ($1, $2, $3)',
+    [randomUUID(), postId, draft.revision]);
   await client.query('UPDATE public.post_drafts SET published_post_id = $2, updated_at = $3 WHERE draft_id = $1',
     [draft.draft_id, postId, now]);
   return {
     postId, type: draft.type, title, description,
     categoryId: draft.category_id, areaId: location.areaId, ...(review?.publicLocationLabelPreview && { publicLocationLabel: review.publicLocationLabelPreview }), occurredAt: draft.occurred_at,
     ...(draft.occurred_until && { occurredUntil: draft.occurred_until }),
+    ...(!isFound && { lostSearchExpiresAt: new Date(+draft.occurred_at + lostSearchWindow) }),
     publishedAt: now, status: 'open', visibility: 'visible', newClaimCount: 0, newResponseCount: 0,
     acceptedInteractionId: null, photos: responsePhotos,
     ...(draft.custody && { custody: draft.custody }),

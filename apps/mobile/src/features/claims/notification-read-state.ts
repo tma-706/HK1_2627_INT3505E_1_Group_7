@@ -25,7 +25,7 @@ function readIds(accountId: string) {
 }
 
 export function isInboxNotification(item: Notification) {
-  return Boolean(item.postId) && ['newClaim', 'claimDecision', 'returnReminder'].includes(item.event);
+  return Boolean(item.postId) && ['newClaim', 'claimDecision', 'returnReminder', 'matchSuggestion'].includes(item.event);
 }
 
 export function isNotificationRead(accountId: string, item: Notification) {

@@ -411,7 +411,8 @@
       Chỉ thông báo của tài khoản hiện tại, mới nhất trước rồi ID giảm dần.
       newClaim dành cho tác giả, claimDecision dành cho người gửi. resourceId là ID claim. Với UC10, returnReminder dùng
       resourceId là ID yêu cầu trao trả. Hệ thống tạo một thông báo cho bên cần xác nhận ở mỗi mốc
-      24 và 48 giờ nếu yêu cầu còn chờ và chưa hết hạn khi worker xử lý. Trạng thái email và gửi lại thuộc Worker.
+      24 và 48 giờ nếu yêu cầu còn chờ và chưa hết hạn khi worker xử lý. Khi matchSuggestions=true, trả thêm
+      matchSuggestion với postId và resourceId là ID bài Lost, cùng suggestionTitle nếu Found còn khả dụng.
     operationId: listMyNotifications
     x-use-cases:
       - UC20
@@ -422,6 +423,12 @@
     parameters:
       - $ref: ../components/parameters/Cursor.yaml
       - $ref: ../components/parameters/Limit.yaml
+      - name: matchSuggestions
+        in: query
+        description: Bao gồm thông báo có bài nhặt gợi ý.
+        schema:
+          type: boolean
+          default: false
     responses:
       '200':
         description: Thao tác hoàn tất.

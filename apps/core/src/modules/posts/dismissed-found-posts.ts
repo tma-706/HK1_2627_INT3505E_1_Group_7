@@ -16,7 +16,7 @@ export async function dismissFoundPost({ client, accountId }: SessionContext, po
   await setFoundPostViewer(client, accountId);
   const { rows: [post] } = await client.query(`SELECT post_id FROM public.posts
     WHERE post_id = $1 AND type = 'found' AND author_account_id IS DISTINCT FROM $2
-      AND ((status = 'open' AND visibility = 'visible') OR ${isDismissed('posts.post_id')})`,
+      AND ((status = 'open' AND visibility = 'visible') OR ${isDismissed('posts.post_id')}) FOR UPDATE`,
   [postId, accountId]);
   if (!post) throw new OperationError(404);
 
@@ -26,6 +26,7 @@ export async function dismissFoundPost({ client, accountId }: SessionContext, po
 
 export async function restoreFoundPost({ client, accountId }: SessionContext, postId: string) {
   await setFoundPostViewer(client, accountId);
+  await client.query(`SELECT post_id FROM public.posts WHERE post_id=$1 AND type='found' FOR UPDATE`, [postId]);
   await client.query('DELETE FROM public.dismissed_found_posts WHERE account_id = $1 AND found_post_id = $2',
     [accountId, postId]);
 }

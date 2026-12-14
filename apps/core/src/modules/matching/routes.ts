@@ -29,7 +29,7 @@ export async function registerMatchingRoutes(app: FastifyInstance, identity: Ide
     if (!candidates.length) return { body: semanticView('ready') };
     const ranked = await rankCandidates(semantic, lost, candidates);
     const items = await withRequestSession(identity, request, false, (_request, context) =>
-      readRankedSuggestions(context, lost, ranked));
+      readRankedSuggestions(context.client, context.accountId, lost, ranked));
     return { body: semanticView('ready', items) };
   }));
 }

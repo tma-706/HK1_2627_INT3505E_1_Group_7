@@ -1,3 +1,5 @@
+import { lostDeadline, renewLostSearch } from './lost-expiry.js';
+import { sessionHandler } from '../session-http.js';
 import { returnActions } from './post-returns.js';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { PoolClient } from 'pg';
@@ -20,6 +22,7 @@ type PostRow = {
   occurredAt: Date;
   occurredUntil: Date | null;
   publishedAt: Date;
+  lostSearchExpiresAt: Date | null;
   status: string;
   visibility: string;
   custody: string | null;
@@ -31,7 +34,8 @@ type HistoryRow = { eventId: string; interactionId: string; type: string; occurr
 
 const postColumns = `p.post_id AS "postId", p.type, p.title, p.description, p.category_id AS "categoryId",
   p.area_id AS "areaId", p.public_location_label AS "publicLocationLabel", p.occurred_at AS "occurredAt", p.occurred_until AS "occurredUntil", p.published_at AS "publishedAt",
-  p.status, p.visibility, p.custody`;
+  p.status, p.visibility, p.custody,
+  CASE WHEN p.type='lost' THEN ${lostDeadline('p')} END AS "lostSearchExpiresAt"`;
 // Code shared by the count, accepted interaction and history projections.
 const authorReadable = 'i.post_id = p.post_id AND i.author_readable';
 const interactionColumns = `
@@ -40,10 +44,11 @@ const interactionColumns = `
   (SELECT i.interaction_id FROM public.post_interactions i
     WHERE ${authorReadable} AND i.status IN ('approved', 'accepted')) AS "acceptedInteractionId"`;
 
-function postDto({ custody, privateNote, occurredUntil, pendingCount, publicLocationLabel, ...post }: PostRow, photos: ReturnType<typeof postPhoto>[] = []) {
+function postDto({ custody, privateNote, occurredUntil, lostSearchExpiresAt, pendingCount, publicLocationLabel, ...post }: PostRow, photos: ReturnType<typeof postPhoto>[] = []) {
   return {
     ...post, photos,
     ...(publicLocationLabel && { publicLocationLabel }),
+    ...(lostSearchExpiresAt && { lostSearchExpiresAt }),
     ...(occurredUntil && { occurredUntil }),
     newClaimCount: post.type === 'found' ? pendingCount : 0,
     newResponseCount: post.type === 'lost' ? pendingCount : 0,
@@ -90,7 +95,7 @@ export async function registerMyPosts(app: FastifyInstance, identity: IdentitySe
     const { rows } = await client.query<PostRow>(`
       SELECT ${postColumns}, ${interactionColumns} FROM (
         SELECT post_id, type, title, description, category_id, area_id, public_location_label,
-          occurred_at, occurred_until, published_at, status, visibility, custody
+          occurred_at, occurred_until, lost_renewed_until, published_at, status, visibility, custody
         FROM public.posts
         WHERE author_account_id = $1
           AND ($2::text IS NULL OR type = $2)
@@ -114,6 +119,10 @@ export async function registerMyPosts(app: FastifyInstance, identity: IdentitySe
       const photos = await readOwnerPhotos(client, [postId], id, expiresAt, origin, storage);
       return { value: { ...postDto(rows[0], photos.get(postId)), returnActions: await returnActions(client, postId, id) } };
     }));
+
+  app.put(`${api}/me/posts/:postId/search-renewal`, sessionHandler(identity, true, async (request, context) => ({
+    body: await renewLostSearch(context, (request.params as { postId: string }).postId),
+  })));
 
   app.get<{ Params: { postId: string } }>(`${api}/me/posts/:postId/location`, (request, reply) =>
     read(request, reply, async (client, id) => {
