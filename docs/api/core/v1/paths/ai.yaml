@@ -4,12 +4,13 @@
   get:
     tags:
       - AI và dữ liệu đã che
-    summary: Xem gợi ý bài Found theo mô tả bài Lost của tôi
+    summary: Xem gợi ý bài Found cho bài Lost của tôi
     description: >-
       Chỉ tác giả đã xác thực email và có phiên hiệu lực được xem gợi ý cho bài Lost open và visible.
-      Core gửi bản mô tả đã che cho dịch vụ nội bộ và kiểm lại quyền, trạng thái và mô tả trước khi trả.
-      Trả tối đa 5 bài Found open và visible có cosine đạt ngưỡng cấu hình, giảm dần theo điểm rồi ID.
-      Nếu không có ứng viên đạt ngưỡng, trả items rỗng. Nếu mô tả Lost đổi trong lúc xếp hạng, trả 409.
+      Core gửi tiêu đề và mô tả đã che cùng ảnh đại diện đã xử lý nếu đọc được cho dịch vụ nội bộ.
+      Core kết hợp điểm mô hình với vị trí và thời gian xảy ra sự kiện, rồi kiểm lại quyền, trạng thái và các dữ liệu dùng để tính điểm.
+      Trả tối đa 10 bài Found open và visible theo điểm giảm dần rồi theo ID tăng dần khi đồng điểm.
+      Nếu không còn bài Found đủ điều kiện, trả items rỗng. Nếu dữ liệu Lost đã dùng thay đổi trong lúc xếp hạng, trả 409.
       Trả 503 khi dịch vụ model không khả dụng hoặc gallery vượt quá giới hạn 200 bài cho lượt xếp hạng.
     operationId: listMatchSuggestions
     x-use-cases:

@@ -80,7 +80,7 @@ export interface components {
         MatchSuggestions: {
             items: {
                 candidatePostId: string;
-                /** @description Độ tương đồng cosine giữa hai mô tả. */
+                /** @description Điểm xếp hạng kết hợp độ tương đồng tiêu đề, mô tả và ảnh với mức phù hợp về không gian và thời gian khi có dữ liệu. */
                 score: number;
                 title: string;
                 description: string;

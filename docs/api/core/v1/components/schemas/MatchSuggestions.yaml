@@ -4,7 +4,7 @@ required: [items]
 properties:
   items:
     type: array
-    maxItems: 5
+    maxItems: 10
     items:
       type: object
       additionalProperties: false
@@ -17,7 +17,7 @@ properties:
           type: number
           minimum: -1
           maximum: 1
-          description: Độ tương đồng cosine giữa hai mô tả.
+          description: Điểm xếp hạng kết hợp độ tương đồng tiêu đề, mô tả và ảnh với mức phù hợp về không gian và thời gian khi có dữ liệu.
         title:
           type: string
         description:
