@@ -6,6 +6,11 @@ Bản bàn giao Android gọi Core HTTPS trên Render, dùng PostgreSQL và kho 
 - [OpenAPI của bản bàn giao](docs/api/core/v1/openapi.yaml)
 - [Phạm vi và use case](docs/core-api/scope.md)
 
+## Android staging Sprint 3
+
+- APK Android ARM64 phiên bản 1.0.2 (version code 12), package `vn.campus.lostfound.staging`. [Tệp cài đặt](releases/android/Lost-and-Found-v1.0.2-Staging-arm64.apk)
+- Core staging dùng PostgreSQL đã áp dụng migration `030_dismissed_found_posts`. [Hướng dẫn triển khai](docs/core-api/render-staging.md)
+
 ## Bản chuẩn để phát triển
 
 **Lost & Found v1.0.0** là bản chuẩn hiện tại. Bắt đầu thay đổi mới từ nhánh `codex/lost-found-v1.0.0`. Lấy hành vi hiện hành từ mã Mobile và Core, hợp đồng OpenAPI và các migration trên nhánh này. Khi cần tra phiên bản cũ, dùng lịch sử Git để đối chiếu quyết định và nguồn gốc thay đổi.

@@ -7,7 +7,7 @@ import { createMediaStorage, mediaStorageEnabled } from './modules/media/storage
 import { createAvatarCleanup, createAvatarWorker, createPasswordChangeMailer } from './modules/profile/worker.js';
 import { deliverClaimNotifications, deliverReturnReminders } from './modules/conversations/message-notifications.js';
 import { createDraftImageWorker } from './modules/posts/draft-image-worker.js';
-import { startDocumentTasks } from './modules/documents/background.js';
+import { startDocumentTasks } from './application/workers/document-workers.js';
 
 const key = loadOutboxKey(process.env.LF_IDENTITY_OUTBOX_KEY);
 const resendApiKey = process.env.LF_RESEND_API_KEY;

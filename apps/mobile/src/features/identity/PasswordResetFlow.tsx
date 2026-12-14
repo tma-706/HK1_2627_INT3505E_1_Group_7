@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import { BackHandler, Text } from 'react-native';
 import { gatewayReadTimeoutMs } from '../../shared/api/gateway';
 import { Button } from '../../shared/ui/MobileUI';
-import { EmailCodeInput, EmailInput, IdentityLayout, PasswordInput, Resend, retryDeadline, styles, timeLeft } from './IdentityScreen';
+import { EmailCodeInput, EmailInput, IdentityLayout, PasswordInput, Resend, styles, timeLeft } from './IdentityScreen';
+import { retryDeadline } from './identity-retry';
 import { confirmPasswordReset, requestPasswordReset, resetPassword } from './identity-api';
 
 export default function PasswordResetFlow({ initialEmail, onClose }: {
