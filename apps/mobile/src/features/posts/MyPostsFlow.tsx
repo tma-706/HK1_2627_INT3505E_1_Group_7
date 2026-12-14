@@ -387,13 +387,13 @@ export default function MyPostsFlow({ token, onBack, onLogin, onQuestionLogin, i
                   <Text style={styles.text}>{foundTimeLabel(detail.occurredAt)}
                     {detail.occurredUntil ? ` – ${foundTimeLabel(detail.occurredUntil)}` : ''}</Text>
                   <Text style={styles.muted}>Hiển thị · {visibilities[detail.visibility]}</Text>
-                  <View style={styles.description}>
+                  {!!(detail.privateNote?.trim() || detail.description?.trim()) && <View style={styles.description}>
                     <Text style={styles.count}>{detail.privateNote?.trim() ? 'Mô tả' : 'Mô tả bài viết'}</Text>
                     {detail.privateNote?.trim() ? <>
                       <Text style={styles.muted}>Không hiển thị công khai</Text>
                       <Text style={styles.text}>{detail.privateNote}</Text>
-                    </> : <Text style={styles.text}>{detail.description?.trim() || 'Chưa có mô tả.'}</Text>}
-                  </View>
+                    </> : <Text style={styles.text}>{detail.description?.trim()}</Text>}
+                  </View>}
                 </View>
                 {detail.privateNote?.trim() && detail.description?.trim() && <View style={styles.detailCard}>
                   <Text style={styles.detailLabel}>Mô tả bài viết</Text>

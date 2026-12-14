@@ -297,5 +297,11 @@ SELECT NOT EXISTS (SELECT FROM public.schema_migrations WHERE version = '033_com
     INSERT INTO public.schema_migrations VALUES ('033_compact_workflow');
 \endif
 
+SELECT NOT EXISTS (SELECT FROM public.schema_migrations WHERE version = '034_found_public_description') AS apply_migration \gset
+\if :apply_migration
+    \ir migrations/034_found_public_description.sql
+    INSERT INTO public.schema_migrations VALUES ('034_found_public_description');
+\endif
+
 GRANT SELECT (public_subarea_id) ON public.posts TO core_reader, core_identity;
 COMMIT;

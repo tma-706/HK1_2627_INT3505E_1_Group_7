@@ -9,7 +9,7 @@ import { rankCandidates, readRankedSuggestions, readSemanticCandidates, semantic
 import { ownOpenLost, type Snapshot } from './suggestion-posts.js';
 
 type Prepared = { view: Awaited<ReturnType<typeof documentSuggestions>> | ReturnType<typeof semanticView> }
-  | { lost: Snapshot; candidates: Snapshot[]; semantic: SemanticMatcher };
+  | { lost: Snapshot; candidates: Awaited<ReturnType<typeof readSemanticCandidates>>; semantic: SemanticMatcher };
 
 export async function registerMatchingRoutes(app: FastifyInstance, identity: IdentityService, documentEnabled: boolean,
   semantic?: SemanticMatcher) {

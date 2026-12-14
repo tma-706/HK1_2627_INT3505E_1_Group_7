@@ -5,8 +5,10 @@
     summary: Tạo bản nháp Lost hoặc Found
     description: >-
       Tài khoản đã xác thực email, có phiên hiệu lực. Core kiểm lại chính sách khóa và quyền theo tài nguyên.
-      Chủ thể của phiên sở hữu bản nháp. Bản nháp Found có cách bảo quản và ghi chú tùy chọn chỉ Finder tạo bài
-      được đọc. Ghi chú riêng chỉ dùng cho dữ liệu chính chủ và bị loại khỏi mọi đầu vào gửi AI bên thứ ba.
+      Chủ thể của phiên sở hữu bản nháp. Bản nháp Found có cách bảo quản và mô tả riêng tùy chọn.
+      Chỉ Finder tạo bài được đọc mô tả riêng qua API. Core có thể dùng văn bản đã che thông tin liên hệ
+      để đối sánh qua SigLIP 2 tự host. Trường mô tả công khai có thể là chuỗi rỗng với Found.
+      Lost yêu cầu mô tả có nội dung.
       Giữ cùng một loại bài trong suốt vòng đời. Có thể bỏ location để lưu nháp chưa chọn vị trí.
       Luồng đăng Found gửi thông tin đồ nhặt mà không cần categoryId. Nếu trường vắng, Core gán
       mã hệ thống uncategorized cho nháp và bản xuất bản để đáp ứng các schema đọc hiện có.

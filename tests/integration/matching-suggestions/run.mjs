@@ -7,6 +7,8 @@ import { tokenDigest } from '../../../apps/core/dist/modules/identity/credential
 import { registerMatchingRoutes } from '../../../apps/core/dist/modules/matching/routes.js';
 import { registerDismissalRoutes } from '../../../apps/core/dist/modules/posts/dismissal-routes.js';
 import { registerPosts } from '../../../apps/core/dist/modules/posts/feed.js';
+import { registerPostDrafts } from '../../../apps/core/dist/modules/posts/drafts.js';
+import { sampleCampusGeo } from '@lost-found/post-rules/geo';
 
 const port = Number(process.env.LF_MATCH_TEST_PGPORT);
 assert.ok(Number.isInteger(port) && port > 0, 'Set LF_MATCH_TEST_PGPORT for a disposable matching_test database.');
@@ -23,9 +25,11 @@ const identity = createIdentityService(core, randomBytes(32));
 const origin = 'https://example.test';
 let duringRank;
 let rankedIds;
+let rankingInput;
 app.register(scope => registerMatchingRoutes(scope, identity, true, {
   minScore: 0.9,
-  async rank(_description, candidates) {
+  async rank(description, candidates) {
+    rankingInput = { description, candidates };
     rankedIds = candidates.map(item => item.postId);
     await duringRank?.();
     return candidates.map(item => ({
@@ -34,6 +38,7 @@ app.register(scope => registerMatchingRoutes(scope, identity, true, {
   },
 }));
 app.register(scope => registerDismissalRoutes(scope, identity));
+app.register(scope => registerPostDrafts(scope, identity, origin));
 registerPosts(app, reader, 'test-cursor-secret', origin, identity);
 
 // A random UUID can contain nine consecutive digits and trigger contact masking.
@@ -61,10 +66,11 @@ async function reject(owner, foundId) {
     (interaction_kind,interaction_id,post_id,post_type,sender_account_id,status)
     VALUES ('claim',$1,$2,'found',$3,'rejected')`, [randomUUID(), foundId, owner.id]);
 }
-async function request(owner, method, path, status = 200) {
+async function request(owner, method, path, status = 200, payload) {
   const response = await app.inject({
     method, url: '/api/v1/' + path,
     headers: owner ? { Authorization: 'Bearer ' + owner.token } : {},
+    payload,
   });
   assert.equal(response.statusCode, status, `${method} ${path}: ${response.body}`);
   return response.body ? response.json() : undefined;
@@ -82,6 +88,45 @@ try {
   const self = await post(owner, 'found', 'wallet', 'Self', 60);
   const feed = `posts?type=found&q=${marker}&limit=1`;
 
+  const oldDefault = 'Bài báo nhặt đồ trong khuôn viên.';
+  const note = 'Mouse with a scratch, contact test@example.test';
+  await admin.query("UPDATE posts SET description = '', private_note = $2 WHERE post_id = $1", [found, note]);
+  await admin.query('UPDATE posts SET description = $2 WHERE post_id = $1', [other, oldDefault]);
+  const { latitude, longitude } = sampleCampusGeo.camera;
+  const draftInput = {
+    type: 'found', title: 'Mouse', occurredAt: new Date().toISOString(), custody: 'heldByFinder',
+    privateNote: note, location: { kind: 'point', point: { latitude, longitude } },
+  };
+  for (const description of ['', oldDefault]) {
+    const draft = await request(finder, 'POST', 'post-drafts', 201, { ...draftInput, description });
+    assert.equal(draft.description, '');
+    assert.equal(draft.privateNote, note);
+    const draftPath = `post-drafts/${draft.draftId}`;
+    const uploadId = 'post-' + randomUUID();
+    await admin.query(`INSERT INTO public.draft_photo_uploads
+      (upload_id, draft_id, idempotency_key, content_type, size_bytes, sha256, form_fields, upload_expires_at,
+        confirmation_expires_at, status, source_version, rendition_key, public_clues)
+      VALUES ($1,$2,$1,'image/png',1,repeat('a',64),'{}',now()+interval '1 hour',now()+interval '2 hours',
+        'ready','fixture-v1',$1,'{}')`, [uploadId, draft.draftId]);
+    await request(finder, 'PATCH', draftPath, 200, { photoUploadIds: [uploadId] });
+    await request(finder, 'PUT', draftPath + '/verification-questions', 200, { questions: ['What is on the underside?'] });
+    const path = draftPath + '/text-redaction-reviews';
+    const review = await request(finder, 'POST', path, 201, { title: draft.title, description });
+    assert.equal(review.descriptionPreview, '');
+    assert.equal(review.publishable, true);
+    const manual = await request(finder, 'PUT', `${path}/${review.reviewId}/manual-redaction`, 200,
+      { titlePreview: draft.title, descriptionPreview: '' });
+    assert.equal(manual.descriptionPreview, '');
+    assert.equal(manual.publishable, true);
+    const published = await request(finder, 'POST', draftPath + '/publications', 201, { textReviewId: manual.reviewId });
+    assert.equal(published.description, '');
+    assert.equal(published.privateNote, note);
+    const publicView = await request(undefined, 'GET', 'posts/' + published.postId);
+    assert.equal(publicView.description, '');
+    assert.ok(!Object.hasOwn(publicView, 'privateNote'));
+  }
+  await request(owner, 'POST', 'post-drafts', 400, { type: 'lost', title: 'Mouse', occurredAt: draftInput.occurredAt, description: '' });
+
   const circle = 'posts?type=found&searchLat=21.0383464&searchLng=105.7833447&searchRadiusM=50';
   assert.ok(!ids(await request(undefined, 'GET', circle)).includes(found));
   await admin.query("UPDATE posts SET public_subarea_id='xuan-thuy-library' WHERE post_id=$1", [found]);
@@ -91,6 +136,14 @@ try {
   const initial = await request(owner, 'GET', suggestions(lost));
   assert.ok(ids(initial).includes(found));
   assert.ok(!rankedIds.includes(self));
+  assert.equal(rankingInput.description, marker + ' Lost\nSynthetic test post description');
+  assert.equal(rankingInput.candidates.find(item => item.postId === found).description,
+    marker + ' Found\nMouse with a scratch, contact [đã che]');
+  assert.equal(rankingInput.candidates.find(item => item.postId === other).description, marker + ' Other');
+  const publicFound = await request(undefined, 'GET', 'posts/' + found);
+  assert.equal(publicFound.description, '');
+  assert.ok(!Object.hasOwn(publicFound, 'privateNote'));
+  console.log('PASS Found description cleanup and private, masked descriptions used for ranking');
   await request(undefined, 'PUT', dismissal(found), 401);
   await request(owner, 'PUT', dismissal(lost), 404);
   await request(owner, 'PUT', dismissal(self), 404);
