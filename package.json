@@ -13,7 +13,7 @@
     "generate:found-post": "node apps/mobile/generate-found-post-types.mjs",
     "generate:my-posts": "node apps/mobile/generate-my-posts-types.mjs",
     "generate:claim-chat": "node apps/mobile/generate-claim-chat-types.mjs",
-    "check:clients": "npm run check --workspaces --if-present".
+    "check:clients": "npm run check --workspaces --if-present",
     "test:integration": "node --test .github/integration/core-api.test.mjs",
     "test:integration:ci": "node --test --test-reporter=spec --test-reporter=junit --test-reporter-destination=stdout --test-reporter-destination=test-results/core-api.integration.junit.xml .github/integration/core-api.test.mjs"
   },
