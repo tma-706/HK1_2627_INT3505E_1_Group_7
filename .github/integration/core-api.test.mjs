@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { mkdir, writeFile } from 'node:fs/promises';
 import { spawn } from 'node:child_process';
 import { createServer } from 'node:net';
 import { createRequire } from 'node:module';
@@ -322,10 +323,20 @@ after(async () => {
     await Promise.race([once(server, 'exit'), delay(5000)]);
     if (server.exitCode === null) server.kill('SIGKILL');
   }
+
+  if (startupOutput) {
+    try {
+      const resultsDirectory = path.join(root, 'test-results');
+      await mkdir(resultsDirectory, { recursive: true });
+      await writeFile(path.join(resultsDirectory, 'core-api-server.log'), startupOutput, 'utf8');
+    } catch (error) {
+      console.error('Could not persist Core API startup log:', error);
+    }
+  }
   await adminPool?.end();
 });
 
-test('Sprint 3 Core API integration: identity, posts, claims, conversations and handover', async t => {
+test('Sprint 3 Core API integration: identity, profile, posts, claims, conversations, privacy and handover', async t => {
   await t.test('rejects protected operations without a valid session', async () => {
     const response = await apiRequest('/me/posts');
     assert.equal(response.status, 401);
@@ -352,6 +363,77 @@ test('Sprint 3 Core API integration: identity, posts, claims, conversations and 
     assert.ok(Array.isArray(categories.body.items));
     assert.ok(categories.body.items.some(item => item.id === 'keys'));
     assert.ok(categories.body.items.some(item => item.strategy === 'document_fuzzy'));
+  });
+
+  await t.test('validates identity requests and integrates profile persistence', async () => {
+    const invalidEmail = await apiRequest('/accounts', {
+      method: 'POST', body: { email: 'not-an-email', password },
+    });
+    assert.equal(invalidEmail.status, 400);
+    assert.equal(invalidEmail.body.code, 'INVALID_REQUEST');
+    assert.equal(invalidEmail.headers.get('cache-control'), 'no-store');
+
+    const invalidPassword = await apiRequest('/accounts', {
+      method: 'POST', body: { email: 'invalid-password@example.test', password: 'short' },
+    });
+    assert.equal(invalidPassword.status, 400);
+
+    const malformedOtp = await apiRequest('/email-verifications', {
+      method: 'POST', body: { email: owner.email, code: '12A45' },
+    });
+    assert.equal(malformedOtp.status, 400);
+
+    const profileBefore = await apiRequest('/me/profile', { token: owner.token });
+    assert.equal(profileBefore.status, 200);
+    assert.equal(profileBefore.body.accountId, owner.accountId);
+    assert.equal(profileBefore.body.email, owner.email);
+
+    const updatedProfile = await apiRequest('/me/profile', {
+      method: 'PATCH', token: owner.token, body: { displayName: 'Integration Owner' },
+    });
+    assert.equal(updatedProfile.status, 200);
+    assert.equal(updatedProfile.body.displayName, 'Integration Owner');
+
+    const invalidProfile = await apiRequest('/me/profile', {
+      method: 'PATCH', token: owner.token, body: { displayName: 'contact@example.test' },
+    });
+    assert.equal(invalidProfile.status, 400);
+    assert.equal(invalidProfile.body.errors[0].code, 'INVALID_DISPLAY_NAME');
+
+    const profileAfterInvalidUpdate = await apiRequest('/me/profile', { token: owner.token });
+    assert.equal(profileAfterInvalidUpdate.status, 200);
+    assert.equal(profileAfterInvalidUpdate.body.displayName, 'Integration Owner',
+      'a rejected profile update must not overwrite the last valid profile');
+  });
+
+  await t.test('rejects invalid draft payloads and invalid public-feed filters', async () => {
+    const occurredAt = new Date(Date.now() - 60 * 60 * 1000).toISOString();
+    const invalidType = await apiRequest('/post-drafts', {
+      method: 'POST', token: owner.token,
+      body: { type: 'unknown', title: 'Invalid type', description: 'A valid description.', occurredAt },
+    });
+    assert.equal(invalidType.status, 400);
+
+    const blankTitle = await apiRequest('/post-drafts', {
+      method: 'POST', token: owner.token,
+      body: { type: 'lost', title: '   ', description: 'A valid description.', occurredAt },
+    });
+    assert.equal(blankTitle.status, 400);
+
+    const invalidDate = await apiRequest('/post-drafts', {
+      method: 'POST', token: owner.token,
+      body: { type: 'lost', title: 'Invalid date', description: 'A valid description.', occurredAt: 'yesterday' },
+    });
+    assert.equal(invalidDate.status, 400);
+
+    const invalidPublicType = await apiRequest('/posts?type=neither');
+    assert.equal(invalidPublicType.status, 400);
+
+    const invalidPublicLimit = await apiRequest('/posts?limit=0');
+    assert.equal(invalidPublicLimit.status, 400);
+
+    const invalidDateRange = await apiRequest(`/posts?from=${encodeURIComponent(occurredAt)}&to=${encodeURIComponent(occurredAt)}`);
+    assert.equal(invalidDateRange.status, 400);
   });
 
   await t.test('publishes Lost privately and keeps it out of the public feed', async () => {
@@ -388,6 +470,25 @@ test('Sprint 3 Core API integration: identity, posts, claims, conversations and 
     foundPost = await createFoundPost(owner, 'primary');
     assert.ok(foundPost.postId);
 
+    const foreignDraftUpdate = await apiRequest(`/post-drafts/${foundPost.draftId}`, {
+      method: 'PATCH', token: stranger.token, body: { title: 'Unauthorized title change' },
+    });
+    assert.equal(foreignDraftUpdate.status, 404,
+      'a non-owner must not modify another account’s draft');
+
+    const staleTextReview = await apiRequest(`/post-drafts/${foundPost.draftId}/text-redaction-reviews`, {
+      method: 'POST', token: owner.token,
+      body: { title: 'Tampered title', description: 'Tampered description after review.' },
+    });
+    assert.equal(staleTextReview.status, 409,
+      'a review request whose text differs from the current draft must be rejected');
+
+    const selfClaim = await apiRequest(`/posts/${foundPost.postId}/claims`, {
+      method: 'POST', token: owner.token,
+      body: { answers: [{ questionId: randomUUID(), answer: 'My own item.' }] },
+    });
+    assert.equal(selfClaim.status, 404, 'the author must not claim their own Found post');
+
     const ownerView = await apiRequest(`/me/posts/${foundPost.postId}`, { token: owner.token });
     assert.equal(ownerView.status, 200);
     assert.match(ownerView.body.privateNote, /Ghi chú riêng primary/);
@@ -401,7 +502,10 @@ test('Sprint 3 Core API integration: identity, posts, claims, conversations and 
 
     const search = await apiRequest(`/posts?q=${encodeURIComponent('chìa khóa')}&type=found`);
     assert.equal(search.status, 200);
-    assert.ok(search.body.items.some(item => item.postId === foundPost.postId));
+    const publicSearchItem = search.body.items.find(item => item.postId === foundPost.postId);
+    assert.ok(publicSearchItem, 'the published Found post should be returned by public search');
+    assert.equal(Object.hasOwn(publicSearchItem, 'privateNote'), false);
+    assert.equal(Object.hasOwn(publicSearchItem, 'verificationQuestions'), false);
 
     const claimQuestions = await apiRequest(`/posts/${foundPost.postId}/claim-questions`, { token: claimant.token });
     assert.equal(claimQuestions.status, 200);
@@ -448,6 +552,9 @@ test('Sprint 3 Core API integration: identity, posts, claims, conversations and 
     const questions = await apiRequest(`/posts/${foundPost.postId}/claim-questions`, { token: claimant.token });
     const questionId = questions.body.questions[0].questionId;
 
+    const { rows: [claimCountBeforeInvalidRequests] } = await adminPool.query(
+      'SELECT count(*)::int AS count FROM public.claim_submissions WHERE post_id = $1', [foundPost.postId]);
+
     const staleQuestion = await apiRequest(`/posts/${foundPost.postId}/claims`, {
       method: 'POST', token: claimant.token,
       body: { answers: [{ questionId: randomUUID(), answer: 'Móc khóa hình chiếc lá đỏ.' }] },
@@ -455,6 +562,17 @@ test('Sprint 3 Core API integration: identity, posts, claims, conversations and 
     assert.equal(staleQuestion.status, 422);
     assert.ok(Array.isArray(staleQuestion.body.errors));
     assert.equal(staleQuestion.body.errors[0].code, 'CLAIM_QUESTIONS_CHANGED');
+
+    const blankAnswer = await apiRequest(`/posts/${foundPost.postId}/claims`, {
+      method: 'POST', token: claimant.token,
+      body: { answers: [{ questionId, answer: '   ' }] },
+    });
+    assert.equal(blankAnswer.status, 400, 'claim answers must contain non-whitespace text');
+
+    const { rows: [claimCountAfterInvalidRequests] } = await adminPool.query(
+      'SELECT count(*)::int AS count FROM public.claim_submissions WHERE post_id = $1', [foundPost.postId]);
+    assert.equal(claimCountAfterInvalidRequests.count, claimCountBeforeInvalidRequests.count,
+      'invalid claim requests must not leave partial claim records');
 
     const submitted = await apiRequest(`/posts/${foundPost.postId}/claims`, {
       method: 'POST', token: claimant.token,
@@ -487,6 +605,86 @@ test('Sprint 3 Core API integration: identity, posts, claims, conversations and 
     const myClaims = await apiRequest('/me/claims?role=sent', { token: claimant.token });
     assert.equal(myClaims.status, 200);
     assert.ok(myClaims.body.items.some(item => item.claimId === foundPost.claimId));
+  });
+
+  await t.test('serializes concurrent claims and concurrent decisions for the same Found post', async () => {
+    const concurrencyPost = await createFoundPost(owner, 'concurrency');
+    const claimantQuestions = await apiRequest(`/posts/${concurrencyPost.postId}/claim-questions`, { token: claimant.token });
+    assert.equal(claimantQuestions.status, 200);
+    const questionId = claimantQuestions.body.questions[0].questionId;
+    const claimPayload = { answers: [{ questionId, answer: 'Móc khóa có vòng kim loại.' }] };
+
+    const concurrentClaims = await Promise.all([
+      apiRequest(`/posts/${concurrencyPost.postId}/claims`, { method: 'POST', token: claimant.token, body: claimPayload }),
+      apiRequest(`/posts/${concurrencyPost.postId}/claims`, { method: 'POST', token: claimant.token, body: claimPayload }),
+    ]);
+    assert.deepEqual(concurrentClaims.map(response => response.status).sort((a, b) => a - b), [201, 409],
+      'two simultaneous claims by the same account must not create two active claims');
+    const firstClaim = concurrentClaims.find(response => response.status === 201).body;
+    assert.ok(firstClaim.claimId);
+
+    const { rows: [firstClaimOutbox] } = await adminPool.query(`
+      SELECT count(*)::int AS count FROM public.activity_notification_outbox
+      WHERE event = 'newClaim' AND resource_id = $1 AND recipient_account_id = $2`,
+    [firstClaim.claimId, owner.accountId]);
+    assert.equal(firstClaimOutbox.count, 1, 'the winning claim must enqueue exactly one notification intent');
+
+    const strangerQuestions = await apiRequest(`/posts/${concurrencyPost.postId}/claim-questions`, { token: stranger.token });
+    assert.equal(strangerQuestions.status, 200);
+    const secondClaimResponse = await apiRequest(`/posts/${concurrencyPost.postId}/claims`, {
+      method: 'POST', token: stranger.token,
+      body: { answers: [{ questionId: strangerQuestions.body.questions[0].questionId, answer: 'Có móc khóa kim loại.' }] },
+    });
+    assert.equal(secondClaimResponse.status, 201);
+    const secondClaim = secondClaimResponse.body;
+
+    const invalidDecision = await apiRequest(
+      `/posts/${concurrencyPost.postId}/claims/${firstClaim.claimId}/decisions`,
+      { method: 'POST', token: owner.token, body: { decision: 'maybe' } },
+    );
+    assert.equal(invalidDecision.status, 400);
+
+    const concurrentDecisions = await Promise.all([
+      apiRequest(`/posts/${concurrencyPost.postId}/claims/${firstClaim.claimId}/decisions`, {
+        method: 'POST', token: owner.token, body: { decision: 'approve' },
+      }),
+      apiRequest(`/posts/${concurrencyPost.postId}/claims/${secondClaim.claimId}/decisions`, {
+        method: 'POST', token: owner.token, body: { decision: 'approve' },
+      }),
+    ]);
+    assert.deepEqual(concurrentDecisions.map(response => response.status).sort((a, b) => a - b), [200, 409],
+      'only one competing approval may win for a Found post');
+
+    const { rows: interactionRows } = await adminPool.query(`
+      SELECT interaction_id, status FROM public.post_interactions
+      WHERE post_id = $1 AND interaction_kind = 'claim' ORDER BY interaction_id`, [concurrencyPost.postId]);
+    assert.equal(interactionRows.filter(row => row.status === 'approved').length, 1);
+    assert.equal(interactionRows.filter(row => row.status === 'superseded').length, 1);
+
+    const { rows: [conversationCount] } = await adminPool.query(`
+      SELECT count(*)::int AS count FROM public.claim_conversations WHERE post_id = $1`, [concurrencyPost.postId]);
+    assert.equal(conversationCount.count, 1, 'only the winning claim may create a conversation');
+
+    const { rows: [decisionOutbox] } = await adminPool.query(`
+      SELECT count(*)::int AS count FROM public.activity_notification_outbox
+      WHERE event = 'claimDecision' AND resource_id IN ($1, $2)`, [firstClaim.claimId, secondClaim.claimId]);
+    assert.equal(decisionOutbox.count, 2, 'the decision transaction must enqueue an intent for each changed claim');
+  });
+
+  await t.test('paginates public Found-post feeds and rejects malformed cursors', async () => {
+    const firstPage = await apiRequest('/posts?type=found&limit=1');
+    assert.equal(firstPage.status, 200);
+    assert.equal(firstPage.body.items.length, 1);
+    assert.ok(firstPage.body.nextCursor, 'more than one open Found post should produce a cursor');
+
+    const secondPage = await apiRequest(`/posts?type=found&limit=1&cursor=${encodeURIComponent(firstPage.body.nextCursor)}`);
+    assert.equal(secondPage.status, 200);
+    assert.equal(secondPage.body.items.length, 1);
+    assert.notEqual(secondPage.body.items[0].postId, firstPage.body.items[0].postId,
+      'adjacent pages must not repeat the same post');
+
+    const malformedCursor = await apiRequest('/posts?type=found&limit=1&cursor=not-a-valid-cursor');
+    assert.equal(malformedCursor.status, 400);
   });
 
   await t.test('allows only the owner to approve a claim and creates a participant-only conversation', async () => {
@@ -528,6 +726,26 @@ test('Sprint 3 Core API integration: identity, posts, claims, conversations and 
   });
 
   await t.test('supports participant chat and preserves messages after successful handover', async () => {
+    const { rows: [messagesBeforeInvalidRequests] } = await adminPool.query(
+      'SELECT count(*)::int AS count FROM public.conversation_messages WHERE conversation_id = $1',
+      [foundPost.conversationId]);
+
+    const blankMessage = await apiRequest(`/conversations/${foundPost.conversationId}/messages`, {
+      method: 'POST', token: claimant.token, body: { text: '   ' },
+    });
+    assert.equal(blankMessage.status, 400);
+
+    const oversizedMessage = await apiRequest(`/conversations/${foundPost.conversationId}/messages`, {
+      method: 'POST', token: claimant.token, body: { text: 'x'.repeat(2001) },
+    });
+    assert.equal(oversizedMessage.status, 400);
+
+    const { rows: [messagesAfterInvalidRequests] } = await adminPool.query(
+      'SELECT count(*)::int AS count FROM public.conversation_messages WHERE conversation_id = $1',
+      [foundPost.conversationId]);
+    assert.equal(messagesAfterInvalidRequests.count, messagesBeforeInvalidRequests.count,
+      'invalid message requests must not persist message rows');
+
     const sent = await apiRequest(`/conversations/${foundPost.conversationId}/messages`, {
       method: 'POST', token: claimant.token, body: { text: 'Mình có thể nhận đồ tại thư viện.' },
     });
@@ -565,6 +783,14 @@ test('Sprint 3 Core API integration: identity, posts, claims, conversations and 
     const ownerPost = await apiRequest(`/me/posts/${foundPost.postId}`, { token: owner.token });
     assert.equal(ownerPost.status, 200);
     assert.equal(ownerPost.body.status, 'returned');
+
+    const { rows: [handoverState] } = await adminPool.query(`
+      SELECT p.status AS post_status, c.handover_completed_at
+      FROM public.posts p JOIN public.claim_conversations c ON c.post_id = p.post_id
+      WHERE p.post_id = $1 AND c.conversation_id = $2`, [foundPost.postId, foundPost.conversationId]);
+    assert.equal(handoverState.post_status, 'returned');
+    assert.ok(handoverState.handover_completed_at,
+      'the completed conversation and returned post must be persisted together');
 
     const noLongerPublic = await apiRequest(`/posts/${foundPost.postId}`);
     assert.equal(noLongerPublic.status, 404);
@@ -607,6 +833,15 @@ test('Sprint 3 Core API integration: identity, posts, claims, conversations and 
     const postAfterCancel = await apiRequest(`/me/posts/${secondFoundPost.postId}`, { token: owner.token });
     assert.equal(postAfterCancel.status, 200);
     assert.equal(postAfterCancel.body.status, 'open');
+
+    const { rows: [cancelledState] } = await adminPool.query(`
+      SELECT i.status AS interaction_status, c.match_cancelled_at
+      FROM public.claim_conversations c
+      JOIN public.post_interactions i ON i.interaction_kind = 'claim'
+        AND i.interaction_id = c.claim_id AND i.post_id = c.post_id
+      WHERE c.conversation_id = $1`, [conversationId]);
+    assert.equal(cancelledState.interaction_status, 'withdrawn');
+    assert.ok(cancelledState.match_cancelled_at);
 
     const blockedMessage = await apiRequest(`/conversations/${conversationId}/messages`, {
       method: 'POST', token: claimant.token, body: { text: 'Tin nhắn sau khi hủy ghép cặp.' },
