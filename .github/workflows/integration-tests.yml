@@ -106,7 +106,7 @@ jobs:
           CI_RUN_ID: ${{ github.run_id }}
           CI_RUN_ATTEMPT: ${{ github.run_attempt }}
           CI_SERVER_URL: ${{ github.server_url }}
-        run: node tests/integration/write-report.mjs
+        run: node .github/integration/report.mjs
 
       - name: Add report to workflow summary
         if: always()
