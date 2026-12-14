@@ -23,7 +23,7 @@ Phiên bản schema của checkout này là `036_remove_legacy_schemas`. Chạy 
 
 ## Build
 
-Cài Node.js 22, Android SDK và JDK 21. Đặt `EXPO_PUBLIC_GATEWAY_URL` thành origin HTTPS của Core đang dùng.
+Cài Node.js 22, Android SDK và JDK 21. Đặt `EXPO_PUBLIC_GATEWAY_URL` thành origin HTTPS của Core đang dùng. Khi build Android staging, đặt `EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID` cùng giá trị với `LF_GOOGLE_WEB_CLIENT_ID` của Core staging.
 
 ```sh
 npm ci
