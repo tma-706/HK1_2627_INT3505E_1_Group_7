@@ -1,0 +1,134 @@
+name: Integration tests
+
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: integration-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  core-api-integration:
+    name: Core API integration tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: campus
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d campus"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 15
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: apps/core/package-lock.json
+
+      - name: Install PostgreSQL client
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes postgresql-client
+
+      - name: Install Core API dependencies
+        run: npm ci --prefix apps/core
+
+      - name: Build Core API
+        id: build
+        run: npm run build --prefix apps/core
+
+      - name: Initialize disposable integration database
+        id: database
+        env:
+          PGHOST: 127.0.0.1
+          PGPORT: 5432
+          PGDATABASE: campus
+          PGUSER: postgres
+          PGPASSWORD: postgres
+          CORE_DB_PASSWORD: core_reader_test_only
+          MEDIA_DB_PASSWORD: core_media_test_only
+          IDENTITY_DB_PASSWORD: core_identity_test_only
+          IDENTITY_WORKER_DB_PASSWORD: identity_worker_test_only
+        run: psql --no-psqlrc --set ON_ERROR_STOP=1 --file db/init-local.sql
+
+      - name: Run Core API integration tests
+        id: integration
+        continue-on-error: true
+        env:
+          PGHOST: 127.0.0.1
+          PGPORT: 5432
+          PGDATABASE: campus
+          PGUSER: core_reader
+          PGPASSWORD: core_reader_test_only
+          LF_IDENTITY_DB_USER: core_identity
+          LF_IDENTITY_DB_PASSWORD: core_identity_test_only
+          LF_TEST_ADMIN_DATABASE_URL: postgres://postgres:postgres@127.0.0.1:5432/campus
+          LF_TEST_DISPOSABLE: "1"
+          LF_IDENTITY_OUTBOX_KEY: 1111111111111111111111111111111111111111111111111111111111111111
+          LF_CURSOR_SECRET: ci-integration-cursor-secret-32-bytes-minimum
+          LF_PUBLIC_GATEWAY_ORIGIN: https://integration.local
+          LF_HTTP_HOST: 127.0.0.1
+          LF_IMAGE_WORKER_ENABLED: "0"
+          PGSSLMODE: disable
+        run: |
+          mkdir -p test-results
+          npm run test:integration:ci
+
+      - name: Generate integration test report
+        if: always()
+        env:
+          CI_BUILD_OUTCOME: ${{ steps.build.outcome }}
+          CI_DATABASE_OUTCOME: ${{ steps.database.outcome }}
+          CI_TEST_OUTCOME: ${{ steps.integration.outcome }}
+          CI_REPOSITORY: ${{ github.repository }}
+          CI_REF: ${{ github.ref_name }}
+          CI_SHA: ${{ github.sha }}
+          CI_RUN_ID: ${{ github.run_id }}
+          CI_RUN_ATTEMPT: ${{ github.run_attempt }}
+          CI_SERVER_URL: ${{ github.server_url }}
+        run: node tests/integration/write-report.mjs
+
+      - name: Add report to workflow summary
+        if: always()
+        run: |
+          if [ -f test-results/integration-test-report.md ]; then
+            cat test-results/integration-test-report.md >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "## Integration test report" >> "$GITHUB_STEP_SUMMARY"
+            echo "The report generator did not run successfully." >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Upload test report and JUnit results
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: core-api-integration-report
+          path: |
+            test-results/integration-test-report.md
+            test-results/core-api.integration.junit.xml
+          if-no-files-found: warn
+          retention-days: 30
+
+      - name: Fail workflow when integration tests fail
+        if: steps.integration.outcome == 'failure'
+        run: exit 1
