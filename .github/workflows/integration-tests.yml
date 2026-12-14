@@ -84,7 +84,6 @@ jobs:
           LF_IDENTITY_DB_PASSWORD: core_identity_test_only
           LF_TEST_ADMIN_DATABASE_URL: postgres://postgres:postgres@127.0.0.1:5432/campus
           LF_TEST_DISPOSABLE: "1"
-          LF_IDENTITY_OUTBOX_KEY: 1111111111111111111111111111111111111111111111111111111111111111
           LF_CURSOR_SECRET: ci-integration-cursor-secret-32-bytes-minimum
           LF_PUBLIC_GATEWAY_ORIGIN: https://integration.local
           LF_HTTP_HOST: 127.0.0.1
