@@ -107,7 +107,7 @@ export default function ClaimInbox({ token, onBack, open, openNotifications, tab
   return <Screen style={inboxStyles.screen}>
     <ConversationHeader title="Tin nhắn" onBack={onBack}>
       <ConversationIconButton label={unseen ? `Thông báo, ${unseen > 99 ? 'hơn 99' : unseen} chưa xem` : 'Thông báo'} onPress={openNotifications}>
-        <Icon name="notifications" color={conversationColors.wine} size={26} />
+        <Icon name="notifications" color={conversationColors.accent} size={26} />
         {unseen > 0 && <CountBadge count={unseen} />}
       </ConversationIconButton>
     </ConversationHeader>
@@ -180,7 +180,7 @@ function ConversationRow({ conversation, token, unread, revision, selected, onOp
       </View>
       {subtitle && <Text numberOfLines={1} style={inboxStyles.subtitle}>{subtitle}</Text>}
     </View>
-    <Icon name="next" color={conversationColors.wine} size={15} />
+    <Icon name="next" color={conversationColors.accent} size={15} />
   </Pressable>;
 }
 
@@ -196,12 +196,12 @@ const inboxStyles = StyleSheet.create({
   titleLine: { flexDirection: 'row', alignItems: 'center', gap: 5 },
   rowTitle: { flexShrink: 1, color: conversationColors.ink, fontWeight: '800', fontSize: 17 },
   subtitle: { color: conversationColors.muted, fontSize: 15 },
-  badge: { color: conversationColors.wine, backgroundColor: conversationColors.selected, paddingHorizontal: 7,
+  badge: { color: conversationColors.accent, backgroundColor: conversationColors.selected, paddingHorizontal: 7,
     paddingVertical: 2, borderRadius: 12, fontWeight: '600', fontSize: 12 },
   menuSurface: { flex: 1 },
   menu: { position: 'absolute', left: '24%', right: 24, minHeight: 55, padding: 14, justifyContent: 'center',
     borderRadius: 12, backgroundColor: conversationColors.canvas, elevation: 9 },
   menuPointer: { position: 'absolute', top: -6, left: '35%', width: 13, height: 13,
     backgroundColor: conversationColors.canvas, transform: [{ rotate: '45deg' }] },
-  menuText: { color: conversationColors.wine, fontWeight: '700', fontSize: 17, textAlign: 'center' },
+  menuText: { color: conversationColors.accent, fontWeight: '700', fontSize: 17, textAlign: 'center' },
 });

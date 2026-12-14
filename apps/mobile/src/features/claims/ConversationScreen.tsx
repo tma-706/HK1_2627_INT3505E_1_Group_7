@@ -260,7 +260,7 @@ export default function ConversationScreen({ conversationId, session, onBack }: 
       onConfirm={() => writeHandover('agreeToReturn')} />
     {handoverCompleted && <View accessibilityLiveRegion="polite" style={chatStyles.success}>
       <View style={chatStyles.successTitle}>
-        <Text accessible={false} style={chatStyles.successCheck}>✓</Text>
+        <Icon name="success" color={colors.accent} />
         <Text accessibilityRole="header" style={chatStyles.panelTitle}>Trao trả thành công</Text>
       </View>
       <Text style={chatStyles.successCopy}>Bài đã ẩn khỏi bảng tin.</Text>
@@ -317,7 +317,7 @@ export default function ConversationScreen({ conversationId, session, onBack }: 
           return <View>
             {beginsDay && <Text style={chatStyles.stamp}>{dayLabel} · {time}</Text>}
             <View style={[chatStyles.bubble, own ? chatStyles.outgoing : chatStyles.other]}>
-              <Text style={[chatStyles.message, own && chatStyles.outgoingText]} selectable
+              <Text style={chatStyles.message} selectable
                 accessibilityLabel={`${own ? 'Bạn' : 'Đối tác'} · ${displayTime(message.sentAt)} · ${message.text}`}>
                 {message.text}
               </Text>
@@ -349,13 +349,12 @@ export default function ConversationScreen({ conversationId, session, onBack }: 
 
 const chatStyles = StyleSheet.create({
   screen: { backgroundColor: conversationColors.canvas },
-  panelTitle: { color: conversationColors.ink, fontWeight: '800', fontSize: 20, textAlign: 'center' },
+  panelTitle: { color: conversationColors.ink, fontWeight: '700', fontSize: 20, textAlign: 'center' },
   finishedIcon: { width: 48, minHeight: 48, alignItems: 'center', justifyContent: 'center' },
   waiting: { color: conversationColors.muted, fontSize: 15, textAlign: 'center' },
-  success: { marginHorizontal: 18, marginTop: 10, borderRadius: 18, padding: 15,
-    backgroundColor: conversationColors.card, alignItems: 'center', gap: 5 },
+  success: { marginHorizontal: 18, marginTop: 10, borderRadius: 14, padding: 15,
+    backgroundColor: conversationColors.selected, alignItems: 'center', gap: 5 },
   successTitle: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', justifyContent: 'center', gap: 8 },
-  successCheck: { color: conversationColors.wine, fontSize: 23, fontWeight: '800' },
   successCopy: { color: conversationColors.ink, fontSize: 15, textAlign: 'center' },
   body: { flex: 1 },
   history: { flexGrow: 1, paddingHorizontal: 16, paddingVertical: 12, gap: 8 },
@@ -365,17 +364,16 @@ const chatStyles = StyleSheet.create({
   stamp: { textAlign: 'center', color: colors.muted, fontSize: 12, fontWeight: '600', marginVertical: 10 },
   message: { color: colors.ink, fontSize: 15, lineHeight: 21 },
   bubble: { maxWidth: '80%', borderRadius: 17, paddingHorizontal: 13, paddingVertical: 8 },
-  outgoing: { alignSelf: 'flex-end', backgroundColor: colors.accent, borderBottomRightRadius: 5 },
-  outgoingText: { color: colors.surface },
+  outgoing: { alignSelf: 'flex-end', backgroundColor: colors.soft, borderBottomRightRadius: 5 },
   own: { alignSelf: 'flex-end', backgroundColor: colors.soft, borderBottomRightRadius: 5 },
-  other: { alignSelf: 'flex-start', backgroundColor: colors.soft, borderBottomLeftRadius: 5 },
+  other: { alignSelf: 'flex-start', backgroundColor: colors.surface, borderBottomLeftRadius: 5 },
   composer: { paddingHorizontal: 13, paddingVertical: 9, gap: 6, backgroundColor: conversationColors.canvas },
   composerRow: { flexDirection: 'row', alignItems: 'flex-end', gap: 8 },
-  input: { flex: 1, minHeight: 48, maxHeight: 132, borderRadius: 22, color: colors.ink,
-    borderWidth: 1, borderColor: conversationColors.wine, backgroundColor: conversationColors.canvas,
+  input: { flex: 1, minHeight: 48, maxHeight: 132, borderRadius: 16, color: colors.ink,
+    borderWidth: 1, borderColor: colors.outline, backgroundColor: conversationColors.card,
     paddingHorizontal: 15, paddingVertical: 10, fontSize: 15, lineHeight: 21, textAlignVertical: 'center' },
   send: { width: 48, height: 48, alignItems: 'center', justifyContent: 'center', borderRadius: 24,
-    backgroundColor: conversationColors.wine },
-  sendDisabled: { backgroundColor: conversationColors.wine, opacity: 0.72 },
+    backgroundColor: conversationColors.accent },
+  sendDisabled: { backgroundColor: conversationColors.accent, opacity: 0.72 },
   sendPressed: { opacity: 0.72 },
 });

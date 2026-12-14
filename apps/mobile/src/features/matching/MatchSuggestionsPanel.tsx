@@ -56,7 +56,7 @@ export default function MatchSuggestionsPanel({ token, postId, onOpen, onLogin, 
       </Pressable>
       <Pressable accessibilityRole="button" accessibilityLabel="Đóng thông báo" disabled={pending}
         onPress={() => { clearError(); onCloseNotice(removedId); }} style={styles.target}>
-        <Text allowFontScaling={false} style={styles.close}>×</Text>
+        <Icon name="close" color={colors.paper} />
       </Pressable>
     </View>}
   </View>;
@@ -81,7 +81,7 @@ function SuggestionRow({ item, separator, pending, onOpen, onRemove }: {
     </Pressable>
     <Pressable accessibilityRole="button" accessibilityLabel={`Xoá gợi ý: ${item.title}`} disabled={pending}
       onPress={() => onRemove()} style={({ pressed }) => [styles.target, styles.rowAction, pressed && styles.pressed]}>
-      <Text allowFontScaling={false} style={styles.remove}>×</Text>
+      <Icon name="close" color={colors.accent} />
     </Pressable>
   </View>;
 }
@@ -98,8 +98,6 @@ const styles = StyleSheet.create({
   evidence: { color: colors.muted, fontSize: 13 },
   target: { minWidth: 48, minHeight: 48, alignItems: 'center', justifyContent: 'center' },
   rowAction: { borderLeftWidth: StyleSheet.hairlineWidth, borderLeftColor: colors.border },
-  remove: { width: 30, height: 30, lineHeight: 29, textAlign: 'center', borderRadius: 15, overflow: 'hidden',
-    backgroundColor: colors.soft, color: colors.accent, fontSize: 23, includeFontPadding: false },
   pressed: { opacity: 0.6 },
   empty: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: colors.surface, padding: 14,
     borderRadius: 14, borderWidth: 1, borderColor: colors.border },
@@ -107,7 +105,6 @@ const styles = StyleSheet.create({
   snackbar: { flexDirection: 'row', alignItems: 'center', backgroundColor: colors.ink, borderRadius: 12, paddingLeft: 12 },
   snackbarMessage: { flex: 1, color: colors.paper, fontWeight: '700', paddingVertical: 8 },
   undoTarget: { minHeight: 48, justifyContent: 'center', paddingHorizontal: 6 },
-  undo: { color: '#FFC1D7', fontWeight: '700' },
-  close: { color: colors.paper, fontSize: 24 },
+  undo: { color: colors.soft, fontWeight: '700' },
   error: { color: colors.error },
 });

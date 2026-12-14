@@ -150,7 +150,7 @@ export default function VerificationQuestionEditor({
     <Text accessibilityRole="alert">{locked ? 'Câu hỏi đã khóa. Chưa tải được danh sách đã lưu.' : 'Chưa tải được câu hỏi.'}</Text>
     <Button title="Thử tải lại" disabled={busy} onPress={load} />
   </View>;
-  if (stored === undefined) return <ActivityIndicator accessibilityLabel="Đang tải câu hỏi" color="#1E4BDD" />;
+  if (stored === undefined) return <ActivityIndicator accessibilityLabel="Đang tải câu hỏi" color={colors.accent} />;
   if (locked || (saved && target.kind === 'post')) return <View style={styles.group}>
     <Text style={styles.title}>{locked ? 'Câu hỏi đã khóa' : 'Đã lưu câu hỏi'}</Text>
     {locked && <Text>Bài đã nhận yêu cầu nhận đồ. Bạn có thể xem lại câu hỏi đã lưu.</Text>}

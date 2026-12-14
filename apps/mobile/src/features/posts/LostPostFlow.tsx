@@ -361,7 +361,7 @@ const styles = StyleSheet.create({
   next: { flex: 1 },
   heading: { color: colors.ink, fontSize: 23, fontWeight: '700' },
   label: { color: colors.ink, fontSize: 15, fontWeight: '600' },
-  input: { backgroundColor: colors.surface, borderColor: colors.border, borderWidth: 1, borderRadius: 15, padding: 12, minHeight: 48 },
+  input: { backgroundColor: colors.surface, borderColor: colors.outline, borderWidth: 1, borderRadius: 15, padding: 12, minHeight: 48 },
   multiline: { minHeight: 80, textAlignVertical: 'top' },
   status: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   callout: { padding: 12, borderRadius: 12, backgroundColor: colors.soft, color: colors.ink },

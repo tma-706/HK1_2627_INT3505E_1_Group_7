@@ -113,5 +113,5 @@ const notificationStyles = StyleSheet.create({
   unseen: { backgroundColor: conversationColors.selected },
   titleLine: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   title: { flexShrink: 1 },
-  dot: { width: 8, height: 8, borderRadius: 4, backgroundColor: conversationColors.wine },
+  dot: { width: 8, height: 8, borderRadius: 4, backgroundColor: conversationColors.accent },
 });

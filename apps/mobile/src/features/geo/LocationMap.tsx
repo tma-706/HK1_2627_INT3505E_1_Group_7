@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ComponentType, type Ref } from 'react';
 import { ActivityIndicator, Button, Platform, StyleSheet, Text, TurboModuleRegistry, View } from 'react-native';
 import type { CampusGeo, Coordinates, PostLocation } from '@lost-found/post-rules/geo';
+import { colors } from '../../shared/ui/MobileUI';
 import { MAP_WAIT_MS } from './location-effects';
 
 export type CameraHandle = { moveTo: (point: Coordinates) => void };
@@ -65,7 +66,7 @@ function MapAttempt({ surface: Surface, retry, onPick, cameraRef, ...props }:
 }
 
 const styles = StyleSheet.create({
-  frame: { height: 270, overflow: 'hidden', borderRadius: 12, backgroundColor: '#EEF5FF' },
-  unavailable: { padding: 16, borderRadius: 12, backgroundColor: '#EEF5FF' },
+  frame: { height: 270, overflow: 'hidden', borderRadius: 12, backgroundColor: colors.surface },
+  unavailable: { padding: 16, borderRadius: 12, backgroundColor: colors.surface },
   notice: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center', gap: 8 },
 });

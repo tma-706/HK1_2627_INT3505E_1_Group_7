@@ -46,10 +46,10 @@ export function AgreeToReturnSheet({ visible, pending, onClose, onConfirm, error
 
 const styles = StyleSheet.create({
   card: { marginHorizontal: 16, marginTop: 8, padding: 14, gap: 8, borderRadius: 16, backgroundColor: colors.surface },
-  title: { fontSize: 16, fontWeight: '800', color: conversationColors.ink },
+  title: { fontSize: 16, fontWeight: '700', color: conversationColors.ink },
   description: { fontSize: 14, color: conversationColors.muted, lineHeight: 20 },
   error: { fontSize: 14, color: colors.error },
-  overlay: { flex: 1, justifyContent: 'flex-end', backgroundColor: '#25131F66' },
+  overlay: { flex: 1, justifyContent: 'flex-end', backgroundColor: colors.scrim },
   sheet: { backgroundColor: colors.surface, borderTopLeftRadius: 24, borderTopRightRadius: 24,
     padding: 20, paddingBottom: 30, gap: 12 },
   handle: { alignSelf: 'center', width: 35, height: 4, borderRadius: 4, backgroundColor: colors.border },

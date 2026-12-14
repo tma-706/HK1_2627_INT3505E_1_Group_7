@@ -5,7 +5,7 @@ import {
   ActivityIndicator, BackHandler, FlatList, Keyboard, Pressable, StyleSheet, Text,
   TextInput, View,
 } from 'react-native';
-import { Button, colors, Header, Screen } from '../../shared/ui/MobileUI';
+import { Button, colors, Header, Icon, Screen } from '../../shared/ui/MobileUI';
 import {
   PublicFeedError, type FoundPostSearchQuery, type PublicPost, type PublicPostPage,
 } from '@lost-found/public-feed';
@@ -131,9 +131,7 @@ export default function FoundPostSearch({ token, feedRevision, visible, onBack, 
         <Pressable style={styles.filter} accessibilityRole="button"
           accessibilityLabel={filterCount ? `Bộ lọc, ${filterCount} tiêu chí đã áp dụng` : 'Bộ lọc'}
           onPress={() => { Keyboard.dismiss(); setFilterOpen(true); }}>
-          <View accessible={false} style={styles.filterTop} />
-          <View accessible={false} style={styles.filterMiddle} />
-          <View accessible={false} style={styles.filterBottom} />
+          <Icon name="filter" color={colors.accent} />
           {filterCount > 0 && <Text style={styles.badge}>{filterCount}</Text>}
         </Pressable>
         <Button title="Tìm" tone="primary" onPress={() => search(filters)} />
@@ -176,13 +174,10 @@ function Notice({ message, action, onPress }: { message: string; action: string;
 
 const styles = StyleSheet.create({
   controls: { flexDirection: 'row', paddingHorizontal: 18, paddingVertical: 10, gap: 7 },
-  input: { flex: 1, minHeight: 50, borderWidth: 1, borderColor: colors.border, borderRadius: 17, paddingHorizontal: 13,
+  input: { flex: 1, minHeight: 50, borderWidth: 1, borderColor: colors.outline, borderRadius: 17, paddingHorizontal: 13,
     fontSize: 15, color: colors.ink, backgroundColor: colors.surface },
-  filter: { width: 48, minHeight: 50, justifyContent: 'center', alignItems: 'center', gap: 3,
-    backgroundColor: colors.soft, borderRadius: 17 },
-  filterTop: { height: 2, width: 19, backgroundColor: colors.accent },
-  filterMiddle: { height: 2, width: 13, backgroundColor: colors.accent },
-  filterBottom: { height: 2, width: 6, backgroundColor: colors.accent },
+  filter: { width: 48, minHeight: 50, justifyContent: 'center', alignItems: 'center',
+    backgroundColor: colors.soft, borderRadius: 14 },
   badge: { position: 'absolute', right: 3, top: 2, color: colors.surface, backgroundColor: colors.accent,
     borderRadius: 8, minWidth: 15, textAlign: 'center', fontSize: 11, overflow: 'hidden' },
   locationNotice: { color: colors.muted, paddingHorizontal: 18, paddingBottom: 8, fontSize: 13 },

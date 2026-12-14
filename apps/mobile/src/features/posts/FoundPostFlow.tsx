@@ -443,7 +443,7 @@ const styles = StyleSheet.create({
   step: { color: colors.accent, fontSize: 16, fontWeight: '700' },
   field: { gap: 6 },
   label: { fontWeight: '700', color: colors.ink },
-  input: { paddingHorizontal: 12, paddingVertical: 10, borderColor: colors.border, borderWidth: 1, borderRadius: 15, backgroundColor: colors.surface },
+  input: { paddingHorizontal: 12, paddingVertical: 10, borderColor: colors.outline, borderWidth: 1, borderRadius: 15, backgroundColor: colors.surface },
   hint: { color: colors.muted, fontSize: 13 },
   multiline: { minHeight: 72, textAlignVertical: 'top' },
   row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },

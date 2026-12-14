@@ -26,7 +26,7 @@ function Tab({ label, icon, selected, onPress, disabled, count }: {
   return <Pressable accessibilityRole="tab" accessibilityState={{ selected: Boolean(selected), disabled: Boolean(disabled) }}
     accessibilityLabel={count ? `${label}, ${count} tin chưa đọc` : label} disabled={disabled} onPress={onPress} style={styles.tab}>
     <View style={[styles.tabIcon, selected && styles.selectedTab]}>
-      <Icon name={icon} color={selected ? colors.accent : colors.muted} size={21} />
+      <Icon name={icon} color={selected ? colors.accent : colors.muted} />
       {count > 0 && <CountBadge count={count} />}
     </View>
     <Text style={[styles.tabLabel, selected && styles.selectedLabel]}>{label}</Text>
@@ -39,12 +39,12 @@ export function CountBadge({ count }: { count: number }) {
 
 const styles = StyleSheet.create({
   count: { position: 'absolute', right: 0, top: 0, minWidth: 17, paddingHorizontal: 3, textAlign: 'center',
-    backgroundColor: colors.accent, color: colors.surface, borderRadius: 10, fontWeight: '800', fontSize: 11 },
+    backgroundColor: colors.accent, color: colors.surface, borderRadius: 10, fontWeight: '700', fontSize: 11 },
   tabs: { flexDirection: 'row', backgroundColor: colors.surface, borderTopWidth: 1,
     borderColor: colors.border, paddingHorizontal: 8, paddingVertical: 6 },
   tab: { flex: 1, minHeight: 50, gap: 3, justifyContent: 'center', alignItems: 'center', paddingHorizontal: 2 },
-  tabIcon: { width: 47, height: 31, borderRadius: 16, justifyContent: 'center', alignItems: 'center' },
+  tabIcon: { width: 48, height: 32, borderRadius: 16, justifyContent: 'center', alignItems: 'center' },
   selectedTab: { backgroundColor: colors.soft },
   tabLabel: { color: colors.muted, fontSize: 12, fontWeight: '600', textAlign: 'center' },
-  selectedLabel: { color: colors.accent, fontWeight: '800' },
+  selectedLabel: { color: colors.accent, fontWeight: '700' },
 });

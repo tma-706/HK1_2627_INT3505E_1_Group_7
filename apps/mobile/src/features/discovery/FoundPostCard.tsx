@@ -31,10 +31,11 @@ export function PostPhoto({ photo, feed = false }: { photo?: PublicPost['photos'
 }
 
 export default function FoundPostCard({ post, onPress }: { post: PublicPost; onPress: () => void }) {
+  const compact = post.photos.length <= 1;
   return (
     <Pressable accessibilityRole="button" onPress={onPress}
-      style={({ pressed }) => [styles.card, pressed && styles.pressed]}>
-      <View style={styles.feedPhotos}>
+      style={({ pressed }) => [styles.card, compact && styles.compactCard, pressed && styles.pressed]}>
+      <View style={[styles.feedPhotos, compact && styles.compactPhoto]}>
         <View style={styles.feedRow}>
           {post.photos.length ? post.photos.slice(0, 3).map(photo =>
             <PostPhoto key={photo.imageId} photo={photo} feed />) : <PostPhoto feed />}
@@ -43,7 +44,7 @@ export default function FoundPostCard({ post, onPress }: { post: PublicPost; onP
           {post.photos.slice(3).map(photo => <PostPhoto key={photo.imageId} photo={photo} feed />)}
         </View>}
       </View>
-      <View style={styles.cardBody}>
+      <View style={[styles.cardBody, compact && styles.compactBody]}>
         <Text style={styles.title}>{post.title}</Text>
         <Text style={styles.area}>{displayLocation(post.areaId, post.publicLocationLabel)}</Text>
         <Text style={styles.date}>{foundTimeLabel(post.occurredAt)}</Text>
@@ -53,13 +54,16 @@ export default function FoundPostCard({ post, onPress }: { post: PublicPost; onP
 }
 
 const styles = StyleSheet.create({
-  card: { backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, borderRadius: 23,
+  card: { backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, borderRadius: 16,
     overflow: 'hidden', gap: 0 },
+  compactCard: { flexDirection: 'row', alignItems: 'center', padding: 10, gap: 12 },
+  compactPhoto: { width: 92, aspectRatio: 1, borderRadius: 10, overflow: 'hidden' },
+  compactBody: { flex: 1, padding: 0 },
   pressed: { backgroundColor: colors.soft },
   feedPhotos: { width: '100%', aspectRatio: 1.45, gap: 2 },
   feedRow: { flex: 1, flexDirection: 'row', gap: 2 },
   feedTile: { flex: 1, height: '100%', backgroundColor: colors.soft },
-  largePhoto: { width: '100%', aspectRatio: 1.22, borderRadius: 24, backgroundColor: colors.soft },
+  largePhoto: { width: '100%', aspectRatio: 1.22, borderRadius: 16, backgroundColor: colors.soft },
   placeholder: { alignItems: 'center', justifyContent: 'center' },
   placeholderMark: { width: 45, height: 45, borderRadius: 23, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.paper },
   cardBody: { padding: 14, gap: 5 },

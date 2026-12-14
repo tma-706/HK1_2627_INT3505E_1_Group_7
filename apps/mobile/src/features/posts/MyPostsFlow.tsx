@@ -53,7 +53,7 @@ function Notice({ message, action, onPress }: { message: string; action?: string
 }
 
 function Loading() {
-  return <ActivityIndicator style={styles.loading} color="#1E4BDD" accessibilityLabel="Đang tải" />;
+  return <ActivityIndicator style={styles.loading} color={colors.accent} accessibilityLabel="Đang tải" />;
 }
 
 function PostPhoto({ photo, full = false }: { photo?: MyPost['photos'][number]; full?: boolean }) {
@@ -538,7 +538,7 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'flex-start', gap: 12, borderRadius: 12, backgroundColor: colors.surface, padding: 12 },
   titleLine: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   rowTitle: { flexShrink: 1 },
-  badge: { color: conversationColors.wine, backgroundColor: conversationColors.selected,
+  badge: { color: conversationColors.accent, backgroundColor: conversationColors.selected,
     minWidth: 21, paddingHorizontal: 7, paddingVertical: 2, borderRadius: 12, fontWeight: '600', fontSize: 12, textAlign: 'center' },
   chevron: { alignSelf: 'center', width: 8, height: 8, borderRightWidth: 2, borderTopWidth: 2,
     borderColor: colors.accent, transform: [{ rotate: '45deg' }] },
