@@ -368,21 +368,24 @@ test('Sprint 3 Core API integration: identity, posts, claims, conversations and 
     assert.equal(publicFeed.status, 200);
     assert.equal(publicFeed.body.items.some(item => item.postId === lostPost.postId), false);
 
-    const suggestions = await apiRequest(`/me/posts/${lostPost.postId}/match-suggestions`, { token: owner.token });
+    const suggestions = await apiRequest(`/me/posts/${lostPost.postId}/match-suggestions`,{ token: owner.token }
+    );
+
     assert.equal(suggestions.status, 200);
-    const suggestions = await apiRequest(
-  `/me/posts/${lostPost.postId}/match-suggestions`,
-  { token: owner.token }
-);
 
-assert.equal(suggestions.status, 200);
+    assert.ok(
+      suggestions.body !== null &&
+        typeof suggestions.body === 'object' &&
+        !Array.isArray(suggestions.body),
+      'Match suggestions endpoint should return a JSON object.'
+    );
 
-assert.ok(
-  suggestions.body !== null &&
-    typeof suggestions.body === 'object' &&
-    !Array.isArray(suggestions.body),
-  'Match suggestions endpoint should return a JSON object.'
-);
+    const strangerSuggestions = await apiRequest(
+      `/me/posts/${lostPost.postId}/match-suggestions`,
+      { token: stranger.token }
+    );
+
+    assert.equal(strangerSuggestions.status, 404);
 
     const strangerSuggestions = await apiRequest(`/me/posts/${lostPost.postId}/match-suggestions`, { token: stranger.token });
     assert.equal(strangerSuggestions.status, 404);
