@@ -13,7 +13,24 @@ let xml = '';
 try {
   xml = await readFile(junitPath, 'utf8');
 } catch {
-  // A build or database setup failure can prevent tests from starting.
+  // The build, database initialization or test runner may fail before JUnit is written.
+}
+
+function decodeXml(value = '') {
+  return value
+    .replaceAll('&quot;', '"')
+    .replaceAll('&apos;', "'")
+    .replaceAll('&lt;', '<')
+    .replaceAll('&gt;', '>')
+    .replaceAll('&amp;', '&');
+}
+
+function attributes(source = '') {
+  const result = {};
+  for (const match of source.matchAll(/([A-Za-z_:][\w:.-]*)="([\s\S]*?)"/g)) {
+    result[match[1]] = decodeXml(match[2]);
+  }
+  return result;
 }
 
 function commentMetric(name) {
@@ -21,31 +38,52 @@ function commentMetric(name) {
   return match ? Number(match[1]) : null;
 }
 
-function attribute(source, name) {
-  const match = source.match(new RegExp(`\\b${name}="([^"]*)"`));
-  return match ? match[1].replaceAll('&quot;', '"').replaceAll('&amp;', '&') : '';
+function cleanText(value = '') {
+  return decodeXml(value
+    .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, '$1')
+    .replace(/<[^>]*>/g, ' '))
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function markdownCell(value = '') {
+  return String(value).replaceAll('|', '\\|').replace(/[\r\n]+/g, ' ').trim();
 }
 
 const cases = [...xml.matchAll(/<testcase\b([^>]*?)(?:\/>|>([\s\S]*?)<\/testcase>)/g)]
-  .map((match) => ({
-    attributes: match[1],
-    name: attribute(match[1], 'name') || '(unnamed test)',
-    body: match[2] || '',
-  }));
+  .map(match => {
+    const attrs = attributes(match[1]);
+    const body = match[2] ?? '';
+    const failureTag = body.match(/<(failure|error)\b([^>]*)>/i);
+    const skipTag = body.match(/<skipped\b([^>]*)\/?\s*>/i);
+    const isFailure = Boolean(failureTag);
+    const isSkipped = !isFailure && (Boolean(skipTag) || attrs.disabled === 'true');
+    const failureAttrs = failureTag ? attributes(failureTag[2]) : {};
+    const skipAttrs = skipTag ? attributes(skipTag[1]) : {};
+    const rawDetail = failureTag
+      ? (body.split(failureTag[0])[1] ?? '').split(/<\/(?:failure|error)>/i)[0]
+      : '';
+    const detail = cleanText(failureAttrs.message || rawDetail || failureAttrs.type || 'No failure detail was provided.');
+    const timeSeconds = Number(attrs.time);
+    return {
+      name: attrs.name || '(unnamed test)',
+      suite: attrs.classname || attrs.className || 'Core API integration',
+      status: isFailure ? 'FAIL' : isSkipped ? 'SKIP' : 'PASS',
+      durationMs: Number.isFinite(timeSeconds) ? Math.round(timeSeconds * 1000) : null,
+      detail: isFailure ? detail.slice(0, 800) : '',
+      skipReason: isSkipped ? cleanText(skipAttrs.message || 'Skipped by the test runner.') : '',
+    };
+  });
 
-// Count concrete JUnit testcases, not Node's aggregate comments (which also
-// count the parent suite wrapper around nested subtests).
 const tests = cases.length;
-const failures = cases.filter(({ attributes, body }) =>
-  /\bfailure=/.test(attributes) || /<(?:failure|error)\b/.test(body)).length;
-const skipped = cases.filter(({ attributes, body }) =>
-  /\bdisabled="true"/.test(attributes) || /<skipped\b/.test(body)).length;
-const passed = Math.max(tests - failures - skipped, 0);
+const failures = cases.filter(item => item.status === 'FAIL').length;
+const skipped = cases.filter(item => item.status === 'SKIP').length;
+const passed = cases.filter(item => item.status === 'PASS').length;
 const cancelled = commentMetric('cancelled') ?? 0;
 const todo = commentMetric('todo') ?? 0;
-const durationMs = commentMetric('duration_ms');
-const setupFailure = !xml || tests === 0;
-const result = setupFailure ? 'NOT EXECUTED' : failures > 0 ? 'FAILED' : cancelled > 0 ? 'INCOMPLETE' : skipped > 0 ? 'PASSED WITH SKIPS' : 'PASSED';
+const junitDurationMs = commentMetric('duration_ms');
+const caseDurationMs = cases.reduce((sum, item) => sum + (item.durationMs ?? 0), 0);
+const durationMs = junitDurationMs ?? (caseDurationMs || null);
 
 const buildOutcome = process.env.CI_BUILD_OUTCOME || 'not run';
 const databaseOutcome = process.env.CI_DATABASE_OUTCOME || 'not run';
@@ -61,67 +99,95 @@ const runUrl = runId && process.env.CI_REPOSITORY
   : '';
 const generatedAt = new Date().toISOString();
 
+const prerequisiteFailed = ['failure', 'cancelled'].includes(buildOutcome) ||
+  ['failure', 'cancelled'].includes(databaseOutcome);
+const noTestResults = !xml || tests === 0;
+let result;
+if (prerequisiteFailed) result = 'BLOCKED';
+else if (failures > 0 || (testOutcome === 'failure' && !noTestResults)) result = 'FAILED';
+else if (noTestResults || ['skipped', 'cancelled'].includes(testOutcome)) result = 'NOT EXECUTED';
+else if (cancelled > 0 || todo > 0) result = 'INCOMPLETE';
+else if (skipped > 0) result = 'PASSED WITH SKIPS';
+else if (testOutcome === 'success') result = 'PASSED';
+else result = 'INCOMPLETE';
+
 const caseRows = cases.length
-  ? cases.map(({ name, body, attributes }) => {
-      const status = /\bfailure=/.test(attributes) || /<(?:failure|error)\b/.test(body)
-        ? 'FAIL'
-        : /\bdisabled="true"/.test(attributes) || /<skipped\b/.test(body)
-          ? 'SKIP'
-          : 'PASS';
-      return `| ${name.replaceAll('|', '\\|')} | ${status} |`;
-    }).join('\n')
-  : '| No test cases were reported. Check the build/database setup and runner logs. | NOT EXECUTED |';
+  ? cases.map(item => `| ${markdownCell(item.suite)} | ${markdownCell(item.name)} | ${item.status} | ${item.durationMs ?? '—'} |`).join('\n')
+  : '| — | No test cases were reported. Inspect build, database initialization and runner logs. | NOT EXECUTED | — |';
+
+const failureDetails = cases.filter(item => item.status === 'FAIL').map(item =>
+  `### ${markdownCell(item.name)}\n\n- **Nhóm:** ${markdownCell(item.suite)}\n- **Chi tiết:** ${markdownCell(item.detail || 'Không có thông tin lỗi trong JUnit XML.')}`)
+  .join('\n\n');
+const skippedDetails = cases.filter(item => item.status === 'SKIP').map(item =>
+  `- **${markdownCell(item.name)}:** ${markdownCell(item.skipReason)}`)
+  .join('\n');
+const successRate = tests ? `${Math.round((passed / tests) * 100)}%` : 'not available';
+
+const executionNote = prerequisiteFailed
+  ? '> **Kết luận:** Bộ kiểm thử bị chặn trước hoặc trong bước chuẩn bị môi trường. Không được xem lần chạy này là đạt.'
+  : noTestResults
+    ? '> **Kết luận:** Không có testcase JUnit được ghi nhận. Cần kiểm tra lỗi khởi động runner hoặc lỗi cấu hình trước khi kết luận chất lượng.'
+    : failures > 0 || testOutcome === 'failure'
+      ? '> **Kết luận:** Có testcase thất bại hoặc tiến trình kiểm thử kết thúc với lỗi. Xem chi tiết bên dưới và log của GitHub Actions.'
+      : cancelled > 0 || todo > 0
+        ? '> **Kết luận:** Có testcase bị hủy hoặc đang ở trạng thái chưa hoàn thiện. Không nên coi bộ kiểm thử là hoàn tất.'
+        : skipped > 0
+          ? '> **Kết luận:** Các testcase đã chạy đều không thất bại, nhưng có testcase bị bỏ qua. Cần xem xét lý do bỏ qua.'
+          : '> Tất cả testcase được ghi nhận trong JUnit đều đạt.';
 
 const report = `# Sprint 3 – Core API Integration Test Report
 
-## 1. Execution summary
+## 1. Kết quả tổng quan
 
-| Field | Value |
+| Trường | Giá trị |
 |---|---|
-| Overall result | **${result}** |
+| Kết quả tổng thể | **${result}** |
 | Repository | ${repository} |
-| Branch / ref | ${ref} |
+| Nhánh / ref | ${ref} |
 | Commit | \`${sha}\` |
-| Generated at (UTC) | ${generatedAt} |
-| Build step | ${buildOutcome} |
-| Database initialization | ${databaseOutcome} |
-| Test runner step | ${testOutcome} |
-| Total test cases | ${tests} |
+| Thời điểm tạo báo cáo (UTC) | ${generatedAt} |
+| Build | ${buildOutcome} |
+| Khởi tạo database | ${databaseOutcome} |
+| Chạy integration test | ${testOutcome} |
+| Tổng số testcase | ${tests} |
 | Passed | ${passed} |
 | Failed | ${failures} |
 | Skipped | ${skipped} |
 | Cancelled | ${cancelled} |
 | Todo | ${todo} |
-| Duration (ms) | ${durationMs ?? 'not available'} |
-${runUrl ? `| GitHub Actions run | [Open workflow run](${runUrl}) |\n` : ''}
+| Tỷ lệ Passed / tổng testcase | ${successRate} |
+| Thời gian (ms) | ${durationMs ?? 'not available'} |
+${runUrl ? `| GitHub Actions run | [Mở workflow run](${runUrl}) |\n` : ''}
 
-${setupFailure ? '> **Execution note:** The integration tests did not produce a JUnit test result. Check whether the Core build or disposable PostgreSQL initialization failed before the test runner started.\n' : failures > 0 ? '> **Execution note:** One or more integration test cases failed. Open the JUnit artifact and workflow logs for assertion details.\n' : '> All reported integration test cases passed in this CI run.\n'}
+${executionNote}
 
-## 2. Test case results
+## 2. Kết quả từng testcase
 
-| Test case | Result |
-|---|---|
+| Nhóm kiểm thử | Test case | Kết quả | Thời gian (ms) |
+|---|---|---|---:|
 ${caseRows}
 
-## 3. Test environment
+${failureDetails ? `## 3. Chi tiết testcase thất bại\n\n${failureDetails}\n\n` : ''}${skippedDetails ? `## ${failureDetails ? 4 : 3}. Testcase bị bỏ qua\n\n${skippedDetails}\n\n` : ''}## ${failureDetails && skippedDetails ? 5 : failureDetails || skippedDetails ? 4 : 3}. Môi trường và phạm vi kiểm thử
 
 - Runtime: Node.js 22.
-- API: compiled Sprint 3 Core API, started as a child process by the test suite.
-- HTTP layer: requests sent to the locally started Fastify REST API.
-- Database: disposable PostgreSQL 16 service initialized from \`db/init-local.sql\`.
-- Database access: separate Core reader and identity roles; a local administrator connection is used only for OTP retrieval and the ready-photo fixture.
-- External integrations: matching, OCR/redaction, image worker and external media storage are disabled or represented by controlled test fixtures for this suite.
+- API: Core API đã biên dịch, được khởi chạy dưới dạng tiến trình con của test runner.
+- HTTP: Các request được gửi tới Fastify REST API chạy cục bộ trên loopback.
+- Database: PostgreSQL 16 dùng riêng cho CI; schema được khởi tạo từ \`db/init-local.sql\`.
+- Database roles: Core reader và identity role sử dụng thông tin đăng nhập tách biệt; tài khoản quản trị chỉ dùng cho fixture, OTP test và truy vấn xác minh.
+- Kiểm thử: Tài khoản và dữ liệu có định danh riêng theo từng lần chạy.
 
-## 4. Scope and limitations
+### Phạm vi đã kiểm tra
 
-The suite verifies Sprint 3 identity/session flows, Lost and Found post publication and visibility, privacy boundaries, feed dismissal, claims and decisions, participant-only conversations, messaging, two-party handover, match cancellation and notification-outbox persistence.
+Xác thực và phiên đăng nhập; hồ sơ người dùng; quyền sở hữu bản nháp; tạo và xuất bản bài Lost/Found; bảo vệ thông tin riêng tư; lọc và phân trang feed; claim và quyết định claim; kiểm thử request đồng thời; cuộc trò chuyện và tin nhắn; hủy ghép cặp; bàn giao; lưu ý định thông báo vào outbox; đồng bộ trạng thái dữ liệu giữa API và PostgreSQL.
 
-The suite does **not** prove real Supabase/S3 uploads, image-redaction/OCR processing, external document or SigLIP matching services, third-party email delivery, Google OAuth, or Android UI behavior. Those require separate service/device integration suites.
+### Giới hạn
 
-## 5. Artifacts
+Bộ kiểm thử này không chứng minh việc gửi email/SMS thực tế, xác thực Google OAuth với nhà cung cấp thật, tải ảnh lên Supabase/S3 thật, xử lý OCR/redaction bằng dịch vụ bên ngoài, matching bằng mô hình SigLIP thật hoặc hành vi giao diện Android. Các phần này cần bộ kiểm thử dịch vụ/thiết bị riêng. Fixture ảnh có trạng thái \`ready\` chỉ dùng để kiểm thử các luồng nghiệp vụ phía sau bước xử lý ảnh.
 
-The CI workflow uploads this Markdown report and the JUnit XML file as the **core-api-integration-report** artifact (30-day retention). The Markdown summary is also published in the GitHub Actions run summary.
+## ${failureDetails || skippedDetails ? (failureDetails && skippedDetails ? 6 : 5) : 4}. Artifact
+
+Workflow lưu báo cáo Markdown, JUnit XML và log khởi động Core API trong artifact \`core-api-integration-report\`. Artifact được giữ trong 30 ngày.
 `;
 
 await writeFile(reportPath, report, 'utf8');
-console.log(`Wrote ${reportPath} (${result}; ${tests} tests, ${failures} failures).`);
+console.log(`Wrote ${reportPath} (${result}; ${tests} tests, ${failures} failures, ${skipped} skipped).`);
