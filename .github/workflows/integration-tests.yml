@@ -17,7 +17,7 @@ jobs:
   core-api-integration:
     name: Core API integration tests
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 25
 
     services:
       postgres:
@@ -74,6 +74,7 @@ jobs:
       - name: Run Core API integration tests
         id: integration
         continue-on-error: true
+        timeout-minutes: 12
         env:
           PGHOST: 127.0.0.1
           PGPORT: 5432
@@ -82,6 +83,7 @@ jobs:
           PGPASSWORD: core_reader_test_only
           LF_IDENTITY_DB_USER: core_identity
           LF_IDENTITY_DB_PASSWORD: core_identity_test_only
+          LF_IDENTITY_OUTBOX_KEY: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
           LF_TEST_ADMIN_DATABASE_URL: postgres://postgres:postgres@127.0.0.1:5432/campus
           LF_TEST_DISPOSABLE: "1"
           LF_CURSOR_SECRET: ci-integration-cursor-secret-32-bytes-minimum
@@ -91,7 +93,25 @@ jobs:
           PGSSLMODE: disable
         run: |
           mkdir -p test-results
-          npm run test:integration:ci
+          node --test \
+            --test-concurrency=1 \
+            --test-reporter=spec \
+            --test-reporter-destination=stdout \
+            --test-reporter=junit \
+            --test-reporter-destination=test-results/core-api.integration.junit.xml \
+            tests/integration/core-api.test.mjs
+
+      - name: Capture PostgreSQL service logs on failure
+        if: failure() || steps.integration.outcome == 'failure'
+        continue-on-error: true
+        run: |
+          mkdir -p test-results
+          container_id="$(docker ps --filter "ancestor=postgres:16-alpine" --format '{{.ID}}' | head -n 1)"
+          if [ -n "$container_id" ]; then
+            docker logs "$container_id" > test-results/postgres-service.log 2>&1
+          else
+            echo "PostgreSQL service container was not found." > test-results/postgres-service.log
+          fi
 
       - name: Generate integration test report
         if: always()
@@ -114,10 +134,10 @@ jobs:
             cat test-results/integration-test-report.md >> "$GITHUB_STEP_SUMMARY"
           else
             echo "## Integration test report" >> "$GITHUB_STEP_SUMMARY"
-            echo "The report generator did not run successfully." >> "$GITHUB_STEP_SUMMARY"
+            echo "The report generator did not produce a report." >> "$GITHUB_STEP_SUMMARY"
           fi
 
-      - name: Upload test report and JUnit results
+      - name: Upload integration test reports and diagnostics
         if: always()
         uses: actions/upload-artifact@v7
         with:
@@ -125,6 +145,8 @@ jobs:
           path: |
             test-results/integration-test-report.md
             test-results/core-api.integration.junit.xml
+            test-results/core-api-server.log
+            test-results/postgres-service.log
           if-no-files-found: warn
           retention-days: 30
 
