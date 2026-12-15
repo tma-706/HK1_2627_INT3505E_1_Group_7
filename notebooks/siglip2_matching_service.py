@@ -5,8 +5,9 @@ import hmac
 import json
 import os
 import re
+import sys
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from threading import Lock
+from threading import Lock, Thread
 
 from siglip2_matching import Siglip2Matcher, read_request, read_wire_image
 
@@ -94,6 +95,7 @@ def main():
     parser.add_argument("--device", choices=("auto", "cpu", "cuda", "xpu"), default="auto")
     parser.add_argument("--batch-size", type=int, default=8)
     parser.add_argument("--image-weight", type=float, default=0.15, help="Visual weight when either post lacks a title.")
+    parser.add_argument("--exit-on-stdin-close", action="store_true", help="Stop when the parent closes stdin.")
     args = parser.parse_args()
     if not 0 <= args.image_weight <= 1:
         parser.error("--image-weight must be between 0 and 1.")
@@ -102,6 +104,12 @@ def main():
         parser.error("Set LF_MATCHING_TOKEN to a URL-safe secret of at least 32 characters.")
     matcher = Siglip2Matcher(args.model_path, args.adapter_path, device=args.device, batch_size=args.batch_size)
     with ThreadingHTTPServer((args.host, args.port), matching_handler(matcher, token, args.image_weight)) as server:
+        if args.exit_on_stdin_close:
+            def stop_on_eof():
+                sys.stdin.buffer.read()
+                server.shutdown()
+
+            Thread(target=stop_on_eof, daemon=True).start()
         print(f"SigLIP 2 matcher ready at {args.host}:{server.server_port} on {matcher.device}", flush=True)
         server.serve_forever()
 

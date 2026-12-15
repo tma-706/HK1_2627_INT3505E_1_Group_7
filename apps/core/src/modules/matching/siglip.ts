@@ -1,4 +1,10 @@
-type Score = { candidatePostId: string; score: number };
+export type SemanticScores = {
+  titleScore?: number | null;
+  textScore: number;
+  imagePairScore?: number | null;
+  crossModalScore?: number | null;
+};
+type Score = { candidatePostId: string; score: number } & Required<SemanticScores>;
 type MatchingInput = {
   description: string;
   title: string;

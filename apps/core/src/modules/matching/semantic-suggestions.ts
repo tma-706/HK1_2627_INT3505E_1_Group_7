@@ -13,6 +13,7 @@ export type SemanticMatcher = { rank: SemanticRank; minScore: number };
 type RankedCandidates = { snapshots: Map<string, Snapshot>; scores: Awaited<ReturnType<SemanticRank>> };
 type FoundSnapshot = Snapshot & { privateNote: string | null };
 const foundSnapshotColumns = snapshotColumns + ', private_note AS "privateNote"';
+const validScore = (value: number) => Number.isFinite(value) && value >= -1 && value <= 1;
 
 export async function readSemanticCandidates(client: PoolClient, accountId: string, lost: Snapshot) {
   const { rows } = await client.query<FoundSnapshot>(`SELECT ${foundSnapshotColumns} FROM public.posts p
@@ -49,12 +50,16 @@ export async function rankCandidates({ rank, minScore }: SemanticMatcher, lost: 
   if (scores.length !== candidates.length) throw new Error('Invalid candidate score set');
   for (const item of scores) {
     if (!item || !snapshots.has(item.candidatePostId) || seen.has(item.candidatePostId)
-      || !Number.isFinite(item.score) || item.score < -1 || item.score > 1) throw new Error('Invalid candidate score set');
+      || !validScore(item.score) || !validScore(item.textScore)
+      || ![item.titleScore, item.imagePairScore, item.crossModalScore].every(value => value === null || validScore(value))) {
+      throw new Error('Invalid candidate score set');
+    }
     seen.add(item.candidatePostId);
   }
-  const ranked = scores.map(item => ({
-    ...item, score: contextualScore(item.score, context.get(lost.postId), context.get(item.candidatePostId)),
-  })).filter(item => item.score >= minScore)
+  const ranked = scores.flatMap(item => {
+    const score = contextualScore(item, context.get(lost.postId), context.get(item.candidatePostId));
+    return score !== undefined && score >= minScore ? [{ ...item, score }] : [];
+  })
     .sort((a, b) => b.score - a.score || a.candidatePostId.localeCompare(b.candidatePostId));
   return { snapshots, scores: ranked };
 }

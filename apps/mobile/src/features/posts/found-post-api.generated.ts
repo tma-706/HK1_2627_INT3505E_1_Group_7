@@ -78,8 +78,11 @@ export interface components {
             type: "found";
             /** @example Ví vải màu xanh */
             title: string;
-            /** @example Ví vải màu xanh được tìm thấy gần thư viện. */
-            description: string;
+            /**
+             * @description Mô tả công khai tùy chọn. Khi bỏ qua, Core lưu chuỗi rỗng.
+             * @example Ví vải màu xanh được tìm thấy gần thư viện.
+             */
+            description?: string;
             /**
              * @description Trường tương thích cho client cũ. Khi bỏ qua, Core gán mã hệ thống uncategorized.
              * @example item-123

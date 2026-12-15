@@ -55,7 +55,6 @@ oneOf:
     required:
       - type
       - title
-      - description
       - occurredAt
       - custody
     properties:
@@ -71,6 +70,7 @@ oneOf:
       description:
         type: string
         maxLength: 2000
+        description: Mô tả công khai tùy chọn. Khi bỏ qua, Core lưu chuỗi rỗng.
         examples:
           - Ví vải màu xanh được tìm thấy gần thư viện.
       categoryId:

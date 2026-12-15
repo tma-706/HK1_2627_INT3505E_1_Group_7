@@ -55,7 +55,10 @@ export function draftFields(value: unknown, prior?: DraftFields): DraftFields {
   const type = prior?.type ?? body.type;
   if (type !== 'found' && type !== 'lost') throw new OperationError(400);
   const title = requiredText(body.title ?? (body.title === undefined ? prior?.title : null), 'title', 1, 100);
-  const description = publicDescription(body.description === undefined ? prior?.description : body.description, 'description', type);
+  const description = publicDescription(
+    body.description === undefined ? prior?.description ?? (type === 'found' ? '' : undefined) : body.description,
+    'description', type,
+  );
   const category = body.categoryId === undefined ? prior?.category_id ?? 'uncategorized' : body.categoryId;
   const category_id = requiredText(category, 'categoryId', 1, 256);
   const documentDetails = body.documentDetails === undefined ? prior?.document_details ?? {} : body.documentDetails;

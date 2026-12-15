@@ -192,40 +192,57 @@ class Siglip2Matcher:
             image_vectors = dict(zip(images, self.encode_images(list(images.values())), strict=True))
         query_visual = image_vectors.get(None)
         visual_scores = {}
+        cross_modal_by_post = {}
         cross_modal_scores = []
+        if image_vectors:
+            logit_scale = float(self.model.logit_scale.detach().float().exp())
+            logit_bias = float(self.model.logit_bias.detach().float())
         for position, candidate in enumerate(candidates):
             post_id = candidate["postId"]
             candidate_visual = image_vectors.get(post_id)
-            if candidate_visual is None and query_visual is None:
+            cross_cosines = []
+            if candidate_visual is not None:
+                cross_cosines.append(float(torch.dot(query_text, candidate_visual).clamp(-1, 1)))
+            if query_visual is not None:
+                cross_cosines.append(float(torch.dot(query_visual, gallery[position]).clamp(-1, 1)))
+            if not cross_cosines:
                 continue
-            left = query_visual if query_visual is not None else query_text
-            right = candidate_visual if candidate_visual is not None else gallery[position]
-            image_score = float(torch.dot(left, right).clamp(-1, 1))
+            cross_cosine = mean(cross_cosines)
+            # Map the SigLIP logit to [-1, 1] for the Core score.
+            cross_modal_by_post[post_id] = math.tanh((logit_scale * cross_cosine + logit_bias) / 2)
             paired_images = query_visual is not None and candidate_visual is not None
-            visual_scores[post_id] = (image_score, paired_images)
-            if not paired_images:
-                cross_modal_scores.append(image_score)
+            if paired_images:
+                visual_scores[post_id] = (float(torch.dot(query_visual, candidate_visual).clamp(-1, 1)), True)
+            else:
+                visual_scores[post_id] = (cross_cosine, False)
+                cross_modal_scores.append(cross_cosine)
         cross_modal_mean = mean(cross_modal_scores) if cross_modal_scores else 0.0
 
         results = []
         for candidate, description_score in zip(candidates, description_scores, strict=True):
             post_id = candidate["postId"]
             text_score = description_score
-            result = {"candidatePostId": post_id}
+            visual = visual_scores.get(post_id)
+            result = {
+                "candidatePostId": post_id,
+                "titleScore": title_scores.get(post_id),
+                "textScore": description_score,
+                "imagePairScore": visual[0] if visual and visual[1] else None,
+                "crossModalScore": cross_modal_by_post.get(post_id),
+            }
             weight = image_weight
             if post_id in title_scores:
                 title_score = title_scores[post_id]
                 text_weight = TITLE_WEIGHT + DESCRIPTION_WEIGHT
                 text_score = (TITLE_WEIGHT * title_score + DESCRIPTION_WEIGHT * description_score) / text_weight
                 weight = 1 - text_weight
-                result.update(titleScore=title_score, textScore=description_score)
             combined_score = text_score
-            if weight and post_id in visual_scores:
-                image_score, paired_images = visual_scores[post_id]
+            if weight and visual:
+                image_score, paired_images = visual
                 # Raw text–image cosines have a different scale from text–text cosines.
                 reference_score = text_score if paired_images else cross_modal_mean
                 combined_score += weight * (image_score - reference_score)
-                result.update(textScore=description_score, imageScore=image_score)
+                result["imageScore"] = image_score
             result["score"] = max(-1.0, min(1.0, combined_score))
             if min_score is None or result["score"] >= min_score:
                 results.append(result)
