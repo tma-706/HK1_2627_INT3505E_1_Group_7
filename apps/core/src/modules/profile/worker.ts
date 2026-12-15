@@ -54,8 +54,11 @@ export function createAvatarWorker(db: Pool, storage: AvatarStorage) {
       await finish('ready', null, key);
       return 'ready';
     } catch {
-      if (job.attempts >= 3) await finish('failed', 'PROCESSING_UNAVAILABLE', null);
-      else await db.query(`UPDATE public.profile_uploads SET lease_id = NULL, lease_until = NULL,
+      if (job.attempts >= 3) {
+        await finish('failed', 'PROCESSING_UNAVAILABLE', null);
+        return 'failed';
+      }
+      await db.query(`UPDATE public.profile_uploads SET lease_id = NULL, lease_until = NULL,
         next_attempt_at = now() + $3 * interval '1 second' WHERE upload_id = $1 AND lease_id = $2`,
       [job.upload_id, job.lease_id, 2 ** job.attempts]);
       return 'retry';
