@@ -18,7 +18,7 @@ subscribe('fastify.initialization', ({fastify}) => {
   app.listen = () => app.ready();
 });
 Object.assign(process.env, {
-  PGHOST:'127.0.0.1', PGPORT:'1', LF_IDENTITY_DB_PASSWORD:secret(), LF_CURSOR_SECRET:secret(),
+  LF_ANDROID_APP_LINK_CERT_SHA256:'', PGHOST:'127.0.0.1', PGPORT:'1', LF_IDENTITY_DB_PASSWORD:secret(), LF_CURSOR_SECRET:secret(),
   LF_IDENTITY_OUTBOX_KEY:secret(), LF_MEDIA_PROVIDER:'supabase', LF_SUPABASE_URL:'https://storage.test',
   LF_SUPABASE_STORAGE_BUCKET:'private', LF_SUPABASE_STORAGE_KEY:secret(), LF_MEDIA_GRANT_SECRET:secret(),
   LF_PUBLIC_GATEWAY_ORIGIN:'https://core.test', LF_IMAGE_WORKER_ENABLED:'0',
@@ -38,6 +38,29 @@ try {
       assert.equal(response.statusCode,401,id);
     });
   }
+  for (const [id, path] of [['share-root','/share/posts'],['share-item','/share/posts/sample']]) {
+    await verify(id, async () => {
+      const page = await app.inject(path);
+      assert.equal(page.statusCode,200);
+      assert.equal(page.headers['cache-control'],'no-store');
+      assert.equal(page.headers['referrer-policy'],'no-referrer');
+      assert.equal(page.headers['x-content-type-options'],'nosniff');
+      assert.match(page.headers['content-security-policy'],/frame-ancestors 'none'/);
+      assert.match(page.headers['content-security-policy'],/default-src 'none'/);
+    });
+  }
+  await verify('share-script',async () => {
+    const js = await app.inject('/share/assets/post.js');
+    assert.equal(js.statusCode,200);
+    assert.match(js.headers['content-type'],/^text\/javascript/);
+    assert.equal(js.headers['x-content-type-options'],'nosniff');
+    assert.equal(js.headers['cache-control'],'no-store');
+  });
+  await verify('android-links',async () => {
+    const links = await app.inject('/.well-known/assetlinks.json');
+    assert.equal(links.statusCode,200);
+    assert.deepEqual(links.json(),[]);
+  });
   const preview = await app.inject('/_media/preview');
   assert.equal(preview.statusCode,404);
   assert.equal(preview.headers['cache-control'],'private, no-store');

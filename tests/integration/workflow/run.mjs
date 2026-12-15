@@ -162,6 +162,17 @@ try {
         const url = 'uploads/' + uploadId;
         assert.equal((await get(a, url)).status, 'pendingUpload');
         await request(outsider, 'GET', url, undefined, 404);
+        if (path !== 'me/uploads') {
+          const original = storage.confirmVersion;
+          storage.confirmVersion = async () => null;
+          try {
+            await request(a, 'POST', url + '/confirmations', {}, 422);
+            assert.equal((await get(a, url)).status, 'pendingUpload');
+            const row = await admin.query('SELECT status,source_version FROM draft_photo_uploads WHERE upload_id=$1', [uploadId]);
+            assert.deepEqual(row.rows, [{ status:'pendingUpload', source_version:null }]);
+            record('storage-state');
+          } finally { storage.confirmVersion = original; }
+        }
         assert.equal((await request(a, 'POST', url + '/confirmations', {}, 202)).status, 'processing');
       }
       record('upload-owner');
@@ -227,6 +238,20 @@ try {
   assert.deepEqual((await get(outsider, 'conversations?preview=true')).items, []);
   assert.equal((await get(b, first.chat)).handoverStage, 'identify');
   assert.equal((await get(a, first.chat)).handoverStage, 'awaitOwner');
+  for (const [id,path] of Object.entries({
+    listMyPosts: 'me/posts?',
+    listMyPostInteractionHistory: 'me/posts/' + first.id + '/interaction-history?',
+    listPostClaims: first.post + '/claims?',
+    listMyClaims: 'me/claims?role=received&',
+    listConversations: 'conversations?',
+    listMessages: first.chat + '/messages?',
+    listMyNotifications: 'me/notifications?',
+  })) {
+    const page = await get(a, path + 'limit=50');
+    assert.ok(Array.isArray(page.items) && page.items.length <= 50, id);
+    await request(a, 'GET', path + 'limit=51', undefined, 400);
+    record('limit/' + id);
+  }
   record('chat-private');
   record('chat-owner');
   const before = await get(a, first.chat);

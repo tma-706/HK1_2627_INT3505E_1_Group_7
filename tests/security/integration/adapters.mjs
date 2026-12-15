@@ -59,3 +59,30 @@ await verify('regions', async () => {
   await assert.rejects(matcher.profiles(input), /Too many document regions/);
   assert.equal(calls.length,1);
 });
+
+const image = {object_key:'uploads/posts/fixture',content_type:'image/png',size_bytes:10_000_000,sha256:'a'.repeat(64)};
+const until = new Date(Date.now()+120_000);
+const upload = await storage.upload(image,until);
+await verify('grant-size',async () => {
+  assert.equal(storage.openUpload(upload.fields.grant).size_bytes,10_000_000);
+  await assert.rejects(storage.upload({...image,size_bytes:10_000_001},until),/Invalid media upload/);
+});
+const preview = await storage.signPostPreview('renditions/posts/sample.webp','image/webp',until);
+const token = new URL(preview).searchParams.get('token');
+await verify('grant-purpose',() => {
+  assert.equal(storage.openUpload(token),null);
+  assert.equal(storage.openUpload(upload.fields.grant).object_key,image.object_key);
+});
+await verify('preview-purpose',async () => {
+  calls.length = 0;
+  assert.equal(await storage.readPreview(upload.fields.grant),null);
+  assert.equal(calls.length,0);
+});
+await verify('preview-image',async () => {
+  const bytes = Buffer.from('524946461a000000574542505650384c0d0000002f000000000710fd8ffe070000','hex');
+  reply = () => new Response(bytes,{headers:{'Content-Type':'image/webp'}});
+  assert.deepEqual(await storage.readPreview(token),{bytes,type:'image/webp'});
+  assert.equal(calls.at(-1).url,'https://storage.test/storage/v1/object/authenticated/originals/renditions/posts/sample.webp');
+  reply = () => new Response(bytes,{headers:{'Content-Type':'image/png'}});
+  assert.equal(await storage.readPreview(token),null);
+});

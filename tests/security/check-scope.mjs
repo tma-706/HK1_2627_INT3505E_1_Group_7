@@ -8,6 +8,7 @@ export const cases = new Map();
 const sec = n => 'SEC-' + String(n).padStart(2,'0');
 function add(caseId, n, surface, flow, expected, runner='integration') {
   assert(!cases.has(caseId), caseId);
+  assert(['inventory','integration','unit','semgrep','planned','android','staging'].includes(runner),caseId);
   assert(criteria[sec(n)] && surfaces[surface]?.sec.includes(n) && expected && flow, caseId);
   cases.set(caseId,{caseId,criterion:sec(n),surface,flow,expected,runner,reason:surfaces[surface].reason});
 }
@@ -45,7 +46,14 @@ export function checkScope() {
   const contract = Object.entries(surfaces).filter(([,s])=>s.route).map(([id,{route,auth}])=>({id,route,auth}));
   assert.deepEqual(operations.toSorted((a,b)=>a.id.localeCompare(b.id)),contract.toSorted((a,b)=>a.id.localeCompare(b.id)));
   const inventory = read('docs/api/current-api-inventory.md');
-  for (const {route} of contract) assert(inventory.includes('`'+route+'`'),route);
+  const services = {Redaction:'ocr','Matching giấy tờ (RapidFuzz)':'rapidfuzz','Matching đồ vật (SigLIP 2)':'siglip'};
+  const documented = [];
+  for (const row of inventory.split('## Tích hợp ngoài')[0].split('\n')) {
+    const [,service,route] = row.match(/^\| (?:([^|`]+) \| )?`((?:GET|POST|PATCH|PUT|DELETE) \/[^`]+)` \|/) ?? [];
+    if (route) documented.push((service ? services[service] : 'core')+' '+route);
+  }
+  const declared = Object.entries(surfaces).filter(([,s])=>s.auth).map(([id,s])=>s.route?'core '+s.route:id);
+  assert.deepEqual(documented.sort(),declared.sort());
   const internal = [];
   for (const [service,file] of [['ocr','apps/redaction-service/redaction_service/api.py'],
     ['rapidfuzz','apps/matching-service/matching_service/api.py']]) {

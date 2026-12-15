@@ -184,6 +184,24 @@ try {
     await admin.query("UPDATE public.post_match_outbox SET delivery_status='queued',attempts=0 WHERE post_id=$1", [foundPost.postId]);
     const before = await admin.query('SELECT score,updated_at FROM public.document_match_suggestions WHERE found_post_id=$1', [foundPost.postId]);
     const matcher = configuredDocumentMatcher();
+    if (process.env.LF_SECURITY_SUITE === '1') {
+      const original = globalThis.fetch;
+      let ranked = false;
+      globalThis.fetch = async (url,init) => {
+        if (!String(url).endsWith('/v1/rank')) return original(url,init);
+        ranked = true;
+        return Response.json({ matcherVersion:'document-fuzzy-v2', items:null });
+      };
+      try {
+        assert.equal(await createMatchingWorker(worker,matcher)(), 'retry');
+        assert.ok(ranked);
+        const saved = await admin.query('SELECT score,updated_at FROM document_match_suggestions WHERE found_post_id=$1', [foundPost.postId]);
+        assert.ok(saved.rowCount);
+        assert.deepEqual(saved.rows,before.rows);
+        record('rank-state');
+      } finally { globalThis.fetch = original; }
+      await admin.query("UPDATE post_match_outbox SET attempts=0,next_attempt_at='-infinity' WHERE post_id=$1", [foundPost.postId]);
+    }
     const expiredWorker = createMatchingWorker(worker, {
       ...matcher,
       async rank() {
@@ -232,6 +250,16 @@ try {
       await admin.query("UPDATE public.posts SET visibility='hidden' WHERE post_id=$1", [run + '205']);
     };
     await admin.query("UPDATE public.post_match_outbox SET next_attempt_at='-infinity' WHERE post_id=$1", [lost.postId]);
+    let invoked = false;
+    const count = async () => (await admin.query('SELECT count(*) FROM notifications')).rows[0].count;
+    const initial = await count();
+    const incomplete = createSemanticWorker(core, {minScore:0.9, rank:async () => { invoked = true; return []; }});
+    assert.equal(await incomplete(), 'queued');
+    assert.ok(invoked);
+    assert.equal(await count(), initial);
+    const queued = await admin.query("UPDATE post_match_outbox SET next_attempt_at='-infinity' WHERE post_id=$1 AND delivery_status='queued' RETURNING attempts", [lost.postId]);
+    assert.deepEqual(queued.rows,[{attempts:1}]);
+    record('semantic-state');
     assert.equal(await runMatch(), 'completed');
     const result = await request(loser, 'GET', path);
     duringRank = undefined;
@@ -267,6 +295,19 @@ try {
         redactedImageBase64: bytes.toString('base64') };
     } };
     const savedKeys = [...renditions.keys()];
+    if (process.env.LF_SECURITY_SUITE === '1') {
+      const original = globalThis.fetch;
+      globalThis.fetch = async () => Response.json({policyVersion:'document-redaction-v2',metadata:null});
+      try {
+        assert.equal(await createDocumentWorker(worker,storage,configuredDocumentProcessor())(),'retry');
+        assert.deepEqual([...renditions.keys()],savedKeys);
+        const state = await admin.query('SELECT status,rendition_key FROM document_processing_jobs WHERE job_id=$1',[pending.jobId]);
+        assert.deepEqual(state.rows,[{status:'queued',rendition_key:null}]);
+        await request(loser,'POST',`uploads/${id}/redaction-approvals`,{jobId:pending.jobId},409);
+        record('ocr-state');
+      } finally { globalThis.fetch = original; }
+      await admin.query("UPDATE document_processing_jobs SET attempts=0,next_attempt_at='-infinity' WHERE job_id=$1",[pending.jobId]);
+    }
     assert.equal(await createDocumentWorker(worker, storage, expired)(), 'stale');
     assert.deepEqual([...renditions.keys()], savedKeys);
     assert.equal(await createDocumentWorker(worker,storage,blocked)(),'blocked');
