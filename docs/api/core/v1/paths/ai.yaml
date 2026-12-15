@@ -327,13 +327,10 @@
       - AI và dữ liệu đã che
     summary: Xem gợi ý bài Found cho bài Lost của tôi
     description: >-
-      Core chọn matcher theo category của bài Lost đang mở và hiển thị, chỉ tác giả có phiên hợp lệ mới đọc được.
-      Matcher giấy tờ trả tối đa 10 gợi ý theo mức bằng chứng rồi theo điểm.
-      SigLIP 2 trả tối đa 10 gợi ý, xếp hạng tối đa 200 bài Found đang mở và hiển thị ngoài nhóm giấy tờ.
-      Core ưu tiên bài cùng danh mục cụ thể rồi đến bài mới hơn. Bài Lost cũ chưa có danh mục dùng SigLIP 2.
-      Dữ liệu đưa vào SigLIP 2 gồm mô tả Lost và tiêu đề, mô tả công khai của Found sau khi xử lý văn bản.
+      Chỉ tác giả có phiên hợp lệ mới đọc được gợi ý cho bài Lost đang mở và hiển thị.
+      API chỉ đọc kết quả của worker. Với giấy tờ, trả tối đa 10 gợi ý theo mức bằng chứng rồi theo điểm.
+      Với đồ vật thông thường, trả tối đa 10 bài Found theo thông báo gợi ý mới nhất.
       Cả hai nhánh loại bài Found của chính người xem, bài họ đã xoá khỏi gợi ý và bài đã từ chối yêu cầu nhận đồ của họ.
-      Trả 409 nếu nội dung hoặc category của bài Lost đổi trong lúc SigLIP 2 xếp hạng.
     operationId: listMatchSuggestions
     x-use-cases: [UC05, UC21]
     x-access: member
@@ -360,7 +357,5 @@
         $ref: ../components/responses.yaml#/forbidden
       '404':
         $ref: ../components/responses.yaml#/concealed
-      '409':
-        $ref: ../components/responses.yaml#/conflict
       '503':
         $ref: ../components/responses.yaml#/unavailable

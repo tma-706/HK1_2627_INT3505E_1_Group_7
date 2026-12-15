@@ -6,13 +6,14 @@ import { OperationError } from '../../shared/operation-error.js';
 import { setFoundPostViewer } from '../posts/dismissed-found-posts.js';
 import { lostDeadline } from '../posts/lost-expiry.js';
 import { rankCandidates, readRankedSuggestions, readSemanticCandidates, type SemanticMatcher } from './semantic-suggestions.js';
+import { readMatchingContext, type MatchingStorage } from './matching-context.js';
 import { snapshotColumns, type Snapshot } from './suggestion-posts.js';
 
 type Lost = Snapshot & { accountId: string };
 type Job = { event_id: string; post_id: string; attempts: number; after_lost_id: string | null };
 class LeaseLost extends Error {}
 
-export function createSemanticWorker(db: Pool, matcher: SemanticMatcher) {
+export function createSemanticWorker(db: Pool, matcher: SemanticMatcher, storage?: MatchingStorage) {
   return async () => {
     const lease = randomUUID();
     const { rows: [job] } = await db.query<Job>(`
@@ -45,19 +46,30 @@ export function createSemanticWorker(db: Pool, matcher: SemanticMatcher) {
         : { rows: [] };
 
       for (const lost of targets) {
-        const candidates = await transaction(db, async client => {
+        const prepared = await transaction(db, async client => {
           await setFoundPostViewer(client, lost.accountId);
-          return readSemanticCandidates(client, lost.accountId, lost);
+          const candidates = await readSemanticCandidates(client, lost.accountId, lost);
+          const ids = candidates.map(post => post.postId);
+          if (!ids.length || (source.type === 'found' && !ids.includes(job.post_id))) return;
+          const context = await readMatchingContext(client, lost.accountId, lost.postId, ids, Boolean(storage));
+          if (!context.has(lost.postId)) return;
+          const visible = candidates.filter(post => context.has(post.postId));
+          if (!visible.length || !context.has(job.post_id)) return;
+          return { candidates: visible, context };
         });
-        const relevant = candidates.length > 0 && (source.type === 'lost' || candidates.some(post => post.postId === job.post_id));
-        const ranked = relevant ? await rankCandidates(matcher, lost, candidates) : undefined;
+        const ranked = prepared && await rankCandidates(matcher, lost, prepared.candidates, prepared.context, storage);
         await transaction(db, async client => {
           const progress = await client.query(`
             UPDATE public.post_match_outbox SET after_lost_id=$3, attempts=0,
               lease_until=clock_timestamp() + interval '120 seconds'
             WHERE event_id=$1 AND lease_id=$2 AND lease_until > clock_timestamp()`, [...key, lost.postId]);
           if (!progress.rowCount) throw new LeaseLost();
-          if (!ranked) return;
+          if (!prepared || !ranked) return;
+          const current = await readMatchingContext(client, lost.accountId, lost.postId,
+            ranked.scores.map(item => item.candidatePostId), Boolean(storage));
+          const unchanged = (id: string) => JSON.stringify(current.get(id)) === JSON.stringify(prepared.context.get(id));
+          if (!unchanged(lost.postId)) return;
+          ranked.scores = ranked.scores.filter(item => unchanged(item.candidatePostId));
           const items = await readRankedSuggestions(client, lost.accountId, lost, ranked).catch(error => {
             if (error instanceof OperationError && (error.status === 404 || error.status === 409)) return [];
             throw error;

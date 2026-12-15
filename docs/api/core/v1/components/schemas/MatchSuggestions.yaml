@@ -52,14 +52,9 @@ oneOf:
         items:
           type: object
           additionalProperties: false
-          required: [postId, title, score]
+          required: [postId, title]
           properties:
             postId:
               type: string
             title:
               type: string
-            score:
-              type: number
-              minimum: -1
-              maximum: 1
-              description: Điểm kết hợp tương đồng SigLIP 2, vị trí và thời gian.
