@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createSemanticWorker } from '../../../apps/core/dist/modules/matching/semantic-worker.js';
+import { rankCandidates } from '../../../apps/core/dist/modules/matching/semantic-suggestions.js';
 import { lostSearchWindow, renewLostSearch } from '../../../apps/core/dist/modules/posts/lost-expiry.js';
 import { scriptedDb } from '../../support/scripted-db.mjs';
 
@@ -9,6 +10,31 @@ const lost = { accountId: 'owner', postId: 'lost', categoryId: 'wallet', title: 
 const found = { postId: 'found', categoryId: 'wallet', title: 'Ví nhặt được', privateNote: 'Ví nâu', description: '' };
 const other = { ...found, postId: 'other' };
 const job = { event_id: 'job', post_id: 'found', attempts: 1, after_lost_id: null };
+
+test('interactive matching sends separate text fields and ranks with time and location', async () => {
+  const context = new Map([
+    ['lost', { occurredAt: deadline, occurredUntil: null, latitude: 21, longitude: 105, radius: 500, photoKey: null }],
+    ['found', { occurredAt: deadline, occurredUntil: null, latitude: 21, longitude: 105, radius: null, photoKey: null }],
+    ['other', { occurredAt: new Date(+deadline + 72 * 60 * 60 * 1000), occurredUntil: null, latitude: 22, longitude: 105, radius: null, photoKey: null }],
+  ]);
+  const matcher = {
+    minScore: 0.9,
+    rank: () => assert.fail('Expected contextual matcher'),
+    async rankContextual(query, candidates) {
+      assert.equal(query.title, lost.title);
+      assert.equal(query.description, lost.description);
+      assert.equal(candidates[0].title, found.title);
+      assert.equal(candidates[0].description, found.privateNote);
+      return [
+        { candidatePostId: 'found', score: 0.8 },
+        { candidatePostId: 'other', score: 0.98 },
+      ];
+    },
+  };
+  const { scores } = await rankCandidates(matcher, lost, [found, other], context);
+  assert.deepEqual(scores.map(item => item.candidatePostId), ['found', 'other']);
+  assert.ok(Math.abs(scores[0].score - 0.86) < 1e-12);
+});
 
 test('Lost renewal is scoped to an open owned post and a replay keeps the new deadline', async () => {
   assert.equal(lostSearchWindow, 336 * 60 * 60 * 1000);
