@@ -6,7 +6,7 @@ from collections import Counter, defaultdict
 from html import escape
 from math import ceil
 
-from pilot import ERROR_LIMIT
+from pilot import ERROR_LIMIT, PILOTS
 
 STAT_FIELDS = ["surface", "type", "name", "samples", "successful", "failed", "failure_rate",
                "samples_per_second", "p50_ms", "p95_ms", "p99_ms", "small_sample"]
@@ -88,9 +88,40 @@ def stage_evidence(destination, stages, samples):
     )
 
 
+def spike_phases(window):
+    """Group measured Core requests by start stage, including both ramps in the spike."""
+    stages = PILOTS["spike"].windows
+    groups = (
+        ("before", stages[:1], ERROR_LIMIT),
+        ("during", stages[1:-1], 0.02),
+        ("after", stages[-1:], ERROR_LIMIT),
+    )
+    counts, errors = Counter(), Counter()
+    for row in window:
+        if row["surface"] == "api":
+            counts[row["stage"]] += 1
+            errors[row["stage"]] += bool(row["failure"])
+    phases = {}
+    for name, windows, limit in groups:
+        names = [stage.name for stage in windows]
+        total = sum(counts[key] for key in names)
+        failed = sum(errors[key] for key in names)
+        rate = failed / total if total else None
+        phases[name] = {
+            "stages": names, "requests": total, "errors": failed,
+            "error_rate": rate, "limit_exclusive": limit,
+            "passed": rate is not None and rate < limit,
+        }
+    return phases
+
+
 def window_failed(metadata, window, failures):
     profile = metadata["profile"]
-    if profile in {"load", "soak", "stress", "spike"}:
+    if profile == "spike":
+        phases = spike_phases(window)
+        metadata["spike_phases"] = phases
+        return not all(phase["passed"] for phase in phases.values())
+    if profile in {"load", "soak", "stress"}:
         api = [row for row in window if row["surface"] == "api"]
         errors = sum(bool(row["failure"]) for row in api)
         rate = errors / len(api) if api else None

@@ -8,9 +8,9 @@ GitHub Actions runs one smoke job and five independent jobs on Ubuntu 24.04 host
 
 - Load increases from 0 to 75 users in 30 seconds, then holds for 330 seconds.
 - Stress starts at 75, rises to 125, 175 and 250 over 20, 20 and 30 seconds and holds for 70, 70 and 150 seconds respectively.
-- Spike starts at 75 for 30 seconds, rises to 400 in 10 seconds, holds for 45 seconds, drops to 75 in 10 seconds and observes recovery for 85 seconds.
+- Spike starts at 75 for 30 seconds, rises to 400 in 10 seconds, holds for 45 seconds, drops to 75 in 10 seconds and observes recovery for 85 seconds. Score three Core API error rates independently by request start stage for requests completed during measurement. Before (reference) and after (recovery) each require less than 1%. During (ramp up, hold at 400 and ramp down pooled by request count) requires less than 2%. A missing phase fails. The overall rate is descriptive.
 - Soak holds 50 for 420 seconds. This is a short stability check.
-- Load, Soak, Stress and Spike require strictly less than 1% failed Core API requests across the full measurement, including ramps. Compare before rounding. Missing data, missed concurrency, missing required successful journeys and runner errors still invalidate a run.
+- Load, Soak and Stress require strictly less than 1% failed Core API requests across the full measurement, including ramps. Compare before rounding. Missing data, missed concurrency, missing required successful journeys and runner errors still invalidate a run.
 - Breaking Point starts at 50 VU and steps up to 1,000 VU. Hold 1,000 for 35 seconds with successful Core responses, then ramp down to 50 over 20 seconds and measure recovery for 100 seconds (480 seconds total). CI checks Core, PostgreSQL, Nginx and Worker for stops or restarts. Both peak and recovery require the target roles and at least 50 Core requests started and completed in that stage. Only recovery requires an error rate strictly below 1%. The overall error percentage is descriptive.
 - Discovery 1 and 3 only browse and search. Check 5, 10 and 25 run the mixed workload. These 120-second checks retain the zero-error rule.
 

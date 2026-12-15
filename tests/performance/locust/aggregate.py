@@ -58,6 +58,13 @@ def main(root):
             writer.writerows(rows)
     note = ("Latency uses successful Core API samples only. Req/s includes errors. "
             "See README.md for workload, per-stage rules and measurement scope.")
+    phases = reports.get("spike", (None, {}))[1].get("spike_phases", {})
+    for name, phase in phases.items():
+        rate = phase["error_rate"]
+        value = f"{rate:.4%}" if rate is not None else "missing"
+        verdict = "PASS" if phase["passed"] else "FAIL"
+        note += (f" Spike {name}: {phase['errors']}/{phase['requests']} errors "
+                 f"({value}, must be below {phase['limit_exclusive']:.0%}): {verdict}.")
     capacity = reports.get("breaking-point", (None, {}))[1].get("capacity", {})
     if "recovery_error_rate" in capacity:
         rate = capacity["recovery_error_rate"]

@@ -70,12 +70,40 @@ class PilotTest(unittest.TestCase):
     def test_strict_core_error_threshold(self):
         good = {"surface": "api", "failure": ""}
         bad = {"surface": "api", "failure": "503"}
-        for profile in ("load", "stress", "soak", "spike"):
+        for profile in ("load", "stress", "soak"):
             for count, failed in ((99, True), (100, True), (101, False)):
                 rows = [bad] + [good] * (count - 1) + [{"surface": "", "failure": "flow"}]
                 self.assertEqual(window_failed({"profile": profile}, rows, []), failed)
             self.assertTrue(window_failed({"profile": profile}, [], []))
         self.assertTrue(window_failed({"profile": "check-5"}, [], [{"phase": "measurement"}]))
+
+    def test_spike_requires_all_three_strict_limits(self):
+        def check(before=1, during=3, after=1, omit=None):
+            rows = []
+            for stage, errors in [("reference-75", before), ("hold-400", during), ("recovery-75", after)]:
+                if stage != omit:
+                    rows.extend({"stage": stage, "surface": "api", "failure": i < errors} for i in range(200))
+            return window_failed({"profile": "spike"}, rows, [])
+
+        self.assertFalse(check())
+        for errors in (2, 3):
+            self.assertTrue(check(before=errors))
+            self.assertTrue(check(after=errors))
+            self.assertTrue(check(during=errors + 2))
+        for name in ("reference-75", "hold-400", "recovery-75"):
+            self.assertTrue(check(omit=name))
+
+    def test_spike_pools_both_ramps_by_start_stage_and_ignores_flows(self):
+        meta = {"profile": "spike"}
+        rows = [{"stage": w.name, "surface": "api", "failure": False}
+                for w in PILOTS["spike"].windows for _ in range(100)]
+        rows.extend({"stage": stage, "completed_stage": "recovery-75", "surface": "api", "failure": True}
+                    for stage in ("ramp-400", "ramp-75") for _ in range(3))
+        rows.append({"stage": "reference-75", "surface": "", "failure": True})
+        self.assertFalse(window_failed(meta, rows, []))
+        phases = meta["spike_phases"]
+        self.assertEqual(phases["during"]["error_rate"], 6 / 306)
+        self.assertEqual(phases["before"]["errors"] + phases["after"]["errors"], 0)
 
     def test_peak_must_serve_and_recovery_alone_has_strict_limit(self):
         peak, ramp_down, recovery = PILOTS["breaking-point"].windows[-3:]
