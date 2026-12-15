@@ -15,6 +15,10 @@ module.exports = {
     allowBackup: false,
     versionCode: 20,
     permissions: ['android.permission.INTERNET'],
+    blockedPermissions: [
+      'android.permission.ACCESS_COARSE_LOCATION',
+      'android.permission.ACCESS_FINE_LOCATION',
+    ],
   },
   ios: { bundleIdentifier: 'vn.campus.lostfound' },
   plugins: [
