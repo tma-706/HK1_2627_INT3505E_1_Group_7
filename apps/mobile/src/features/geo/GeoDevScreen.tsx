@@ -3,31 +3,15 @@ import { Button, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { sampleCampusGeo, type PostLocation, type SearchCircle } from '@lost-found/post-rules/geo';
 import { PostLocationPicker, PostLocationViewer } from './PostLocationFields';
-import type { GpsSource } from './location-effects';
 
 const campus = sampleCampusGeo;
 const point = { latitude: 21.037, longitude: 105.782 };
-const gpsPoint = { latitude: 21.04015, longitude: 105.7823 };
 const lost: PostLocation = { kind: 'circle', center: point, radiusM: 60 };
 const found: PostLocation = { kind: 'point', point };
-const gpsDoubles = {
-  'Trong campus': { requestPermission: async () => true, locate: async () => gpsPoint },
-  'Từ chối': { requestPermission: async () => false, locate: async () => point },
-  'Ngoài campus': { requestPermission: async () => true, locate: async () => ({ latitude: 0, longitude: 0 }) },
-  'Hết thời gian': {
-    requestPermission: async () => true,
-    locate: signal => new Promise((_, reject) => {
-      signal.addEventListener('abort', () => reject(new Error('GPS cancelled')), { once: true });
-    }),
-  },
-  'Lỗi GPS': { requestPermission: async () => true, locate: async () => { throw new Error('GPS unavailable'); } },
-} satisfies Record<string, GpsSource>;
-
 const modes = ['Chọn Found', 'Chọn Lost', 'Lọc Found', 'Xem Found', 'Xem Lost', 'Xem bài cũ'] as const;
 
 export default function GeoDevScreen() {
   const [mode, setMode] = useState<(typeof modes)[number]>('Chọn Found');
-  const [gps, setGps] = useState<keyof typeof gpsDoubles | 'Thiết bị'>('Thiết bị');
   const [confirmed, setConfirmed] = useState<PostLocation>();
   const [circle, setCircle] = useState<SearchCircle>();
   const type = mode === 'Chọn Found' ? 'found' : mode === 'Chọn Lost' ? 'lost' : undefined;
@@ -38,8 +22,7 @@ export default function GeoDevScreen() {
       <Text>{mode}</Text>
       <View key={mode}>
         {mode === 'Lọc Found'
-          ? <PostLocationPicker type="search" campus={campus} circle={circle} onCircleChange={setCircle}
-              gps={gps === 'Thiết bị' ? undefined : gpsDoubles[gps]} />
+          ? <PostLocationPicker type="search" campus={campus} circle={circle} onCircleChange={setCircle} />
           : type && !confirmed
             ? <PostLocationPicker type={type} campus={campus} onConfirm={setConfirmed} />
             : <PostLocationViewer campus={campus}
@@ -53,13 +36,6 @@ export default function GeoDevScreen() {
           setCircle(undefined);
         }} />)}
       </View>
-      {mode === 'Lọc Found' && <>
-        <Text>Nguồn GPS · {gps}</Text>
-        <View style={styles.actions}>
-          {(['Thiết bị', ...Object.keys(gpsDoubles)] as (typeof gps)[]).map(option => <Button key={option}
-            title={option} onPress={() => setGps(option)} />)}
-        </View>
-      </>}
     </ScrollView>
   </SafeAreaView>;
 }

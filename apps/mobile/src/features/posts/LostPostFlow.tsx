@@ -53,7 +53,6 @@ export default function LostPostFlow({ token, resumeId, onBack, onLogin, onMyPos
   const [pendingPhotos, setPendingPhotos] = useState<PendingPhoto[]>([]);
   const [pickingPhotos, setPickingPhotos] = useState(false);
   const [issue, setIssue] = useState<Issue>();
-  const [notice, setNotice] = useState('');
   const [busy, setBusy] = useState('');
   const [postId, setPostId] = useState<string>();
   const knownDraft = useRef(resumeId);
@@ -75,7 +74,6 @@ export default function LostPostFlow({ token, resumeId, onBack, onLogin, onMyPos
     active.current = request;
     setBusy(label);
     setIssue(undefined);
-    setNotice('');
     const timer = setTimeout(() => request.abort(), 45_000 + uploads * 30_000);
     void operation(postDraftApi(token, request.signal), request.signal).catch((error: unknown) => {
       if (active.current !== request) return;
@@ -291,7 +289,6 @@ export default function LostPostFlow({ token, resumeId, onBack, onLogin, onMyPos
       {!!busy && <View style={styles.status}><ActivityIndicator /><Text accessibilityLiveRegion="polite">{busy}</Text></View>}
       {issue && issue.field !== 'photos' && (step !== 'details' || !['title', 'categoryId'].includes(issue.field ?? '')) &&
         <Text accessibilityRole="alert" style={styles.error}>{issue.message}</Text>}
-      {!!notice && <Text accessibilityLiveRegion="polite" style={styles.callout}>{notice}</Text>}
       {issue?.unavailable ? null : issue?.unknown ? <>
         <Button title="Kiểm tra bài của tôi" onPress={() => onMyPosts()} />
       </> : step === 'complete' ? <>
@@ -343,22 +340,15 @@ export default function LostPostFlow({ token, resumeId, onBack, onLogin, onMyPos
       </>}
     </ScrollView>
     {step === 'details' && !issue?.unavailable && !issue?.unknown && (!resumeId || draft) && <View style={styles.footer}>
-      <Button tone="plain" title="Lưu nháp" onPress={() => run('Đang lưu nháp…', async (api, signal) => {
-        await save(api, signal);
-        setNotice('Đã lưu nháp.');
-      }, false, pendingPhotos.length)} disabled={!!busy || pickingPhotos} />
-      <View style={styles.next}>
-        <Button title="Xem trước" tone="primary" onPress={preview} disabled={!!busy || pickingPhotos} />
-      </View>
+      <Button title="Xem trước" tone="primary" onPress={preview} disabled={!!busy || pickingPhotos} />
     </View>}
   </Screen>;
 }
 
 const styles = StyleSheet.create({
   content: { padding: 18, paddingBottom: 24, gap: 12 },
-  footer: { paddingHorizontal: 18, paddingVertical: 10, flexDirection: 'row', alignItems: 'center', gap: 8,
+  footer: { paddingHorizontal: 18, paddingVertical: 10,
     backgroundColor: colors.surface, borderTopWidth: 1, borderColor: colors.border },
-  next: { flex: 1 },
   heading: { color: colors.ink, fontSize: 23, fontWeight: '700' },
   label: { color: colors.ink, fontSize: 15, fontWeight: '600' },
   input: { backgroundColor: colors.surface, borderColor: colors.outline, borderWidth: 1, borderRadius: 15, padding: 12, minHeight: 48 },

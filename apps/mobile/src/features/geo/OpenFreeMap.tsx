@@ -1,4 +1,4 @@
-import { useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Linking, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Camera, GeoJSONSource, Layer, Map, type CameraRef, type InitialViewState, type MapRef } from '@maplibre/maplibre-react-native';
 import { colors, Icon } from '../../shared/ui/MobileUI';
@@ -18,7 +18,7 @@ const credits = [
   ['© OpenStreetMap', 'https://www.openstreetmap.org/copyright'],
 ] as const;
 
-export function OpenFreeMap({ campus, location, onPick, onLoaded, onFailure, cameraRef, onMapInteraction }: MapSurfaceProps) {
+export function OpenFreeMap({ campus, location, onPick, onLoaded, onFailure, onMapInteraction }: MapSurfaceProps) {
   const position = location?.kind === 'point' ? location.point : location?.center;
   const { bounds, mask, outline } = useMemo(() => campusMapGeometry(campus.polygon), [campus.polygon]);
   const [west, south, east, north] = bounds;
@@ -36,9 +36,6 @@ export function OpenFreeMap({ campus, location, onPick, onLoaded, onFailure, cam
   const map = useRef<MapRef>(null);
   const [ready, setReady] = useState(false);
   useEffect(() => () => onMapInteraction?.(false), [onMapInteraction]);
-  useImperativeHandle(cameraRef, () => ({
-    moveTo: point => camera.current?.easeTo({ center: toLngLat(point), duration: 350 }),
-  }), []);
 
   function loaded() {
     setReady(true);

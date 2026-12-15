@@ -1,9 +1,9 @@
 import { displayLocation, foundTimeLabel } from '../discovery/feed-post';
 import PostReturnScreen from '../returns/PostReturnScreen';
-import { displayablePhoto } from '../media/photo-uri';
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { ActivityIndicator, BackHandler, FlatList, Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { readWithTimeout } from '../../shared/api/read-with-timeout';
+import { gateway } from '../../shared/api/gateway';
 import { Button, colors, Header, Screen } from '../../shared/ui/MobileUI';
 import VerificationQuestionEditor from './VerificationQuestionEditor';
 import { conversationColors } from '../claims/ConversationDesign';
@@ -56,11 +56,16 @@ function Loading() {
   return <ActivityIndicator style={styles.loading} color={colors.accent} accessibilityLabel="Đang tải" />;
 }
 
-function PostPhoto({ photo, full = false }: { photo?: MyPost['photos'][number]; full?: boolean }) {
+function PostPhoto({ photo, postId, token, full = false }: {
+  photo?: MyPost['photos'][number]; postId: string; token: string; full?: boolean;
+}) {
   const [failed, setFailed] = useState(false);
   const frame = full ? styles.galleryImage : styles.photo;
-  return photo && displayablePhoto(photo.url) && !failed
-    ? <Image source={{ uri: photo.url }} accessibilityLabel={photo.altText ?? 'Ảnh đồ vật'}
+  return photo && !failed
+    ? <Image source={{
+        uri: gateway(`me/posts/${encodeURIComponent(postId)}/photos/${encodeURIComponent(photo.imageId)}`),
+        headers: { Authorization: `Bearer ${token}` },
+      }} accessibilityLabel={photo.altText ?? 'Ảnh đồ vật'}
         resizeMode="cover" style={frame} onError={() => setFailed(true)} />
     : <View style={[frame, styles.placeholder]}><Text style={styles.muted}>Ảnh</Text></View>;
 }
@@ -422,7 +427,7 @@ export default function MyPostsFlow({ token, onBack, onLogin, onQuestionLogin, i
               testID={process.env.EXPO_PUBLIC_MOBILE_PERF === '1' && index === 0 && list.items.length === 20
                 ? 'mobile-perf-post-page-ready' : undefined}
               onPress={() => openDetail(item.postId)}>
-              <PostPhoto key={item.photos?.[0]?.url} photo={item.photos?.[0]} />
+              <PostPhoto key={item.photos?.[0]?.url} photo={item.photos?.[0]} postId={item.postId} token={token} />
               <View style={styles.facts}>
                 <View style={styles.titleLine}>
                   <Text numberOfLines={1} style={[styles.title, styles.rowTitle]}>{item.title}</Text>
@@ -457,7 +462,7 @@ export default function MyPostsFlow({ token, onBack, onLogin, onQuestionLogin, i
                 {detail.photos.length > 0 && <View style={styles.gallery}>
                   {detail.photos.map(photo => <View key={photo.imageId + ':' + photo.url}
                     style={[styles.galleryTile, detail.photos.length === 1 && styles.singleGalleryTile]}>
-                    <PostPhoto photo={photo} full />
+                    <PostPhoto photo={photo} postId={detail.postId} token={token} full />
                   </View>)}
                 </View>}
                 <View style={styles.detailCard}>

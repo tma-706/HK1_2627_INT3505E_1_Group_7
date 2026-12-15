@@ -1,5 +1,6 @@
 import { lostDeadline, renewLostSearch } from './lost-expiry.js';
-import { sessionHandler } from '../session-http.js';
+import { sessionHandler, withRequestSession } from '../session-http.js';
+import { OperationError } from '../operation-error.js';
 import { returnActions } from './post-returns.js';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { PoolClient } from 'pg';
@@ -123,6 +124,29 @@ export async function registerMyPosts(app: FastifyInstance, identity: IdentitySe
   app.put(`${api}/me/posts/:postId/search-renewal`, sessionHandler(identity, true, async (request, context) => ({
     body: await renewLostSearch(context, (request.params as { postId: string }).postId),
   })));
+
+  app.get<{ Params: { postId: string; imageId: string } }>(`${api}/me/posts/:postId/photos/:imageId`,
+    async (request, reply) => {
+      reply.header('X-Content-Type-Options', 'nosniff');
+      try {
+        const { postId, imageId } = request.params;
+        const key = await withRequestSession(identity, request, false, async (_request, { client, accountId }) => {
+          const { rows: [photo] } = await client.query<{ rendition_key: string }>(`
+            SELECT photo.rendition_key
+            FROM public.published_post_photos photo JOIN public.posts post USING (post_id)
+            WHERE post.author_account_id = $1 AND photo.post_id = $2 AND photo.image_id = $3
+          `, [accountId, postId, imageId]);
+          return photo?.rendition_key;
+        });
+        if (!key) return problem(reply, 404);
+        const bytes = await storage?.readAvatar(key);
+        return bytes ? reply.type('image/webp').send(bytes) : problem(reply, 503);
+      } catch (error) {
+        if (error instanceof OperationError) return problem(reply, error.status);
+        request.log.error('Owner post photo could not be loaded');
+        return problem(reply, 503);
+      }
+    });
 
   app.get<{ Params: { postId: string } }>(`${api}/me/posts/:postId/location`, (request, reply) =>
     read(request, reply, async (client, id) => {

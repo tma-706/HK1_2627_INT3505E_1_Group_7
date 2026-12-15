@@ -10,6 +10,7 @@ import { registerDraftUploads, draftPhotoHandlers } from '../../../apps/core/dis
 import { registerPostDrafts } from '../../../apps/core/dist/modules/posts/drafts.js';
 import { sampleCampusGeo } from '@lost-found/post-rules/geo';
 import { registerMyPosts } from '../../../apps/core/dist/modules/posts/my-posts.js';
+import { registerPublicPostPhotos } from '../../../apps/core/dist/modules/posts/post-photos.js';
 import { registerPostReturns } from '../../../apps/core/dist/modules/posts/post-return-routes.js';
 
 const require = createRequire(new URL('../../../apps/core/package.json', import.meta.url));
@@ -26,13 +27,17 @@ app.register(scope => registerClaimRoutes(scope, identity, 'cursor', 'https://ex
 app.register(scope => registerConversationRoutes(scope, identity, 'cursor'));
 app.register(scope => registerPostDrafts(scope, identity, 'https://example.test'));
 app.register(scope => registerPostReturns(scope, identity));
-app.register(scope => registerMyPosts(scope, identity, 'cursor', 'https://example.test'));
 // Exercise the actual upload routes and PostgreSQL roles without issuing external storage requests.
+const photoBytes = Buffer.from('524946461a000000574542505650384c0d0000002f000000000710fd8ffe070000', 'hex');
 const storage = {
   uploadEndpoint: 'https://example.test/upload',
   upload: async () => ({ fields: {}, expiration: new Date(Date.now() + 240000) }),
   confirmVersion: async () => 'synthetic-version',
+  readAvatar: async key => key === 'renditions/posts/workflow.webp' ? photoBytes : null,
+  signPostPreview: async () => 'https://example.test/_media/preview?token=synthetic',
 };
+app.register(scope => registerMyPosts(scope, identity, 'cursor', 'https://example.test', storage));
+app.register(scope => registerPublicPostPhotos(scope, core, storage));
 app.register(scope => registerAvatarUploads(scope, identity, storage, draftPhotoHandlers(identity, storage)));
 app.register(scope => registerDraftUploads(scope, identity, storage));
 
@@ -98,6 +103,31 @@ try {
   console.log('PASS upgrade, legacy permissions, deferred consistency check and queue migration');
 
   const a = await account(), b = await account(), outsider = await account();
+  for (const [type, status] of [['lost', 'open'], ['found', 'open'], ['found', 'closed']]) {
+    const postId = randomUUID(), imageId = randomUUID();
+    await admin.query(`INSERT INTO posts(post_id,type,title,description,category_id,area_id,occurred_at,published_at,
+      status,visibility,author_display_name,share_url,custody,author_account_id)
+      VALUES ($1,$2,'Workflow photo','Test photo','other','vnu-xuan-thuy',now(),now(),$3,'visible','Test',
+        'https://example.test/post',$4,$5)`, [postId, type, status, type === 'found' ? 'heldByFinder' : null, a.id]);
+    await admin.query(`INSERT INTO published_post_photos (post_id,image_id,position,rendition_key)
+      VALUES ($1,$2,1,'renditions/posts/workflow.webp')`, [postId, imageId]);
+    const list = await get(a, 'me/posts?type=' + type);
+    const item = list.items.find(post => post.postId === postId);
+    assert.deepEqual(item.photos.map(photo => photo.imageId), [imageId]);
+    const detail = await get(a, 'me/posts/' + postId);
+    assert.deepEqual(detail.photos, item.photos);
+    const photoPath = '/api/v1/me/posts/' + postId + '/photos/' + imageId;
+    const image = await app.inject({ url: photoPath, headers: { authorization: 'Bearer ' + a.token } });
+    assert.equal(image.statusCode, 200);
+    assert.equal(image.headers['content-type'], 'image/webp');
+    assert.equal(image.headers['cache-control'], 'no-store');
+    assert.deepEqual(image.rawPayload, photoBytes);
+    assert.equal((await app.inject({ url: photoPath, headers: { authorization: 'Bearer ' + outsider.token } })).statusCode, 404);
+    assert.equal((await app.inject({ url: photoPath })).statusCode, 401);
+    const publicPhoto = await app.inject({ url: '/api/v1/posts/' + postId + '/photos/' + imageId });
+    assert.equal(publicPhoto.statusCode, type === 'found' && status === 'open' ? 200 : 404);
+  }
+  console.log('PASS owner photos for Lost and Found in and out of the public feed');
   const { latitude, longitude } = sampleCampusGeo.camera;
   for (const document of [false, true]) {
     const draft = await request(a, 'POST', 'post-drafts', {

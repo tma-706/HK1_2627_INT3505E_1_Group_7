@@ -60,7 +60,6 @@ export default function FoundPostFlow({ token, resumeId, resumeQuestions, onBack
   const [textEdit, setTextEdit] = useState<{ titlePreview: string; descriptionPreview: string; publicLocationLabelPreview?: string | null }>();
   const [busy, setBusy] = useState(false);
   const [issue, setIssue] = useState<Issue>();
-  const [notice, setNotice] = useState('');
   const [postId, setPostId] = useState<string>();
   const active = useRef<AbortController | null>(null);
   const knownDraft = useRef(resumeId);
@@ -93,7 +92,6 @@ export default function FoundPostFlow({ token, resumeId, resumeQuestions, onBack
     active.current = controller;
     setBusy(true);
     setIssue(undefined);
-    setNotice('');
     const wait = setTimeout(() => {
       if (active.current !== controller) return;
       active.current = null;
@@ -331,7 +329,6 @@ export default function FoundPostFlow({ token, resumeId, resumeQuestions, onBack
       onBack={back} disabled={busy || pickingPhotos} />
     <ScrollView scrollEnabled={!mapInteracting} contentContainerStyle={step === 'preview' ? styles.previewBody : styles.body} keyboardShouldPersistTaps="handled">
       {busy && <ActivityIndicator accessibilityLabel="Đang xử lý" color={colors.accent} />}
-      {notice && <Text accessibilityRole="alert" style={styles.info}>{notice}</Text>}
       {issue && !(step === 'details' && ['photos', 'title', 'categoryId'].includes(issue.field ?? '')) &&
         <Text accessibilityRole="alert" style={styles.error}>{issue.message}</Text>}
       {issue?.loginRequired && <Button title="Đăng nhập lại" onPress={() => onLogin(knownDraft.current, true)} />}
@@ -417,16 +414,10 @@ export default function FoundPostFlow({ token, resumeId, resumeQuestions, onBack
       <Button tone="primary" title="Đăng bài" disabled={busy || !readyToPublish} onPress={publish} />
     </View>}
     {actions && step === 'details' && <View style={styles.footer}>
-      <Button tone="plain" title="Lưu nháp" disabled={busy || pickingPhotos} onPress={() => run(async (api, signal) => {
+      <Button tone="primary" title="Tiếp tục" disabled={busy || pickingPhotos} onPress={() => run(async (api, signal) => {
         await save(api, signal);
-        setNotice('Đã lưu nháp.');
+        setStep('questions');
       }, false, pendingPhotos.length)} />
-      <View style={styles.next}>
-        <Button tone="primary" title="Tiếp tục" disabled={busy || pickingPhotos} onPress={() => run(async (api, signal) => {
-          await save(api, signal);
-          setStep('questions');
-        }, false, pendingPhotos.length)} />
-      </View>
     </View>}
   </Screen>;
 }
@@ -437,9 +428,8 @@ const styles = StyleSheet.create({
   previewFooter: { paddingHorizontal: 18, paddingVertical: 12, backgroundColor: colors.surface,
     borderTopWidth: 1, borderColor: colors.border },
   body: { padding: 20, paddingBottom: 24, gap: 14 },
-  footer: { paddingHorizontal: 18, paddingVertical: 10, flexDirection: 'row', alignItems: 'center', gap: 8,
+  footer: { paddingHorizontal: 18, paddingVertical: 10,
     backgroundColor: colors.surface, borderTopWidth: 1, borderColor: colors.border },
-  next: { flex: 1 },
   step: { color: colors.accent, fontSize: 16, fontWeight: '700' },
   field: { gap: 6 },
   label: { fontWeight: '700', color: colors.ink },

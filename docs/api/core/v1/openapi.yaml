@@ -75,6 +75,8 @@ paths:
     $ref: ./paths/posts.yaml#/~1me~1posts
   /me/posts/{postId}:
     $ref: ./paths/posts.yaml#/~1me~1posts~1{postId}
+  /me/posts/{postId}/photos/{imageId}:
+    $ref: ./paths/media.yaml#/~1me~1posts~1{postId}~1photos~1{imageId}
   /me/posts/{postId}/search-renewal:
     $ref: ./paths/posts.yaml#/~1me~1posts~1{postId}~1search-renewal
   /me/posts/{postId}/location:
