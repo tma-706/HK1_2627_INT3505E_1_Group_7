@@ -1,3 +1,4 @@
+import { observeResponses } from '../../security/integration/responses.mjs';
 import { record } from '../../security/results.mjs';
 // Run against a disposable PostgreSQL database and local Python services.
 import assert from 'node:assert/strict';
@@ -52,6 +53,7 @@ const storage = { kind:'test',readSource:async()=>bytes, writeAvatar:async(key,v
   signPostPreview:async key=>'https://preview.example.test/'+key, uploadEndpoint:'https://upload.example.test',
   upload:async()=>({fields:{},expiration:new Date(Date.now()+300000)}), confirmVersion:async()=> 'source-v1' };
 const app = Fastify();
+observeResponses(app, 'documents');
 const identity=createIdentityService(core,randomBytes(32));
 app.register(scope=>registerPostDrafts(scope,identity,'https://gateway.example.test',storage));
 app.register(scope=>registerDraftUploads(scope,identity,storage));
@@ -88,7 +90,30 @@ try {
   await request(finder,'PATCH','post-drafts/'+found.draftId,{photoUploadIds:[uploadId]});
   await request(finder,'PUT',`post-drafts/${found.draftId}/verification-questions`,{questions:['Bạn có thể nêu thông tin xác minh?']});
   const savedFound=await request(finder,'GET','post-drafts/'+found.draftId);
-  const review=await request(finder,'POST',`post-drafts/${found.draftId}/text-redaction-reviews`,{title:savedFound.title,description:savedFound.description},201);
+  let review=await request(finder,'POST',`post-drafts/${found.draftId}/text-redaction-reviews`,{title:savedFound.title,description:savedFound.description},201);
+  const draftPath='post-drafts/'+found.draftId;
+  const reviewPath=draftPath+'/text-redaction-reviews/'+review.reviewId;
+  const original={title:savedFound.title,description:savedFound.description};
+  const manual={titlePreview:savedFound.title,descriptionPreview:savedFound.description};
+  const current=await request(finder,'GET',reviewPath);
+  assert.equal(current.reviewId,review.reviewId);
+  assert.deepEqual(await request(finder,'GET',reviewPath+'/original-text'),original);
+  for (const [id,method,path,body] of [
+    ['setDraftVerificationQuestions','PUT',draftPath+'/verification-questions',{questions:['Other question?']}],
+    ['createDraftTextRedactionReview','POST',draftPath+'/text-redaction-reviews',original],
+    ['getDraftTextRedactionReview','GET',reviewPath],
+    ['getDraftOriginalText','GET',reviewPath+'/original-text'],
+    ['setDraftManualRedaction','PUT',reviewPath+'/manual-redaction',manual],
+    ['publishPostDraft','POST',draftPath+'/publications',{textReviewId:review.reviewId}],
+  ]) {
+    const denied=await request(stranger,method,path,body,404);
+    assert.ok(!JSON.stringify(denied).includes(savedFound.title));
+    assert.deepEqual(await request(finder,'GET',draftPath),savedFound);
+    assert.deepEqual(await request(finder,'GET',reviewPath),current);
+    record('access/'+id);
+  }
+  review=await request(finder,'PUT',reviewPath+'/manual-redaction',manual);
+  assert.equal(review.mode,'manual');
   await check('document publication rejects original/unapproved rendition',async()=>{
     const result=await request(finder,'POST',`post-drafts/${found.draftId}/publications`,{textReviewId:review.reviewId},422);
     assert.equal(result.errors[0].code,'DOCUMENT_REVIEW_REQUIRED');
@@ -103,6 +128,8 @@ try {
     const again=await request(finder,'POST',`uploads/${uploadId}/redaction-jobs`,{},202);
     assert.equal(job.jobId,again.jobId);
     record('ocr-repeat');
+    assert.equal((await admin.query('SELECT job_id FROM document_processing_jobs WHERE upload_id=$1',[uploadId])).rows.length,1);
+    record('ocr-single');
   });
   await check('Redaction response through Core adapter and restricted Worker role',async()=>{
     const status=await createDocumentWorker(worker,storage,configuredDocumentProcessor())();
@@ -139,6 +166,8 @@ try {
   record('stale');
   await check('approval binds publication to the exact masked rendition',async()=>{
     await request(stranger,'POST',`uploads/${uploadId}/redaction-approvals`,{jobId:job.jobId},404);
+    assert.equal((await request(finder,'GET',`uploads/${uploadId}`)).documentProcessing.status,'needsReview');
+    record('access/approveDocumentRedaction');
     await request(finder,'POST',`uploads/${uploadId}/redaction-approvals`,{jobId:randomUUID()},409);
     await request(finder,'POST',`uploads/${uploadId}/redaction-approvals`,{jobId:job.jobId});
     foundPost=await request(finder,'POST',`post-drafts/${found.draftId}/publications`,{textReviewId:review.reviewId},201);

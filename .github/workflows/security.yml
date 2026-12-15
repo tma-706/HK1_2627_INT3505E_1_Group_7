@@ -25,6 +25,7 @@ jobs:
         with:
           python-version: '3.12'
       - run: pipx install semgrep==1.176.0
+      - run: python -m pip install -r tests/security/requirements.txt
       - run: npm ci --ignore-scripts
       - run: npm ci --prefix apps/core
       - run: npm run test:security

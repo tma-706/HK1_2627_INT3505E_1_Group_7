@@ -1,3 +1,4 @@
+import { observeResponses } from '../../security/integration/responses.mjs';
 import { record } from '../../security/results.mjs';
 import assert from 'node:assert/strict';
 import { generateKeyPairSync, randomBytes, randomUUID, sign } from 'node:crypto';
@@ -13,7 +14,7 @@ import { createIdentityService } from '../../../apps/core/dist/modules/identity/
 const require = createRequire(new URL('../../../apps/core/package.json', import.meta.url));
 const Fastify = require('fastify');
 const { Pool } = require('pg');
-const { OAuth2Client } = require('google-auth-library');
+const { Gaxios } = require('gaxios');
 const database = process.env.LF_GOOGLE_TEST_DATABASE_URL;
 const audience = 'lost-found-integration.apps.googleusercontent.com';
 const keyId = 'local-test-key';
@@ -26,12 +27,16 @@ function token(claims) {
 }
 
 test('Google UC01, UC02 and UC04 through HTTP and a migrated database', { skip: !database }, async t => {
-  t.mock.method(OAuth2Client.prototype, 'getFederatedSignonCertsAsync',
-    async () => ({ certs: { [keyId]: publicKey.export({ type: 'spki', format: 'pem' }) } }));
+  const destinations = [];
+  t.mock.method(Gaxios.prototype, 'request', async options => {
+    destinations.push(String(options.url));
+    return {headers:new Headers(),data:{[keyId]: publicKey.export({type:'spki',format:'pem'})}};
+  });
   const db = new Pool({ connectionString: database, max: 6 });
   const outbox = randomBytes(32);
   const identity = createIdentityService(db, outbox);
   const app = Fastify();
+  observeResponses(app, 'google');
   app.register(scope => registerIdentityRoutes(scope, identity));
   app.register(scope => registerGoogleRoutes(scope, createGoogleIdentity(db, outbox, googleTokenVerifier(audience))));
   app.register(scope => registerProfile(scope, identity, 'https://core.example.test'));
@@ -55,6 +60,15 @@ test('Google UC01, UC02 and UC04 through HTTP and a migrated database', { skip: 
     return { challenge, idToken: token(claims(nonce, subject, email, overrides)) };
   }
 
+  const pair = await Promise.all([req('POST','auth/google/challenges'),req('POST','auth/google/challenges')]);
+  const values = pair.flatMap(response=>{
+    assert.equal(response.statusCode,200);
+    const {nonce,challenge} = response.json();
+    assert.ok([nonce,challenge].every(value=>/^[a-zA-Z0-9_-]{43}$/.test(value)));
+    return [nonce,challenge];
+  });
+  assert.equal(new Set(values).size,4);
+  record('challenge-distinct');
   const password = 'local test password 28';
   const subject = randomUUID();
   const email = `${randomUUID()}@gmail.com`;
@@ -100,6 +114,10 @@ test('Google UC01, UC02 and UC04 through HTTP and a migrated database', { skip: 
   record('profile');
   assert.equal((await req('GET', 'me/google', undefined, registered.accessToken)).statusCode, 404);
 
+  const updated = await req('PATCH','me/profile',{displayName:'Demo Member'},registered.accessToken);
+  assert.equal(updated.statusCode,200);
+  assert.deepEqual(updated.json(),{...googleProfile,displayName:'Demo Member'});
+  assert.deepEqual((await req('GET','me/profile',undefined,passwordLogin.json().accessToken)).json(),passwordProfile);
   const passwordAgain = await req('POST', 'auth/sessions', { email, password });
   assert.equal(passwordAgain.json().accountId, passwordAccount);
   for (let attempt = 1; attempt <= 5; attempt++) {
@@ -121,6 +139,9 @@ test('Google UC01, UC02 and UC04 through HTTP and a migrated database', { skip: 
   const both = await Promise.all(previews.map(result => req('POST', 'accounts/google', { confirmation: result.json().confirmation })));
   assert.deepEqual(both.map(result => result.statusCode).sort(), [201, 409]);
   record('google-race');
+  assert.ok(destinations.length>0);
+  assert.deepEqual([...new Set(destinations)],['https://www.googleapis.com/oauth2/v1/certs']);
+  record('google-certs');
   const rejected = previews[both.findIndex(result => result.statusCode === 409)].json().confirmation;
   assert.equal((await req('POST', 'accounts/google', { confirmation: rejected })).statusCode, 400);
 
@@ -144,5 +165,7 @@ test('Google UC01, UC02 and UC04 through HTTP and a migrated database', { skip: 
   const verifiedLogin = await req('POST', 'auth/sessions', { email: secondEmail, password });
   assert.equal(verifiedLogin.statusCode, 200, verifiedLogin.body);
   assert.equal(verifiedLogin.json().accountId, registeredPassword);
+  const change = await req('PUT','me/password',{currentPassword:password,newPassword:'New local fixture password'},verifiedLogin.json().accessToken);
+  assert.equal(change.statusCode,204);
 
 });

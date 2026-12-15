@@ -1,3 +1,4 @@
+import { observeResponses } from '../../security/integration/responses.mjs';
 import { record } from '../../security/results.mjs';
 import assert from 'node:assert/strict';
 import { randomBytes, randomUUID } from 'node:crypto';
@@ -10,6 +11,7 @@ import { registerAvatarUploads } from '../../../apps/core/dist/modules/profile/m
 import { registerDraftUploads, draftPhotoHandlers } from '../../../apps/core/dist/modules/posts/draft-images.js';
 import { registerPostDrafts } from '../../../apps/core/dist/modules/posts/drafts.js';
 import { sampleCampusGeo } from '@lost-found/post-rules/geo';
+import { registerVerificationRoutes } from '../../../apps/core/dist/modules/posts/verification-routes.js';
 import { registerMyPosts } from '../../../apps/core/dist/modules/posts/my-posts.js';
 import { registerPublicPostPhotos } from '../../../apps/core/dist/modules/posts/post-photos.js';
 import { registerPostReturns } from '../../../apps/core/dist/modules/posts/post-return-routes.js';
@@ -23,17 +25,20 @@ const admin = pool('campus_admin', process.env.LF_MATCH_TEST_ADMIN_PASSWORD);
 const core = pool('core_identity', 'test-identity');
 const worker = pool('identity_worker', 'test-worker');
 const app = require('fastify')();
+observeResponses(app, 'workflow');
 const identity = createIdentityService(core, randomBytes(32));
 app.register(scope => registerClaimRoutes(scope, identity, 'cursor', 'https://example.test'));
 app.register(scope => registerConversationRoutes(scope, identity, 'cursor'));
 app.register(scope => registerPostDrafts(scope, identity, 'https://example.test'));
+app.register(scope => registerVerificationRoutes(scope, identity));
 app.register(scope => registerPostReturns(scope, identity));
 // Exercise the actual upload routes and PostgreSQL roles without issuing external storage requests.
 const photoBytes = Buffer.from('524946461a000000574542505650384c0d0000002f000000000710fd8ffe070000', 'hex');
+let confirmations = 0;
 const storage = {
   uploadEndpoint: 'https://example.test/upload',
   upload: async () => ({ fields: {}, expiration: new Date(Date.now() + 240000) }),
-  confirmVersion: async () => 'synthetic-version',
+  confirmVersion: async () => { confirmations++; return 'synthetic-version'; },
   readAvatar: async key => key === 'renditions/posts/workflow.webp' ? photoBytes : null,
   signPostPreview: async () => 'https://example.test/_media/preview?token=synthetic',
 };
@@ -118,6 +123,8 @@ try {
     assert.deepEqual(item.photos.map(photo => photo.imageId), [imageId]);
     const detail = await get(a, 'me/posts/' + postId);
     assert.deepEqual(detail.photos, item.photos);
+    await request(outsider,'GET','me/posts/'+postId,undefined,404);
+    assert.ok(!(await get(outsider,'me/posts?type='+type)).items.some(row=>row.postId===postId));
     const photoPath = '/api/v1/me/posts/' + postId + '/photos/' + imageId;
     const image = await app.inject({ url: photoPath, headers: { authorization: 'Bearer ' + a.token } });
     assert.equal(image.statusCode, 200);
@@ -127,8 +134,14 @@ try {
     assert.equal((await app.inject({ url: photoPath, headers: { authorization: 'Bearer ' + outsider.token } })).statusCode, 404);
     assert.equal((await app.inject({ url: photoPath })).statusCode, 401);
     const publicPhoto = await app.inject({ url: '/api/v1/posts/' + postId + '/photos/' + imageId });
+    assert.equal(publicPhoto.headers['cache-control'],'no-store');
+    assert.equal(publicPhoto.headers['x-content-type-options'],'nosniff');
     assert.equal(publicPhoto.statusCode, type === 'found' && status === 'open' ? 200 : 404);
   }
+  record('access/getMyPost');
+  record('access/listMyPosts');
+  record('owner-bytes');
+  record('photo-headers');
   record('owner-photo');
   record('photo-cache');
   console.log('PASS owner photos for Lost and Found in and out of the public feed');
@@ -145,23 +158,42 @@ try {
       const saved = await get(a, draftPath);
       await request(outsider, 'GET', draftPath, undefined, 404);
       record('draft-read');
+      const owner = await admin.query('SELECT account_id FROM post_drafts WHERE draft_id=$1',[draft.draftId]);
+      assert.deepEqual(owner.rows,[{account_id:a.id}]);
+      record('draft-bound');
       await request(outsider, 'PATCH', draftPath, {title:'Other title'}, 404);
       assert.deepEqual(await get(a, draftPath), saved);
       record('draft-write');
       for (const path of ['me/uploads', 'post-drafts/' + draft.draftId + '/uploads']) {
-        const grant = () => app.inject({
+        const avatar=path==='me/uploads';
+        const grant = (user=a,sizeBytes=10_000_000) => app.inject({
           method: 'POST', url: '/api/v1/' + path,
-          headers: { authorization: 'Bearer ' + a.token, 'idempotency-key': 'test-036' },
-          payload: { contentType: 'image/png', sizeBytes: 42, sha256: 'a'.repeat(64),
+          headers: { authorization: 'Bearer ' + user.token, 'idempotency-key': 'test-036' },
+          payload: { contentType: 'image/png', sizeBytes, sha256: 'a'.repeat(64),
             ...(path === 'me/uploads' && { purpose: 'avatar' }) },
         });
+        assert.equal((await grant(a,10_000_001)).statusCode,422);
+        if (!avatar) {
+          assert.equal((await grant(outsider)).statusCode,404);
+          assert.equal((await admin.query('SELECT 1 FROM draft_photo_uploads WHERE draft_id=$1',[draft.draftId])).rowCount,0);
+          record('upload-draft');
+        }
         const firstGrant = await grant();
         assert.equal(firstGrant.statusCode, 201, firstGrant.body);
+        record(avatar?'size-avatar':'size-draft');
         const { uploadId } = firstGrant.json();
+        if (avatar) {
+          const other=await grant(outsider);
+          assert.equal(other.statusCode,201);
+          assert.notEqual(other.json().uploadId,uploadId);
+          record('upload-avatar');
+        }
         assert.equal((await grant()).json().uploadId, uploadId);
         const url = 'uploads/' + uploadId;
         assert.equal((await get(a, url)).status, 'pendingUpload');
         await request(outsider, 'GET', url, undefined, 404);
+        await request(outsider,'POST',url+'/confirmations',{},404);
+        assert.equal((await get(a,url)).status,'pendingUpload');
         if (path !== 'me/uploads') {
           const original = storage.confirmVersion;
           storage.confirmVersion = async () => null;
@@ -173,8 +205,17 @@ try {
             record('storage-state');
           } finally { storage.confirmVersion = original; }
         }
+        const count=confirmations;
         assert.equal((await request(a, 'POST', url + '/confirmations', {}, 202)).status, 'processing');
+        assert.equal((await request(a, 'POST', url + '/confirmations', {})).status, 'processing');
+        assert.equal(confirmations,count+1);
+        const status=await get(a,url);
+        assert.deepEqual(await get(a,url),status);
+        assert.equal(confirmations,count+1);
       }
+      record('confirm-owner');
+      record('confirm-once');
+      record('poll-stable');
       record('upload-owner');
       console.log('PASS 036 avatar and draft photo grants, retry, isolation and confirmation');
     }
@@ -191,10 +232,30 @@ try {
       assert.deepEqual(await get(a, path), expected);
       await admin.query("UPDATE posts SET visibility='visible' WHERE post_id=$1", [published.postId]);
       record('LOC-03');
+      await request(a,'POST','post-drafts/'+draft.draftId+'/publications',{},409);
+      const linked=await admin.query('SELECT published_post_id FROM post_drafts WHERE draft_id=$1',[draft.draftId]);
+      assert.deepEqual(linked.rows,[{published_post_id:published.postId}]);
+      record('publish-once');
+      const state=async()=> (await admin.query('SELECT status,lifecycle_changed_at FROM posts WHERE post_id=$1',[published.postId])).rows[0];
+      for (const [action,status,body] of [['closures','closed',{reason:'resolvedElsewhere'}],['reopenings','open',undefined]]) {
+        const route='posts/'+published.postId+'/'+action;
+        const before=await state();
+        await request(outsider,'POST',route,body,404);
+        assert.deepEqual(await state(),before);
+        record('other/'+action);
+        assert.equal((await request(a,'POST',route,body)).status,status);
+        const changed=await state();
+        assert.equal(changed.status,status);
+        record('author/'+action);
+        await request(a,'POST',route,body,409);
+        assert.deepEqual(await state(),changed);
+        record('repeat/'+action);
+      }
     }
     const queued = await admin.query("SELECT 1 FROM post_match_outbox WHERE post_id=$1 AND delivery_status='queued'", [published.postId]);
     assert.equal(queued.rowCount, 1);
   }
+  record('publish-queue');
   console.log('PASS all publications enqueue matching jobs');
 
   const lostId = randomUUID(), foundId = randomUUID();
@@ -211,6 +272,7 @@ try {
   await notifyMatch();
   assert.deepEqual(await matchingInbox(a), []);
   await request(b, 'PUT', lostPath + '/search-renewal', undefined, 404);
+  assert.ok(Date.parse((await get(a,lostPath)).lostSearchExpiresAt)<Date.now());
   record('renew-owner');
   const renewed = await request(a, 'PUT', lostPath + '/search-renewal');
   assert.ok(Date.parse(renewed.lostSearchExpiresAt) > Date.now() + 13 * 86_400_000);
@@ -222,15 +284,80 @@ try {
   assert.deepEqual(await matchingInbox(outsider), []);
   assert.deepEqual(await inbox(a), []);
   record('renew');
+  record('renew-role');
   console.log('PASS Lost expiry, renewal, and inbox deduplication and compatibility');
   const first = await match(a, b);
+  const history='me/posts/'+first.id+'/interaction-history';
+  await request(outsider,'GET',history,undefined,404);
+  assert.ok((await get(a,history)).items.length);
+  record('access/listMyPostInteractionHistory');
+  const item=first.post+'/interaction-item';
+  assert.equal((await get(b,item)).title,'Found');
+  await request(outsider,'GET',item,undefined,404);
+  record('access/getInteractionItem');
+  const qpath=first.post+'/verification-questions';
+  const questions=await get(a,qpath);
+  await request(b,'GET',qpath,undefined,404);
+  record('access/getPostVerificationQuestions');
+  await request(b,'PUT',qpath,{questions:['Other?']},404);
+  assert.deepEqual(await get(a,qpath),questions);
+  record('access/replacePostVerificationQuestions');
+  await request(a,'PUT',qpath,{questions:['Other?']},409);
+  assert.deepEqual(await get(a,qpath),questions);
+  record('questions-locked');
+  assert.equal((await get(outsider,first.post+'/claim-questions')).questions[0].questionId,first.questionId);
+  await request(a,'GET',first.post+'/claim-questions',undefined,404);
+  record('access/getClaimQuestions');
+  const claims=first.post+'/claims';
+  const visible=await get(a,claims);
+  assert.equal(visible.items.length,1);
+  await request(outsider,'GET',claims,undefined,404);
+  record('access/listPostClaims');
+  const claimPath=claims+'/'+visible.items[0].claimId;
+  assert.equal((await get(b,claimPath)).status,'approved');
+  await request(outsider,'GET',claimPath,undefined,404);
+  record('access/getClaim');
+  assert.equal((await get(outsider,'me/claims?role=received')).items.length,0);
+  assert.equal((await get(a,'me/claims?role=received')).items[0].claimId,visible.items[0].claimId);
+  record('access/listMyClaims');
+  await submitClaim(a,first.post,first.questionId,404);
+  assert.deepEqual(await get(a,claims),visible);
+  record('claim-self');
+  await submitClaim(b,first.post,first.questionId,409);
+  assert.deepEqual(await get(a,claims),visible);
+  record('claim-repeat');
+  await request(a,'POST',claimPath+'/decisions',{decision:'approve'},409);
+  assert.deepEqual(await get(a,claims),visible);
+  assert.equal((await get(a,'conversations')).items.length,1);
+  record('decision-repeat');
   assert.deepEqual((await inbox(a)).map(n => n.event), ['newClaim']);
   assert.deepEqual((await inbox(b)).map(n => n.event), ['claimDecision']);
   assert.deepEqual(await inbox(outsider), []);
   assert.equal((await admin.query("SELECT 1 FROM pg_namespace WHERE nspname IN ('lf_archive','media_fixture')")).rowCount, 0);
+  record('access/listMyNotifications');
+  const initialChat=await get(a,first.chat);
   await agree(outsider, first.chat, 'identify', 404);
+  assert.deepEqual(await get(a,first.chat),initialChat);
+  record('access/agreeConversationHandover');
+  await request(outsider,'PUT',first.chat+'/match-cancellation',undefined,404);
+  assert.deepEqual(await get(a,first.chat),initialChat);
+  record('access/cancelConversationMatch');
   assert.equal((await get(a, 'conversations')).items[0].lastMessage, null);
   const message = await request(b, 'POST', first.chat + '/messages', { text: 'x'.repeat(200) }, 201);
+  const messagePath=first.chat+'/messages';
+  assert.equal((await get(a,messagePath+'/'+message.messageId)).text,message.text);
+  assert.equal((await get(a,first.chat+'/verification')).viewerRole,'postAuthor');
+  assert.equal((await get(b,first.chat+'/verification')).viewerRole,'claimant');
+  for (const [id,path] of Object.entries({getConversation:first.chat,getConversationVerification:first.chat+'/verification',
+    listMessages:messagePath,getMessage:messagePath+'/'+message.messageId})) {
+    const denied=await request(outsider,'GET',path,undefined,404);
+    assert.ok(!JSON.stringify(denied).includes(message.text));
+    record('access/'+id);
+  }
+  const messages=await get(a,messagePath);
+  await request(outsider,'POST',messagePath,{text:'Other'},404);
+  assert.deepEqual(await get(a,messagePath),messages);
+  record('access/sendMessage');
   const latest = (await get(a, 'conversations')).items[0].lastMessage;
   assert.equal(latest.messageId, message.messageId);
   assert.equal(latest.preview, undefined);
@@ -274,6 +401,14 @@ try {
   assert.equal((await get(a, 'me/posts/' + first.id)).acceptedInteractionId, null);
   const pendingSender = await account();
   const pendingClaim = await submitClaim(pendingSender, first.post, first.questionId);
+  const decisionPath=first.post+'/claims/'+pendingClaim.claimId;
+  const pendingView=await get(pendingSender,decisionPath);
+  for (const [who,id] of [[pendingSender,'claim-role'],[b,'access/decideClaim']]) {
+    await request(who,'POST',decisionPath+'/decisions',{decision:'approve'},404);
+    assert.deepEqual(await get(pendingSender,decisionPath),pendingView);
+    assert.deepEqual(await inbox(pendingSender),[]);
+    record(id);
+  }
   assert.equal((await get(a, 'me/posts/' + first.id)).newClaimCount, 1);
   assert.equal((await get(outsider, competing)).mode, 'readWrite');
 
@@ -289,7 +424,19 @@ try {
   assert.equal((await get(outsider, competing)).readOnlyReason, 'matchCancelled');
   await agree(a, competing, 'agreeToReturn', 409);
   await request(outsider, 'POST', competing + '/messages', { text: 'too late' }, 409);
+  const returnPath=first.post+'/return-requests/'+rid;
+  const participant=await get(b,returnPath);
+  assert.equal(participant.canConfirm,true);
+  assert.equal((await get(a,returnPath)).canConfirm,false);
+  record('return-role');
+  await request(outsider,'GET',returnPath,undefined,404);
+  record('access/getReturnRequest');
+  await request(outsider,'PUT',returnPath+'/my-cancellation',{agreed:true},404);
+  assert.deepEqual(await get(b,returnPath),participant);
+  record('access/setMyReturnCancellation');
   await confirm(outsider, first.post, rid, 404);
+  assert.deepEqual(await get(b,returnPath),participant);
+  record('access/confirmPostReturn');
   await confirm(a, first.post, rid, 409);
   assert.equal((await get(b, first.chat)).handoverStage, 'confirmReceipt');
   await request(b, 'POST', first.chat + '/messages', { text: 'Ready to collect' }, 201);
@@ -299,7 +446,10 @@ try {
   assert.ok(finished.handoverCompleted && finished.mode === 'readOnly' && !finished.canCancelMatch);
   assert.equal((await get(a, 'me/posts/' + first.id)).status, 'returned');
   record('handover-end');
-  await request(a, 'POST', first.chat + '/messages', { text: 'too late' }, 409);
+  const archived=await get(a,messagePath);
+  for (let attempt=0;attempt<2;attempt++) await request(a,'POST',messagePath,{text:'too late'},409);
+  assert.deepEqual(await get(a,messagePath),archived);
+  record('closed-messages');
   const completed = await admin.query("SELECT request_id FROM post_returns WHERE post_id=$1 AND status='confirmed'", [first.id]);
   assert.deepEqual(completed.rows, [{ request_id: rid }]);
   record('HANDOVER-02');
@@ -323,10 +473,19 @@ try {
   record('deadline');
   await request(a, 'PUT', second.chat + '/match-cancellation', undefined, 409);
   assert.equal((await cancel(a, second.post, r)).status, 'pendingReturnConfirmation');
+  assert.equal((await cancel(a, second.post, r)).status, 'pendingReturnConfirmation');
+  const consent=await get(b,second.post+'/return-requests/'+r);
+  assert.ok(consent.otherCancellationConsent && !consent.myCancellationConsent);
+  record('consent-once');
   assert.equal((await cancel(b, second.post, r)).status, 'open');
   record('cancellation');
   assert.equal((await get(b, second.chat)).handoverStage, 'identify');
-  await request(a, 'POST', second.chat + '/messages', { text: 'before cancellation' }, 201);
+  const maxText='x'.repeat(2000);
+  assert.equal((await request(a,'POST',second.chat+'/messages',{text:maxText},201)).text,maxText);
+  const prior=await get(b,second.chat+'/messages');
+  await request(a,'POST',second.chat+'/messages',{text:maxText+'x'},400);
+  assert.deepEqual(await get(b,second.chat+'/messages'),prior);
+  record('message-size');
   const cancelled = await request(b, 'PUT', second.chat + '/match-cancellation');
   const oldChat = (await get(a, 'conversations?preview=true')).items.find(c => c.conversationId === cancelled.conversationId);
   assert.equal(oldChat.lastMessage.preview, undefined);

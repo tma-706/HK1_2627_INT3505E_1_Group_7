@@ -1,3 +1,4 @@
+import { record } from '../../security/results.mjs';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { createServer } from 'node:net';
@@ -28,6 +29,10 @@ try {
     await delay(100);
   }
   assert.equal(response?.status, Number(process.argv[2]));
+  if (response.status===503) {
+    assert.deepEqual(await response.json(),{status:'unavailable'});
+    record('ready-minimal');
+  }
   console.log('PASS /ready HTTP', response.status);
 } finally {
   api.kill('SIGTERM');

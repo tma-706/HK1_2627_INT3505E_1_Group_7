@@ -61,6 +61,19 @@ try {
     assert.equal(links.statusCode,200);
     assert.deepEqual(links.json(),[]);
   });
+  const categories=await app.inject('/api/v1/item-categories');
+  await verify('catalog-fields',()=>{
+    assert.equal(categories.statusCode,200);
+    assert.deepEqual(Object.keys(categories.json()),['items']);
+    for (const item of categories.json().items) {
+      assert.deepEqual(Object.keys(item).sort(),['id','label','matchingEnabled','strategy']);
+      assert.equal(typeof item.matchingEnabled,'boolean');
+    }
+  });
+  await verify('catalog-size',()=>{
+    const expected=['document_other','backpack','wallet','phone','keys','other'];
+    assert.deepEqual(categories.json().items.map(item=>item.id),expected);
+  });
   const preview = await app.inject('/_media/preview');
   assert.equal(preview.statusCode,404);
   assert.equal(preview.headers['cache-control'],'private, no-store');

@@ -1,3 +1,4 @@
+import { observeResponses } from '../../security/integration/responses.mjs';
 import { record } from '../../security/results.mjs';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
@@ -28,6 +29,7 @@ test('Identity OTP with PostgreSQL and the Worker', { skip: !database }, async t
   const verifyWorker = createEmailWorker(workerDb, key, deliver, clock);
   const resetWorker = createEmailWorker(workerDb, key, deliver, clock, 'passwordReset');
   const app = Fastify();
+  observeResponses(app, 'otp');
   t.after(async () => { await app.close(); await Promise.all([db.end(), workerDb.end()]); });
   await registerIdentityRoutes(app, createIdentityService(db, key, clock));
   registerPasswordResetPage(app, Array(32).fill('A2').join(':'));
@@ -65,6 +67,7 @@ test('Identity OTP with PostgreSQL and the Worker', { skip: !database }, async t
     await expect(post('accounts', { email: email.toUpperCase(), password: newPassword }), 202);
     const pending = await expect(post('auth/sessions', { email, password }), 403);
     assert.equal(pending.json().code, 'EMAIL_VERIFICATION_REQUIRED');
+    record('registration-gate');
     await expect(post('auth/sessions', { email, password: newPassword }), 401);
     await expect(post('email-verification-requests', { email }), 202);
     const latest = await delivered(verifyWorker, email);
@@ -166,5 +169,49 @@ test('Identity OTP with PostgreSQL and the Worker', { skip: !database }, async t
     await expect(post('password-resets', { token: confirmation.json().token, newPassword }), 410);
     await expect(current(), 401);
     await expect(post('auth/sessions', { email, password: newPassword }), 200);
+  });
+
+  await t.test('submission limits cap delivered mail and receipts grant no sessions', async () => {
+    const email = address();
+    const accepted = await expect(post('accounts',{email,password}),202);
+    const receipt = accepted.json();
+    const statusPath = '/api/v1/email-request-status/';
+    const view = await expect(app.inject(statusPath+receipt.requestId),200);
+    assert.deepEqual(view.json(),receipt);
+    await expect(app.inject(statusPath+randomUUID()),404);
+    record('receipt-bound');
+    await delivered(verifyWorker,email);
+    await expect(post('accounts',{email,password}),202);
+    assert.equal(await verifyWorker.processNext(),'idle');
+    record('signup-delivery');
+    let latest;
+    for (let i=0;i<3;i++) {
+      const resend = await expect(post('email-verification-requests',{email}),202);
+      assert.deepEqual(Object.keys(resend.json()).sort(),['receivedAt','requestId','status']);
+      latest = await delivered(verifyWorker,email);
+    }
+    await expect(post('email-verification-requests',{email}),429);
+    assert.equal(await verifyWorker.processNext(),'idle');
+    record('verification-delivery');
+    await expect(post('auth/sessions',{email,password}),403);
+    await expect(post('email-verifications',{email,code:latest.code}),204);
+    await expect(post('auth/sessions',{email,password}),200);
+    record('resend-gate');
+    const unknown = address();
+    const missing = await expect(post('password-reset-requests',{email:unknown}),202);
+    assert.equal(await resetWorker.processNext(),'idle');
+    for (let i=0;i<4;i++) {
+      const reset = await expect(post('password-reset-requests',{email}),202);
+      assert.deepEqual(Object.keys(reset.json()).sort(),Object.keys(missing.json()).sort());
+      assert.equal(reset.json().status,'received');
+      await delivered(resetWorker,email);
+    }
+    record('reset-recipient');
+    await expect(post('password-reset-requests',{email}),429);
+    assert.equal(await resetWorker.processNext(),'idle');
+    record('reset-delivery');
+    time += 16 * minute;
+    await expect(post('password-reset-requests',{email}),202);
+    await delivered(resetWorker,email);
   });
 });

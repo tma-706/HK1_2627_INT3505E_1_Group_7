@@ -27,6 +27,16 @@ for (const [id,s] of Object.entries(surfaces)) {
     }
   }
 }
+for (const [fixture,groups] of Object.entries(yaml('responses'))) {
+  for (const [kind,ids] of Object.entries(groups)) for (const id of ids) {
+    const flow = fixture === 'documents' ? 'media' : fixture === 'workflow'
+      ? (/MyPost/.test(id) ? 'posts' : /Upload/.test(id) ? 'media' : 'handover')
+      : id.includes('Reset') || id === 'resetPassword' ? 'reset' : 'registration';
+    if (kind === 'fields') add('fields/'+id,3,id,flow,'Successful response matches the OpenAPI field schema');
+    else if (kind === 'private') add('private/'+id,8,id,flow,'Successful response has Cache-Control no-store');
+    else throw Error('Unknown response check '+kind);
+  }
+}
 // Reserve a visible backlog entry for every scope pair without a named case.
 for (const [id,s] of Object.entries(surfaces)) {
   for (const n of s.sec) {
