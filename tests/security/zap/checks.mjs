@@ -14,7 +14,9 @@ export async function checkTraffic(rows) {
     [r.response['set-cookie']??[]].flat().every(c=>/;\s*HttpOnly/i.test(c) && /;\s*Secure/i.test(c)));
   await check('authorization',r=>[401,403].includes(r.status),r=>
     !/"(?:accessToken|email|privateNote|messages|coordinates)"\s*:/i.test(r.text));
-  await check('headers',html,r=>r.response['content-security-policy'] &&
+  await check('baseline',()=>true,r=>r.response['strict-transport-security']==='max-age=31536000' &&
+    r.response['x-content-type-options']==='nosniff');
+  await check('headers',html,r=>r.response['content-security-policy']?.split(';').some(d=>d.trim()==="form-action 'none'") &&
     r.response['x-content-type-options']==='nosniff' && r.response['referrer-policy']==='no-referrer');
   await check('cache',r=>r.headers.authorization || r.fixture==='otp' && r.route.startsWith('/api/'),
     r=>/\bno-store\b/i.test(r.response['cache-control']));

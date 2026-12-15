@@ -1,3 +1,4 @@
+import { registerSecurityHeaders } from './application/security-headers.js';
 import { createDatabasePools } from './application/database.js';
 import { registerReadiness } from './application/readiness.js';
 import { registerImageWorkers, registerMaintenance, registerSemanticWorker } from './application/workers/lifecycle.js';
@@ -42,6 +43,7 @@ const app = Fastify({
   logger: { serializers: { req: req => ({ method: req.method }) } },
   ajv: { customOptions: { coerceTypes: true } },
 });
+registerSecurityHeaders(app);
 const origin = new URL(process.env.LF_PUBLIC_GATEWAY_ORIGIN ?? process.env.RENDER_EXTERNAL_URL ?? 'https://127.0.0.1');
 if (origin.protocol !== 'https:' || origin.href !== origin.origin + '/') throw new Error('Invalid public gateway origin');
 const media = mediaStorageEnabled() ? createMediaStorage(false, origin.origin) : undefined;

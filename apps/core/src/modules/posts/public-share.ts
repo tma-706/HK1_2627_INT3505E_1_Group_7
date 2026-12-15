@@ -54,7 +54,7 @@ const html = `<!doctype html>
 </html>`;
 
 const styleHash = createHash('sha256').update(styles).digest('base64');
-const csp = `default-src 'none'; script-src 'self'; style-src 'sha256-${styleHash}'; connect-src 'self'; img-src blob:; base-uri 'none'; frame-ancestors 'none'`;
+const csp = `default-src 'none'; script-src 'self'; style-src 'sha256-${styleHash}'; connect-src 'self'; img-src blob:; base-uri 'none'; frame-ancestors 'none'; form-action 'none'`;
 
 export function registerPublicShare(app: FastifyInstance) {
   const script = readFileSync(new URL('./public-share-browser.js', import.meta.url));

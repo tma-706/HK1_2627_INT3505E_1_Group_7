@@ -1,3 +1,4 @@
+import { registerSecurityHeaders } from '../../../apps/core/dist/application/security-headers.js';
 import { capture } from '../zap/capture.mjs';
 import assert from 'node:assert/strict';
 import { createHash, randomUUID } from 'node:crypto';
@@ -9,6 +10,7 @@ import { verify } from '../results.mjs';
 
 const require = createRequire(new URL('../../../apps/core/package.json',import.meta.url));
 const app = require('fastify')();
+registerSecurityHeaders(app);
 capture(app,'media');
 const storage = createSupabaseMediaStorage({projectUrl:'https://storage.test', origin:'https://core.test',
   grantSecret:randomUUID(), key:randomUUID(), bucket:'originals', uploadSeconds:300});

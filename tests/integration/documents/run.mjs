@@ -1,3 +1,4 @@
+import { registerSecurityHeaders } from '../../../apps/core/dist/application/security-headers.js';
 import { observeResponses } from '../../security/integration/responses.mjs';
 import { record } from '../../security/results.mjs';
 // Run against a disposable PostgreSQL database and local Python services.
@@ -53,6 +54,7 @@ const storage = { kind:'test',readSource:async()=>bytes, writeAvatar:async(key,v
   signPostPreview:async key=>'https://preview.example.test/'+key, uploadEndpoint:'https://upload.example.test',
   upload:async()=>({fields:{},expiration:new Date(Date.now()+300000)}), confirmVersion:async()=> 'source-v1' };
 const app = Fastify();
+registerSecurityHeaders(app);
 observeResponses(app, 'documents');
 const identity=createIdentityService(core,randomBytes(32));
 app.register(scope=>registerPostDrafts(scope,identity,'https://gateway.example.test',storage));

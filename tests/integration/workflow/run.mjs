@@ -1,3 +1,4 @@
+import { registerSecurityHeaders } from '../../../apps/core/dist/application/security-headers.js';
 import { observeResponses } from '../../security/integration/responses.mjs';
 import { record } from '../../security/results.mjs';
 import assert from 'node:assert/strict';
@@ -25,6 +26,7 @@ const admin = pool('campus_admin', process.env.LF_MATCH_TEST_ADMIN_PASSWORD);
 const core = pool('core_identity', 'test-identity');
 const worker = pool('identity_worker', 'test-worker');
 const app = require('fastify')();
+registerSecurityHeaders(app);
 observeResponses(app, 'workflow');
 const identity = createIdentityService(core, randomBytes(32));
 app.register(scope => registerClaimRoutes(scope, identity, 'cursor', 'https://example.test'));

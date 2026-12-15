@@ -1,3 +1,4 @@
+import { registerSecurityHeaders } from '../../../apps/core/dist/application/security-headers.js';
 import { observeResponses } from '../../security/integration/responses.mjs';
 import { record } from '../../security/results.mjs';
 import assert from 'node:assert/strict';
@@ -29,6 +30,7 @@ test('Identity OTP with PostgreSQL and the Worker', { skip: !database }, async t
   const verifyWorker = createEmailWorker(workerDb, key, deliver, clock);
   const resetWorker = createEmailWorker(workerDb, key, deliver, clock, 'passwordReset');
   const app = Fastify();
+  registerSecurityHeaders(app);
   observeResponses(app, 'otp');
   t.after(async () => { await app.close(); await Promise.all([db.end(), workerDb.end()]); });
   await registerIdentityRoutes(app, createIdentityService(db, key, clock));

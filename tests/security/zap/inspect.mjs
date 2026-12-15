@@ -68,5 +68,8 @@ export async function inspect(dir,rows) {
     assert.equal(covered.size,routes.size);
   });
   await checkTraffic(rows);
+  await verify('zap/header-regression',()=>{
+    for (const f of findings) assert.ok(!['10055','10035','10021'].includes(String(f.rule)),f.name);
+  });
   await verify('zap/risk',()=>assert.ok(findings.every(f=>f.risk>=0 && f.risk<3),'Review High alerts'));
 }

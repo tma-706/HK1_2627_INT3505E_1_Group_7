@@ -44,6 +44,15 @@ try {
       assert.equal(response.statusCode,401,id);
     });
   }
+  await verify('core-security-headers',async ()=>{
+    for (const [url,status] of [['/api/v1/item-categories',200],['/api/v1/auth/sessions/current',401],
+      ['/missing-fixture',404],['/ready',503]]) {
+      const res=await app.inject(url);
+      assert.equal(res.statusCode,status,url);
+      assert.equal(res.headers['strict-transport-security'],'max-age=31536000',url);
+      assert.equal(res.headers['x-content-type-options'],'nosniff',url);
+    }
+  });
   for (const [id, path] of [['share-root','/share/posts'],['share-item','/share/posts/sample']]) {
     await verify(id, async () => {
       const page = await app.inject(path);
@@ -53,6 +62,7 @@ try {
       assert.equal(page.headers['x-content-type-options'],'nosniff');
       assert.match(page.headers['content-security-policy'],/frame-ancestors 'none'/);
       assert.match(page.headers['content-security-policy'],/default-src 'none'/);
+      assert.ok(page.headers['content-security-policy'].split(';').map(s=>s.trim()).includes("form-action 'none'"));
     });
   }
   await verify('share-script',async () => {
@@ -69,7 +79,6 @@ try {
   });
   const categories=await app.inject({url:'/api/v1/item-categories',headers:{origin:'https://client.test'}});
   await app.inject('/account/reset-password');
-  await app.inject('/ready');
   await verify('catalog-fields',()=>{
     assert.equal(categories.statusCode,200);
     assert.deepEqual(Object.keys(categories.json()),['items']);

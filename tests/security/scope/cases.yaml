@@ -231,3 +231,6 @@ zap/cors: [8, deployment, deployment, Origin requests never combine credentials 
 zap/media: [8, deployment, deployment, Preview and avatar responses use private WebP safeguards]
 zap/privacy: [3, listPublicPosts, posts, Guest feed and details omit sensitive fields in recorded responses]
 zap/transport: [8, deployment, deployment, HTML links and resource references avoid plain HTTP]
+core-security-headers: [8, deployment, deployment, Real Core wiring sets HSTS and nosniff for successful and denied and error responses]
+zap/baseline: [8, deployment, deployment, All captured Core responses enforce HSTS and nosniff]
+zap/header-regression: [8, deployment, deployment, Block recurrence of ZAP rules 10055 and 10035 and 10021]

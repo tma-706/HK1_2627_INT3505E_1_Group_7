@@ -1,3 +1,4 @@
+import { registerSecurityHeaders } from '../../../apps/core/dist/application/security-headers.js';
 import { observeResponses } from '../../security/integration/responses.mjs';
 import { record } from '../../security/results.mjs';
 import assert from 'node:assert/strict';
@@ -36,6 +37,7 @@ test('Google UC01, UC02 and UC04 through HTTP and a migrated database', { skip: 
   const outbox = randomBytes(32);
   const identity = createIdentityService(db, outbox);
   const app = Fastify();
+  registerSecurityHeaders(app);
   observeResponses(app, 'google');
   app.register(scope => registerIdentityRoutes(scope, identity));
   app.register(scope => registerGoogleRoutes(scope, createGoogleIdentity(db, outbox, googleTokenVerifier(audience))));
