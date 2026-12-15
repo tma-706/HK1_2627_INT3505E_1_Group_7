@@ -2,6 +2,7 @@
 
 Bản bàn giao Android gọi Core HTTPS trên Render, dùng PostgreSQL và kho ảnh riêng tư trên Supabase. Hành trình sản phẩm gồm đăng bài Lost/Found, tìm bài Found, gửi và duyệt claim, chat, xác nhận trao trả, hủy ghép cặp và hủy trao trả.
 
+- [Kiến trúc và cách đọc mã nguồn](docs/project-overview.md)
 - [Triển khai Core và kết nối Supabase hiện tại](docs/core-api/render-staging.md)
 - [OpenAPI của bản bàn giao](docs/api/core/v1/openapi.yaml)
 - [Phạm vi và use case](docs/core-api/scope.md)
@@ -9,9 +10,9 @@ Bản bàn giao Android gọi Core HTTPS trên Render, dùng PostgreSQL và kho 
 
 ## Nâng cấp database
 
-[ERD 036](docs/erd/README.md) có 41 bảng ứng dụng trong `public`, gồm cả bảng phiên bản. Hai schema phụ đã được gỡ. Khi nâng từ 035 có dữ liệu, cần sao lưu ra ngoài và kiểm chứng bản phục hồi trước khi chạy 036.
+[ERD 038](docs/erd/README.md) có 41 bảng ứng dụng trong `public`, gồm cả bảng phiên bản. Hai schema phụ đã được gỡ. Khi nâng từ 035 có dữ liệu, cần sao lưu ra ngoài và kiểm chứng bản phục hồi trước khi chạy 036.
 
-Phiên bản schema của checkout này là `036_remove_legacy_schemas`. Chạy `npm run test:workflow` để kiểm thử trên PostgreSQL tạm. Đọc [quy trình nâng cấp và khôi phục](docs/core-api/workflow-upgrade.md) trước khi triển khai. Mốc 028 bên dưới là bản nghiệm thu cũ.
+Phiên bản schema của checkout này là `038_conversation_handover`. Chạy `npm run test:workflow` để kiểm thử trên PostgreSQL tạm. Đọc [quy trình nâng cấp và khôi phục](docs/core-api/workflow-upgrade.md) trước khi triển khai. Mốc 028 bên dưới là bản nghiệm thu cũ.
 
 ## Bản chuẩn để phát triển
 
@@ -29,7 +30,7 @@ Cài Node.js 22, Android SDK và JDK 21. Đặt `EXPO_PUBLIC_GATEWAY_URL` thành
 npm ci
 npm ci --prefix apps/core
 npm run check:clients
-npm run build --prefix apps/core
+npm run test:unit
 sh infra/android/build-staging-apk.sh
 ```
 

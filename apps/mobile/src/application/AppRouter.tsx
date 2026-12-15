@@ -5,7 +5,7 @@ import {
 } from 'react-native';
 import { Button, colors, Header, Icon, Screen as MobileScreen } from '../shared/ui/MobileUI';
 import IdentityFlow from '../features/identity/IdentityFlow';
-import type { IdentityScreenName } from '../features/identity/IdentityScreen';
+import type { IdentityScreenName } from '../features/identity/identity-state';
 import type { LocalSession } from '../features/identity/identity-api';
 import { useIdentityFlow } from '../features/identity/use-identity-flow';
 import { useIdentitySession, useSessionExpiry } from '../features/identity/use-identity-session';
@@ -174,7 +174,6 @@ export default function AppRouter({ feed }: { feed: (actions: FeedActions) => Re
       renderTabs: refresh => renderTabs('feed', refresh),
       signedIn: Boolean(session),
       token,
-      pending,
       message: feedback?.message,
     });
 

@@ -10,7 +10,9 @@ import {
   cancelConversationMatch, ClaimChatError, listConversations, type Conversation,
 } from './claim-chat-api';
 import { gatewayReadTimeoutMs } from '../../shared/api/gateway';
-import { conversationDate, requestError, styles, useHardwareBack, useWrite, withRequestTimeout } from './ClaimChatUI';
+import { conversationDate, requestError, styles, useHardwareBack } from './ClaimChatUI';
+import { useWrite } from './use-claim-request';
+import { withRequestTimeout } from './request-timeout';
 import {
   ConversationHeader, ConversationIconButton, ConversationPhoto, MatchConfirmation, conversationColors,
 } from './ConversationDesign';

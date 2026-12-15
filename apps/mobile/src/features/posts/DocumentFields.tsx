@@ -1,25 +1,14 @@
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
-import { itemCategories, isDocumentCategory, documentDetailLimits, type DocumentDetails } from '@lost-found/post-rules/categories';
+import { itemCategories, documentDetailLimits, type DocumentDetails } from '@lost-found/post-rules/categories';
 import { colors, Icon } from '../../shared/ui/MobileUI';
+import { selectedCategory } from './post-category';
 
 const labels: Record<keyof DocumentDetails, string> = {
   holderName: 'Họ tên trên giấy tờ', schoolName: 'Trường / đơn vị', classCode: 'Lớp', birthYear: 'Năm sinh',
   dateOfBirth: 'Ngày sinh (YYYY-MM-DD)', academicYear: 'Niên khóa', documentNumber: 'Mã số trên giấy tờ',
   issuer: 'Nơi cấp', text: 'Thông tin bổ sung để đối sánh',
 };
-
-function selectedCategory(category: string) {
-  if (!category) return;
-  const id = isDocumentCategory(category) ? 'document_other' : category;
-  return itemCategories.find(item => item.id === id) ?? itemCategories.find(item => item.id === 'other');
-}
-
-export function postTitle(category: string, customTitle: string, draft?: { categoryId: string; title: string }) {
-  const selected = selectedCategory(category);
-  if (!selected || selected.id === 'other') return customTitle;
-  return draft?.categoryId === category ? draft.title : selected.label;
-}
 
 export default function DocumentFields({ category, onCategory, title, onTitle, error, details, onDetails, disabled, postType = 'lost' }: {
   category: string; onCategory: (value: string) => void; title: string; onTitle: (value: string) => void; error?: string;

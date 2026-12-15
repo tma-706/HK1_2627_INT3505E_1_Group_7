@@ -14,7 +14,6 @@ export type FeedActions = {
   renderTabs: (refresh: () => void) => ReactNode;
   signedIn: boolean;
   token?: string;
-  pending: boolean;
   message?: string;
 };
 
@@ -49,7 +48,7 @@ function Loading({ label }: { label: string }) {
 
 export default function Feed({
   openRegistration, openLogin, openSearch, openPost, renderTabs,
-  signedIn, token, pending, message,
+  signedIn, token, message,
 }: FeedActions) {
   const [state, setState] = useState<FeedState>({ busy: 'initial' });
   const currentState = useRef(state);

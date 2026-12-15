@@ -1,5 +1,5 @@
-import { OperationError } from '../operation-error.js';
-import type { SessionContext } from '../session-context.js';
+import { OperationError } from '../../shared/operation-error.js';
+import type { SessionContext } from '../../shared/session-context.js';
 
 export const lostSearchWindow = 14 * 24 * 60 * 60 * 1000;
 

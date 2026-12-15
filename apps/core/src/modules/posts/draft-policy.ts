@@ -1,8 +1,8 @@
 import { sampleCampusGeo, validatePostLocation, type PostLocation } from '@lost-found/post-rules/geo';
 import { draftText, foundPublicDescription } from '@lost-found/post-rules/text';
 import { isDocumentCategory, validDocumentDetails, type DocumentDetails } from '@lost-found/post-rules/categories';
-import { OperationError } from '../operation-error.js';
-import { bodyRecord, requiredText } from '../request-body.js';
+import { OperationError } from '../../shared/operation-error.js';
+import { bodyRecord, requiredText } from '../../shared/input.js';
 
 export { draftText, maskText, publishableText, questionWarnings, type Question } from '@lost-found/post-rules/text';
 

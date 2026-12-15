@@ -1,6 +1,8 @@
 # Nâng cấp luồng nhận đồ và trao trả
 
-Bản này dùng migration đến `036_remove_legacy_schemas`. Core cũ không tương thích với quyền ghi sau nâng cấp. Không triển khai hai phiên bản Core cùng lúc.
+Bản này dùng migration đến `038_conversation_handover`. Core cũ không tương thích với quyền ghi sau nâng cấp. Không triển khai hai phiên bản Core cùng lúc.
+
+[Migration 037](../../db/migrations/037_lost_expiry_match_notifications.sql) bổ sung hạn tìm đồ và thông báo gợi ý. [Migration 038](../../db/migrations/038_conversation_handover.sql) lưu trạng thái trao trả qua hội thoại. Sau khi hoàn thành bước sao lưu và nâng cấp 036 nếu cần, tiếp tục chạy `db/init-local.sql` theo [hướng dẫn triển khai](render-staging.md) và kiểm tra phiên bản 038 trong `schema_migrations`.
 
 ## Kiểm thử trước khi triển khai
 
@@ -12,7 +14,7 @@ node --test tests/unit/*/*.mjs
 npm run test:workflow
 ```
 
-Lệnh cuối build Core, tạo container PostgreSQL 17 trên cổng loopback ngẫu nhiên, nạp schema đến 030 với dữ liệu giả, nâng cấp qua 032, kiểm tra dữ liệu lỗi và rollback 033, sau đó thử 035 và kiểm tra 036 từ chối bản sao thiếu hoặc sai dữ liệu. Bài thử chạy lại init sau 036 và kiểm tra cấp quyền, xác nhận ảnh đại diện và ảnh nháp với kho tệp mô phỏng. Các bài thử dùng Fastify và role thực của PostgreSQL. Container được dừng sau khi chạy. Không cần kết nối Supabase. Fixture có một lượt chờ cũ, một tác vụ giấy tờ mới và một quyết định cũ được giữ lại, nên báo cáo cuối có thể khác 0.
+Lệnh cuối build Core, tạo container PostgreSQL 17 trên cổng loopback ngẫu nhiên, nạp schema đến 030 với dữ liệu giả, nâng cấp qua 032, kiểm tra dữ liệu lỗi và rollback 033, sau đó thử 035 và kiểm tra 036 từ chối bản sao thiếu hoặc sai dữ liệu. Bài thử chạy lại init sau 038 và kiểm tra cấp quyền, xác nhận ảnh đại diện và ảnh nháp với kho tệp mô phỏng. Các bài thử dùng Fastify và role thực của PostgreSQL. Container được dừng sau khi chạy. Không cần kết nối Supabase. Fixture có một lượt chờ cũ, một tác vụ giấy tờ mới và một quyết định cũ được giữ lại, nên báo cáo cuối có thể khác 0.
 
 ## Thay đổi ở 033
 

@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
-import type { SessionContext } from '../session-context.js';
-import { OperationError } from '../operation-error.js';
-import { bodyRecord } from '../request-body.js';
+import type { SessionContext } from '../../shared/session-context.js';
+import { OperationError } from '../../shared/operation-error.js';
+import { bodyRecord } from '../../shared/input.js';
 
 const hour = 3_600_000;
 const week = 168 * hour;

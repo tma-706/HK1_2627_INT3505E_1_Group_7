@@ -1,12 +1,12 @@
 import { lostDeadline, renewLostSearch } from './lost-expiry.js';
-import { sessionHandler, withRequestSession } from '../session-http.js';
-import { OperationError } from '../operation-error.js';
+import { sessionHandler, withRequestSession } from '../../shared/http/session-http.js';
+import { OperationError } from '../../shared/operation-error.js';
 import { returnActions } from './post-returns.js';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { PoolClient } from 'pg';
-import type { IdentityService } from '../identity/service.js';
-import { cursorCodec, page, pagination } from '../pagination.js';
-import { api, bearer, invalidPathParameter, problem, sessionProblem } from '../http.js';
+import type { SessionAccess } from '../../shared/session-context.js';
+import { cursorCodec, page, pagination } from '../../shared/pagination.js';
+import { api, bearer, invalidPathParameter, problem, sessionProblem } from '../../shared/http/http.js';
 import { readOwnerPhotos, type PostStorage, type postPhoto } from './post-photos.js';
 import { readPublishedPostLocation } from './published-post-location.js';
 
@@ -60,7 +60,7 @@ function postDto({ custody, privateNote, occurredUntil, lostSearchExpiresAt, pen
 
 type Result = { status: 400 | 404 } | { value: unknown };
 
-export async function registerMyPosts(app: FastifyInstance, identity: IdentityService, secret: string, origin: string, storage?: PostStorage) {
+export async function registerMyPosts(app: FastifyInstance, identity: SessionAccess, secret: string, origin: string, storage?: PostStorage) {
   app.addHook('onRequest', async (_request, reply) => { reply.header('Cache-Control', 'no-store'); });
   app.addHook('onResponse', async (request, reply) => {
     request.log.info({ route: request.routeOptions.url, status: reply.statusCode,

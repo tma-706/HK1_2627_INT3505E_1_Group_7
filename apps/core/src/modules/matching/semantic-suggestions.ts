@@ -1,7 +1,7 @@
 import type { PoolClient } from 'pg';
 import { documentCategoryIds } from '@lost-found/post-rules/categories';
 import { foundPublicDescription, maskText } from '@lost-found/post-rules/text';
-import { OperationError } from '../operation-error.js';
+import { OperationError } from '../../shared/operation-error.js';
 import { setFoundPostViewer } from '../posts/dismissed-found-posts.js';
 import { eligibleFound, ownOpenLost, snapshotColumns, type Snapshot } from './suggestion-posts.js';
 import type { SemanticRank } from './siglip.js';

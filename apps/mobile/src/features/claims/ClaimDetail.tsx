@@ -2,7 +2,8 @@ import { useCallback, useState } from 'react';
 import { Alert, Text, View } from 'react-native';
 import { Button } from '../../shared/ui/MobileUI';
 import { decideClaim, getClaim, getConversationVerification, getVerificationQuestions } from './claim-chat-api';
-import { claimStatusLabel, deniedStatus, displayTime, Page, ReadStatus, requestError, styles, useRead, useWrite } from './ClaimChatUI';
+import { claimStatusLabel, deniedStatus, displayTime, Page, ReadStatus, requestError, styles } from './ClaimChatUI';
+import { useRead, useWrite } from './use-claim-request';
 import ClaimSummaryCard from './ClaimSummaryCard';
 
 export type ClaimSelection = { postId: string; claimId: string; review: boolean };

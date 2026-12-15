@@ -1,10 +1,11 @@
 import type { FastifyInstance } from 'fastify';
-import { isRegistrationPassword, type IdentityService } from '../identity/service.js';
-import { api, bearer, problem, sessionProblem } from '../http.js';
+import { isRegistrationPassword } from '../identity/policy.js';
+import type { IdentityService } from '../identity/service.js';
+import { api, bearer, problem, sessionProblem } from '../../shared/http/http.js';
 import { avatarUrl } from './avatar-url.js';
 import { defaultName, readProfile, updateProfile, type ProfileRow } from './personal-profile.js';
 
-export async function registerProfile(app: FastifyInstance, identity: IdentityService, origin: string) {
+export async function registerProfile(app: FastifyInstance, identity: Pick<IdentityService, 'withSession' | 'changePassword'>, origin: string) {
   app.addHook('onRequest', async (_, reply) => { reply.header('Cache-Control', 'no-store'); });
   app.setErrorHandler((error, request, reply) => {
     const status = (error as { statusCode?: number }).statusCode;

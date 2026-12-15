@@ -1,5 +1,6 @@
 import type { FastifyInstance, FastifyReply } from 'fastify';
-import { isRegistrationPassword, isVerificationToken, normalizeEmail, type IdentityService } from './service.js';
+import { isRegistrationPassword, isVerificationToken, normalizeEmail } from './policy.js';
+import type { IdentityService } from './service.js';
 
 const api = '/api/v1';
 const problems = {

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Text, View } from 'react-native';
 import { Button, colors } from '../../shared/ui/MobileUI';
 import SignedPreviewImage from '../../shared/ui/SignedPreviewImage';
-import { postDraftApi, type UploadStatus } from './found-post-api';
+import { postDraftApi, type UploadStatus } from './post-draft-api';
 
 /** Draft-only review. SignedPreviewImage retains the bitmap while status polling refreshes URLs. */
 export default function DocumentPhotoReview({ token, ids, onPhotos }: {

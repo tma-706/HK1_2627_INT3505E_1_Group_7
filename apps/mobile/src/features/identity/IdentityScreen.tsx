@@ -2,10 +2,7 @@ import { useState, type ReactNode } from 'react';
 import { GoogleButton } from './GoogleButton';
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Button, colors, Header, Icon, Screen as MobileScreen } from '../../shared/ui/MobileUI';
-
-export type IdentityScreenName = keyof typeof headings;
-export type Feedback = { kind: 'invalid' | 'retry' | 'forbidden' | 'credentials' | 'success'; message: string };
-const headings = { register: 'Đăng ký', login: 'Đăng nhập', verifyEmail: 'Xác thực email' };
+import { headings, type IdentityScreenName, type Feedback } from './identity-state';
 
 export function IdentityLayout({ title, onBack, backLabel, children }: {
   title: string; onBack: () => void; backLabel?: string; children: ReactNode;

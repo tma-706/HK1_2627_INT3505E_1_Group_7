@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ComponentRef } from 'react';
 import { ActivityIndicator, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Button, colors } from '../../shared/ui/MobileUI';
-import { foundPostApi, FoundPostError, type QuestionTarget, type VerificationQuestions } from './found-post-api';
+import { postDraftApi, PostDraftError, type QuestionTarget, type VerificationQuestions } from './post-draft-api';
 
 type Mode = 'load' | 'save' | 'compare';
 type Failure = 'load' | 'save' | 'session' | 'forbidden' | 'missing' | 'validation';
@@ -45,13 +45,13 @@ export default function VerificationQuestionEditor({
     onSaved?.(questions);
   }
 
-  function run(operation: Mode, action: (api: ReturnType<typeof foundPostApi>, signal: AbortSignal) => Promise<void>) {
+  function run(operation: Mode, action: (api: ReturnType<typeof postDraftApi>, signal: AbortSignal) => Promise<void>) {
     if (active.current || disabled) return;
     const controller = new AbortController();
     active.current = controller;
     setMode(operation);
     setFailure(undefined);
-    const api = foundPostApi(token, controller.signal);
+    const api = postDraftApi(token, controller.signal);
     const timer = setTimeout(() => {
       if (active.current !== controller) return;
       active.current = null;
@@ -62,7 +62,7 @@ export default function VerificationQuestionEditor({
     }, 12000);
     void action(api, controller.signal).catch(async (error: unknown) => {
       if (active.current !== controller) return;
-      const status = error instanceof FoundPostError ? error.status : 0;
+      const status = error instanceof PostDraftError ? error.status : 0;
       if (status === 401 || status === 403 || status === 404) {
         display([]);
         setComparison(undefined);
@@ -71,7 +71,7 @@ export default function VerificationQuestionEditor({
         onDenied(status);
         return;
       }
-      if (error instanceof FoundPostError && error.code === 'VERIFICATION_QUESTIONS_LOCKED') {
+      if (error instanceof PostDraftError && error.code === 'VERIFICATION_QUESTIONS_LOCKED') {
         display([]);
         setComparison(undefined);
         setLocked(true);
@@ -81,7 +81,7 @@ export default function VerificationQuestionEditor({
           if (!controller.signal.aborted) display(questions);
         } catch (readError) {
           if (active.current !== controller) return;
-          const readStatus = readError instanceof FoundPostError ? readError.status : 0;
+          const readStatus = readError instanceof PostDraftError ? readError.status : 0;
           setFailure(readStatus === 401 ? 'session' : readStatus === 403 ? 'forbidden' : readStatus === 404 ? 'missing' : 'load');
           if (readStatus === 401 || readStatus === 403 || readStatus === 404) onDenied(readStatus);
         }

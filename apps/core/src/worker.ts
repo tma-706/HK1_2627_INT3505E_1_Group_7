@@ -2,7 +2,7 @@ import { setTimeout as delay } from 'node:timers/promises';
 import pg from 'pg';
 import { loadOutboxKey } from './modules/identity/credentials.js';
 import { createEmailWorker, identitySender, resendDelivery } from './modules/identity/email-jobs.js';
-import { normalizeEmail } from './modules/identity/service.js';
+import { normalizeEmail } from './modules/identity/policy.js';
 import { createMediaStorage, mediaStorageEnabled } from './modules/media/storage.js';
 import { createAvatarCleanup, createAvatarWorker, createPasswordChangeMailer } from './modules/profile/worker.js';
 import { deliverReturnReminders } from './modules/conversations/message-notifications.js';

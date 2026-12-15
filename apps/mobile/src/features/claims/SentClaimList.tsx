@@ -3,7 +3,8 @@ import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, View } from '
 import { Button, colors, Header, Icon, Screen } from '../../shared/ui/MobileUI';
 import { ClaimChatError, listMyClaims, type ClaimSummary } from './claim-chat-api';
 import { gatewayReadTimeoutMs } from '../../shared/api/gateway';
-import { claimListStyles, deniedStatus, requestError, styles, useHardwareBack, withRequestTimeout } from './ClaimChatUI';
+import { claimListStyles, deniedStatus, requestError, styles, useHardwareBack } from './ClaimChatUI';
+import { withRequestTimeout } from './request-timeout';
 import type { ClaimSelection } from './ClaimDetail';
 import ClaimSummaryCard from './ClaimSummaryCard';
 

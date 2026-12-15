@@ -1,8 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import { documentCategoryIds } from '@lost-found/post-rules/categories';
 import type { Pool } from 'pg';
-import { transaction } from '../identity/service.js';
-import { OperationError } from '../operation-error.js';
+import { transaction } from '../../shared/transaction.js';
+import { OperationError } from '../../shared/operation-error.js';
 import { setFoundPostViewer } from '../posts/dismissed-found-posts.js';
 import { lostDeadline } from '../posts/lost-expiry.js';
 import { rankCandidates, readRankedSuggestions, readSemanticCandidates, type SemanticMatcher } from './semantic-suggestions.js';

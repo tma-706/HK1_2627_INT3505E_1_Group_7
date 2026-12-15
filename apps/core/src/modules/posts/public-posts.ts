@@ -1,7 +1,7 @@
 import type { Pool, PoolClient } from 'pg';
 import { sampleCampusGeo, validateSearchCircle } from '@lost-found/post-rules/geo';
-import { cursorCodec, page } from '../pagination.js';
-import { OperationError } from '../operation-error.js';
+import { cursorCodec, page } from '../../shared/pagination.js';
+import { OperationError } from '../../shared/operation-error.js';
 import { avatarUrl } from '../profile/avatar-url.js';
 import { isDismissed } from './dismissed-found-posts.js';
 import { readPublicPhotos, type postPhoto } from './post-photos.js';

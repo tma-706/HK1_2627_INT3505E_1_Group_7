@@ -13,7 +13,7 @@ export type Review = Schemas['TextRedactionReview'];
 export type VerificationQuestions = Schemas['VerificationQuestions']['questions'];
 export type QuestionTarget = { kind: 'draft' | 'post'; id: string };
 
-export class FoundPostError extends Error {
+export class PostDraftError extends Error {
   constructor(readonly status: number, readonly field?: string, message = 'Thao tác báo nhặt chưa hoàn tất.',
     readonly code?: string) {
     super(message);
@@ -31,7 +31,7 @@ export function postDraftApi(token: string, signal: AbortSignal) {
     });
     if (!response.ok) {
       const result: Schemas['Problem'] | null = await response.json().catch(() => null);
-      throw new FoundPostError(response.status, result?.errors?.[0]?.field, undefined, result?.code);
+      throw new PostDraftError(response.status, result?.errors?.[0]?.field, undefined, result?.code);
     }
     return response.json();
   }
@@ -73,11 +73,9 @@ export function postDraftApi(token: string, signal: AbortSignal) {
         }
         return status;
       } catch (error) {
-        throw new FoundPostError(error instanceof ImageUploadError ? error.status : 0, 'photos',
+        throw new PostDraftError(error instanceof ImageUploadError ? error.status : 0, 'photos',
           error instanceof ImageUploadError ? error.message : 'Chưa lưu được ảnh. Hãy thử lại hoặc chọn ảnh khác.');
       }
     },
   };
 }
-
-export const foundPostApi = postDraftApi;

@@ -2,7 +2,8 @@ import { useEffect } from 'react';
 import { BackHandler, StyleSheet, Text } from 'react-native';
 import { Button, colors } from '../../shared/ui/MobileUI';
 import { googleEnabled } from './google-api';
-import IdentityScreen, { IdentityLayout, styles as identityStyles, timeLeft, type IdentityScreenName } from './IdentityScreen';
+import IdentityScreen, { IdentityLayout, styles as identityStyles, timeLeft } from './IdentityScreen';
+import type { IdentityScreenName } from './identity-state';
 import PasswordResetFlow from './PasswordResetFlow';
 import type { useIdentityFlow } from './use-identity-flow';
 

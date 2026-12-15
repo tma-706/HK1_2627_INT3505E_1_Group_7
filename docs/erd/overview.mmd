@@ -12,4 +12,5 @@ erDiagram
     post_interactions ||--o{ post_returns : "lịch sử trao trả"
     post_returns |o--o{ notifications : "nhắc xác nhận"
     post_interactions |o--o{ notifications : "báo yêu cầu và kết quả"
+    posts |o--o{ notifications : "gợi ý"
     identity_accounts ||--o{ notifications : "nhận"

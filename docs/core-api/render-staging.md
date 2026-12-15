@@ -2,7 +2,7 @@
 
 M1 dùng hai phiên Core độc lập để đọc cùng bài Found. M2 dùng tài khoản người nhận gửi claim, tài khoản người nhặt duyệt, rồi hai bên nhắn tin qua REST v1. Supabase lưu dữ liệu PostgreSQL. APK chỉ cần URL HTTPS của Core.
 
-**Trước khi chạy SQL trên database hiện hữu**, thực hiện [quy trình nâng cấp 031–036](workflow-upgrade.md) để sao lưu và dừng các tiến trình ghi cũ. Core cũ mất quyền ghi outbox và cột trao trả cũ sau khi nâng cấp.
+**Trước khi chạy SQL trên database hiện hữu**, thực hiện [quy trình nâng cấp 031–038](workflow-upgrade.md) để sao lưu và dừng các tiến trình ghi cũ. Core cũ mất quyền ghi outbox và cột trao trả cũ sau khi nâng cấp.
 
 ## 1. Chuẩn bị Supabase
 
@@ -32,7 +32,7 @@ psql -X --file db/check-workflow.sql
 psql -X -c 'SELECT version FROM public.schema_migrations ORDER BY version;'
 ```
 
-Checkout này áp dụng migration 001–022, 024–036. Migration `030_dismissed_found_posts` lưu các bài Found đã xoá khỏi Gợi ý và Bản tin theo tài khoản. Migration `029_document_processing_matching` dùng khóa ledger riêng và giữ nguyên các bản ghi lịch sử. Migration 020 bổ sung yêu cầu trao trả, báo cáo tranh chấp và lịch nhắc. Migration 022 chuyển tài khoản quản trị cũ thành thành viên và bỏ hai bảng cấp quyền quản trị. Có thể chạy lại để áp grant với cùng cấu hình. Kiểm tra quyền bằng hai phiên riêng. `\conninfo` cho thấy hostname, cổng và TLS. Lệnh `test` xác nhận role PostgreSQL của từng kết nối. Reader đọc được cột bảng tin và không có cột đọc tài khoản. Identity đọc được bảng tài khoản và phiên.
+Checkout này áp dụng migration 001–022, 024–038. Migration `030_dismissed_found_posts` lưu các bài Found đã xoá khỏi Gợi ý và Bản tin theo tài khoản. Migration `029_document_processing_matching` dùng khóa ledger riêng và giữ nguyên các bản ghi lịch sử. Migration 020 bổ sung yêu cầu trao trả, báo cáo tranh chấp và lịch nhắc. Migration 022 chuyển tài khoản quản trị cũ thành thành viên và bỏ hai bảng cấp quyền quản trị. Có thể chạy lại để áp grant với cùng cấu hình. Kiểm tra quyền bằng hai phiên riêng. `\conninfo` cho thấy hostname, cổng và TLS. Lệnh `test` xác nhận role PostgreSQL của từng kết nối. Reader đọc được cột bảng tin và không có cột đọc tài khoản. Identity đọc được bảng tài khoản và phiên.
 
 ```bash
 (

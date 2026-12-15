@@ -1,32 +1,10 @@
-# Lost & Found · PostgreSQL sau migration 036
+# Lost & Found · PostgreSQL sau migration 038
 
-Đối chiếu với staging ngày **15/12/2026**. Bắt đầu bằng [sơ đồ tổng quan](overview.mmd) cho luồng đăng và nhận đồ, hoặc đọc [mô tả bài đăng và đối sánh ở 034](034-post-descriptions.md) nếu bạn muốn hiểu dữ liệu nào được lưu và gửi tới SigLIP 2.
+[Sơ đồ tổng quan](overview.mmd) · [ERD đầy đủ](full.mmd) · [Dữ liệu gửi tới SigLIP 2](034-post-descriptions.md)
 
-## Schema đang chạy trên staging
+Schema `public` có **41 bảng, 310 cột và 48 khóa ngoại**, tính cả `schema_migrations`. Lệnh `npm run test:workflow` đối chiếu ERD đầy đủ với PostgreSQL tạm sau khi chạy toàn bộ migration trong repo.
 
-| Schema | Bảng | Cột | Khóa ngoại |
-|---|---:|---:|---:|
-| `public` | 41 | 306 | 47 |
-
-[ERD đầy đủ](full.mmd) bao gồm cả `schema_migrations`. Sau [migration 036](../../db/migrations/036_remove_legacy_schemas.sql), cả bản cài mới và staging đều có **41 bảng ứng dụng**. Tám view trong `public` và các bảng hệ thống do Supabase quản lý nằm ngoài số đếm này.
-
-### Đối chiếu sau 036
-
-| Phiên bản staging | public | lf_archive | media_fixture | Tổng bảng ứng dụng |
-|---|---:|---:|---:|---:|
-| 034 | 46 | 5 | 3 | 54 |
-| 035 | 41 | 12 | 3 | 56 |
-| 036 | 41 | 0 | 0 | 41 |
-
-Hai schema phụ đã được gỡ khỏi staging. Bản sao lưu ngoài Supabase chứa 321 dòng lịch sử của 12 bảng và cấu trúc 3 bảng thử nghiệm trống. Khi nâng cấp, 628 dòng trong 41 bảng giữ lại khớp với bản sao lưu sau khi loại trừ dòng phiên bản 036 mới.
-
-Ảnh đại diện và ảnh bản nháp dùng `profile_uploads` và `draft_photo_uploads` với phiên đăng nhập `identity_sessions`. Ảnh bài đăng dùng `published_post_photos`. Nội dung tệp vẫn ở kho lưu trữ riêng. [Hướng dẫn nâng cấp và phục hồi](../core-api/workflow-upgrade.md#nâng-cấp-từ-035-lên-036)
-
-### Kết quả kiểm tra 034
-
-- `schema_migrations` đã có `034_found_public_description`. Hai ràng buộc độ dài mô tả mới đã được PostgreSQL xác thực.
-- Staging có **18 bài Found**, trong đó **13 bài có mô tả công khai rỗng**. Câu mặc định cũ xuất hiện **0 lần** trong bài Found, nháp Found và bản duyệt của nháp Found.
-- Staging có **9 bài Lost** và **0 bài Lost có mô tả rỗng**.
+Migration 037 thêm hạn tìm của bài Lost và tham chiếu bài Found được gợi ý. Migration 038 thêm người đồng ý trao trả đầu tiên và thời điểm hoàn tất trong hội thoại. Khi nâng từ 035, xem [hướng dẫn sao lưu và phục hồi](../core-api/workflow-upgrade.md#nâng-cấp-từ-035-lên-036) trước khi gỡ hai schema phụ.
 
 ~~~mermaid
 erDiagram
@@ -43,6 +21,7 @@ erDiagram
     post_interactions ||--o{ post_returns : "lịch sử trao trả"
     post_returns |o--o{ notifications : "nhắc xác nhận"
     post_interactions |o--o{ notifications : "báo yêu cầu và kết quả"
+    posts |o--o{ notifications : "gợi ý"
     identity_accounts ||--o{ notifications : "nhận"
 ~~~
 
@@ -50,7 +29,7 @@ erDiagram
 
 PK là khóa chính, FK là khóa ngoại, UK đánh dấu UNIQUE riêng lẻ. Vòng tròn biểu thị tùy chọn, vạch đứng biểu thị một, chân quạ biểu thị nhiều. Nhãn trên đường nối là cột ở bảng con. Bảng ngoài nhóm chỉ hiện các khóa liên quan.
 
-Mỗi bài có tối đa một tương tác thắng, một lượt trao trả đang chờ và một lượt hoàn tất nhờ các unique index có điều kiện. post_interactions.claim_id được sinh từ interaction_id khi có submitted_at. Hai liên kết từ claim_conversations tới post_interactions tương ứng claim và phản hồi cũ, mỗi hàng chỉ dùng một trong hai. notifications liên kết với một claim hoặc một yêu cầu trao trả. posts.public_subarea_id chỉ lưu vùng được phép công khai.
+Mỗi bài có tối đa một tương tác thắng, một lượt trao trả đang chờ và một lượt hoàn tất nhờ các unique index có điều kiện. post_interactions.claim_id được sinh từ interaction_id khi có submitted_at. Hai liên kết từ claim_conversations tới post_interactions tương ứng claim và phản hồi cũ, mỗi hàng chỉ dùng một trong hai. notifications có thể tham chiếu claim, yêu cầu trao trả hoặc bài Found được gợi ý. posts.public_subarea_id chỉ lưu vùng được phép công khai.
 
 ## [Tài khoản và đăng nhập](01-identity.mmd)
 
@@ -326,6 +305,7 @@ erDiagram
         timestamptz chat_history_before
         timestamptz lifecycle_changed_at
         text public_subarea_id
+        timestamptz lost_renewed_until
     }
     published_post_locations {
         text post_id PK, FK
@@ -525,6 +505,7 @@ erDiagram
         text claim_id FK
         text request_id FK
         int4 hours
+        text suggested_found_post_id FK
     }
     post_returns {
         text request_id PK
@@ -548,6 +529,10 @@ erDiagram
         text post_id FK
         text claim_id
     }
+    posts {
+        text post_id PK
+    }
+    posts |o--o{ notifications : "suggested_found_post_id"
     identity_accounts |o--o{ claim_conversations : "handover_first_agreed_by"
     post_interactions |o--o| claim_conversations : "claim_id, post_id"
     post_interactions |o--o| claim_conversations : "response_kind, response_id, post_id"
@@ -591,6 +576,7 @@ erDiagram
 | identity_sessions | account_id | identity_accounts | account_id |
 | identity_verification_tokens | account_id | identity_accounts | account_id |
 | notifications | claim_id, post_id | post_interactions | claim_id, post_id |
+| notifications | suggested_found_post_id | posts | post_id |
 | notifications | recipient_account_id | identity_accounts | account_id |
 | notifications | request_id, post_id, recipient_account_id | post_returns | request_id, post_id, counterpart_id |
 | password_change_mail_jobs | account_id | identity_accounts | account_id |

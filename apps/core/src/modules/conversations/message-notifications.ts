@@ -2,9 +2,9 @@ import type { Pool } from 'pg';
 import { eligibleFound } from '../matching/suggestion-posts.js';
 import { setFoundPostViewer } from '../posts/dismissed-found-posts.js';
 import { lostDeadline } from '../posts/lost-expiry.js';
-import { page, pagePosition } from '../pagination.js';
-import type { SessionContext } from '../session-context.js';
-import { OperationError } from '../operation-error.js';
+import { page, pagePosition } from '../../shared/pagination.js';
+import type { SessionContext } from '../../shared/session-context.js';
+import { OperationError } from '../../shared/operation-error.js';
 
 export async function listMyNotifications(context: SessionContext, query: { cursor?: unknown; limit?: unknown; matchSuggestions?: unknown }, secret: string) {
   const { client, accountId } = context;

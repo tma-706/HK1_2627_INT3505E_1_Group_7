@@ -1,15 +1,14 @@
-import { markConversationRead } from './message-read-state';
+import { useConversationHistory } from './use-conversation-history';
 import PostReturnScreen from '../returns/PostReturnScreen';
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, AppState, FlatList, Keyboard, KeyboardAvoidingView, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { useEffect, useRef, useState } from 'react';
+import { ActivityIndicator, FlatList, Keyboard, KeyboardAvoidingView, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Button, colors, Icon, Screen } from '../../shared/ui/MobileUI';
 import {
-  cancelConversationMatch, ClaimChatError, confirmHandoverStep, getConversation, getConversationVerification, listMessages, sendMessage, type HandoverStep, type Message,
+  cancelConversationMatch, ClaimChatError, confirmHandoverStep, getConversation, sendMessage, type HandoverStep, type Message,
 } from './claim-chat-api';
-import { gatewayReadTimeoutMs } from '../../shared/api/gateway';
 import type { LocalSession } from '../identity/identity-api';
-import { conversationDate, displayTime, requestError, styles, useHardwareBack, useWrite, withRequestTimeout } from './ClaimChatUI';
-import { latestHistory, type History } from './conversation-history';
+import { conversationDate, displayTime, requestError, styles, useHardwareBack } from './ClaimChatUI';
+import { useWrite } from './use-claim-request';
 import { useConversationItem } from './ConversationItem';
 import { AgreeToReturnSheet, ConversationHandover } from './ConversationHandover';
 
@@ -18,7 +17,6 @@ import {
   HandoverIcon, HandoverOption, conversationColors,
 } from './ConversationDesign';
 
-const refreshMs = 4_000;
 const maximumMessageLength = 2_000;
 
 export default function ConversationScreen({ conversationId, session, onBack }: {
@@ -36,92 +34,16 @@ export default function ConversationScreen({ conversationId, session, onBack }: 
     onBack();
   });
   const token = session.accessToken;
-  const [history, setHistory] = useState<History>();
-  const [readError, setReadError] = useState<Error>();
-  const [loading, setLoading] = useState(false);
-  const [loadingOlder, setLoadingOlder] = useState(false);
+  const {
+    history, setHistory, loading, loadingOlder, readError, verification, verificationError, lastRead,
+    read, reloadAfterDecision, loadOlder, retry, currentVersion,
+  } = useConversationHistory(session, conversationId);
   const [draft, setDraft] = useState('');
   const [writeNotice, setWriteNotice] = useState('');
   const [uncertainAfter, setUncertainAfter] = useState<number>();
-  const [lastRead, setLastRead] = useState(0);
   const list = useRef<FlatList<Message>>(null);
   const browseOlder = useRef(false);
-  const readVersion = useRef(0);
-  const readRequest = useRef<AbortController | null>(null);
-  const [verification, setVerification] = useState<Awaited<ReturnType<typeof getConversationVerification>>>();
-  const [verificationError, setVerificationError] = useState(false);
-  const retryPage = useRef<string | null>(null);
   const request = useWrite();
-
-  const read = useCallback((cursor: string | null = null, silent = false) => {
-    if (readRequest.current) return;
-    const controller = new AbortController();
-    const version = ++readVersion.current;
-    readRequest.current = controller;
-    if (cursor) setLoadingOlder(true);
-    else if (!silent) setLoading(true);
-    void withRequestTimeout(controller, gatewayReadTimeoutMs, async signal => {
-      const page = await listMessages(token, conversationId, cursor, signal);
-      if (cursor) return { page };
-      const conversation = await getConversation(token, conversationId, signal);
-      const verification = await getConversationVerification(token, conversationId, signal)
-        .then(value => ({ value }), (error: unknown) => {
-          if (error instanceof ClaimChatError && [401, 403, 404].includes(error.status)) throw error;
-          return { value: undefined };
-        });
-      return { page, conversation, verification };
-    }).then(({ page, conversation, verification }) => {
-      if (readRequest.current !== controller) return;
-      retryPage.current = null;
-      setReadError(undefined);
-      if (conversation) {
-        if (page.items[0] && AppState.currentState === 'active') markConversationRead(session.accountId, page.items[0]);
-        setHistory(previous => latestHistory(previous, conversation, page));
-        setVerification(verification?.value);
-        setVerificationError(!verification?.value || verification.value.state === 'unavailable');
-        setLastRead(version);
-      } else {
-        setHistory(previous => {
-          if (!previous) return previous;
-          const existing = new Set(previous.messages.map(message => message.messageId));
-          return { ...previous, messages: [...previous.messages, ...page.items.filter(message => !existing.has(message.messageId))],
-            olderCursor: page.nextCursor === cursor ? null : page.nextCursor };
-        });
-      }
-    }).catch((error: Error) => {
-      if (readRequest.current !== controller) return;
-      const status = error instanceof ClaimChatError ? error.status : undefined;
-      const denied = status === 401 || status === 403 || status === 404;
-      retryPage.current = denied || status === 400 ? null : cursor;
-      if (denied) {
-        setHistory(undefined);
-        setVerification(undefined);
-        setVerificationError(false);
-      }
-      setReadError(error);
-    }).finally(() => {
-      if (readRequest.current !== controller) return;
-      readRequest.current = null;
-      setLoading(false);
-      setLoadingOlder(false);
-    });
-  }, [token, conversationId, session.accountId]);
-
-  useEffect(() => {
-    read();
-    const timer = setInterval(() => {
-      if (AppState.currentState === 'active' && !retryPage.current) read(null, true);
-    }, refreshMs);
-    const foreground = AppState.addEventListener('change', state => {
-      if (state === 'active' && !retryPage.current) read(null, true);
-    });
-    return () => {
-      clearInterval(timer);
-      foreground.remove();
-      readRequest.current?.abort();
-      readRequest.current = null;
-    };
-  }, [read]);
 
   const conversation = history?.conversation;
   const returnActions = conversation?.returnActions;
@@ -145,19 +67,12 @@ export default function ConversationScreen({ conversationId, session, onBack }: 
       read(null, true);
     }, error => {
       const uncertain = !(error instanceof ClaimChatError) || error.status >= 500;
-      if (uncertain) setUncertainAfter(readVersion.current);
+      if (uncertain) setUncertainAfter(currentVersion());
       setWriteNotice(requestError(error, uncertain
         ? 'Chưa xác nhận được tin đã gửi. Hãy tải lại và kiểm tra lịch sử trước khi soạn tin mới.'
         : 'Chưa gửi được tin. Hãy kiểm tra trạng thái hội thoại.'));
       read();
     });
-  }
-
-  function reloadAfterDecision() {
-    readRequest.current?.abort();
-    readRequest.current = null;
-    setLoadingOlder(false);
-    read();
   }
 
   function writeHandover(step: HandoverStep) {
@@ -205,9 +120,6 @@ export default function ConversationScreen({ conversationId, session, onBack }: 
   const messages = history?.messages ?? [];
   const sendDisabled = request.pending || !text || tooLong;
 
-  function loadOlder() {
-    if (history?.olderCursor && !readError && !loading && !loadingOlder) read(history.olderCursor);
-  }
   const awaitingHandoverAgreement = Boolean(conversation?.awaitingMyHandoverAgreement);
   const canCancel = Boolean(conversation?.canCancelMatch && !readError);
   const hasRequest = Boolean(returnActions?.activeReturnRequestId);
@@ -272,7 +184,7 @@ export default function ConversationScreen({ conversationId, session, onBack }: 
       {conversation?.mode === 'readOnly' && <Text style={chatStyles.readOnly}>{matchCancelled
         ? 'Đã hủy ghép cặp. Hội thoại chỉ đọc.' : 'Hội thoại chỉ đọc.'}</Text>}
       <FlatList ref={list} inverted data={messages} keyExtractor={message => message.messageId}
-        refreshing={loading} onRefresh={() => read(retryPage.current)}
+        refreshing={loading} onRefresh={() => retry()}
         maintainVisibleContentPosition={{ minIndexForVisible: 0, autoscrollToTopThreshold: 72 }}
         accessibilityActions={[
           { name: 'refresh', label: 'Làm mới hội thoại' },
@@ -280,7 +192,7 @@ export default function ConversationScreen({ conversationId, session, onBack }: 
         ]}
         onAccessibilityAction={event => {
           if (event.nativeEvent.actionName === 'older') loadOlder();
-          if (event.nativeEvent.actionName === 'refresh') read(retryPage.current);
+          if (event.nativeEvent.actionName === 'refresh') retry();
         }}
         onScrollBeginDrag={() => { browseOlder.current = true; }}
         onScroll={event => {

@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type { Pool, PoolClient } from 'pg';
 import { isDocumentCategory } from '@lost-found/post-rules/categories';
-import { transaction } from '../identity/service.js';
+import { transaction } from '../../shared/transaction.js';
 import type { DocumentMatcher, MatchPost, MatchResult, Profile, OcrDocument } from '../documents/providers.js';
 
 type Source = { post_id: string; type: 'lost' | 'found'; category_id: string; title: string;

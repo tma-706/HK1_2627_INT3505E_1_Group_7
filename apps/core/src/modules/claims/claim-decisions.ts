@@ -1,8 +1,8 @@
 import { randomUUID } from 'node:crypto';
-import { page, pagePosition } from '../pagination.js';
-import type { SessionContext } from '../session-context.js';
-import { OperationError } from '../operation-error.js';
-import { bodyRecord } from '../request-body.js';
+import { page, pagePosition } from '../../shared/pagination.js';
+import type { SessionContext } from '../../shared/session-context.js';
+import { OperationError } from '../../shared/operation-error.js';
+import { bodyRecord } from '../../shared/input.js';
 import { foundPost } from '../posts/published-questions.js';
 import { claimColumns, readVerificationClaim, submittedClaims } from './verification-claims.js';
 

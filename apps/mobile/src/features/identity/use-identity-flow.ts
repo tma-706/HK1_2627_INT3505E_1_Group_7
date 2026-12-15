@@ -5,7 +5,7 @@ import {
   login, register, requestVerificationEmail, revoke, verifyAccountEmail, type LocalSession,
 } from './identity-api';
 import { retryDeadline } from './identity-retry';
-import type { Feedback, IdentityScreenName } from './IdentityScreen';
+import type { Feedback, IdentityScreenName } from './identity-state';
 import { clearStagingSession, saveStagingSession } from './staging-session';
 
 export function useIdentityFlow({ screen, onNavigate, onSignedIn }: {

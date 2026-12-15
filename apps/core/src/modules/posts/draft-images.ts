@@ -1,14 +1,14 @@
 import { randomUUID } from 'node:crypto';
 import { isDocumentCategory } from '@lost-found/post-rules/categories';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
-import type { IdentityService } from '../identity/service.js';
-import { api } from '../http.js';
-import { uuid } from '../uuid.js';
+import type { SessionAccess } from '../../shared/session-context.js';
+import { api } from '../../shared/http/http.js';
+import { uuid } from '../../shared/uuid.js';
 import { formats } from '../media/image-formats.js';
-import { sessionHandler } from '../session-http.js';
-import type { SessionContext } from '../session-context.js';
-import { OperationError } from '../operation-error.js';
-import { bodyRecord } from '../request-body.js';
+import { sessionHandler } from '../../shared/http/session-http.js';
+import type { SessionContext } from '../../shared/session-context.js';
+import { OperationError } from '../../shared/operation-error.js';
+import { bodyRecord } from '../../shared/input.js';
 import { ownDraft } from './draft-store.js';
 import type { PostStorage } from './post-photos.js';
 import { documentReview } from '../documents/reviews.js';
@@ -55,7 +55,7 @@ async function statusView(photo: Photo, storage: PostStorage, context: SessionCo
       photo.upload_id, photo.source_version, context.accountId, storage, context.expiresAt) } : {}) };
 }
 
-export function draftPhotoHandlers(identity: IdentityService, storage: PostStorage) {
+export function draftPhotoHandlers(identity: SessionAccess, storage: PostStorage) {
   return {
     status: sessionHandler(identity, false, async (request, context) =>
       ({ body: await statusView(await ownPhoto(request, context, false), storage, context, true) })),
@@ -79,7 +79,7 @@ export function draftPhotoHandlers(identity: IdentityService, storage: PostStora
   };
 }
 
-export async function registerDraftUploads(app: FastifyInstance, identity: IdentityService, storage: PostStorage) {
+export async function registerDraftUploads(app: FastifyInstance, identity: SessionAccess, storage: PostStorage) {
   app.post(`${api}/post-drafts/:draftId/uploads`, { bodyLimit: 8192 }, sessionHandler(identity, true, async (request, context) => {
     const { draftId } = request.params as { draftId: string };
     const draft = await ownDraft(context, draftId, true);

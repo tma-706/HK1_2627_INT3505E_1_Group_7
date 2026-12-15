@@ -1,6 +1,6 @@
 import type { PoolClient } from 'pg';
-import { OperationError } from '../operation-error.js';
-import type { SessionContext } from '../session-context.js';
+import { OperationError } from '../../shared/operation-error.js';
+import type { SessionContext } from '../../shared/session-context.js';
 
 export function setFoundPostViewer(client: PoolClient, accountId: string) {
   return client.query("SELECT set_config('app.found_post_viewer', $1, true)", [accountId]);

@@ -1,9 +1,9 @@
 import { changeReturn, startConversationReturn, startableReturn } from '../posts/post-returns.js';
 import { randomUUID } from 'node:crypto';
-import { page, pagePosition } from '../pagination.js';
-import type { SessionContext } from '../session-context.js';
-import { OperationError } from '../operation-error.js';
-import { bodyRecord, requiredText } from '../request-body.js';
+import { page, pagePosition } from '../../shared/pagination.js';
+import type { SessionContext } from '../../shared/session-context.js';
+import { OperationError } from '../../shared/operation-error.js';
+import { bodyRecord, requiredText } from '../../shared/input.js';
 
 type ChatQuery = { preview?: unknown; cursor?: unknown; limit?: unknown };
 type Conversation = {

@@ -1,15 +1,14 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest, RouteHandlerMethod } from 'fastify';
-import type { IdentityService } from './identity/service.js';
 import { bearer, invalidPathParameter, problem } from './http.js';
-import { OperationError } from './operation-error.js';
-import type { SessionContext } from './session-context.js';
+import { OperationError } from '../operation-error.js';
+import type { SessionAccess, SessionContext } from '../session-context.js';
 
 type SessionResponse<T = unknown> = { status?: number; location?: string; body: T };
 type SessionOperation<T> = (
   request: FastifyRequest, context: SessionContext,
 ) => Promise<T>;
 
-export async function withRequestSession<T>(identity: IdentityService, request: FastifyRequest,
+export async function withRequestSession<T>(identity: SessionAccess, request: FastifyRequest,
   write: boolean, operation: SessionOperation<T>): Promise<T> {
   const result = await identity.withSession(bearer(request.headers.authorization), write, async (client, account, session, at) => {
     if (invalidPathParameter(request.params)) throw new OperationError(400);
@@ -19,7 +18,7 @@ export async function withRequestSession<T>(identity: IdentityService, request: 
   return result.value;
 }
 
-export function sessionHandler<T = unknown>(identity: IdentityService, write: boolean, operation: SessionOperation<SessionResponse<T>>,
+export function sessionHandler<T = unknown>(identity: SessionAccess, write: boolean, operation: SessionOperation<SessionResponse<T>>,
   finish?: (request: FastifyRequest, data: T) => Promise<SessionResponse>): RouteHandlerMethod {
   return async (request: FastifyRequest, reply: FastifyReply) => {
     reply.header('Cache-Control', 'no-store');

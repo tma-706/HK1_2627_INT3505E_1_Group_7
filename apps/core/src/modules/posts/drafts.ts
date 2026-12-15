@@ -1,12 +1,12 @@
 import { randomUUID } from 'node:crypto';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import type { PoolClient } from 'pg';
-import type { IdentityService } from '../identity/service.js';
-import { api } from '../http.js';
-import { sessionHandler, registerSessionErrors } from '../session-http.js';
-import type { SessionContext } from '../session-context.js';
-import { OperationError } from '../operation-error.js';
-import { bodyRecord, requiredText } from '../request-body.js';
+import type { SessionAccess } from '../../shared/session-context.js';
+import { api } from '../../shared/http/http.js';
+import { sessionHandler, registerSessionErrors } from '../../shared/http/session-http.js';
+import type { SessionContext } from '../../shared/session-context.js';
+import { OperationError } from '../../shared/operation-error.js';
+import { bodyRecord, requiredText } from '../../shared/input.js';
 import { draftFields, maskText, publicDescription, publishableText, verificationTexts, type DraftFields } from './draft-policy.js';
 import { draftQuestionWarnings } from './draft-question-warnings.js';
 import { currentDraftReview, draftPhotos, draftQuestions, ownDraft, reviewColumns, type Draft, type Review } from './draft-store.js';
@@ -34,7 +34,7 @@ function values(draft: DraftFields) {
     draft.custody, draft.private_note, draft.location, draft.area_id, draft.photo_ids, draft.occurred_until];
 }
 
-export async function registerPostDrafts(app: FastifyInstance, identity: IdentityService, origin: string,
+export async function registerPostDrafts(app: FastifyInstance, identity: SessionAccess, origin: string,
   storage?: PostStorage) {
   registerSessionErrors(app);
   app.addHook('onResponse', async (request, reply) => {

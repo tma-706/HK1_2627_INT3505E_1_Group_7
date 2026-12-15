@@ -1,8 +1,8 @@
 import type { FastifyInstance } from 'fastify';
 import { isDocumentCategory } from '@lost-found/post-rules/categories';
-import type { IdentityService } from '../identity/service.js';
-import { api } from '../http.js';
-import { sessionHandler, withRequestSession } from '../session-http.js';
+import type { SessionAccess } from '../../shared/session-context.js';
+import { api } from '../../shared/http/http.js';
+import { sessionHandler, withRequestSession } from '../../shared/http/session-http.js';
 import { setFoundPostViewer } from '../posts/dismissed-found-posts.js';
 import { documentSuggestions } from './document-suggestions.js';
 import { rankCandidates, readRankedSuggestions, readSemanticCandidates, semanticView, type SemanticMatcher } from './semantic-suggestions.js';
@@ -11,7 +11,7 @@ import { ownOpenLost, type Snapshot } from './suggestion-posts.js';
 type Prepared = { view: Awaited<ReturnType<typeof documentSuggestions>> | ReturnType<typeof semanticView> }
   | { lost: Snapshot; candidates: Awaited<ReturnType<typeof readSemanticCandidates>>; semantic: SemanticMatcher };
 
-export async function registerMatchingRoutes(app: FastifyInstance, identity: IdentityService, documentEnabled: boolean,
+export async function registerMatchingRoutes(app: FastifyInstance, identity: SessionAccess, documentEnabled: boolean,
   semantic?: SemanticMatcher) {
   app.get(`${api}/me/posts/:postId/match-suggestions`, sessionHandler<Prepared>(identity, false, async (request, { client, accountId }) => {
     const { postId } = request.params as { postId: string };

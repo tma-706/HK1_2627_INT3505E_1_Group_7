@@ -1,8 +1,8 @@
 import type { FastifyInstance, FastifyReply } from 'fastify';
-import { api, problem } from '../http.js';
-import { registerSessionErrors } from '../session-http.js';
+import { api, problem } from '../../shared/http/http.js';
+import { registerSessionErrors } from '../../shared/http/session-http.js';
 import { fields } from './routes.js';
-import { isVerificationToken } from './service.js';
+import { isVerificationToken } from './policy.js';
 import type { GoogleIdentity } from './google.js';
 
 function credential(input: Record<'challenge' | 'idToken', unknown> | null) {

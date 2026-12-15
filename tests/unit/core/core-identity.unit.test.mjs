@@ -6,9 +6,8 @@ import {
 } from '../../../apps/core/dist/modules/identity/credentials.js';
 import { registerIdentityRoutes } from '../../../apps/core/dist/modules/identity/routes.js';
 import { createEmailWorker, identitySender, resendDelivery } from '../../../apps/core/dist/modules/identity/email-jobs.js';
-import {
-  createIdentityService, isRegistrationPassword, isVerificationToken, normalizeEmail,
-} from '../../../apps/core/dist/modules/identity/service.js';
+import { createIdentityService } from '../../../apps/core/dist/modules/identity/service.js';
+import { isRegistrationPassword, isVerificationToken, normalizeEmail } from '../../../apps/core/dist/modules/identity/policy.js';
 import { scriptedDb } from '../../support/scripted-db.mjs';
 
 const at = new Date('2026-12-04T03:00:00Z');

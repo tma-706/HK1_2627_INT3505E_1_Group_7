@@ -1,9 +1,9 @@
 import type { FastifyInstance } from 'fastify';
 import type { Pool, PoolClient } from 'pg';
 import type { createMediaStorage } from '../media/storage.js';
-import type { SessionContext } from '../session-context.js';
-import { OperationError } from '../operation-error.js';
-import { api, problem } from '../http.js';
+import type { SessionContext } from '../../shared/session-context.js';
+import { OperationError } from '../../shared/operation-error.js';
+import { api, problem } from '../../shared/http/http.js';
 
 export type PostStorage = ReturnType<typeof createMediaStorage>;
 

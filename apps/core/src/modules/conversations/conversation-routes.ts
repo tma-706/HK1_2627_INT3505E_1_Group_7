@@ -1,7 +1,7 @@
 import type { FastifyInstance, FastifyRequest } from 'fastify';
-import { api } from '../http.js';
-import type { IdentityService } from '../identity/service.js';
-import { registerSessionErrors, sessionHandler } from '../session-http.js';
+import { api } from '../../shared/http/http.js';
+import type { SessionAccess } from '../../shared/session-context.js';
+import { registerSessionErrors, sessionHandler } from '../../shared/http/session-http.js';
 import {
   agreeConversationHandover, cancelConversationMatch, getConversation, getConversationVerification, getMessage, listConversations, listMessages,
   sendMessage,
@@ -14,7 +14,7 @@ const messages = conversation + '/messages';
 const params = (request: FastifyRequest) => request.params as { id: string; messageId: string };
 const query = (request: FastifyRequest) => request.query as { cursor?: unknown; limit?: unknown; matchSuggestions?: unknown };
 
-export async function registerConversationRoutes(app: FastifyInstance, identity: IdentityService, secret: string) {
+export async function registerConversationRoutes(app: FastifyInstance, identity: SessionAccess, secret: string) {
   registerSessionErrors(app);
   app.get(api + '/me/notifications', sessionHandler(identity, false, async (request, context) =>
     ({ body: await listMyNotifications(context, query(request), secret) })));

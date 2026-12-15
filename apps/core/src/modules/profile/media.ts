@@ -1,12 +1,12 @@
 import { randomUUID } from 'node:crypto';
 import type { FastifyInstance } from 'fastify';
 import type { Pool } from 'pg';
-import type { IdentityService } from '../identity/service.js';
+import type { SessionAccess } from '../../shared/session-context.js';
 import type { createMediaStorage, ImageObject } from '../media/storage.js';
 import type { draftPhotoHandlers } from '../posts/draft-images.js';
-import { api, bearer, invalidPathParameter, problem, sessionProblem } from '../http.js';
+import { api, bearer, invalidPathParameter, problem, sessionProblem } from '../../shared/http/http.js';
 import { formats } from '../media/image-formats.js';
-import { uuid } from '../uuid.js';
+import { uuid } from '../../shared/uuid.js';
 
 export type AvatarStorage = ReturnType<typeof createMediaStorage>;
 export const sourceKey = (id: string) => `uploads/profile/${id}`;
@@ -34,7 +34,7 @@ function statusView(upload: Upload, now: Date) {
     failureCode: upload.failure_code, redactionMode: null, previewUrl: null };
 }
 
-export async function registerAvatarUploads(app: FastifyInstance, identity: IdentityService, storage: AvatarStorage,
+export async function registerAvatarUploads(app: FastifyInstance, identity: SessionAccess, storage: AvatarStorage,
   postPhotos?: ReturnType<typeof draftPhotoHandlers>) {
   app.addHook('onRequest', async (_, reply) => { reply.header('Cache-Control', 'no-store'); });
   app.setErrorHandler((error, request, reply) => {

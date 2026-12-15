@@ -1,6 +1,6 @@
 import type { PoolClient } from 'pg';
 import { lostDeadline } from '../posts/lost-expiry.js';
-import { OperationError } from '../operation-error.js';
+import { OperationError } from '../../shared/operation-error.js';
 import { isDismissed } from '../posts/dismissed-found-posts.js';
 
 export type Snapshot = { postId: string; categoryId: string; title: string; description: string };

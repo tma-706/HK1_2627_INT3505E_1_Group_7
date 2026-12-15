@@ -1,18 +1,18 @@
 import { randomUUID } from 'node:crypto';
 import type { FastifyInstance } from 'fastify';
 import { isDocumentCategory } from '@lost-found/post-rules/categories';
-import type { IdentityService } from '../identity/service.js';
-import { api } from '../http.js';
-import { uuid } from '../uuid.js';
-import { registerSessionErrors, sessionHandler } from '../session-http.js';
+import type { SessionAccess } from '../../shared/session-context.js';
+import { api } from '../../shared/http/http.js';
+import { uuid } from '../../shared/uuid.js';
+import { registerSessionErrors, sessionHandler } from '../../shared/http/session-http.js';
 import { ownPhoto } from '../posts/draft-images.js';
-import { bodyRecord } from '../request-body.js';
-import { OperationError } from '../operation-error.js';
+import { bodyRecord } from '../../shared/input.js';
+import { OperationError } from '../../shared/operation-error.js';
 import type { PostStorage } from '../posts/post-photos.js';
 import { documentActor, documentReview } from './reviews.js';
 import { documentPolicyVersion } from './providers.js';
 
-export async function registerDocumentRoutes(app: FastifyInstance, identity: IdentityService, storage: PostStorage, processingEnabled: boolean) {
+export async function registerDocumentRoutes(app: FastifyInstance, identity: SessionAccess, storage: PostStorage, processingEnabled: boolean) {
   registerSessionErrors(app);
   app.post(`${api}/uploads/:uploadId/redaction-jobs`, { bodyLimit: 1024 }, sessionHandler(identity, true, async (request, context) => {
     bodyRecord(request.body ?? {}, []);

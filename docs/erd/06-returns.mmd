@@ -26,6 +26,7 @@ erDiagram
         text claim_id FK
         text request_id FK
         int4 hours
+        text suggested_found_post_id FK
     }
     post_returns {
         text request_id PK
@@ -49,6 +50,10 @@ erDiagram
         text post_id FK
         text claim_id
     }
+    posts {
+        text post_id PK
+    }
+    posts |o--o{ notifications : "suggested_found_post_id"
     identity_accounts |o--o{ claim_conversations : "handover_first_agreed_by"
     post_interactions |o--o| claim_conversations : "claim_id, post_id"
     post_interactions |o--o| claim_conversations : "response_kind, response_id, post_id"
