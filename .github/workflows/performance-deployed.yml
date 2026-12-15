@@ -1,0 +1,70 @@
+name: Deployed Performance (Render + Supabase)
+run-name: Deployed Locust / ${{ inputs.profile }}
+on:
+  workflow_dispatch:
+    inputs:
+      profile:
+        description: Pilots runs all five main profiles sequentially (up to 30 min measured)
+        required: true
+        default: smoke-discovery
+        type: choice
+        options: [smoke-discovery, pilots, load, stress, spike, soak, breaking-point, baseline, discovery-1, discovery-3, check-5, check-10, check-25, smoke, all]
+
+permissions:
+  contents: read
+concurrency:
+  group: deployed-performance
+  cancel-in-progress: false
+
+jobs:
+  measure:
+    environment: performance
+    runs-on: ubuntu-24.04
+    timeout-minutes: 150
+    env:
+      PROFILE: ${{ inputs.profile }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: "22"
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.13"
+      - name: Verify shared regression workload
+        run: |
+          suite=tests/performance/locust
+          command -v psql || (sudo apt-get update && sudo apt-get install -y postgresql-client)
+          python -m pip install -r "$suite/requirements.txt"
+          node --check "$suite/deployed-fixtures.mjs"
+          python -m unittest discover -s "$suite" -v
+      - name: Run selected profiles on dedicated deployment
+        env:
+          LF_PERF_MODE: deployed
+          LF_PERF_CORE: ${{ vars.LF_PERF_CORE }}
+          LF_PERF_MAILBOX: ${{ vars.LF_PERF_MAILBOX }}
+          LF_PERF_REVISION: ${{ vars.LF_PERF_REVISION }}
+          PGHOST: ${{ vars.PERF_PGHOST }}
+          PGUSER: ${{ vars.PERF_PGUSER }}
+          PGPASSWORD: ${{ secrets.PERF_PGPASSWORD }}
+          PERF_CA: ${{ secrets.PERF_PG_CA_PEM }}
+        run: |
+          test -n "$PERF_CA" || { echo "::error::Missing PERF_PG_CA_PEM"; exit 1; }
+          export PGSSLROOTCERT="$RUNNER_TEMP/supabase.crt"
+          printf '%s\n' "$PERF_CA" > "$PGSSLROOTCERT"
+          python tests/performance/locust/deployed.py "$PROFILE"
+      - name: Summarize measured HTTP samples
+        if: always() && hashFiles('evidence/**/summary.json') != ''
+        run: |
+          cp tests/performance/locust/DEPLOYED.md evidence/README.md
+          cp tests/performance/locust/recompute.py evidence/
+          python tests/performance/locust/aggregate.py evidence "$PROFILE"
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: deployed-${{ inputs.profile }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: evidence/
+          if-no-files-found: warn
+          retention-days: 14
