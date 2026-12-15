@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { spawn } from 'node:child_process';
+import { createServer as createHttpServer } from 'node:http';
 import { createServer } from 'node:net';
 import { createRequire } from 'node:module';
 import { once } from 'node:events';
@@ -17,9 +18,12 @@ const apiPrefix = '/api/v1';
 const password = 'Correct-Horse-Battery-42!';
 const campusPoint = { latitude: 21.0389, longitude: 105.78243 };
 const runId = `${Date.now()}-${randomBytes(3).toString('hex')}`;
+const matchingToken = randomBytes(32).toString('base64url');
+const matchingScores = new Map();
 
 let adminPool;
 let server;
+let matchingServer;
 let baseUrl;
 let startupOutput = '';
 let outboxKey;
@@ -48,6 +52,33 @@ async function getFreePort() {
   const port = listener.address().port;
   await new Promise((resolve, reject) => listener.close(error => error ? reject(error) : resolve()));
   return port;
+}
+
+async function startMatchingStub() {
+  matchingServer = createHttpServer(async (request, response) => {
+    if (request.method !== 'POST' || request.url !== '/rank'
+      || request.headers.authorization !== `Bearer ${matchingToken}`) {
+      response.writeHead(404).end();
+      return;
+    }
+
+    try {
+      let body = '';
+      for await (const chunk of request.setEncoding('utf8')) body += chunk;
+      const { candidates } = JSON.parse(body);
+      // Return low scores first and reverse the tie order to exercise sorting in Core.
+      const items = candidates.map(({ postId }) => ({
+        candidatePostId: postId,
+        score: matchingScores.get(postId) ?? 0,
+      })).sort((a, b) => a.score - b.score || b.candidatePostId.localeCompare(a.candidatePostId));
+      response.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify({ items }));
+    } catch {
+      response.writeHead(400).end();
+    }
+  });
+  matchingServer.listen(0, '127.0.0.1');
+  await once(matchingServer, 'listening');
+  return `http://127.0.0.1:${matchingServer.address().port}`;
 }
 
 function assertLocalDatabase(urlValue, label) {
@@ -150,6 +181,20 @@ async function createVerifiedUser(label) {
   assert.equal(typeof login.body.accessToken, 'string');
   assert.equal(login.body.accessToken.length, 43);
   return { email, password, accountId: login.body.accountId, token: login.body.accessToken };
+}
+
+async function assertPasswordChanged(account, newPassword) {
+  const oldSession = await apiRequest('/auth/sessions/current', { token: account.token });
+  assert.equal(oldSession.status, 401);
+  const oldPasswordLogin = await apiRequest('/auth/sessions', {
+    method: 'POST', body: { email: account.email, password: account.password },
+  });
+  assert.equal(oldPasswordLogin.status, 401);
+  const newPasswordLogin = await apiRequest('/auth/sessions', {
+    method: 'POST', body: { email: account.email, password: newPassword },
+  });
+  assert.equal(newPasswordLogin.status, 200);
+  assert.equal(newPasswordLogin.body.accountId, account.accountId);
 }
 
 async function createFoundPost(account, label) {
@@ -288,6 +333,7 @@ before(async () => {
     assert.ok(appliedMigrations.has(version), `Database is missing migration ${version}; initialize the latest Sprint 3 schema first.`);
   }
 
+  const matchingOrigin = await startMatchingStub();
   const port = await getFreePort();
   baseUrl = `http://127.0.0.1:${port}`;
   const apiEnv = {
@@ -296,6 +342,9 @@ before(async () => {
     LF_HTTP_HOST: '127.0.0.1',
     LF_PUBLIC_GATEWAY_ORIGIN: 'https://integration.local',
     LF_IMAGE_WORKER_ENABLED: '0',
+    LF_MATCHING_ORIGIN: matchingOrigin,
+    LF_MATCHING_TOKEN: matchingToken,
+    LF_MATCHING_MIN_SCORE: '0.90',
     PGSSLMODE: 'disable',
   };
   delete apiEnv.LF_PG_TLS_CA_PEM;
@@ -306,8 +355,6 @@ before(async () => {
   delete apiEnv.LF_S3_ENDPOINT;
   delete apiEnv.LF_DOCUMENT_SERVICE_URL;
   delete apiEnv.LF_MATCHING_SERVICE_URL;
-  delete apiEnv.LF_MATCHING_ORIGIN;
-  delete apiEnv.LF_MATCHING_TOKEN;
   delete apiEnv.RENDER;
   server = spawn(process.execPath, [path.join(root, 'apps/core/dist/api.js')], {
     cwd: root, env: apiEnv, stdio: ['ignore', 'pipe', 'pipe'],
@@ -322,6 +369,9 @@ after(async () => {
     server.kill('SIGTERM');
     await Promise.race([once(server, 'exit'), delay(5000)]);
     if (server.exitCode === null) server.kill('SIGKILL');
+  }
+  if (matchingServer?.listening) {
+    await new Promise(resolve => matchingServer.close(resolve));
   }
 
   if (startupOutput) {
@@ -888,6 +938,29 @@ test('Sprint 3 Core API integration: identity, profile, posts, claims, conversat
     assert.equal(laterClaim.body.status, 'pending');
   });
 
+  await t.test('orders semantic matching suggestions by score and breaks ties by post ID', async () => {
+    const firstHigh = await createFoundPost(claimant, 'matching-high-first');
+    const secondHigh = await createFoundPost(claimant, 'matching-high-second');
+    const lower = await createFoundPost(claimant, 'matching-lower');
+    const belowThreshold = await createFoundPost(claimant, 'matching-below-threshold');
+    matchingScores.set(firstHigh.postId, 0.98);
+    matchingScores.set(secondHigh.postId, 0.98);
+    matchingScores.set(lower.postId, 0.90);
+    matchingScores.set(belowThreshold.postId, 0.89);
+
+    const suggestions = await apiRequest(`/me/posts/${lostPost.postId}/match-suggestions`, { token: owner.token });
+    assert.equal(suggestions.status, 200);
+    const tiedPosts = [firstHigh, secondHigh].sort((a, b) => a.postId.localeCompare(b.postId));
+    assert.deepEqual(suggestions.body, {
+      strategy: 'semantic',
+      state: 'ready',
+      items: [
+        ...tiedPosts.map(({ postId, title }) => ({ postId, title, score: 0.98 })),
+        { postId: lower.postId, title: lower.title, score: 0.90 },
+      ],
+    });
+  });
+
   await t.test('resets a password through OTP and revokes the previous session', async () => {
     const resetRequest = await apiRequest('/password-reset-requests', {
       method: 'POST', body: { email: claimant.email },
@@ -901,16 +974,36 @@ test('Sprint 3 Core API integration: identity, profile, posts, claims, conversat
     });
     assert.equal(reset.status, 204);
 
-    const oldSession = await apiRequest('/auth/sessions/current', { token: claimant.token });
-    assert.equal(oldSession.status, 401);
-    const oldPasswordLogin = await apiRequest('/auth/sessions', {
-      method: 'POST', body: { email: claimant.email, password: claimant.password },
+    await assertPasswordChanged(claimant, newPassword);
+  });
+
+  await t.test('resets a password with a single-use grant and revokes the previous session', async () => {
+    const account = await createVerifiedUser('reset-grant');
+    const resetRequest = await apiRequest('/password-reset-requests', {
+      method: 'POST', body: { email: account.email },
     });
-    assert.equal(oldPasswordLogin.status, 401);
-    const newPasswordLogin = await apiRequest('/auth/sessions', {
-      method: 'POST', body: { email: claimant.email, password: newPassword },
+    assert.equal(resetRequest.status, 202);
+
+    const code = await readOutboxCode(account.email, 'passwordReset');
+    const verification = await apiRequest('/password-reset-verifications', {
+      method: 'POST', body: { email: account.email, code },
     });
-    assert.equal(newPasswordLogin.status, 200);
+    assert.equal(verification.status, 200);
+    assert.match(verification.body.token, /^[A-Za-z0-9_-]{43}$/);
+
+    const token = verification.body.token;
+    const newPassword = 'Grant-Reset-Phrase-2026!';
+    const reset = await apiRequest('/password-resets', {
+      method: 'POST', body: { token, newPassword },
+    });
+    assert.equal(reset.status, 204);
+
+    const reusedGrant = await apiRequest('/password-resets', {
+      method: 'POST', body: { token, newPassword: 'Reused-Grant-Phrase-2026!' },
+    });
+    assert.equal(reusedGrant.status, 410);
+    assert.equal(reusedGrant.body.code, 'LINK_NO_LONGER_VALID');
+    await assertPasswordChanged(account, newPassword);
   });
 
   await t.test('revokes sessions and prevents subsequent protected access', async () => {
