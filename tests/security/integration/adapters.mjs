@@ -22,10 +22,31 @@ const adapters = {
     email:'to@example.test', subject:'Fixture', text:'Fixture', idempotencyKey:'fixture',
   })],
 };
+// Associate the exact timeout with the signal passed to fetch, without sleeping.
+const budgets = {ocr:80_000,rapidfuzz:80_000,siglip:50_000,supabase:1500,resend:5000};
+const documentErrors = {
+  status:{name:'InternalDocumentServiceError',code:'SERVICE_HTTP_ERROR',status:503},
+  schema:{name:'InternalDocumentServiceError',code:'SERVICE_CONTRACT_ERROR'},
+  timeout:{name:'InternalDocumentServiceError',code:'SERVICE_TIMEOUT'},
+};
+const errors = {
+  ocr: documentErrors,
+  rapidfuzz: documentErrors,
+  siglip: {status:/Matching service request failed/,schema:/Invalid matching service response/},
+  supabase: {status:/Supabase media bucket is unavailable/,schema:/bucket must be private/},
+  resend: {status:/Identity email could not be delivered/},
+};
+const deadlines = new WeakMap();
+const realTimeout = AbortSignal.timeout;
+AbortSignal.timeout = ms => {
+  const signal = realTimeout.call(AbortSignal,ms);
+  deadlines.set(signal,ms);
+  return signal;
+};
 let reply;
 const calls = [];
 globalThis.fetch = async (url, init) => {
-  calls.push({url:String(url), redirect:init.redirect, timeout:init.signal instanceof AbortSignal});
+  calls.push({url:String(url), redirect:init.redirect, timeout:deadlines.get(init.signal)});
   return reply();
 };
 for (const [name,[url,call]] of Object.entries(adapters)) {
@@ -36,14 +57,33 @@ for (const [name,[url,call]] of Object.entries(adapters)) {
         if (mode === 'timeout') throw new DOMException('fixture','TimeoutError');
         return mode === 'status' ? new Response(null,{status:503}) : Response.json({});
       };
-      await assert.rejects(call());
+      await assert.rejects(call(),errors[name][mode] ?? {name:'TimeoutError'});
+      if (mode==='timeout') assert.equal(calls[0]?.timeout,budgets[name]);
       assert.equal(calls.length,1);
     });
     if (mode === 'status') await verify('destination/' + name, () => {
-      assert.deepEqual(calls,[{url,redirect:'error',timeout:true}]);
+      assert.deepEqual(calls,[{url,redirect:'error',timeout:budgets[name]}]);
     });
   }
 }
+AbortSignal.timeout = realTimeout;
+await verify('success/siglip',async ()=>{
+  const items = [{candidatePostId:'sample',score:0.91}];
+  reply = () => Response.json({items});
+  const post = {description:'Wallet',title:'Wallet',latitude:null,longitude:null,radiusM:null,
+    occurredAt:new Date('2026-01-01T00:00:00Z'),occurredUntil:null};
+  assert.deepEqual(await configuredSemanticMatcher().rank(post,[{...post,postId:'sample'}]),items);
+});
+await verify('success/ocr',async ()=>{
+  const analysis = {policyVersion:'document-redaction-v2',redactedImageBase64:'',
+    metadata:{documents:[],review_reasons:[],blocking_reasons:['fixture'],publication_status:'blocked'}};
+  reply = () => Response.json(analysis);
+  assert.deepEqual(await adapters.ocr[1](),analysis);
+});
+await verify('success/resend',async ()=>{
+  reply = () => Response.json({id:'delivery'});
+  await adapters.resend[1]();
+});
 await verify('bucket-policy', async () => {
   reply = () => Response.json({public:false});
   await storage.ready();

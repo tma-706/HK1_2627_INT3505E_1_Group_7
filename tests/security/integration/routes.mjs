@@ -17,7 +17,11 @@ subscribe('fastify.initialization', ({fastify}) => {
   });
   app.listen = () => app.ready();
 });
+// Enable only document matching so the two catalog strategies must differ.
+delete process.env.LF_MATCHING_ORIGIN;
+delete process.env.LF_MATCHING_TOKEN;
 Object.assign(process.env, {
+  LF_MATCHING_SERVICE_URL:'https://matching.test',
   LF_ANDROID_APP_LINK_CERT_SHA256:'', PGHOST:'127.0.0.1', PGPORT:'1', LF_IDENTITY_DB_PASSWORD:secret(), LF_CURSOR_SECRET:secret(),
   LF_IDENTITY_OUTBOX_KEY:secret(), LF_MEDIA_PROVIDER:'supabase', LF_SUPABASE_URL:'https://storage.test',
   LF_SUPABASE_STORAGE_BUCKET:'private', LF_SUPABASE_STORAGE_KEY:secret(), LF_MEDIA_GRANT_SECRET:secret(),
@@ -67,7 +71,10 @@ try {
     assert.deepEqual(Object.keys(categories.json()),['items']);
     for (const item of categories.json().items) {
       assert.deepEqual(Object.keys(item).sort(),['id','label','matchingEnabled','strategy']);
-      assert.equal(typeof item.matchingEnabled,'boolean');
+      assert.ok(item.label.trim().length > 0);
+      const document = item.id === 'document_other';
+      assert.equal(item.strategy, document ? 'document_fuzzy' : 'semantic');
+      assert.equal(item.matchingEnabled,document);
     }
   });
   await verify('catalog-size',()=>{

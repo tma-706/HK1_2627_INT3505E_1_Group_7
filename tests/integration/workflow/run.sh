@@ -78,6 +78,9 @@ psql_test -f init-local.sql
 echo 'PASS 036 snapshot verification and idempotent upgrade'
 node tests/integration/workflow/ready.mjs 200
 if [ "${LF_SECURITY_SUITE:-}" = 1 ]; then
+  psql_test -c 'CREATE DATABASE workers_test TEMPLATE matching_test'
+  docker exec -i -e LF_IMAGE_WORKER_DB_PASSWORD=test-image "$container" psql -q -U campus_admin -d workers_test -v ON_ERROR_STOP=1 < infra/render/grant-image-worker.sql
+  node tests/security/integration/workers.mjs
   psql_test -c 'CREATE DATABASE documents_test TEMPLATE matching_test'
   LF_DOCUMENT_TEST_DISPOSABLE=1 LF_DOCUMENT_TEST_DATABASE=documents_test \
     LF_DOCUMENT_TEST_PGPORT="$LF_MATCH_TEST_PGPORT" LF_DOCUMENT_TEST_ADMIN_PASSWORD="$LF_MATCH_TEST_ADMIN_PASSWORD" \

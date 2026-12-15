@@ -23,7 +23,7 @@ if (run('build','npm','run','build','--prefix','apps/core')) {
   run('media','node','tests/security/integration/media.mjs');
   run('share','node','tests/security/integration/share.mjs');
   run('adapters','node','tests/security/integration/adapters.mjs');
-  run('unit','node','--test','tests/security/report.test.mjs','tests/unit/*.mjs','tests/unit/*/*.mjs');
+  run('unit','node','--test','tests/security/report.test.mjs','tests/regression/documents/core-worker.test.mjs','tests/regression/documents/preview.test.cjs','tests/unit/*.mjs','tests/unit/*/*.mjs');
   process.env.LF_SECURITY_SUITE = '1';
   run('postgres','sh','tests/integration/workflow/run.sh');
 }
