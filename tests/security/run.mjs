@@ -17,23 +17,27 @@ function run(name,command,...args) {
   return result.status===0;
 }
 run('scope','node','tests/security/check-scope.mjs');
-run('services','python3','-B','tests/security/integration/services.py');
 const rules = run('semgrep','sh','tests/security/semgrep/run.sh');
 for (const id of ['tls-rule','redirect-rule']) record(id,rules?'passed':'failed');
 if (run('build','npm','run','build','--prefix','apps/core')) {
   const temp=mkdtempSync(join(tmpdir(),'lf-zap-'));
   process.env.LF_ZAP_DIR=temp;
   try {
+    run('services','python3','-B','tests/security/integration/services.py');
     run('routes','node','tests/security/integration/routes.mjs');
     run('deployment','node','tests/security/integration/deployment.mjs');
     run('storage','node','tests/security/integration/storage.mjs');
     run('media','node','tests/security/integration/media.mjs');
     run('share','node','tests/security/integration/share.mjs');
     run('adapters','node','tests/security/integration/adapters.mjs');
-    run('unit','node','--test','tests/security/report.test.mjs','tests/regression/documents/core-worker.test.mjs','tests/regression/documents/preview.test.cjs','tests/unit/*.mjs','tests/unit/*/*.mjs');
+    run('unit','node','--test','tests/security/report.test.mjs','tests/security/zap/staging.test.mjs','tests/regression/documents/core-worker.test.mjs','tests/regression/documents/preview.test.cjs','tests/unit/*.mjs','tests/unit/*/*.mjs');
     process.env.LF_SECURITY_SUITE = '1';
     run('postgres','sh','tests/integration/workflow/run.sh');
     run('passive-zap','node','tests/security/zap/scan.mjs');
+    if (process.env.LF_STAGING_HAR) {
+      process.env.LF_ZAP_DIR=mkdtempSync(join(temp,'gateway-'));
+      run('gateway-zap','node','tests/security/zap/scan.mjs','--gateway');
+    }
   } finally {
     delete process.env.LF_ZAP_DIR;
     rmSync(temp,{recursive:true,force:true});

@@ -51,6 +51,34 @@ def bearer(value):
     return {"Authorization": "Bearer " + value}
 
 
+def capture(service, response):
+    directory = os.environ.get("LF_ZAP_DIR")
+    if not directory:
+        return
+    req = response.request
+    auth = req.headers.get("authorization")
+    roles = {"Bearer "+internal: "internal", "Bearer "+semantic: "matching", "Bearer "+session: "session"}
+    headers = {"host": "core.test"}
+    if auth:
+        headers["authorization"] = "Bearer fixture"
+    body = ""
+    if req.headers.get("content-type") == "application/json":
+        headers["content-type"] = "application/json"
+        body = req.content.decode()
+    row = dict(fixture=service, actor=roles.get(auth, "anonymous"), method=req.method,
+               url="/"+service+req.url.path, route=req.url.path, headers=headers, body=body,
+               status=response.status_code, response=dict(response.headers), text=response.text)
+    with open(Path(directory)/"traffic.jsonl", "a", encoding="utf8") as out:
+        print(json.dumps(row), file=out)
+
+
+def observe(service):
+    async def record(response):
+        await response.aread()
+        capture(service, response)
+    return {"response": [record]}
+
+
 async def contract(client, name, path, payload, limit, over, code):
     async def post(body, headers):
         args = {"content": body} if isinstance(body, bytes) else {"json": body}
@@ -75,7 +103,7 @@ async def services():
     Image.new("RGB", (12, 12)).save(buf, format="PNG")
     png = buf.getvalue()
     async with redaction.router.lifespan_context(redaction), httpx.AsyncClient(
-        transport=httpx.ASGITransport(app=redaction), base_url="http://fixture"
+        event_hooks=observe("ocr"), transport=httpx.ASGITransport(app=redaction), base_url="http://fixture"
     ) as client:
         with check("ocr-ready"):
             assert (await client.get("/ready")).json() == {
@@ -90,7 +118,7 @@ async def services():
             assert response.json() == {"detail": "Document processing unavailable"}
 
     async with matching.router.lifespan_context(matching), httpx.AsyncClient(
-        transport=httpx.ASGITransport(app=matching), base_url="http://fixture"
+        event_hooks=observe("rapidfuzz"), transport=httpx.ASGITransport(app=matching), base_url="http://fixture"
     ) as client:
         with check("fuzzy-ready"):
             assert (await client.get("/ready")).json() == {
@@ -120,7 +148,10 @@ def semantic_service():
         worker = Thread(target=server.serve_forever, daemon=True)
         worker.start()
         try:
-            with httpx.Client(base_url=f"http://127.0.0.1:{server.server_port}", trust_env=False) as client:
+            def record(response):
+                response.read()
+                capture("siglip", response)
+            with httpx.Client(event_hooks={"response": [record]}, base_url=f"http://127.0.0.1:{server.server_port}", trust_env=False) as client:
                 def post(n, token=None):
                     data = {"query": {"description": "Lost wallet"},
                             "candidates": [{"postId": str(i), "description": "Found wallet"} for i in range(n)]}

@@ -89,6 +89,15 @@ def ready():
     return {"status": "ready", "matcherVersion": VERSION}
 
 
+@app.middleware("http")
+async def security_headers(request: Request, call_next):
+    response = await call_next(request)
+    response.headers["Cache-Control"] = "no-store"
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["Strict-Transport-Security"] = "max-age=31536000"
+    return response
+
+
 @app.post("/v1/profiles")
 def profiles(value: ProfileInput):
     built = build_profiles(value.categoryId, value.title, value.description, value.documentDetails, value.documents)

@@ -27,6 +27,15 @@ def create_app(pipeline_factory=None):
     app = FastAPI(title="Internal document processing", lifespan=lifespan,
                   docs_url=None, redoc_url=None, openapi_url=None)
 
+    @app.middleware("http")
+    async def security_headers(request: Request, call_next):
+        response = await call_next(request)
+        response.headers["Cache-Control"] = "no-store"
+        response.headers["X-Content-Type-Options"] = "nosniff"
+        response.headers["Strict-Transport-Security"] = "max-age=31536000"
+        return response
+
+
     @app.get("/ready")
     def ready():
         return {"status": "ready", "policyVersion": POLICY_VERSION}

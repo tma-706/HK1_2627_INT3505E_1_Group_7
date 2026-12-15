@@ -36,9 +36,17 @@ Khi thêm operation, cập nhật `scope/surfaces.yaml` và danh mục. Mỗi s�
 
 ## ZAP passive trên CI
 
-Sau các fixture Fastify, `tests/security/zap/scan.mjs` nhập HAR vào ZAP 2.17.0 trong Docker với `--network none` và `sendRequests: false`. Dữ liệu lấy tại hook `onSend`, dùng origin HTTPS mô phỏng. Header Authorization và Cookie được thay thế, body request chỉ giữ JSON. HAR và báo cáo thô có thể chứa dữ liệu xác thực tổng hợp nên chỉ nằm trong thư mục tạm riêng và được xóa sau bước quét.
+`tests/security/zap/scan.mjs` nhập HAR vào ZAP 2.17.0 với `--network none` và `sendRequests: false`. Core dùng Fastify `onSend`. Ba dịch vụ Python dùng hook của HTTPX trên ASGI hoặc loopback. Các đường dẫn Python có tiền tố tên dịch vụ để phân biệt các route trùng nhau trên origin HTTPS mô phỏng. Ảnh đầu vào OCR không đưa vào HAR. Các lần gọi vẫn kiểm tra giới hạn ảnh trên handler.
 
-- `zap/history` đối chiếu mã giao dịch, method, đường dẫn và status với lịch sử ZAP, yêu cầu đủ route Core và cảnh báo 10010 từ cookie kiểm chứng. Mẫu kiểm chứng không tính vào kết quả ứng dụng.
-- `zap/risk` chặn cảnh báo High. `zap/header-regression` chặn cả ba rule 10055, 10035 và 10021 nếu xuất hiện lại. Các mức khác hiển thị trong Summary và `zap.json` kèm tên rule, số trường hợp ZAP báo cáo và mẫu route. Số trường hợp trong báo cáo có thể bị giới hạn theo rule.
-- Ngoài `zap/baseline` kiểm tra HSTS một năm và `nosniff` trên mọi phản hồi, chín kiểm tra bổ sung trong `zap/checks.mjs` đọc cùng dữ liệu fixture để kiểm tra xác thực, từ chối truy cập, header, cache, lỗi, CORS, ảnh, trường riêng tư và liên kết HTTP trong HTML. Chúng không phải chín rule tích hợp của ZAP.
-- Độ phủ tính theo cặp method và route, gồm cả phản hồi từ chối. Không bao gồm bảy endpoint Python, bắt tay TLS hoặc các header do proxy triển khai bổ sung. Ca `passive` trên lưu lượng phát hành vẫn được theo dõi riêng.
+- `zap/history` đối chiếu mã giao dịch, method, đường dẫn, status và yêu cầu rule 10010 phát hiện cookie kiểm chứng. Mẫu này được loại khỏi kết quả ứng dụng. `zap/success` yêu cầu từng route có phản hồi 2xx. `zap/services` yêu cầu từng POST Python chấp nhận đúng vai trò và từ chối cả yêu cầu ẩn danh lẫn phiên người dùng.
+- `zap.json` chứa `matrix` theo route, ngữ cảnh và status. `owner` và `non-owner` là vai trò do fixture xác định cho ca sửa câu hỏi. `bearer` chỉ biểu thị có header xác thực. `session` là tài khoản thử nghiệm, `internal` và `matching` là vai trò dịch vụ. Các nhãn này không suy đoán chủ sở hữu từ status. `comparison` đối chiếu với mốc 9f4da8ec có 525 giao dịch và 74 route thành công. Khi so sánh cần tính cả phần mở rộng phạm vi Python.
+- `zap/risk` chặn Low, Medium và High. `zap/header-regression` theo dõi riêng 10055, 10035 và 10021. Các kiểm tra trong `zap/checks.mjs` là assertion bổ sung trên cùng dữ liệu.
+- HAR tạm chỉ dùng dữ liệu thử nghiệm. Header xác thực và cookie được thay thế. Token trong query preview bị thay trước khi ghi. Không đưa HAR hoặc báo cáo ZAP thô vào artifact kết quả. Token URL vẫn cần được che trong log gateway thật.
+
+## Bằng chứng staging
+
+Dùng HAR đã làm sạch từ lưu lượng thử nghiệm hợp lệ trên gateway. Loại bỏ thông tin xác thực, cookie, dữ liệu cá nhân và bí mật trong cả response trước khi lưu hoặc truyền file. Trên máy cục bộ, đặt `LF_STAGING_ORIGIN` bằng HTTPS origin của gateway và `LF_STAGING_HAR` bằng đường dẫn HAR rồi chạy `npm run test:security`.
+
+Khi chạy thủ công workflow trên `staging/sprint-3`, biến repository `LF_STAGING_ORIGIN` chỉ định origin được phép. Input `gateway_run` nhận ID của lượt push hoặc workflow_dispatch thành công cùng repository, nhánh và SHA, có artifact `gateway-har` chứa `staging.har`. Workflow chỉ đọc artifact đã có. CI không tự thu thập lưu lượng staging.
+
+Bước này nhập riêng các giao dịch Core khớp origin và route, thay giá trị query và ID động, bỏ request body và request headers. Bằng chứng `gateway-zap.json` ghi đúng phạm vi đã quan sát. Ca `passive` yêu cầu ít nhất một phản hồi thành công, đối chiếu đủ giao dịch nhập, kiểm chứng bộ quét và không có cảnh báo từ Low trở lên. Không có HAR thì ca này giữ trạng thái `not-run`. Việc phân tích HAR không xác nhận bắt tay TLS hoặc chính sách lưu log của gateway.

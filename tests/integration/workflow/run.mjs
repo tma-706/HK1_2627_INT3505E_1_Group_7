@@ -1,3 +1,4 @@
+import { registerReadiness } from '../../../apps/core/dist/application/readiness.js';
 import { registerSecurityHeaders } from '../../../apps/core/dist/application/security-headers.js';
 import { observeResponses } from '../../security/integration/responses.mjs';
 import { record } from '../../security/results.mjs';
@@ -28,6 +29,7 @@ const worker = pool('identity_worker', 'test-worker');
 const app = require('fastify')();
 registerSecurityHeaders(app);
 observeResponses(app, 'workflow');
+registerReadiness(app,{db:core,identityDb:core});
 const identity = createIdentityService(core, randomBytes(32));
 app.register(scope => registerClaimRoutes(scope, identity, 'cursor', 'https://example.test'));
 app.register(scope => registerConversationRoutes(scope, identity, 'cursor'));
@@ -60,9 +62,9 @@ async function account(id) {
     [tokenDigest(token), id]);
   return { id, token };
 }
-async function request(user, method, path, payload, status = 200) {
+async function request(user, method, path, payload, status = 200, actor = 'session') {
   const response = await app.inject({ method, url: '/api/v1/' + path, payload,
-    headers: { authorization: 'Bearer ' + user.token } });
+    headers: { authorization: 'Bearer ' + user.token, 'x-test-actor':actor } });
   assert.equal(response.statusCode, status, method + ' ' + path + ' ' + response.body);
   return response.json();
 }
@@ -73,12 +75,16 @@ const confirm = (user, post, requestId, status) => request(user, 'POST', post + 
 const cancel = (user, post, id) => request(user, 'PUT', post + '/return-requests/' + id + '/my-cancellation', { agreed: true });
 const inbox = async user => (await get(user, 'me/notifications')).items;
 async function match(author, sender) {
-  const id = randomUUID(), questionId = randomUUID(), post = 'posts/' + id;
+  const id = randomUUID(), post = 'posts/' + id;
   await admin.query(`INSERT INTO posts(post_id,type,title,description,category_id,area_id,occurred_at,published_at,
     status,visibility,author_display_name,share_url,custody,author_account_id)
     VALUES ($1,'found','Found','Test item','other','vnu-xuan-thuy',now(),now(),'open','visible','Test',
       'https://example.test/post','heldByFinder',$2)`, [id, author.id]);
-  await admin.query("INSERT INTO published_verification_questions(post_id,position,question_id,text) VALUES ($1,1,$2,'Color?')", [id, questionId]);
+  const path=post+'/verification-questions';
+  const saved=await request(author,'PUT',path,{questions:['Color?']},200,'owner');
+  const questionId=saved.questions[0].questionId;
+  assert.ok(questionId);
+  assert.deepEqual(await get(author,path),saved);
   const chat = await approveClaim(author, sender, post, questionId);
   return { id, post, chat, questionId };
 }
@@ -93,6 +99,9 @@ async function approveClaim(author, sender, post, questionId) {
 }
 
 try {
+  const ready=await app.inject('/ready');
+  assert.equal(ready.statusCode,200);
+  assert.deepEqual(ready.json(),{status:'ready'});
   const old = await account('00000000-0000-0000-0000-000000000001');
   const pending = await get(old, 'conversations/legacy-pending');
   assert.ok(pending.awaitingMyHandoverAgreement && pending.returnActions.activeReturnRequestId);
@@ -301,10 +310,10 @@ try {
   const questions=await get(a,qpath);
   await request(b,'GET',qpath,undefined,404);
   record('access/getPostVerificationQuestions');
-  await request(b,'PUT',qpath,{questions:['Other?']},404);
+  await request(b,'PUT',qpath,{questions:['Other?']},404,'non-owner');
   assert.deepEqual(await get(a,qpath),questions);
   record('access/replacePostVerificationQuestions');
-  await request(a,'PUT',qpath,{questions:['Other?']},409);
+  await request(a,'PUT',qpath,{questions:['Other?']},409,'owner');
   assert.deepEqual(await get(a,qpath),questions);
   record('questions-locked');
   assert.equal((await get(outsider,first.post+'/claim-questions')).questions[0].questionId,first.questionId);

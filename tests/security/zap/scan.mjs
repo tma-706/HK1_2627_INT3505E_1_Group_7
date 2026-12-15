@@ -1,3 +1,4 @@
+import { gatewayRows } from './staging.mjs';
 import { inspect } from './inspect.mjs';
 import assert from 'node:assert/strict';
 import { readFileSync, writeFileSync, copyFileSync } from 'node:fs';
@@ -43,7 +44,10 @@ export function makeHar(exchanges, origin) {
     entries: [...exchanges.map(({ har }) => har), sentinel] } };
 }
 const read=name=>readFileSync(dir+'/'+name,'utf8');
-const rows=read('traffic.jsonl').trim().split('\n').map(JSON.parse);
+const gateway=process.argv.includes('--gateway');
+const rows=gateway
+  ? gatewayRows(JSON.parse(readFileSync(process.env.LF_STAGING_HAR,'utf8')),process.env.LF_STAGING_ORIGIN)
+  : read('traffic.jsonl').trim().split('\n').map(JSON.parse);
 const exchanges=rows.map((r,i)=>{
   const har=harEntry(origin+r.url,r.method,{...r.headers,'x-fixture-id':String(i)},r.body,
     r.status,r.response,r.text,new Date().toISOString(),0);
@@ -65,4 +69,4 @@ assert.equal(result.status,0,'ZAP automation failed');
 for (const job of ['import','passiveScan-wait','export','report','exitStatus']) {
   assert.ok(result.stdout.includes('Job '+job+' finished'),job);
 }
-await inspect(dir,rows);
+await inspect(dir,rows,gateway);

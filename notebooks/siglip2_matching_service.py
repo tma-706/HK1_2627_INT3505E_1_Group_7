@@ -30,10 +30,12 @@ def matching_handler(matcher, token, image_weight):
 
         def send_json(self, status, data):
             payload = json.dumps(data, allow_nan=False).encode("utf-8")
-            self.send_response(status)
+            self.send_response_only(status)
             self.send_header("Content-Type", "application/json")
             self.send_header("Content-Length", str(len(payload)))
             self.send_header("Cache-Control", "no-store")
+            self.send_header("X-Content-Type-Options", "nosniff")
+            self.send_header("Strict-Transport-Security", "max-age=31536000")
             self.end_headers()
             self.wfile.write(payload)
 
