@@ -9,8 +9,8 @@ from gevent import sleep
 from locust import User, task
 from locust.env import Environment
 
-from pilot import MIN_API_SAMPLES, PILOTS, ROLES, Population, checkpoint, mix
-from reporting import stage_evidence
+from pilot import MIN_API_SAMPLES, PILOTS, ROLES, Population, checkpoint, evaluate_breakpoint, mix
+from reporting import stage_evidence, window_failed
 
 
 class IdleUser(User):
@@ -58,14 +58,45 @@ class PilotTest(unittest.TestCase):
             runner.quit()
 
     def test_checkpoint_requires_ready_roles_and_enough_in_stage_requests(self):
-        point = {"stage": "hold-250", "target_sustained": True}
+        point = {"stage": "hold-250", "kind": "hold", "target_sustained": True}
         good = {"stage": "hold-250", "completed_stage": "hold-250", "surface": "api", "failure": ""}
         self.assertEqual(checkpoint(point, [good] * (MIN_API_SAMPLES - 1)), "insufficient_samples")
         self.assertEqual(checkpoint(point, [good] * MIN_API_SAMPLES), "passed")
         bad = {**good, "failure": "503 SERVICE_UNAVAILABLE"}
-        self.assertEqual(checkpoint(point, [good] * MIN_API_SAMPLES + [bad, bad]), "error_rate_exceeded")
+        self.assertEqual(checkpoint(point, [good] * MIN_API_SAMPLES + [bad, bad]), "passed")
         self.assertEqual(checkpoint(point, [good] * MIN_API_SAMPLES + [{**bad, "completed_stage": "drain"}]), "passed")
         self.assertEqual(checkpoint({**point, "target_sustained": False}, [good] * MIN_API_SAMPLES), "concurrency_missed")
+
+    def test_strict_core_error_threshold(self):
+        good = {"surface": "api", "failure": ""}
+        bad = {"surface": "api", "failure": "503"}
+        for profile in ("load", "stress", "soak", "spike"):
+            for count, failed in ((99, True), (100, True), (101, False)):
+                rows = [bad] + [good] * (count - 1) + [{"surface": "", "failure": "flow"}]
+                self.assertEqual(window_failed({"profile": profile}, rows, []), failed)
+            self.assertTrue(window_failed({"profile": profile}, [], []))
+        self.assertTrue(window_failed({"profile": "check-5"}, [], [{"phase": "measurement"}]))
+
+    def test_peak_must_serve_and_recovery_alone_has_strict_limit(self):
+        peak, ramp_down, recovery = PILOTS["breaking-point"].windows[-3:]
+        self.assertEqual((peak.users, ramp_down.users, recovery.kind), (1000, 50, "recovery"))
+
+        def evaluate(peak_errors, recovery_errors, ready=True):
+            stages = [{"stage": w.name, "kind": w.kind, "target_users": w.users,
+                       "ready_max": w.users, "target_sustained": ready or w == recovery}
+                      for w in (peak, recovery)]
+            samples = [{"stage": w.name, "completed_stage": w.name, "surface": "api",
+                        "failure": "503" if i < errors else ""}
+                       for w, errors in ((peak, peak_errors), (recovery, recovery_errors))
+                       for i in range(200)]
+            metadata = {"stages": stages, "errors": []}
+            evaluate_breakpoint(metadata, samples)
+            return metadata["errors"]
+
+        self.assertFalse(evaluate(10, 1))
+        self.assertTrue(evaluate(0, 2))
+        self.assertTrue(evaluate(200, 0))
+        self.assertTrue(evaluate(0, 0, ready=False))
 
     def test_report_attributes_completed_and_cancelled_journeys_to_their_start_stage(self):
         stage = {"stage": "hold-150", "actual_seconds": 5}

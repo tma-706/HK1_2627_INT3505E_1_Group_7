@@ -34,6 +34,7 @@ jobs:
       COMPOSE_FILE: compose.performance.yaml
       COMPOSE_DISABLE_ENV_FILE: "1"
       COMPOSE_PROJECT_NAME: lf-perf-${{ github.run_id }}-${{ github.run_attempt }}-${{ matrix.profile }}
+      LF_CHECK_SERVICE_UPTIME: "1"
       PROFILE: ${{ matrix.profile }}
       CHECK: ${{ matrix.check }}
     steps:

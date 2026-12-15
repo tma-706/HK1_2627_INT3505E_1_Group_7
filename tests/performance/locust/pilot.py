@@ -1,5 +1,7 @@
 """Independent mixed-workload pilots and their concurrency schedule."""
 
+import os
+import subprocess
 from dataclasses import dataclass
 from itertools import cycle
 from time import monotonic, time
@@ -72,7 +74,7 @@ PILOTS = {
         window for users in range(125, 1001, 125)
         for window in (ramp(users, 6 if users == 125 else 10, 12.5),
                        hold(users, 39 if users == 125 else 35))
-    ) + (Window("confirmation", "confirmation", 1000, 120),)),
+    ) + (ramp(50, 20, 47.5), hold(50, 100, "recovery"))),
 }
 
 
@@ -155,12 +157,44 @@ def checkpoint(stage, samples):
         verdict = "concurrency_missed"
     elif count < MIN_API_SAMPLES:
         verdict = "insufficient_samples"
-    elif error_rate > ERROR_LIMIT:
+    elif stage.get("kind") == "recovery" and error_rate >= ERROR_LIMIT:
         verdict = "error_rate_exceeded"
+    elif error_rate == 1:
+        verdict = "no_successful_response"
     else:
         verdict = "passed"
     stage.update(api_samples=count, api_error_rate=error_rate, checkpoint=verdict)
     return verdict
+
+
+def service_starts():
+    """Compare identities and start times so an automatic restart cannot mask a crash."""
+    ids = subprocess.check_output(
+        ["docker", "compose", "ps", "-q", "core", "db", "nginx", "worker"], text=True
+    ).split()
+    require(len(ids) == 4, "missing running service during Breaking Point")
+    states = subprocess.check_output(
+        ["docker", "inspect", "--format", "{{.Id}} {{.State.StartedAt}} {{.State.Running}}", *ids], text=True
+    ).splitlines()
+    require(len(states) == 4 and all(line.endswith(" true") for line in states), "service stopped")
+    return sorted(states)
+
+
+def evaluate_breakpoint(metadata, samples):
+    stages = metadata["stages"]
+    peak = next(s for s in stages if s["kind"] == "hold" and s["target_users"] == 1000)
+    recovery = stages[-1]
+    require(recovery["kind"] == "recovery", "missing recovery window")
+    for stage in (peak, recovery):
+        verdict = checkpoint(stage, samples)
+        if verdict != "passed":
+            metadata["errors"].append(f"{stage['stage']}: {verdict}")
+    metadata["target_sustained"] = peak["target_sustained"] and recovery["target_sustained"]
+    metadata["capacity"] = {
+        "peak_users": peak["ready_max"], "recovery_users": recovery["target_users"],
+        "recovery_error_rate": recovery["api_error_rate"], "api_error_limit_exclusive": ERROR_LIMIT,
+        "minimum_api_samples": MIN_API_SAMPLES,
+    }
 
 
 def run_pilot(profile, pilot, state, runner, user_classes, metadata):
@@ -176,49 +210,29 @@ def run_pilot(profile, pilot, state, runner, user_classes, metadata):
             sleep(0.1)
         require(state.ready == mix(pilot.warm_users), "pilot warm-up role target was not reached")
     metadata["phase_seconds"]["ramp"] = monotonic() - state.started
+    monitor = profile == "breaking-point" and os.getenv("LF_CHECK_SERVICE_UPTIME") == "1"
+    before = service_starts() if monitor else None
     state.phase = "measurement"
     state.measurement_start = time()
     started = monotonic()
     stages = metadata["stages"]
     for window in pilot.windows:
-        if window.kind == "confirmation":
-            break
         print(f"{profile}: {window.name}, {window.seconds}s at or towards {window.users} VUs", flush=True)
         stage = run_window(state, population, window)
         stages.append(stage)
-        if profile == "breaking-point" and window.kind == "hold" and checkpoint(stage, state.samples) != "passed":
-            break
-
+    metadata["phase_seconds"]["measurement"] = monotonic() - started
     if profile == "breaking-point":
-        holds = [stage for stage in stages if "checkpoint" in stage]
-        passed = [stage["target_users"] for stage in holds if stage["checkpoint"] == "passed"]
-        first_failure = next((stage for stage in holds if stage["checkpoint"] != "passed"), None)
-        candidate = max(passed, default=pilot.warm_users)
-        start = population.count
-        if start != candidate:
-            # Use time left from a skipped step, or from the confirmation budget at the ceiling.
-            stages.append(run_window(state, population, Window(
-                "confirmation-ramp", "ramp", candidate, int((start - candidate) / 12.5), 12.5,
-            )))
-        remaining = max(1, min(120, int(pilot.seconds - (monotonic() - started) + 0.5)))
-        confirmation = run_window(state, population, hold(candidate, remaining, "confirmation"))
-        stages.append(confirmation)
-        confirmed = checkpoint(confirmation, state.samples) == "passed"
-        metadata["capacity"] = {
-            "last_passing_step": max(passed, default=None),
-            "first_failed_step": first_failure["target_users"] if first_failure else None,
-            "failure_reason": first_failure["checkpoint"] if first_failure else None,
-            "confirmed_users": candidate if confirmed else None,
-            "breakpoint_observed": first_failure is not None and first_failure["checkpoint"] == "error_rate_exceeded",
-            "api_error_limit": ERROR_LIMIT, "minimum_api_samples": MIN_API_SAMPLES,
-        }
-        metadata["target_sustained"] = confirmed
-        if not confirmed or (first_failure and first_failure["checkpoint"] != "error_rate_exceeded"):
-            metadata["errors"].append("capacity could not be confirmed within the pilot")
+        state.phase = "drain"
+        state.begin_stage("drain")
+        evaluate_breakpoint(metadata, state.samples)
+        if monitor:
+            unchanged = before == service_starts()
+            metadata["capacity"]["services_unchanged"] = unchanged
+            if not unchanged:
+                metadata["errors"].append("service restarted during Breaking Point")
     else:
         metadata["target_sustained"] = all(stage["target_sustained"] for stage in stages if stage["kind"] != "ramp")
         if not metadata["target_sustained"]:
             metadata["errors"].append("ready role target was not sustained in every hold")
-    metadata["phase_seconds"]["measurement"] = monotonic() - started
     if runner.cpu_warning_emitted:
         metadata["errors"].append("Locust reported load generator CPU saturation")

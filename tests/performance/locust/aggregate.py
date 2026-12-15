@@ -58,6 +58,12 @@ def main(root):
             writer.writerows(rows)
     note = ("Latency uses successful Core API samples only. Req/s includes errors. "
             "See README.md for workload, per-stage rules and measurement scope.")
+    capacity = reports.get("breaking-point", (None, {}))[1].get("capacity", {})
+    if "recovery_error_rate" in capacity:
+        rate = capacity["recovery_error_rate"]
+        recovery = f"{rate:.4%}" if rate is not None else "missing"
+        note += (f" Breaking Point: peak {capacity['peak_users']} VU, "
+                 f"recovery at {capacity['recovery_users']} VU: {recovery} errors (must be below 1%).")
     coverage = "Missing measurements: " + (", ".join(missing) or "none")
     lines.extend(["", note, "", coverage])
     summary = "\n".join(lines) + "\n"
@@ -73,8 +79,8 @@ tr:nth-child(even){{background:#edf5f5}}a{{color:#006966}}p{{line-height:1.7}}</
 <h1>Hiệu năng Core API Sprint 3</h1><p>Commit {escape(sha)} · Smoke đạt {passed}/{len(smoke)}</p>
 <table><tr>{headers}</tr>{''.join(html_rows)}</table>
 <p>p50 và p95 chỉ tính request Core đạt kỳ vọng. Req/s tính cả lỗi. OK/s chỉ tính lượt đạt.
-Breaking Point đánh giá pha xác nhận riêng. Xem lịch tải và lỗi theo thao tác trong từng bài.</p>
-<p>{escape(coverage)}</p><a href="summary.csv">CSV tổng hợp</a> · <a href="README.md">Phương pháp đo</a>
+Breaking Point yêu cầu đạt 1.000 VU và dưới 1% lỗi khi phục hồi. Xem lịch tải và lỗi theo thao tác trong từng bài.</p>
+<p>{escape(note)}</p><p>{escape(coverage)}</p><a href="summary.csv">CSV tổng hợp</a> · <a href="README.md">Phương pháp đo</a>
 <h2>Minh chứng từng bài</h2><p>{' · '.join(links)}</p></html>""", encoding="utf-8")
     print(summary)
     return int(bool(missing))

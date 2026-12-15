@@ -6,6 +6,8 @@ from collections import Counter, defaultdict
 from html import escape
 from math import ceil
 
+from pilot import ERROR_LIMIT
+
 STAT_FIELDS = ["surface", "type", "name", "samples", "successful", "failed", "failure_rate",
                "samples_per_second", "p50_ms", "p95_ms", "p99_ms", "small_sample"]
 STAGE_FIELDS = [
@@ -86,6 +88,24 @@ def stage_evidence(destination, stages, samples):
     )
 
 
+def window_failed(metadata, window, failures):
+    profile = metadata["profile"]
+    if profile in {"load", "soak", "stress", "spike"}:
+        api = [row for row in window if row["surface"] == "api"]
+        errors = sum(bool(row["failure"]) for row in api)
+        rate = errors / len(api) if api else None
+        metadata["api_error_rate"] = rate
+        metadata["api_error_limit_exclusive"] = ERROR_LIMIT
+        return rate is None or rate >= ERROR_LIMIT
+    if profile == "breaking-point":
+        # Peak and recovery are evaluated separately in evaluate_breakpoint.
+        return not metadata.get("capacity")
+    return any(
+        row["phase"] == "measurement" or (metadata.get("stages") and row["stage"] not in {"", "warmup", "drain"})
+        for row in failures
+    )
+
+
 def export(destination, metadata, samples, concurrency):
     window = [row for row in samples if row["phase"] == "measurement"]
     duration = metadata["phase_seconds"].get("measurement", 0)
@@ -97,11 +117,7 @@ def export(destination, metadata, samples, concurrency):
                 for (phase, stage, name, reason), count in sorted(Counter(
                     (row["phase"], row["stage"], row["name"], row["failure"]) for row in samples if row["failure"]
                 ).items())]
-    # Crossing a failing level is an observation in the breakpoint profile.
-    failed_window = metadata["profile"] != "breaking-point" and any(
-        row["phase"] == "measurement" or (metadata.get("stages") and row["stage"] not in {"", "warmup", "drain"})
-        for row in failures
-    )
+    failed_window = window_failed(metadata, window, failures)
     report = {
         **metadata, "result": "failed" if not metadata["target_sustained"] or metadata["errors"] or failed_window else "passed",
         "measurement_samples": len(window), "http_samples": dict(rates),
