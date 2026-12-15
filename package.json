@@ -24,6 +24,7 @@
   "devDependencies": {
     "ajv": "8.20.0",
     "openapi-typescript": "7.13.0",
+    "playwright-core": "1.66.0",
     "typescript": "5.9.3",
     "yaml": "2.9.0",
     "react-test-renderer": "19.3.0"

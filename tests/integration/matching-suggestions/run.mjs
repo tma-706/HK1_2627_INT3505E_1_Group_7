@@ -1,6 +1,6 @@
 import { registerSecurityHeaders } from '../../../apps/core/dist/application/security-headers.js';
 import { capture } from '../../security/zap/capture.mjs';
-import { record } from '../../security/results.mjs';
+import { record, verify } from '../../security/results.mjs';
 // Build Core and apply db/init-local.sql to the disposable matching_test database before running.
 import assert from 'node:assert/strict';
 import { randomBytes, randomUUID } from 'node:crypto';
@@ -100,6 +100,42 @@ try {
   const other = await post(finder, 'found', 'wallet', 'Other', 30);
   const self = await post(owner, 'found', 'wallet', 'Self', 60);
   const feed = `posts?type=found&q=${marker}&limit=1`;
+
+  if (process.env.LF_SECURITY_SUITE==='1') await verify('CWE-89/search',async ()=>{
+    // Observe the driver boundary while executing the real query with the reader role.
+    const search=Fastify();
+    const calls=[];
+    const db={query(sql,args) {
+      calls.push({sql,args});
+      return reader.query(sql,args);
+    }};
+    registerPosts(search,db,'fixture',origin);
+    const title=marker+" O'Brien 50%_ví";
+    let statement;
+    try {
+      await admin.query('UPDATE posts SET title=$1 WHERE post_id=$2',[title,found]);
+      for (const [q,categoryId,areaId,expected] of [
+        ['Brien 50','wallet','vnu-xuan-thuy',[found]],
+        [title,'wallet','vnu-xuan-thuy',[found]],
+        [marker+" O'Brien 50%_khác",'wallet','vnu-xuan-thuy',[]],
+        [title,"owner's bag",'vnu-xuan-thuy',[]],
+        [title,'wallet',"O'Brien Hall",[]],
+      ]) {
+        calls.length=0;
+        const res=await search.inject({url:'/api/v1/posts',query:{q,categoryId,areaId,type:'found'}});
+        assert.equal(res.statusCode,200);
+        const {sql,args}=calls[0];
+        statement??=sql;
+        assert.equal(sql,statement);
+        assert.deepEqual(args.slice(0,4),[q,'found',categoryId,areaId]);
+        for (const value of [q,categoryId,areaId]) assert.ok(!sql.includes(value));
+        assert.deepEqual(ids(res.json()),expected);
+      }
+    } finally {
+      await search.close();
+      await admin.query('UPDATE posts SET title=$1 WHERE post_id=$2',[marker+' Found',found]);
+    }
+  });
 
   const oldDefault = 'Bài báo nhặt đồ trong khuôn viên.';
   const note = 'Mouse with a scratch, contact test@example.test';

@@ -28,6 +28,7 @@ if (run('build','npm','run','build','--prefix','apps/core')) {
     run('deployment','node','tests/security/integration/deployment.mjs');
     run('storage','node','tests/security/integration/storage.mjs');
     run('media','node','tests/security/integration/media.mjs');
+    run('xss','node','tests/security/integration/xss.mjs');
     run('share','node','tests/security/integration/share.mjs');
     run('adapters','node','tests/security/integration/adapters.mjs');
     run('unit','node','--test','tests/security/report.test.mjs','tests/security/zap/staging.test.mjs','tests/regression/documents/core-worker.test.mjs','tests/regression/documents/preview.test.cjs','tests/unit/*.mjs','tests/unit/*/*.mjs');

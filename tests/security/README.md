@@ -1,6 +1,6 @@
 # Chạy kiểm thử hồi quy bảo mật
 
-Dùng Node 24, Python 3.12 hoặc 3.13, Docker, Semgrep 1.176.0 và các lệnh sau từ gốc repo.
+Dùng Node 24, Python 3.12 hoặc 3.13, Docker, Google Chrome, Semgrep 1.176.0 và các lệnh sau từ gốc repo.
 
 ```sh
 python3 -m venv /tmp/lf-security-venv
@@ -50,3 +50,12 @@ Dùng HAR đã làm sạch từ lưu lượng thử nghiệm hợp lệ trên ga
 Khi chạy thủ công workflow trên `staging/sprint-3`, biến repository `LF_STAGING_ORIGIN` chỉ định origin được phép. Input `gateway_run` nhận ID của lượt push hoặc workflow_dispatch thành công cùng repository, nhánh và SHA, có artifact `gateway-har` chứa `staging.har`. Workflow chỉ đọc artifact đã có. CI không tự thu thập lưu lượng staging.
 
 Bước này nhập riêng các giao dịch Core khớp origin và route, thay giá trị query và ID động, bỏ request body và request headers. Bằng chứng `gateway-zap.json` ghi đúng phạm vi đã quan sát. Ca `passive` yêu cầu ít nhất một phản hồi thành công, đối chiếu đủ giao dịch nhập, kiểm chứng bộ quét và không có cảnh báo từ Low trở lên. Không có HAR thì ca này giữ trạng thái `not-run`. Việc phân tích HAR không xác nhận bắt tay TLS hoặc chính sách lưu log của gateway.
+
+## Hai ca CWE bổ sung cho báo cáo
+
+Hai ca này có kết quả riêng trong `report.json` và chạy bắt buộc trong `npm run test:security`.
+
+- `CWE-89/search` gọi API tìm kiếm bằng Fastify và chạy truy vấn qua vai trò đọc trên PostgreSQL tạm. Test so sánh câu SQL, các tham số riêng và ID kết quả giữa năm tổ hợp từ khóa, danh mục, khu vực. Dữ liệu có dấu nháy đơn, dấu phần trăm và gạch dưới.
+- `CWE-79/share` dùng Playwright với Chrome cài trên máy, chạy trang chia sẻ đã build trên loopback với API bài đăng giả lập. Test yêu cầu tiêu đề và địa điểm chứa ký tự HTML chỉ tạo nút văn bản, kiểm tra CSP và lỗi JavaScript. Ca này không bao phủ mọi điểm hiển thị của ứng dụng.
+
+Hai ca chạy độc lập với ZAP, không phát sinh lưu lượng cho HAR và không yêu cầu dịch vụ staging.

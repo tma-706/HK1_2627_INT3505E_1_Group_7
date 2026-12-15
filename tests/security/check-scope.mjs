@@ -12,6 +12,14 @@ function add(caseId, n, surface, flow, expected, runner='integration') {
   assert(criteria[sec(n)] && surfaces[surface]?.sec.includes(n) && expected && flow, caseId);
   cases.set(caseId,{caseId,criterion:sec(n),surface,flow,expected,runner,reason:surfaces[surface].reason});
 }
+// Supplemental report cases outside the ten API Top 10 categories.
+for (const [caseId,criterion,surface,expected] of [
+  ['CWE-89/search','CWE-89','listPublicPosts','Bind search terms and filters without changing the SQL statement'],
+  ['CWE-79/share','CWE-79','core GET /share/posts/*','Render title and location exclusively as text nodes in Chrome'],
+]) {
+  assert.ok(surfaces[surface]);
+  cases.set(caseId,{caseId,criterion,surface,flow:'posts',expected,runner:'integration'});
+}
 for (const [id,row] of Object.entries(yaml('cases'))) add(id,...row);
 for (const [id,s] of Object.entries(surfaces)) {
   if (s.auth) {
