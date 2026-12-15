@@ -1,5 +1,19 @@
 # Kiểm tra hợp đồng OpenAPI và functional HTTP · Sprint 3
 
+## Độ phủ toàn bộ response · 15/12/2026
+
+Functional HTTP hiện yêu cầu **tất cả cặp operation–HTTP status được khai báo trong OpenAPI** đều có response thật được xác thực. Baseline hiện tại là **68 operation, 399 cặp**. Không chỉ kiểm đường thành công. Nếu thêm một status vào OpenAPI mà chưa có ca test tương ứng, CI sẽ fail và liệt kê `missingResponses`.
+
+- `response-scenarios.mjs`: tham số sai, hạn chế tài khoản, quyền truy cập, trạng thái nghiệp vụ, upload/grant, claim, quota và trao trả.
+- `identity-response-scenarios.mjs`: OTP, link hết hạn, giới hạn gửi lại, Google email không đủ điều kiện, hai confirmation cạnh tranh và IP rate limit.
+- `fixtures/preload.mjs`: tạo lỗi DB theo từng request trong stack tạm, tại dependency `pg.Client.query`. Handler Core thật tự chuyển lỗi thành 503. Không dựng response HTTP giả; không ngắt DB của worker hoặc các request khác. Header điều khiển phải khớp secret test sinh ngẫu nhiên; file này không được nạp trong production.
+- `http.mjs` và `http-report.mjs`: chỉ ghi nhận cặp sau khi kiểm status, header, content type và body/schema; báo cả status đã test, status khai báo và danh sách còn thiếu.
+
+Một bản sửa Core đi cùng test: duyệt che ảnh cho upload không thuộc category giấy tờ trả **422 `DOCUMENT_CATEGORY_REQUIRED`**, nhất quán với tạo redaction job và hợp đồng đã khai báo. Sai job, trạng thái hoặc nguồn ảnh vẫn trả 409. Không sửa DB, migration hoặc policy OCR.
+
+Độ phủ cặp response không phải độ phủ mọi nhánh code, mọi dữ liệu đầu vào, độ chính xác OCR/SigLIP2 hoặc kết quả trên staging.
+
+
 
 ## Cập nhật theo staging/sprint-3 ngày 15/12/2026
 
@@ -39,7 +53,7 @@ npm run test:contract:http
 
 Lệnh tự tạo project `lf-contract-<random>`, chọn cổng loopback còn trống, tạo TLS/khóa test và chạy Core, Worker, PostgreSQL, kho S3-compatible, HTTPS gateway và fixture. **Không dùng connection string từ deployment hoặc DB đang có.** Chỉ áp dụng nguyên các migration hiện có vào database test mới; không sửa file trong `db/`. Sau lượt chạy, `finally` dừng/xóa đúng container, network và volume của project vừa tạo, kể cả khi assertion fail. Các project demo hoặc deployment khác giữ nguyên.
 
-Core được build từ source hiện tại. Suite gửi request thật qua HTTPS; mỗi response kiểm mã HTTP, Content-Type, header bắt buộc, schema JSON/Problem và bytes WebP. Request của ca thành công cũng được kiểm schema trước khi gửi. Suite fail nếu bất kỳ assertion nào sai **hoặc còn operation chưa có ca HTTP thành công**. Báo cáo liệt kê các mã HTTP đã kiểm và mã được khai báo, không tuyên bố mọi mã đã được phủ.
+Core được build từ source hiện tại. Suite gửi request thật qua HTTPS; mỗi response kiểm mã HTTP, Content-Type, header bắt buộc, schema JSON/Problem và bytes WebP. Request của ca thành công cũng được kiểm schema trước khi gửi. Suite fail nếu bất kỳ assertion nào sai, operation chưa có ca thành công, hoặc bất kỳ cặp operation–status được khai báo nào còn thiếu. Báo cáo liệt kê cả status đã xác thực, status khai báo và `missingResponses`.
 
 Các nhóm kịch bản nằm trong `scenarios.mjs`:
 

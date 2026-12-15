@@ -45,7 +45,7 @@ jobs:
           retention-days: 14
 
   http:
-    name: Contract / Functional HTTPS Core and Worker
+    name: Contract / Functional HTTPS all declared responses
     needs: spectral
     runs-on: ubuntu-24.04
     timeout-minutes: 35

@@ -33,7 +33,7 @@ export async function registerDocumentRoutes(app: FastifyInstance, identity: Ses
     const { jobId } = bodyRecord(request.body, ['jobId']);
     if (typeof jobId !== 'string' || !uuid.test(jobId)) throw new OperationError(400);
     const photo = await ownPhoto(request, context, true);
-    if (!isDocumentCategory(photo.category_id)) throw new OperationError(409);
+    if (!isDocumentCategory(photo.category_id)) throw new OperationError(422, 'categoryId', 'DOCUMENT_CATEGORY_REQUIRED');
     await documentActor(context.client, context.accountId);
     const { rows } = await context.client.query(`UPDATE public.document_processing_jobs SET status = 'approved', updated_at = now()
       WHERE job_id = $1 AND upload_id = $2 AND source_version = $3 AND policy_version = $4

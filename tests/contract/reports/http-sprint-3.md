@@ -1,136 +1,140 @@
-# Báo cáo functional contract · cập nhật Sprint 3 ngày 15/12/2026
+# Functional HTTP contract · Sprint 3 · 15/12/2026
 
-Baseline: `b5cef53`, nhánh làm việc `test-functional-contract-sprint3`. Các kết quả dưới đây là kiểm thử local; trạng thái GitHub Actions cần đọc từ run/artifact của đúng commit, không suy ra từ local.
+Baseline `b5cef53`; nhánh `test-functional-contract-sprint3`. Các số liệu này là từ local; trạng thái CI phải đối chiếu đúng commit/run trên GitHub Actions.
 
-## Kết quả local
+## Kết quả
 
 | Kiểm tra | Kết quả |
 | --- | --- |
-| Redocly bundle + Spectral `spectral:oas`, fail cả warning | PASS, không error/warning |
-| Functional HTTPS: operation có phản hồi thành công hợp lệ | 68/68 |
-| Lượt kiểm HTTP, gồm polling | 536 |
-| Cặp operation–status được xác thực | 206/399 |
-| Nhóm/kịch bản thất bại | 0 |
-| Document HTTP/ASGI: parser và RapidFuzz thật, OCR tổng hợp | 19/19 |
-| SigLIP2 HTTP handler, inference cố định, không GPU | 9/9 |
-| Cleanup đúng stack test | PASS, exit 0 |
+| Operation có response thành công hợp lệ | 68/68 |
+| Cặp operation–HTTP status đã xác thực | **399/399** |
+| Cặp còn thiếu | 0 |
+| Lượt HTTP, gồm polling và gọi lặp | 812 |
+| Nhóm hoặc request thất bại | 0 |
+| TypeScript build + unit regression | 45/45 PASS |
+| Regression document worker/preview | 19/19 PASS |
+| OpenAPI bundle + Spectral | PASS, không warning/error |
+| Cleanup stack tạm | PASS, exit 0 |
 
-Evidence local: `.local/contract/http/lf-contract-e1ecf8c94672/summary.json`, `summary.md`, `infrastructure.json`. Số lượt gọi phụ thuộc polling; không gọi số lượt HTTP là số kịch bản độc lập. Phủ mọi operation thành công không đồng nghĩa phủ toàn bộ mã phản hồi.
+Evidence local: `.local/contract/http/lf-contract-7472e6e7eb79/summary.json`, `summary.md`, `infrastructure.json`. Test trước khi mở rộng đạt 206/399; lượt mới thêm **193 cặp còn thiếu**. Số HTTP call thay đổi theo polling, không phải số kịch bản độc lập.
 
-## Các lỗi hợp đồng đã xử lý
+## Phân bố các cặp đã phủ
 
-- Ví dụ `getReturnRequest` thiếu trường bắt buộc `viewerItemRole`.
-- Operation danh mục thiếu description và dùng tag chưa khai báo toàn cục; component `ReturnRequest` không được tham chiếu đã bỏ khỏi danh sách component OpenAPI, không xóa file schema.
-- `renewLostSearch` khi bài đóng trả 409 có Problem JSON nhưng OpenAPI chỉ mô tả response rỗng: dùng response `conflict` chuẩn.
-- JSON hỏng ở `createDraftPhotoUpload`, `dismissFoundPost`, `restoreFoundPost` trả đúng 400 nhưng thiếu `Cache-Control: no-store`. Hai module Core được đăng ký lại hook `registerSessionErrors`, giữ assertion header nguyên trạng.
-
-Thay đổi ứng dụng chỉ là import/gọi hook lỗi chung trong `draft-images.ts` và `dismissal-routes.ts`. Không sửa DB/migration, logic matching, policy che ảnh hoặc tài khoản deployment.
-
-## Phạm vi mới
-
-- Lost có ảnh riêng tư: chủ đọc được bytes WebP; người khác bị che tài nguyên.
-- Gia hạn Lost có tính gọi lặp, từ chối người khác và bài đóng.
-- Người nhặt nhận được thông báo khi có claim; trao trả theo ba bước và endpoint xác nhận tương thích.
-- Matching semantic qua worker: kết quả hợp lệ, lọc tác giả, ngưỡng, xóa/khôi phục; upstream lỗi, dữ liệu sai hoặc timeout không tạo gợi ý giả và job có retry.
-- OCR nhiều ảnh/nhiều thẻ: giữ riêng region, approval bắt buộc, chặn publication khi blocked, retry có giới hạn và phục hồi khi được thử lại.
-- Profile Found thiếu định danh: `insufficientData` có thể đi cùng HTTP 200; Lost hợp lệ vẫn nhận gợi ý rỗng. Không coi đây là điểm 0 hoặc lỗi HTTP. Đây là kiểm hợp đồng, chưa sửa hay xác minh dữ liệu Found trên Render.
-
-## Giới hạn và CI
-
-Core, worker, PostgreSQL/RLS, HTTPS và S3-compatible chạy thật trong project test dùng một lần. Email/Google certificate network và AI inference của lượt Core dùng fixture tổng hợp. Provider document dùng RapidFuzz/parser thật nhưng OCR được thay bằng pipeline tổng hợp; provider SigLIP2 dùng handler/normalizer thật và matcher cố định.
-
-Không đánh giá chất lượng OCR/embedding, hiệu năng AI, dữ liệu nhóm, Render/Supabase hay UI APK thực tế. Không truy cập/reset job staging. Tunnel và hai service tự host thử trên máy đã dừng.
-
-Workflow `.github/workflows/contract-lint.yml` chạy khi có PR vào hoặc push lên `staging/sprint-3`, và hỗ trợ chạy thủ công. Artifact chỉ gồm log lint/provider và summary/infrastructure đã giới hạn; không upload manifest, token, TLS private key hoặc mailbox test. Workflow security của nhóm giữ nguyên.
-
----
-
-## Báo cáo lịch sử ngày 14/12 — giữ để đối chiếu
-
-# Báo cáo functional HTTP contract · Sprint 3
-
-Ngày kiểm tra: 14/12/2026. Baseline source: `c55d4f1`, nhánh `staging/sprint-3` cùng các sửa lỗi khai báo OpenAPI được ghi trong [báo cáo lint](lint-sprint-3.md).
-
-## Kết quả sau sửa header
-
-**PASS.** Sau khi bổ sung hook cho hai module Core, toàn bộ suite HTTP chạy lại đạt, gồm nguyên ba ca từng thất bại.
-
-| Chỉ số | Trước sửa | Sau sửa |
-| --- | --- | --- |
-| Operation có ca HTTP thành công | 66/66 | **66/66** |
-| Lượt gọi/kiểm phản hồi, gồm polling | 452 | **455** |
-| Phản hồi fail contract | 3 | **0** |
-| Cặp operation–status kiểm đạt | 194/388 | **199/388** |
-| Ba ca JSON hỏng thiếu header | Fail | **Đều đạt HTTP 400 và `Cache-Control: no-store`** |
-| Verdict suite | FAIL | **PASS, exit 0** |
-
-Số lượt gọi khác nhau do polling; các test không bị xóa hoặc nới assertion. Sửa đổi backend chỉ nằm trong:
-
-- `apps/core/src/modules/posts/draft-images.ts`: import và gọi `registerSessionErrors(app)` trong `registerDraftUploads`.
-- `apps/core/src/modules/posts/dismissal-routes.ts`: import và gọi cùng helper trong `registerDismissalRoutes`.
-
-Hai module đã được đăng ký trong scope riêng bằng `app.register` tại `api.ts`. Hook dùng chung đặt `no-store` từ `onRequest`, trước khi parser từ chối JSON hỏng, và dùng lại chính sách trả lỗi của các route riêng tư khác. Không thêm hook toàn ứng dụng, không sửa nghiệp vụ hoặc file database/migration.
-
-Evidence sau sửa: `.local/contract/http/lf-contract-c3850f753830/summary.json`, `summary.md`, `infrastructure.json`. Container/network/volume của project test được dọn sau lượt chạy. Báo cáo trước sửa được giữ nguyên về số liệu trong phần dưới để đối chiếu.
-
-## Kết quả trước sửa — giữ lại để đối chiếu
-
-**Trước sửa, suite trả FAIL vì 3 phản hồi thiếu header bắt buộc. Không bỏ qua hoặc whitelist các lỗi này.**
-
-| Chỉ số | Kết quả lượt local trước sửa |
+| HTTP status | Số operation |
 | --- | --- |
-| Operation có ít nhất một ca HTTP thành công hợp lệ | **66/66** |
-| Lượt gọi/kiểm tra phản hồi HTTP, gồm các lần poll | **452**, trong đó 449 đạt và 3 fail |
-| Cặp operation–HTTP status kiểm đạt đầy đủ hợp đồng | **194/388** cặp được OpenAPI khai báo |
-| Cặp operation–status đã gọi nhưng fail header | 3 cặp HTTP `400` liệt kê dưới đây |
-| SigLIP2 HTTP handler thật với matcher cố định | **9 test đạt** |
-| Lint OpenAPI | Đạt, không có error/warning |
-| Cleanup project test | Đạt, exit `0`, đã xóa container/network/volume test |
+| 200 | 50 |
+| 201 | 8 |
+| 202 | 5 |
+| 204 | 6 |
+| 400 | 60 |
+| 401 | 55 |
+| 403 | 55 |
+| 404 | 45 |
+| 409 | 24 |
+| 410 | 2 |
+| 422 | 11 |
+| 429 | 11 |
+| 503 | 67 |
 
-Số lượt HTTP phụ thuộc thời gian xử lý nền và có thể thay đổi giữa các lần chạy. Không coi 452 lượt gọi là 452 kịch bản độc lập. Độ phủ 66/66 operation **không có nghĩa** đã kiểm đủ 388 mã phản hồi hoặc mọi tổ hợp dữ liệu/đồng thời.
+## Cách test
 
-Evidence trước sửa nằm tại `.local/contract/http/lf-contract-dad3d55929d0/`: `summary.json`, `summary.md`, `infrastructure.json`. Các file này bị Git ignore. Workflow upload đúng các summary/infrastructure; không upload manifest, secret, TLS key, mailbox hoặc toàn bộ log thô.
 
-## Ba lỗi đã phát hiện — đã xử lý trong lượt sau
 
-| Operation | Request gây lỗi | Phản hồi quan sát | Yêu cầu OpenAPI |
-| --- | --- | --- | --- |
-| `createDraftPhotoUpload` | `POST /api/v1/post-drafts/{draftId}/uploads`, tài khoản hợp lệ, `Content-Type: application/json`, body JSON hỏng `{` | HTTP `400`, thiếu `Cache-Control` | Response `invalidRequest` yêu cầu `Cache-Control: no-store` |
-| `dismissFoundPost` | `PUT /api/v1/me/dismissed-found-posts/{postId}`, tài khoản hợp lệ, body JSON hỏng | HTTP `400`, thiếu `Cache-Control` | Như trên |
-| `restoreFoundPost` | `DELETE /api/v1/me/dismissed-found-posts/{postId}`, tài khoản hợp lệ, body JSON hỏng | HTTP `400`, thiếu `Cache-Control` | Như trên |
+Functional HTTP hiện yêu cầu **tất cả cặp operation–HTTP status được khai báo trong OpenAPI** đều có response thật được xác thực. Baseline hiện tại là **68 operation, 399 cặp**. Không chỉ kiểm đường thành công. Nếu thêm một status vào OpenAPI mà chưa có ca test tương ứng, CI sẽ fail và liệt kê `missingResponses`.
 
-Trước sửa, mã HTTP đúng nhưng response chưa đạt toàn bộ hợp đồng. Đây không phải lỗi fixture, OCR hoặc model. JSON hỏng bị parser từ chối trước khi `sessionHandler` đặt header; hai nhóm route chưa đăng ký hook xử lý lỗi/phiên chung. Đã khắc phục bằng hook ở mục kết quả sau sửa. Bộ test giữ nguyên yêu cầu header.
+- `response-scenarios.mjs`: tham số sai, hạn chế tài khoản, quyền truy cập, trạng thái nghiệp vụ, upload/grant, claim, quota và trao trả.
+- `identity-response-scenarios.mjs`: OTP, link hết hạn, giới hạn gửi lại, Google email không đủ điều kiện, hai confirmation cạnh tranh và IP rate limit.
+- `fixtures/preload.mjs`: tạo lỗi DB theo từng request trong stack tạm, tại dependency `pg.Client.query`. Handler Core thật tự chuyển lỗi thành 503. Không dựng response HTTP giả; không ngắt DB của worker hoặc các request khác. Header điều khiển phải khớp secret test sinh ngẫu nhiên; file này không được nạp trong production.
+- `http.mjs` và `http-report.mjs`: chỉ ghi nhận cặp sau khi kiểm status, header, content type và body/schema; báo cả status đã test, status khai báo và danh sách còn thiếu.
 
-Ở lượt phát hiện ban đầu, chưa sửa Core và suite cố ý fail đúng hợp đồng. Sau khi người phụ trách đồng ý sửa, đã thực hiện thay đổi nhỏ trong hai module Core nêu trên và chạy lại đạt. Không chỉnh database hoặc nghiệp vụ ứng dụng. Kết quả mới vẫn là local; chưa có lượt CI trên GitHub vì chưa commit/push.
+Một bản sửa Core đi cùng test: duyệt che ảnh cho upload không thuộc category giấy tờ trả **422 `DOCUMENT_CATEGORY_REQUIRED`**, nhất quán với tạo redaction job và hợp đồng đã khai báo. Sai job, trạng thái hoặc nguồn ảnh vẫn trả 409. Không sửa DB, migration hoặc policy OCR.
 
-## Các nhóm đã chạy
+Độ phủ cặp response không phải độ phủ mọi nhánh code, mọi dữ liệu đầu vào, độ chính xác OCR/SigLIP2 hoặc kết quả trên staging.
 
-- Đăng ký/xác minh OTP, nhận biên nhận gửi mail, đăng nhập/phiên, hồ sơ/avatar và bytes WebP, đổi/reset mật khẩu, grant dùng một lần, session bị thu hồi, rate limit và tài khoản bị hạn chế.
-- Google challenge → JWT → xác nhận tạo tài khoản → đăng nhập lại, sai audience và confirmation dùng lại. Dùng public key của test issuer; thư viện Google vẫn xác minh JWT thật.
-- Lost/Found: CRUD nháp phù hợp, upload thật, hoàn tất upload gọi lặp, review/manual review văn bản, câu hỏi, publication, đọc công khai/riêng và kiểm tài khoản không sở hữu.
-- Claim, duyệt claim, lịch sử, danh sách/chi tiết chat, gửi/đọc tin, hủy cặp gọi lặp, chặn gửi sau hủy, đồng ý trao trả hai phía, đóng/mở lại và xác nhận trao trả tương thích.
-- Semantic matching: hai tác giả khác nhau, không lấy Found của chính tác giả Lost, tối đa 5 kết quả, ngưỡng điểm, xóa/hoàn tác gợi ý và loại khỏi feed theo người xem.
-- AI upstream: `503`, JSON sai, ID ngoài tập ứng viên, ID trùng, điểm ngoài `[-1,1]` và timeout thật theo adapter. Đây là thử xử lý lỗi, không phải đo hiệu năng AI.
-- Giấy tờ: Lost text-only với field tùy chọn, hai ảnh/mỗi ảnh hai vùng thẻ không bị gộp mất ID, không trả OCR gốc ra DTO, không được đăng khi chưa duyệt, job không khớp bị từ chối, blocked không được duyệt/đăng, giới hạn retry và phục hồi khi yêu cầu thử lại.
-- Ma trận âm theo operation phù hợp: thiếu phiên, JSON hỏng, ID tài nguyên không tồn tại; mọi response vẫn được so với schema/header thay vì chỉ kiểm status.
 
-## Cái gì chạy thật, cái gì chưa được chứng minh?
+Core, Worker, PostgreSQL/RLS, HTTPS và S3-compatible là dịch vụ thật trong project Docker `lf-contract-<random>`. Email, mạng chứng chỉ Google và AI inference dùng fixture kiểm soát. JWT vẫn được kiểm chữ ký, issuer, audience, nonce và expiry thật. Test provider Python riêng vẫn nằm trên CI: document 19 ca và SigLIP2 9 ca; đây không phải train/inference GPU thật.
 
-Core/Worker và migrations được build/chạy từ source hiện tại với PostgreSQL thật, RLS thật, S3-compatible có versioning và HTTPS gateway trong project dùng một lần. Không chạy vào DB staging/Supabase hoặc project demo.
+Lỗi DB 503 được tạo theo request, sau đó một request không có fault vẫn trả session 200. Các trạng thái moderation/quota/link hết hạn chỉ được seed trong DB test dùng một lần. Không dùng DB nhóm, dữ liệu thật, Render, reset job staging hoặc tunnel.
 
-Trong lượt Core, các adapter OCR/RapidFuzz/SigLIP2 gọi fixture HTTPS có bearer token và dữ liệu cố định; email gửi vào mailbox local; public key Google lấy từ issuer test. Không bypass session/quyền trong Core và không đưa fixture vào production.
+## Các lệch hợp đồng đã xử lý trong PR
 
-Riêng `test_siglip_http.py` mở HTTP server bằng **handler production**, `read_request` và normalizer thật. Chỉ instance matcher và các import ML không dùng được thay thế. Chín ca gồm ready/route, token, response, candidates rỗng, input/ID sai, giới hạn body/candidate, inference exception và busy lock. Không tải weight, cài Torch hoặc dùng GPU.
+- Example `getReturnRequest` bổ sung `viewerItemRole` bắt buộc.
+- Danh mục dùng tag đã khai báo và có description; bỏ export schema không được tham chiếu, giữ file schema.
+- `renewLostSearch` 409 khai báo đúng Problem JSON thay vì response rỗng.
+- Malformed JSON tại draft photo upload/dismiss/restore có `Cache-Control: no-store` qua hook lỗi chung.
+- Approval ảnh sai category trả 422 như mô tả ở trên; không thay đổi policy che ảnh hay kết quả đối sánh.
 
-Chưa chứng minh OCR/RapidFuzz/model inference thật, chất lượng gợi ý, UI Android/Google consent, deployment Render/Supabase thật hoặc hiệu năng AI. Những lượt đó phải được báo cáo riêng; không suy ra từ contract test.
+Không xóa status khỏi OpenAPI để giảm mẫu số. Không dùng response giả để lấp matrix. CI chỉ pass khi không thiếu success/status và mọi assertion đều pass; thêm response mới sẽ yêu cầu thêm test.
 
-## Chạy lại và CI
+## Matrix operation–status
 
-```sh
-npm ci --prefix tests/contract --ignore-scripts --no-audit --no-fund
-npm run test:contract:lint
-npm run test:contract:http
-python tests/contract/test_siglip_http.py
-```
-
-Functional cần Docker Linux containers và OpenSSL. Trên Linux có thể dùng `python3` cho test provider. Workflow `.github/workflows/contract-lint.yml` có ba job tương ứng, trigger Push/PR vào `staging/sprint-3`, giữ artifact 14 ngày. Chưa commit/push hoặc chạy GitHub Actions trong lượt này; kết quả nêu trên là local.
+| Operation | Status xác thực qua HTTP |
+| --- | --- |
+| `getInteractionItem` | 200, 401, 404, 400, 403, 503 |
+| `agreeConversationHandover` | 200, 401, 400, 404, 403, 409, 503 |
+| `createGoogleChallenge` | 200, 400, 429, 503 |
+| `continueWithGoogle` | 200, 401, 400, 403, 429, 503 |
+| `registerGoogleAccount` | 201, 400, 409, 429, 503 |
+| `registerAccount` | 202, 400, 503 |
+| `verifyAccountEmail` | 204, 400, 429, 410, 503 |
+| `requestVerificationEmail` | 202, 400, 429, 503 |
+| `createPasswordSession` | 200, 400, 401, 429, 403, 503 |
+| `getCurrentSession` | 200, 401, 403, 503 |
+| `revokeCurrentSession` | 403, 401, 204, 503 |
+| `requestPasswordReset` | 400, 202, 429, 503 |
+| `getEmailRequestStatus` | 200, 404, 503 |
+| `confirmPasswordReset` | 400, 429, 200, 503 |
+| `resetPassword` | 400, 429, 204, 410, 503 |
+| `getMyProfile` | 200, 401, 403, 503 |
+| `updateMyProfile` | 200, 401, 400, 403, 404, 409, 503 |
+| `changeMyPassword` | 403, 401, 400, 422, 429, 204, 503 |
+| `createPostDraft` | 201, 401, 400, 403, 422, 503 |
+| `getMyPostDraft` | 200, 404, 401, 400, 403, 503 |
+| `updatePostDraft` | 200, 409, 401, 400, 404, 403, 422, 503 |
+| `publishPostDraft` | 201, 422, 401, 400, 404, 403, 409, 503 |
+| `setDraftVerificationQuestions` | 200, 401, 400, 404, 403, 409, 503 |
+| `replacePostVerificationQuestions` | 200, 401, 400, 404, 403, 409, 503 |
+| `getPostVerificationQuestions` | 200, 401, 404, 400, 403, 503 |
+| `listMyPosts` | 200, 401, 400, 403, 503 |
+| `getMyPost` | 200, 404, 401, 400, 403, 503 |
+| `getMyPostPhoto` | 200, 404, 401, 400, 403, 503 |
+| `renewLostSearch` | 200, 404, 409, 401, 403, 503 |
+| `getMyPostLocation` | 200, 401, 404, 400, 403, 503 |
+| `listMyPostInteractionHistory` | 200, 401, 404, 400, 403, 503 |
+| `getPublicPost` | 200, 404, 400, 503 |
+| `getPublicPostPhoto` | 200, 404, 503 |
+| `closePost` | 200, 409, 401, 400, 404, 403, 503 |
+| `reopenPost` | 200, 401, 400, 404, 403, 409, 503 |
+| `getReturnRequest` | 200, 401, 404, 400, 403, 503 |
+| `confirmPostReturn` | 200, 401, 400, 404, 403, 409, 503 |
+| `setMyReturnCancellation` | 200, 401, 400, 404, 403, 409, 503 |
+| `listPublicPosts` | 200, 400, 403, 401, 503 |
+| `getClaimQuestions` | 200, 401, 404, 400, 403, 409, 503 |
+| `submitClaim` | 201, 401, 400, 404, 403, 422, 409, 429, 503 |
+| `listPostClaims` | 200, 401, 404, 400, 403, 503 |
+| `listMyClaims` | 200, 401, 400, 403, 503 |
+| `getClaim` | 200, 401, 404, 400, 403, 503 |
+| `decideClaim` | 200, 401, 400, 404, 403, 409, 503 |
+| `listConversations` | 200, 401, 400, 403, 503 |
+| `getConversation` | 200, 404, 401, 400, 403, 503 |
+| `cancelConversationMatch` | 200, 409, 401, 400, 404, 403, 503 |
+| `getConversationVerification` | 200, 401, 404, 400, 403, 503 |
+| `listMessages` | 200, 401, 404, 400, 403, 503 |
+| `sendMessage` | 201, 409, 401, 400, 404, 403, 503 |
+| `getMessage` | 200, 401, 404, 400, 403, 503 |
+| `listMyNotifications` | 200, 401, 400, 403, 503 |
+| `createDraftTextRedactionReview` | 201, 401, 400, 404, 403, 409, 503 |
+| `getDraftTextRedactionReview` | 200, 401, 404, 400, 403, 503 |
+| `setDraftManualRedaction` | 200, 401, 400, 404, 403, 422, 409, 503 |
+| `getDraftOriginalText` | 200, 401, 404, 400, 403, 503 |
+| `createDraftPhotoUpload` | 201, 401, 400, 404, 403, 409, 422, 503 |
+| `createAuxiliaryUpload` | 201, 401, 400, 403, 409, 422, 503 |
+| `getPublicAvatar` | 200, 404, 503 |
+| `confirmUpload` | 202, 200, 401, 400, 404, 403, 422, 409, 503 |
+| `getUploadStatus` | 200, 404, 401, 400, 403, 503 |
+| `createDocumentRedactionJob` | 202, 401, 400, 404, 403, 422, 409, 503 |
+| `approveDocumentRedaction` | 409, 404, 200, 401, 400, 403, 422, 503 |
+| `listItemCategories` | 200 |
+| `listMatchSuggestions` | 200, 404, 401, 400, 403, 503 |
+| `dismissFoundPost` | 204, 401, 400, 404, 403, 503 |
+| `restoreFoundPost` | 204, 401, 400, 403, 503 |

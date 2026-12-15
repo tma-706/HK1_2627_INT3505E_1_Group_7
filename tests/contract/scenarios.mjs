@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { createHash, randomUUID } from 'node:crypto';
 import { setTimeout as delay } from 'node:timers/promises';
+import { extendResponseCoverage, dependencyResponseCoverage } from './response-scenarios.mjs';
 const password = 'Contract-fixture-password-2026!';
 const image = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAIAAAD8GO2jAAAAKklEQVR4nGNI75pHU8QwasGoBaMWjFowasGoBaMWjFowasGoBaMWDBULACcjPFvOO+DMAAAAAElFTkSuQmCC', 'base64');
 const point = { latitude: 21.039977763283204, longitude: 105.78230464385462 };
@@ -353,6 +354,7 @@ export async function runScenarios({ call, group, fixture, sql, inspect, context
             sql(`UPDATE public.identity_accounts SET moderation_until=NULL WHERE account_id='${stranger.accountId}'`);
         }
     });
+    await extendResponseCoverage({call,group,fixture,sql,inspect,context,operations,fixtures,owner,member,stranger,main,category,draft,found,lost,pair,review,upload,code,password});
     await group('Identity / password change, reset grant and revoked sessions', async () => {
         await call('changeMyPassword', 204, { token: stranger.token, body: { currentPassword: password, newPassword: password + 'next' } });
         await call('revokeCurrentSession', 204, { token: stranger.token });
@@ -363,4 +365,5 @@ export async function runScenarios({ call, group, fixture, sql, inspect, context
         await call('getCurrentSession', 401, { token: member.token });
         await call('resetPassword', 410, { body: { token: grant.token, newPassword: password + 'reset' } });
     });
+    await dependencyResponseCoverage({call,group,fixtures,operations,context,owner});
 }

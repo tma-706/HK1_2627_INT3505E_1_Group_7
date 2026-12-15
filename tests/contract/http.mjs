@@ -129,14 +129,17 @@ catch (error) {
 }
 const matrix = [...operations].map(([id, e]) => ({ operationId: id, method: e.method, path: e.path, testedStatuses: [...(coverage.get(id) ?? [])], declaredStatuses: Object.keys(e.operation.responses),
     successful: [...(coverage.get(id) ?? [])].some(s => Number(s) >= 200 && Number(s) < 300) }));
+const missingResponses = matrix.flatMap(x => x.declaredStatuses.filter(s => !x.testedStatuses.includes(s)).map(status => ({operationId:x.operationId,status})));
 const missing = matrix.filter(x => !x.successful).map(x => x.operationId);
 const report = { strategy: 'Core/Worker/PostgreSQL/S3/HTTPS real; email, Google certificate network and AI inference controlled fixtures', operations: matrix.length,
     responsePairsAttempted: new Set(cases.map(x => `${x.operationId}:${x.actual}`)).size,
     responsePairsValidated: matrix.reduce((n, x) => n + x.testedStatuses.length, 0), declaredResponsePairs: matrix.reduce((n, x) => n + x.declaredStatuses.length, 0),
-    successCovered: matrix.length - missing.length, missingSuccess: missing, cases, groups, matrix, pass: !missing.length && groups.every(g => g.pass) && cases.every(c => c.pass) };
+    missingResponses, successCovered: matrix.length - missing.length, missingSuccess: missing, cases, groups, matrix, pass: !missing.length && !missingResponses.length && groups.every(g => g.pass) && cases.every(c => c.pass) };
 writeFileSync(join(context.evidence, 'summary.json'), JSON.stringify(report, null, 2));
 writeFileSync(join(context.evidence, 'summary.md'), markdownReport(report));
-console.log(`HTTP contract: ${report.successCovered}/${report.operations} operations with success; ${cases.length} cases; ${report.pass ? 'PASS' : 'FAIL'}`);
+console.log(`HTTP contract: ${report.successCovered}/${report.operations} operations with success; ${report.responsePairsValidated}/${report.declaredResponsePairs} response pairs; ${cases.length} calls; ${report.pass ? 'PASS' : 'FAIL'}`);
+if (missingResponses.length)
+    console.error('Missing response coverage: ' + missingResponses.map(x => `${x.operationId}:${x.status}`).join(', '));
 if (missing.length)
     console.error('Missing success coverage: ' + missing.join(', '));
 process.exitCode = report.pass ? 0 : 1;
