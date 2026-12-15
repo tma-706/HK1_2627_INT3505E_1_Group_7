@@ -321,7 +321,7 @@ def start(args, lock):
     while child.poll() is None:
         status = status_data()
         if status["phase"] == "ready":
-            print(f"Demo sẵn sàng trong {args.minutes} phút. Ngưỡng cosine 0,88.")
+            print(f"Demo sẵn sàng trong {args.minutes} phút.")
             if args.phone:
                 print(f"Điện thoại cùng Wi-Fi: https://{status['phone_ip']}:45933")
             print(f"Google: {'đã cấu hình' if status['google'] else 'chưa cấu hình'}. "
@@ -358,7 +358,7 @@ def main():
                 status = status_data()
                 if status["phase"] == "ready":
                     remaining = max(0, int(status["expires"] - time.time() + 59) // 60)
-                    print(f"Đang chạy, ngưỡng 0,88, còn khoảng {remaining} phút.")
+                    print(f"Đang chạy, còn khoảng {remaining} phút.")
                 else:
                     print(f"Trạng thái: {status['phase']}. Log: {STATE / 'demo.log'}")
             else:
