@@ -2,7 +2,7 @@
 
 Dữ liệu đầu vào nằm trong [lost_found_10_test_cases.jsonl](../../notebooks/lost_found_10_test_cases.jsonl). Mỗi dòng có một bài Lost, các bài Found liên quan theo nhãn và một bài Found gây nhiễu. Dùng `report_id` để đối chiếu kết quả với `expected.relevant_found_report_ids`.
 
-Trên nhánh `staging/sprint-3`, worker nền chấm điểm matching. Khi ảnh khớp, tỷ lệ ảnh, văn bản, địa điểm và thời gian là 35/30/20/15. Khi dùng điểm ảnh–mô tả, tỷ lệ lần lượt là 10/55/20/15. Cặp thiếu ảnh đọc được ở cả hai phía bị bỏ qua. Worker áp dụng ngưỡng thông báo, còn API đọc tối đa 10 bài từ thông báo đã tạo. [Worker](../../apps/core/src/modules/matching/semantic-worker.ts) · [Điểm ngữ cảnh](../../apps/core/src/modules/matching/matching-context.ts) · [API](../../apps/core/src/modules/matching/routes.ts)
+Worker nền chấm điểm matching. Khi cosine ảnh đạt ngưỡng và điểm chéo vắng mặt hoặc lớn hơn `-0.95`, tỷ lệ ảnh, văn bản, địa điểm và thời gian là 35/30/20/15. Khi dùng điểm ảnh–mô tả, tỷ lệ lần lượt là 5/60/20/15. Cặp thiếu ảnh đọc được ở cả hai phía bị bỏ qua. Worker áp dụng ngưỡng thông báo, còn API đọc tối đa 10 bài từ thông báo đã tạo. [Worker](../../apps/core/src/modules/matching/semantic-worker.ts) · [Điểm ngữ cảnh](../../apps/core/src/modules/matching/matching-context.ts) · [API](../../apps/core/src/modules/matching/routes.ts)
 
 ## 10 ca kiểm thử từ JSONL
 
@@ -29,10 +29,10 @@ Mỗi dòng JSONL có một `score_fixture` độc lập với tập ứng viên
 
 | Ca | Tín hiệu hoặc điều kiện được kiểm tra |
 |---|---|
-| TC01 | Hai ảnh khớp dùng 35% ảnh. Ảnh khớp yếu có điểm chéo dùng 10% ảnh và 55% văn bản. |
+| TC01 | Hai ảnh khớp dùng 35% ảnh. Ảnh khớp yếu có điểm chéo dùng 5% ảnh và 60% văn bản. |
 | TC02 | Lost không có ảnh. So mô tả Lost với ảnh Found. Một bài Found nằm đúng cuối khoảng. |
-| TC03 | Found không có ảnh trong fixture. So ảnh Lost với mô tả Found. |
-| TC04 | Ảnh minh họa của Lost làm cặp đúng có cosine ảnh yếu. Kiểm tra điểm chéo và văn bản giúp bài đúng xếp trên ứng viên trùng ảnh minh họa. |
+| TC03 | Found không có ảnh trong fixture. So ảnh Lost với mô tả Found. Bài đúng vượt ngưỡng gợi ý, bài gây nhiễu có điểm chéo âm mạnh bị lọc. |
+| TC04 | Ứng viên gây nhiễu trùng ảnh minh họa có cosine ảnh bằng 1 và điểm chéo dưới `-0.95`. Kiểm tra ứng viên này xếp sau bài đúng và bị lọc ở ngưỡng gợi ý. |
 | TC05 | Lost thiếu ảnh và tọa độ. Dùng ảnh Found để khớp chéo, bỏ trọng số địa điểm rồi chuẩn hóa lại. |
 | TC06 | Cố định các điểm mô hình và vị trí. Found đúng cuối khoảng xếp trên Found muộn hơn 24 giờ. |
 | TC07 | Cố định điểm mô hình và giờ. Found trong bán kính xếp trên Found cách tâm từ hai đến ba lần bán kính. |
@@ -173,15 +173,19 @@ Lệnh mẫu dùng Run 1 trong workspace. Để đối chiếu với một backe
 ```powershell
 npm.cmd run test:matching -- --lost lost_test_00001 --fixture-gallery --top 23
 ```
-![alt text](image.png)
+![Kết quả gallery với bộ trọng số trước khi cập nhật TC03 và TC04](image.png)
 
 ```PowerShell
 npm.cmd run test:matching -- --live
 ```
 
-![alt text](image-1.png)
+![Kết quả kiểm thử trước khi cập nhật TC03 và TC04](image-1.png)
 `title`, `description` và `imagePair` là cosine similarity trực tiếp giữa các embedding đã chuẩn hóa của SigLIP 2.\
 
 crossModal = tanh((exp(logit_scale) × cosine + logit_bias) / 2)\
 
 `actual` là điểm tổng hợp có trọng số. Trong lượt --live, điểm địa điểm dựa trên khoảng cách và bán kính tìm kiếm, còn điểm thời gian dựa trên độ lệch so với khoảng thời gian mất.
+
+### Kết quả chạy kiểm thử ghép thêm thời gian, địa điểm
+![alt text](image-2.png)
+Core dùng 60% văn bản, 5% khớp chéo, 20% địa điểm và 15% thời gian khi tín hiệu ảnh yếu. Hai ảnh có cosine cao vẫn chuyển sang bộ trọng số này nếu điểm khớp chéo từ −0,95 trở xuống. Khi chỉ một phía có ảnh, Core giữ điểm khớp chéo âm để bài gây nhiễu như TC03 vẫn bị lọc.

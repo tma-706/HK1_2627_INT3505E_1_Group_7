@@ -56,12 +56,13 @@ Found xảy ra trong khoảng Lost đạt `H = 1`. Nếu cách đầu mút gần
 
 ### Trọng số động và điểm cuối
 
-Core chọn bộ trọng số cho từng cặp Lost–Found. Mốc cosine ảnh–ảnh `0.70` quyết định bộ trọng số. Ngưỡng thông báo `0.90` mặc định áp dụng sau khi đã tính điểm cuối.
+Core chọn bộ trọng số cho từng cặp Lost–Found. Điểm chéo từ `-0.95` trở xuống làm Core chuyển sang bộ trọng số ưu tiên văn bản, kể cả khi hai ảnh có cosine cao. Quy tắc này giảm ảnh hưởng của ảnh minh họa có thể được dùng lại ở nhiều bài. Ngưỡng thông báo `0.90` mặc định áp dụng sau khi đã tính điểm cuối.
 
 | Tình trạng ảnh | Điểm ảnh `V` | Ảnh `wV` | Văn bản `wT` | Địa điểm `wG` | Thời gian `wH` |
 |---|---|---:|---:|---:|---:|
-| Hai ảnh và `imagePairScore ≥ 0.70` | `imagePairScore` | 35% | 30% | 20% | 15% |
-| Một phía có ảnh, hoặc hai ảnh khớp yếu và có điểm chéo | `crossModalScore` | 10% | 55% | 20% | 15% |
+| Hai ảnh có `imagePairScore ≥ 0.70` và điểm chéo vắng mặt hoặc lớn hơn `-0.95` | `imagePairScore` | 35% | 30% | 20% | 15% |
+| Có ảnh một phía | `crossModalScore` | 5% | 60% | 20% | 15% |
+| Có hai ảnh và cặp cần ưu tiên văn bản | `(crossModalScore + 1) / 2` | 5% | 60% | 20% | 15% |
 | Thiếu tín hiệu ảnh | Bỏ qua cặp | — | — | — | — |
 
 Khi đủ dữ liệu ngữ cảnh, các trọng số trong mỗi dòng cộng thành 100%. Khi thiếu tọa độ hoặc bán kính, bỏ hạng địa điểm ở cả tử và mẫu. Hàm cũng có đường xử lý chỉ dùng nội dung nếu thiếu bản ghi ngữ cảnh của một bài. Kết quả cuối được giữ trong thang `[-1, 1]`.

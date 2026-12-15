@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { resolve } from 'node:path';
+import { matchingContextScores } from '../apps/core/dist/modules/matching/matching-context.js';
 import { rankCandidates } from '../apps/core/dist/modules/matching/semantic-suggestions.js';
 import { configuredSemanticMatcher } from '../apps/core/dist/modules/matching/siglip.js';
 
@@ -38,6 +39,9 @@ for (const testCase of cases) {
   const { test_case_id: caseId, score_fixture: fixture } = testCase;
   const { query, candidates } = fixture;
   const contexts = new Map([query, ...candidates].map(post => [post.report_id, context(post)]));
+  const contextScores = new Map(candidates.map(post => [
+    post.report_id, matchingContextScores(contexts.get(query.report_id), contexts.get(post.report_id)),
+  ]));
   const foundById = new Map([...testCase.positive_examples, testCase.negative_example].map(post => [post.report_id, post]));
   const snapshots = candidates.map(post => ({
     postId: post.report_id, categoryId: 'other',
@@ -69,10 +73,12 @@ for (const testCase of cases) {
     for (const post of candidates) {
       const index = scores.findIndex(item => item.candidatePostId === post.report_id);
       const result = scores[index];
+      const { location, time } = contextScores.get(post.report_id);
       report.push({
         case: caseId, candidate: post.report_id, relevant: relevant.has(post.report_id),
         title: result?.titleScore?.toFixed(4), description: result?.textScore?.toFixed(4),
         imagePair: result?.imagePairScore?.toFixed(4), crossModal: result?.crossModalScore?.toFixed(4),
+        location: location ?? null, time: Number(time.toFixed(4)),
         actual: result?.score.toFixed(8) ?? null,
         rank: result ? index + 1 : null,
         passesThreshold: Boolean(result && result.score >= threshold),
@@ -92,14 +98,18 @@ for (const testCase of cases) {
   ]));
   for (const { report_id: postId, expected } of candidates) {
     const actual = scoresById.get(postId);
+    const { location, time } = contextScores.get(postId);
     if (expected.score === null) {
       assert.equal(actual, undefined, `${caseId} ${postId} should be excluded`);
     } else {
+      assert.equal(location ?? null, expected.spaceScore, `${caseId} ${postId} location score`);
+      assert.ok(Math.abs(time - expected.timeScore) <= tolerance, `${caseId} ${postId} time score`);
       assert.ok(actual && Math.abs(actual.score - expected.score) <= tolerance,
         `${caseId} ${postId}: expected ${expected.score}, got ${actual?.score}`);
     }
     report.push({
       case: caseId, candidate: postId, expectedMode: expected.mode,
+      location: location ?? null, time: Number(time.toFixed(4)),
       expected: expected.score, actual: actual ? Number(actual.score.toFixed(8)) : null,
       rank: actual?.rank ?? null, passesThreshold: suggestions.some(item => item.candidatePostId === postId),
     });

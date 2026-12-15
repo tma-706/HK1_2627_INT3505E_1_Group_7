@@ -17,6 +17,7 @@ export type MatchingStorage = Pick<PostStorage, 'readAvatar'>;
 const dayMs = 24 * 60 * 60 * 1000;
 const maxImageBytes = 20 * 1024;
 const minImagePairScore = 0.70;
+const strongCrossModalDisagreement = -0.95;
 
 export async function readMatchingContext(client: PoolClient, accountId: string, lostId: string,
   foundIds: string[], includePhotos: boolean): Promise<MatchingContext> {
@@ -80,24 +81,33 @@ function spatialScore(lost: Context, found: Context) {
   return -1;
 }
 
+export function matchingContextScores(lost: Context, found: Context) {
+  const location = spatialScore(lost, found);
+  const gap = Math.max(+lost.occurredAt - +found.occurredAt, +found.occurredAt - +(lost.occurredUntil ?? lost.occurredAt), 0);
+  const time = 2 / (1 + gap / dayMs) - 1;
+  return { location, time };
+}
+
 export function contextualScore({ titleScore, textScore, imagePairScore, crossModalScore }: SemanticScores,
   lost?: Context, found?: Context) {
-  const useImagePair = imagePairScore != null && imagePairScore >= minImagePairScore;
-  const image = useImagePair ? imagePairScore : crossModalScore;
-  if (image == null) return;
-  const imageWeight = useImagePair ? 35 : 10;
-  const textWeight = useImagePair ? 30 : 55;
+  // A near-identical image can be an illustration reused for different objects.
+  const useImagePair = imagePairScore != null && imagePairScore >= minImagePairScore
+    && (crossModalScore == null || crossModalScore > strongCrossModalDisagreement);
+  const visual = useImagePair ? imagePairScore : crossModalScore;
+  if (visual == null) return;
+  // With one photo, keep the signed cross-modal score as the only visual evidence.
+  const image = !useImagePair && imagePairScore != null ? (visual + 1) / 2 : visual;
+  const imageWeight = useImagePair ? 35 : 5;
+  const textWeight = useImagePair ? 30 : 60;
   const text = titleScore == null ? textScore : (2 * titleScore + textScore) / 3;
   let total = imageWeight * image + textWeight * text;
   let weight = imageWeight + textWeight;
   if (!lost || !found) return total / weight;
-  const space = spatialScore(lost, found);
-  const gap = Math.max(+lost.occurredAt - +found.occurredAt, +found.occurredAt - +(lost.occurredUntil ?? lost.occurredAt), 0);
-  const time = 2 / (1 + gap / dayMs) - 1;
+  const { location, time } = matchingContextScores(lost, found);
   total += 15 * time;
   weight += 15;
-  if (space !== undefined) {
-    total += 20 * space;
+  if (location !== undefined) {
+    total += 20 * location;
     weight += 20;
   }
   return Math.max(-1, Math.min(1, total / weight));
