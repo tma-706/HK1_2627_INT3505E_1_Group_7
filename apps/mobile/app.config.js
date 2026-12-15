@@ -8,12 +8,12 @@ module.exports = {
   name: 'Lost & Found',
   slug: 'campus-lost-found',
   scheme: ['campus-lost-found-staging', 'campus-lost-found'],
-  version: '1.1.1',
+  version: '1.1.2',
   backgroundColor: '#F2EFE8',
   android: {
     package: 'vn.campus.lostfound.staging',
     allowBackup: false,
-    versionCode: 21,
+    versionCode: 22,
     permissions: ['android.permission.INTERNET'],
     blockedPermissions: [
       'android.permission.ACCESS_COARSE_LOCATION',

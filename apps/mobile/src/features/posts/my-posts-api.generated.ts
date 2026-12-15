@@ -105,7 +105,7 @@ export interface components {
             items: {
                 postId: string;
                 title: string;
-                /** @description Điểm cosine của SigLIP 2. */
+                /** @description Điểm kết hợp tương đồng SigLIP 2, vị trí và thời gian. */
                 score: number;
             }[];
         };

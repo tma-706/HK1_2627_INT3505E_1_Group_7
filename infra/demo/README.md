@@ -16,16 +16,16 @@ Cấu hình lần đầu cần ZIP Run 2 trong `notebooks/`, CA `.local/tls/gate
 ./infra/demo/run2.py stop
 ```
 
-`start` mở emulator và APK QA, dùng ngưỡng cosine **0,88**, rồi tự tắt sau **15 phút** kể từ khi sẵn sàng. `stop` tắt sớm. Dùng `start --minutes 30` để kéo dài hoặc `start --headless` để chạy emulator ẩn khi kiểm thử. Docker Desktop cần đang chạy. Log và kết quả kiểm tra API mỗi lượt nằm trong `.local/run2-demo/`.
+`start` mở emulator và APK QA, rồi tự tắt sau **15 phút** kể từ khi sẵn sàng. `stop` tắt sớm. Dùng `start --minutes 30` để kéo dài hoặc `start --headless` để chạy emulator ẩn khi kiểm thử. Docker Desktop cần đang chạy. Log và kết quả kiểm tra API mỗi lượt nằm trong `.local/run2-demo/`.
 
 Launcher tự build APK giả lập nếu chưa có. Khi sửa app hoặc đổi Google Web Client ID, chạy `./infra/demo/build-phone-apk.sh --emulator` để cập nhật APK giả lập.
 
 Đăng nhập bằng **run2demo@example.test** và mật khẩu **Run2Demo2026**. Vào **Hồ sơ → Bài mất**.
 
-- **Tìm balo xanh navy** hiện bài Found có hình cá voi với cosine khoảng **0,913**. Chạm gợi ý để mở chi tiết bài Found.
-- **Tìm balo cam Quechua** hiện **Chưa tìm thấy bài nhặt phù hợp**.
+- **Tìm balo xanh navy** xếp bài Found có hình cá voi lên đầu. Chạm gợi ý để mở chi tiết bài Found.
+- **Tìm balo cam Quechua** có điểm xếp hạng thấp hơn. Gợi ý trong app vẫn xếp các ứng viên đủ điều kiện dù điểm thấp.
 
-Mỗi lượt khởi động tạo PostgreSQL riêng, xuất bản lại bài mẫu qua Core và chạy các kiểm tra có gợi ý, không có gợi ý, quyền đọc và bài Found đã ẩn. Dữ liệu mẫu khai báo ảnh Found cho bước xuất bản. Máy chủ demo chưa phục vụ tệp ảnh và mô hình Run 2 đối sánh bằng văn bản. Dữ liệu demo được dọn khi tắt, còn model và APK được dùng lại.
+Mỗi lượt khởi động tạo PostgreSQL riêng, xuất bản lại bài mẫu qua Core và chạy các kiểm tra thứ tự gợi ý, điểm thấp, quyền đọc và bài Found đã ẩn. Dữ liệu mẫu khai báo ảnh Found cho bước xuất bản. Máy chủ demo chưa phục vụ tệp ảnh và mô hình Run 2 dùng văn bản, còn Core tính thêm vị trí và thời gian. Dữ liệu demo được dọn khi tắt, còn model và APK được dùng lại.
 
 ## Demo trên điện thoại Android
 

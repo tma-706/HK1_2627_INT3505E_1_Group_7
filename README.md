@@ -8,11 +8,11 @@ Bản bàn giao Android gọi Core HTTPS trên Render, dùng PostgreSQL và kho 
 - [Phạm vi và use case](docs/core-api/scope.md)
 - [Demo matching Run 2 trên Mac](infra/demo/README.md)
 
-## APK staging 1.1.1
+## APK staging 1.1.2
 
-[Tải APK Android arm64](output/android/Lost-and-Found-v1.1.1-Staging-arm64.apk) · [SHA-256](output/android/Lost-and-Found-v1.1.1-Staging-arm64.apk.sha256)
+[Tải APK Android arm64](output/android/Lost-and-Found-v1.1.2-Staging-arm64.apk) · [SHA-256](output/android/Lost-and-Found-v1.1.2-Staging-arm64.apk.sha256)
 
-Bản staging dùng package `vn.campus.lostfound.staging`, version code `21` và cùng chứng chỉ ký với bản 1.1.0. Có thể cài đè lên bản 1.1.0. Khi build lại, dùng Google Web Client ID của Core staging.
+Bản staging dùng package `vn.campus.lostfound.staging`, version code `22` và cùng chứng chỉ ký với bản 1.1.0. Có thể cài đè lên bản 1.1.1. Khi build lại, dùng Google Web Client ID của Core staging.
 
 ## Nâng cấp database
 

@@ -48,7 +48,7 @@ oneOf:
         enum: [disabled, ready]
       items:
         type: array
-        maxItems: 5
+        maxItems: 10
         items:
           type: object
           additionalProperties: false
@@ -62,4 +62,4 @@ oneOf:
               type: number
               minimum: -1
               maximum: 1
-              description: Điểm cosine của SigLIP 2.
+              description: Điểm kết hợp tương đồng SigLIP 2, vị trí và thời gian.
