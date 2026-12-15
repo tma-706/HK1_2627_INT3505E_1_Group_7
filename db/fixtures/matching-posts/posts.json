@@ -1,0 +1,1147 @@
+{
+  "posts": [
+    {
+      "id": "lost_test_00001",
+      "cases": [
+        "TC01"
+      ],
+      "draft": {
+        "type": "lost",
+        "title": "Mũ len đen chóp mềm",
+        "description": "Tầm 12 giờ trưa mình mất mũ len đen chóp mềm vành lông xù ở khu tự học. Bạn nào nhặt được thì để lại tin nhắn nhé.",
+        "categoryId": "other",
+        "occurredAt": "2026-12-12T11:45:00+07:00",
+        "occurredUntil": "2026-12-12T12:15:00+07:00",
+        "location": {
+          "kind": "circle",
+          "center": {
+            "latitude": 21.0389,
+            "longitude": 105.78243
+          },
+          "radiusM": 30
+        }
+      },
+      "image": "images/abo_51LSluGDl5L.jpg"
+    },
+    {
+      "id": "found_test_00001",
+      "cases": [
+        "TC01"
+      ],
+      "draft": {
+        "type": "found",
+        "title": "Nhặt được mũ len đen",
+        "description": "Khoảng 12 giờ trưa mình nhặt được mũ len đen chóp mềm vành lông xù cạnh bàn trong khu tự học.",
+        "categoryId": "other",
+        "occurredAt": "2026-12-12T12:00:00+07:00",
+        "location": {
+          "kind": "point",
+          "point": {
+            "latitude": 21.039,
+            "longitude": 105.78243
+          }
+        },
+        "custody": "heldByFinder"
+      },
+      "image": "images/abo_51LSluGDl5L.jpg",
+      "verificationQuestions": [
+        "Bạn hãy mô tả một dấu hiệu riêng trên đồ vật để xác nhận quyền sở hữu?"
+      ]
+    },
+    {
+      "id": "found_test_00002",
+      "cases": [
+        "TC01"
+      ],
+      "draft": {
+        "type": "found",
+        "title": "Nón len đen vành lông",
+        "description": "nhặt đc nón len đen chóp mềm vành lông xù cạnh bàn trong khu tự học khoảng 12h trưa",
+        "categoryId": "other",
+        "occurredAt": "2026-12-12T12:00:00+07:00",
+        "location": {
+          "kind": "point",
+          "point": {
+            "latitude": 21.039,
+            "longitude": 105.78243
+          }
+        },
+        "custody": "heldByFinder"
+      },
+      "image": "images/abo_51LSluGDl5L.jpg",
+      "verificationQuestions": [
+        "Bạn hãy mô tả một dấu hiệu riêng trên đồ vật để xác nhận quyền sở hữu?"
+      ]
+    },
+    {
+      "id": "found_test_00043",
+      "cases": [
+        "TC01"
+      ],
+      "draft": {
+        "type": "found",
+        "title": "Mũ lưỡi trai Starter",
+        "description": "Cuối giờ học mình nhặt được mũ lưỡi trai đen vành phẳng có chữ Starter sáng màu trước phòng hội thảo.",
+        "categoryId": "other",
+        "occurredAt": "2026-12-12T12:00:00+07:00",
+        "location": {
+          "kind": "point",
+          "point": {
+            "latitude": 21.0393,
+            "longitude": 105.78243
+          }
+        },
+        "custody": "heldByFinder"
+      },
+      "image": "images/abo_81gsK9kwOIL.jpg",
+      "verificationQuestions": [
+        "Bạn hãy mô tả một dấu hiệu riêng trên đồ vật để xác nhận quyền sở hữu?"
+      ]
+    },
+    {
+      "id": "lost_test_00005",
+      "cases": [
+        "TC02"
+      ],
+      "draft": {
+        "type": "lost",
+        "title": "Củ sạc trắng hai cổng USB-C",
+        "description": "tầm 2h chiều mất củ sạc tường trắng 2 cổng USB-C xếp dọc gần phòng thực hành ai thấy ib",
+        "categoryId": "other",
+        "occurredAt": "2026-12-12T13:45:00+07:00",
+        "occurredUntil": "2026-12-12T14:15:00+07:00",
+        "location": {
+          "kind": "circle",
+          "center": {
+            "latitude": 21.0389,
+            "longitude": 105.78243
+          },
+          "radiusM": 30
+        }
+      },
+      "image": null
+    },
+    {
+      "id": "found_test_00003",
+      "cases": [
+        "TC02"
+      ],
+      "draft": {
+        "type": "found",
+        "title": "Củ sạc trắng hai cổng USB-C",
+        "description": "Khoảng 2 giờ chiều mình nhặt được củ sạc tường trắng có hai cổng USB-C xếp dọc trước phòng thực hành.",
+        "categoryId": "other",
+        "occurredAt": "2026-12-12T14:15:00+07:00",
+        "location": {
+          "kind": "point",
+          "point": {
+            "latitude": 21.039,
+            "longitude": 105.78243
+          }
+        },
+        "custody": "heldByFinder"
+      },
+      "image": "images/abo_51OaHW5cErL.jpg",
+      "verificationQuestions": [
+        "Bạn hãy mô tả một dấu hiệu riêng trên đồ vật để xác nhận quyền sở hữu?"
+      ]
+    },
+    {
+      "id": "found_test_00004",
+      "cases": [
+        "TC02"
+      ],
+      "draft": {
+        "type": "found",
+        "title": "Cục sạc trắng USB-C",
+        "description": "khoang 2 gio chieu nhat duoc cuc sac tuong trang hai cong usb c xep doc truoc phong thuc hanh",
+        "categoryId": "other",
+        "occurredAt": "2026-12-12T14:15:00+07:00",
+        "location": {
+          "kind": "point",
+          "point": {
+            "latitude": 21.0387,
+            "longitude": 105.7822
+          }
+        },
+        "custody": "heldByFinder"
+      },
+      "image": "images/abo_51OaHW5cErL.jpg",
+      "verificationQuestions": [
+        "Bạn hãy mô tả một dấu hiệu riêng trên đồ vật để xác nhận quyền sở hữu?"
+      ]
+    },
+    {
+      "id": "found_test_00021",
+      "cases": [
+        "TC02",
+        "TC10"
+      ],
+      "draft": {
+        "type": "found",
+        "title": "Củ sạc đen USB-C và USB-A",
+        "description": "Chiều nay mình nhặt được củ sạc tường đen có hai cổng USB-C và hai cổng USB-A trước cửa căng tin.",
+        "categoryId": "other",
+        "occurredAt": "2026-12-12T15:15:00+07:00",
+        "location": {
+          "kind": "point",
+          "point": {
+            "latitude": 21.0396,
+            "longitude": 105.78243
+          }
+        },
+        "custody": "heldByFinder"
+      },
+      "image": "images/abo_71jxGyJgeKL.jpg",
+      "verificationQuestions": [
+        "Bạn hãy mô tả một dấu hiệu riêng trên đồ vật để xác nhận quyền sở hữu?"
+      ]
+    },
+    {
+      "id": "lost_test_00008",
+      "cases": [
+        "TC03"
+      ],
+      "draft": {
+        "type": "lost",
+        "title": "Tai nghe nhét tai hồng",
+        "description": "minh mat tai nghe nhet tai hong day lien nut dem sang mau gan phong hoi thao chieu qua",
+        "categoryId": "other",
+        "occurredAt": "2026-12-12T14:00:00+07:00",
+        "occurredUntil": "2026-12-12T16:00:00+07:00",
+        "location": {
+          "kind": "circle",
+          "center": {
+            "latitude": 21.0389,
+            "longitude": 105.78243
+          },
+          "radiusM": 30
+        }
+      },
+      "image": "images/abo_51On00QJ0XL.jpg"
+    },
+    {
+      "id": "found_test_00005",
+      "cases": [
+        "TC03"
+      ],
+      "draft": {
+        "type": "found",
+        "title": "Tai nghe hồng có dây",
+        "description": "Trước phòng hội thảo chiều qua tớ nhặt được tai nghe nhét tai hồng dây liền nút đệm sáng màu.",
+        "categoryId": "other",
+        "occurredAt": "2026-12-12T15:00:00+07:00",
+        "location": {
+          "kind": "point",
+          "point": {
+            "latitude": 21.039,
+            "longitude": 105.78243
+          }
+        },
+        "custody": "heldByFinder"
+      },
+      "image": "images/abo_51On00QJ0XL.jpg",
+      "verificationQuestions": [
+        "Bạn hãy mô tả một dấu hiệu riêng trên đồ vật để xác nhận quyền sở hữu?"
+      ]
+    },
+    {
+      "id": "found_test_00006",
+      "cases": [
+        "TC03"
+      ],
+      "draft": {
+        "type": "found",
+        "title": "Tai nghe nhét tai hồng",
+        "description": "nhặt đc tai nghe nhét tai hồng dây liền nút đệm sáng màu trước phòng hội thảo chiều qua",
+        "categoryId": "other",
+        "occurredAt": "2026-12-12T15:00:00+07:00",
+        "location": {
+          "kind": "point",
+          "point": {
+            "latitude": 21.0389,
+            "longitude": 105.78243
+          }
+        },
+        "custody": "heldByFinder"
+      },
+      "image": "images/abo_51On00QJ0XL.jpg",
+      "verificationQuestions": [
+        "Bạn hãy mô tả một dấu hiệu riêng trên đồ vật để xác nhận quyền sở hữu?"
+      ]
+    },
+    {
+      "id": "found_test_00167",
+      "cases": [
+        "TC03"
+      ],
+      "draft": {
+        "type": "found",
+        "title": "Tai nghe nhét tai đen",
+        "description": "Sau tiết học cuối mình tìm thấy tai nghe nhét tai đen, dây đen, đầu mềm bo tròn và vỏ dạng trụ gần lối đi sân trường.",
+        "categoryId": "other",
+        "occurredAt": "2026-12-12T15:00:00+07:00",
+        "location": {
+          "kind": "point",
+          "point": {
+            "latitude": 21.039,
+            "longitude": 105.78243
+          }
+        },
+        "custody": "heldByFinder"
+      },
+      "image": "images/open_images_af77c5cfa195ea0c.jpg",
+      "verificationQuestions": [
+        "Bạn hãy mô tả một dấu hiệu riêng trên đồ vật để xác nhận quyền sở hữu?"
+      ]
+    },
+    {
+      "id": "lost_test_00014",
+      "cases": [
+        "TC04"
+      ],
+      "draft": {
+        "type": "lost",
+        "title": "Tai nghe Bluetooth có móc",
+        "description": "trưa nay mất tai nghe BT nhét tai có móc nhỏ dây nối gần cổng trường ai thấy ib",
+        "categoryId": "other",
+        "occurredAt": "2026-12-12T11:45:00+07:00",
+        "occurredUntil": "2026-12-12T12:15:00+07:00",
+        "location": {
+          "kind": "circle",
+          "center": {
+            "latitude": 21.0389,
+            "longitude": 105.78243
+          },
+          "radiusM": 30
+        }
+      },
+      "image": "images/abo_81TTTokwuBL.jpg"
+    },
+    {
+      "id": "found_test_00007",
+      "cases": [
+        "TC04"
+      ],
+      "draft": {
+        "type": "found",
+        "title": "Tai nghe Bluetooth có móc nhỏ",
+        "description": "Trưa nay tôi nhặt được tai nghe Bluetooth nhét tai có móc nhỏ và dây nối cạnh cổng trường.",
+        "categoryId": "other",
+        "occurredAt": "2026-12-12T12:00:00+07:00",
+        "location": {
+          "kind": "point",
+          "point": {
+            "latitude": 21.039,
+            "longitude": 105.78243
+          }
+        },
+        "custody": "heldByFinder"
+      },
+      "image": "images/abo_61JrPK0uzoL.jpg",
+      "verificationQuestions": [
+        "Bạn hãy mô tả một dấu hiệu riêng trên đồ vật để xác nhận quyền sở hữu?"
+      ]
+    },
+    {
+      "id": "found_test_00008",
+      "cases": [
+        "TC04"
+      ],
+      "draft": {
+        "type": "found",
+        "title": "Tai nghe BT có dây nối",
+        "description": "toi nhat duoc tai nghe bluetooth nhet tai co moc nho day noi canh cong truong trua nay",
+        "categoryId": "other",
+        "occurredAt": "2026-12-12T12:00:00+07:00",
+        "location": {
+          "kind": "point",
+          "point": {
+            "latitude": 21.0394,
+            "longitude": 105.7814
+          }
+        },
+        "custody": "heldByFinder"
+      },
+      "image": "images/abo_61JrPK0uzoL.jpg",
+      "verificationQuestions": [
+        "Bạn hãy mô tả một dấu hiệu riêng trên đồ vật để xác nhận quyền sở hữu?"
+      ]
+    },
+    {
+      "id": "found_test_00037",
+      "cases": [
+        "TC04"
+      ],
+      "draft": {
+        "type": "found",
+        "title": "Đồng hồ Symbol mặt đen",
+        "description": "Cạnh cổng trường trưa nay mình nhặt được đồng hồ Symbol mặt tròn đen có vạch số mảnh.",
+        "categoryId": "other",
+        "occurredAt": "2026-12-12T12:00:00+07:00",
+        "location": {
+          "kind": "point",
+          "point": {
+            "latitude": 21.039,
+            "longitude": 105.78243
+          }
+        },
+        "custody": "heldByFinder"
+      },
+      "image": "images/abo_81TTTokwuBL.jpg",
+      "verificationQuestions": [
+        "Bạn hãy mô tả một dấu hiệu riêng trên đồ vật để xác nhận quyền sở hữu?"
+      ]
+    },
+    {
+      "id": "lost_test_00018",
+      "cases": [
+        "TC05"
+      ],
+      "draft": {
+        "type": "lost",
+        "title": "Ô gấp đen cán ngắn",
+        "description": "Mình bỏ quên ô gấp đen có cán ngắn và dây đeo cổ tay.",
+        "categoryId": "other",
+        "occurredAt": "2026-12-12T11:45:00+07:00",
+        "occurredUntil": "2026-12-12T12:15:00+07:00",
+        "location": {
+          "kind": "circle",
+          "center": {
+            "latitude": 21.039,
+            "longitude": 105.78243
+          },
+          "radiusM": 30
+        }
+      },
+      "image": null
+    },
+    {
+      "id": "found_test_00009",
+      "cases": [
+        "TC05"
+      ],
+      "draft": {
+        "type": "found",
+        "title": "Ô gấp đen có dây đeo",
+        "description": "Trưa nay trước cửa căng tin tôi tìm thấy ô gấp đen cán ngắn dây đeo cổ tay.",
+        "categoryId": "other",
+        "occurredAt": "2026-12-12T12:00:00+07:00",
+        "location": {
+          "kind": "point",
+          "point": {
+            "latitude": 21.039,
+            "longitude": 105.78243
+          }
+        },
+        "custody": "heldByFinder"
+      },
+      "image": "images/abo_61Zg5Gvza5L.jpg",
+      "verificationQuestions": [
+        "Bạn hãy mô tả một dấu hiệu riêng trên đồ vật để xác nhận quyền sở hữu?"
+      ]
+    },
+    {
+      "id": "found_test_00010",
+      "cases": [
+        "TC05"
+      ],
+      "draft": {
+        "type": "found",
+        "title": "Dù gấp đen cán ngắn",
+        "description": "nhặt dc dù gấp đen cán ngắn dây đeo tay trước cửa căng tin trưa nay",
+        "categoryId": "other",
+        "occurredAt": "2026-12-12T12:00:00+07:00",
+        "location": {
+          "kind": "point",
+          "point": {
+            "latitude": 21.039,
+            "longitude": 105.78243
+          }
+        },
+        "custody": "heldByFinder"
+      },
+      "image": "images/abo_61Zg5Gvza5L.jpg",
+      "verificationQuestions": [
+        "Bạn hãy mô tả một dấu hiệu riêng trên đồ vật để xác nhận quyền sở hữu?"
+      ]
+    },
+    {
+      "id": "found_test_00085",
+      "cases": [
+        "TC05"
+      ],
+      "draft": {
+        "type": "found",
+        "title": "Ô đen tán chia múi",
+        "description": "Tối hôm qua mình nhặt được ô đen có tán chia múi, nan sáng và đai buộc đen bản rộng cạnh cửa hành lang khu A.",
+        "categoryId": "other",
+        "occurredAt": "2026-12-12T12:00:00+07:00",
+        "location": {
+          "kind": "point",
+          "point": {
+            "latitude": 21.0396,
+            "longitude": 105.78243
+          }
+        },
+        "custody": "heldByFinder"
+      },
+      "image": "images/coco_256322.jpg",
+      "verificationQuestions": [
+        "Bạn hãy mô tả một dấu hiệu riêng trên đồ vật để xác nhận quyền sở hữu?"
+      ]
+    },
+    {
+      "id": "lost_test_00024",
+      "cases": [
+        "TC06"
+      ],
+      "draft": {
+        "type": "lost",
+        "title": "Giày trắng viền đế tương phản",
+        "description": "t mất giầy trắng buộc dây thân lỗ nhỏ viền đế khác màu gần ktx tầm 9h sáng",
+        "categoryId": "other",
+        "occurredAt": "2026-12-12T08:45:00+07:00",
+        "occurredUntil": "2026-12-12T09:15:00+07:00",
+        "location": {
+          "kind": "circle",
+          "center": {
+            "latitude": 21.0389,
+            "longitude": 105.78243
+          },
+          "radiusM": 30
+        }
+      },
+      "image": null
+    },
+    {
+      "id": "found_test_00013",
+      "cases": [
+        "TC06"
+      ],
+      "draft": {
+        "type": "found",
+        "title": "Giày trắng buộc dây",
+        "description": "Khoảng 9 giờ sáng ở lối vào ký túc xá tôi nhặt được chiếc giày trắng buộc dây lỗ nhỏ viền đế tương phản.",
+        "categoryId": "other",
+        "occurredAt": "2026-12-12T09:15:00+07:00",
+        "location": {
+          "kind": "point",
+          "point": {
+            "latitude": 21.039,
+            "longitude": 105.78243
+          }
+        },
+        "custody": "heldByFinder"
+      },
+      "image": "images/abo_71F9xE2hNYL.jpg",
+      "verificationQuestions": [
+        "Bạn hãy mô tả một dấu hiệu riêng trên đồ vật để xác nhận quyền sở hữu?"
+      ]
+    },
+    {
+      "id": "found_test_00014",
+      "cases": [
+        "TC06"
+      ],
+      "draft": {
+        "type": "found",
+        "title": "Giày trắng đục lỗ nhỏ",
+        "description": "khoang 9 gio sang nhat duoc giay trang buoc day than lo nho vien de tuong phan o loi vao ky tuc xa",
+        "categoryId": "other",
+        "occurredAt": "2026-12-13T09:15:00+07:00",
+        "location": {
+          "kind": "point",
+          "point": {
+            "latitude": 21.039,
+            "longitude": 105.78243
+          }
+        },
+        "custody": "heldByFinder"
+      },
+      "image": "images/abo_71F9xE2hNYL.jpg",
+      "verificationQuestions": [
+        "Bạn hãy mô tả một dấu hiệu riêng trên đồ vật để xác nhận quyền sở hữu?"
+      ]
+    },
+    {
+      "id": "found_test_00170",
+      "cases": [
+        "TC06"
+      ],
+      "draft": {
+        "type": "found",
+        "title": "Laptop bạc bàn phím đen",
+        "description": "Nhặt đc laptop thân bạc viền màn hình đen bàn phím đen ở lối vào KTX trưa nay, ai mất ib.",
+        "categoryId": "other",
+        "occurredAt": "2026-12-12T12:00:00+07:00",
+        "location": {
+          "kind": "point",
+          "point": {
+            "latitude": 21.039,
+            "longitude": 105.78243
+          }
+        },
+        "custody": "heldByFinder"
+      },
+      "image": "images/open_images_b7640a870db80373.jpg",
+      "verificationQuestions": [
+        "Bạn hãy mô tả một dấu hiệu riêng trên đồ vật để xác nhận quyền sở hữu?"
+      ]
+    },
+    {
+      "id": "lost_test_00033",
+      "cases": [
+        "TC07"
+      ],
+      "draft": {
+        "type": "lost",
+        "title": "Banh rổ cam Solimo",
+        "description": "t mất banh rổ cam rãnh đen chữ Solimo gần phòng hội thảo tầm 2h chiều",
+        "categoryId": "other",
+        "occurredAt": "2026-12-12T13:45:00+07:00",
+        "occurredUntil": "2026-12-12T14:15:00+07:00",
+        "location": {
+          "kind": "circle",
+          "center": {
+            "latitude": 21.0389,
+            "longitude": 105.78243
+          },
+          "radiusM": 30
+        }
+      },
+      "image": "images/abo_71ZY7rtdCeL.jpg"
+    },
+    {
+      "id": "found_test_00019",
+      "cases": [
+        "TC07"
+      ],
+      "draft": {
+        "type": "found",
+        "title": "Bóng rổ cam Solimo",
+        "description": "Khoảng 2 giờ chiều mình nhặt được bóng rổ cam rãnh đen chữ Solimo trước phòng hội thảo.",
+        "categoryId": "other",
+        "occurredAt": "2026-12-12T14:00:00+07:00",
+        "location": {
+          "kind": "point",
+          "point": {
+            "latitude": 21.039,
+            "longitude": 105.78243
+          }
+        },
+        "custody": "heldByFinder"
+      },
+      "image": "images/abo_71ZY7rtdCeL.jpg",
+      "verificationQuestions": [
+        "Bạn hãy mô tả một dấu hiệu riêng trên đồ vật để xác nhận quyền sở hữu?"
+      ]
+    },
+    {
+      "id": "found_test_00020",
+      "cases": [
+        "TC07"
+      ],
+      "draft": {
+        "type": "found",
+        "title": "Bóng rổ cam rãnh đen",
+        "description": "khoang 2 gio chieu nhat duoc bong ro cam ranh den chu solimo truoc phong hoi thao",
+        "categoryId": "other",
+        "occurredAt": "2026-12-12T14:00:00+07:00",
+        "location": {
+          "kind": "point",
+          "point": {
+            "latitude": 21.0396,
+            "longitude": 105.78243
+          }
+        },
+        "custody": "heldByFinder"
+      },
+      "image": "images/abo_71ZY7rtdCeL.jpg",
+      "verificationQuestions": [
+        "Bạn hãy mô tả một dấu hiệu riêng trên đồ vật để xác nhận quyền sở hữu?"
+      ]
+    },
+    {
+      "id": "found_test_00133",
+      "cases": [
+        "TC07"
+      ],
+      "draft": {
+        "type": "found",
+        "title": "Bóng đá trắng có huy hiệu",
+        "description": "Chiều qua mình nhặt được bóng đá trắng có mảng nâu, dải đen và huy hiệu tròn trước phòng hội thảo.",
+        "categoryId": "other",
+        "occurredAt": "2026-12-12T15:30:00+07:00",
+        "location": {
+          "kind": "point",
+          "point": {
+            "latitude": 21.0389,
+            "longitude": 105.78243
+          }
+        },
+        "custody": "heldByFinder"
+      },
+      "image": "images/coco_540317.jpg",
+      "verificationQuestions": [
+        "Bạn hãy mô tả một dấu hiệu riêng trên đồ vật để xác nhận quyền sở hữu?"
+      ]
+    },
+    {
+      "id": "lost_test_00011",
+      "cases": [
+        "TC08"
+      ],
+      "draft": {
+        "type": "lost",
+        "title": "Ba lô trẻ em xanh đậm",
+        "description": "tam 12 gio trua minh de quen ba lo tre em xanh dam hoa tiet nho tui khoa keo phia truoc o khu tu hoc",
+        "categoryId": "backpack",
+        "occurredAt": "2026-12-12T11:45:00+07:00",
+        "occurredUntil": "2026-12-12T12:15:00+07:00",
+        "location": {
+          "kind": "circle",
+          "center": {
+            "latitude": 21.0389,
+            "longitude": 105.78243
+          },
+          "radiusM": 30
+        }
+      },
+      "image": null
+    },
+    {
+      "id": "found_test_00139",
+      "cases": [
+        "TC08"
+      ],
+      "draft": {
+        "type": "found",
+        "title": "Ba lô đen vải trơn",
+        "description": "Khoảng 7 giờ sáng mình nhặt được ba lô đen có túi trước khóa cong, quai xách ngắn và mặt vải trơn cạnh bàn trong khu tự học.",
+        "categoryId": "backpack",
+        "occurredAt": "2026-12-12T07:00:00+07:00",
+        "location": {
+          "kind": "point",
+          "point": {
+            "latitude": 21.039,
+            "longitude": 105.78243
+          }
+        },
+        "custody": "heldByFinder"
+      },
+      "image": "images/coco_565258.jpg",
+      "verificationQuestions": [
+        "Bạn hãy mô tả một dấu hiệu riêng trên đồ vật để xác nhận quyền sở hữu?"
+      ]
+    },
+    {
+      "id": "lost_test_00041",
+      "cases": [
+        "TC09"
+      ],
+      "draft": {
+        "type": "lost",
+        "title": "Ví dài xanh rêu",
+        "description": "tầm 9h sáng quên ví dài xanh rêu chấm cong móc tròn ở hành lang khu A ai thấy ib",
+        "categoryId": "wallet",
+        "occurredAt": "2026-12-12T08:45:00+07:00",
+        "occurredUntil": "2026-12-12T09:15:00+07:00",
+        "location": {
+          "kind": "circle",
+          "center": {
+            "latitude": 21.039,
+            "longitude": 105.78243
+          },
+          "radiusM": 30
+        }
+      },
+      "image": null
+    },
+    {
+      "id": "found_test_00026",
+      "cases": [
+        "TC09"
+      ],
+      "draft": {
+        "type": "found",
+        "title": "Ví dài màu be",
+        "description": "khoang 9 gio sang nhat duoc vi dai be dai giua duc lo mat treo tron truoc phong hoi thao",
+        "categoryId": "wallet",
+        "occurredAt": "2026-12-12T09:00:00+07:00",
+        "location": {
+          "kind": "point",
+          "point": {
+            "latitude": 21.039,
+            "longitude": 105.78243
+          }
+        },
+        "custody": "heldByFinder"
+      },
+      "image": "images/abo_811ymcsyYEL.jpg",
+      "verificationQuestions": [
+        "Bạn hãy mô tả một dấu hiệu riêng trên đồ vật để xác nhận quyền sở hữu?"
+      ]
+    },
+    {
+      "id": "lost_test_00044",
+      "cases": [
+        "TC10"
+      ],
+      "draft": {
+        "type": "lost",
+        "title": "Củ sạc đen một cổng USB-C",
+        "description": "toi hom qua roi cuc sac tuong den dang khoi mot cong usb c den bao nho gan cau thang",
+        "categoryId": "other",
+        "occurredAt": "2026-12-11T19:00:00+07:00",
+        "location": {
+          "kind": "circle",
+          "center": {
+            "latitude": 21.0389,
+            "longitude": 105.78243
+          },
+          "radiusM": 30
+        }
+      },
+      "image": "images/abo_51OaHW5cErL.jpg"
+    },
+    {
+      "id": "extra_01_lost",
+      "cases": [
+        "extra_01"
+      ],
+      "draft": {
+        "type": "lost",
+        "title": "Chiếc ví dài xanh da trời phối xám có hàng đinh nhỏ tạo góc chữ V.",
+        "description": "Chiều nay mình làm mất ví dài xanh da trời phối xám đinh nhỏ xếp chữ V ở nhà xe.",
+        "categoryId": "wallet",
+        "occurredAt": "2026-12-13T14:10:00+07:00",
+        "location": {
+          "kind": "circle",
+          "center": {
+            "latitude": 21.03985,
+            "longitude": 105.7815
+          },
+          "radiusM": 30
+        }
+      },
+      "image": "images/abo_81F4wBxNBcL.jpg"
+    },
+    {
+      "id": "extra_01_found",
+      "cases": [
+        "extra_01"
+      ],
+      "draft": {
+        "type": "found",
+        "title": "Chiếc ví dài xanh da trời phối xám có hàng đinh nhỏ tạo góc chữ V.",
+        "description": "Chiều nay mình tìm thấy ví dài xanh da trời phối xám đinh nhỏ xếp chữ V ở lối vào nhà xe.",
+        "categoryId": "wallet",
+        "occurredAt": "2026-12-13T14:20:00+07:00",
+        "location": {
+          "kind": "point",
+          "point": {
+            "latitude": 21.03985,
+            "longitude": 105.7815
+          }
+        },
+        "custody": "heldByFinder"
+      },
+      "image": "images/abo_81F4wBxNBcL.jpg",
+      "verificationQuestions": [
+        "Bạn hãy mô tả một dấu hiệu riêng trên đồ vật để xác nhận quyền sở hữu?"
+      ]
+    },
+    {
+      "id": "extra_02_lost",
+      "cases": [
+        "extra_02"
+      ],
+      "draft": {
+        "type": "lost",
+        "title": "Chiếc ba lô du lịch màu xanh lam có một ngăn lớn với hai đầu khóa kéo sát nhau.",
+        "description": "Chiều qua mình bỏ quên ba lô xanh lam ngăn lớn có hai đầu khóa kéo sát nhau ở hành lang khu A.",
+        "categoryId": "backpack",
+        "occurredAt": "2026-12-13T15:10:00+07:00",
+        "location": {
+          "kind": "circle",
+          "center": {
+            "latitude": 21.0395,
+            "longitude": 105.7822
+          },
+          "radiusM": 30
+        }
+      },
+      "image": null
+    },
+    {
+      "id": "extra_02_found",
+      "cases": [
+        "extra_02"
+      ],
+      "draft": {
+        "type": "found",
+        "title": "Chiếc ba lô du lịch màu xanh lam có một ngăn lớn với hai đầu khóa kéo sát nhau.",
+        "description": "Chiều qua mình nhặt được ba lô xanh lam ngăn lớn có hai đầu khóa kéo sát nhau cạnh cửa hành lang khu A.",
+        "categoryId": "backpack",
+        "occurredAt": "2026-12-13T15:20:00+07:00",
+        "location": {
+          "kind": "point",
+          "point": {
+            "latitude": 21.0395,
+            "longitude": 105.7822
+          }
+        },
+        "custody": "heldByFinder"
+      },
+      "image": "images/abo_A1lyZVOFfgL.jpg",
+      "verificationQuestions": [
+        "Bạn hãy mô tả một dấu hiệu riêng trên đồ vật để xác nhận quyền sở hữu?"
+      ]
+    },
+    {
+      "id": "extra_03_lost",
+      "cases": [
+        "extra_03"
+      ],
+      "draft": {
+        "type": "lost",
+        "title": "Chiếc tai nghe USB màu đen có cần micro dài nhô ra từ một bên.",
+        "description": "Tầm 2 giờ chiều mình bỏ quên tai nghe USB đen cần micro dài ở hành lang khu A.",
+        "categoryId": "other",
+        "occurredAt": "2026-12-13T14:05:00+07:00",
+        "location": {
+          "kind": "circle",
+          "center": {
+            "latitude": 21.0395,
+            "longitude": 105.7822
+          },
+          "radiusM": 30
+        }
+      },
+      "image": "images/abo_71R8D1gMRsL.jpg"
+    },
+    {
+      "id": "extra_03_found",
+      "cases": [
+        "extra_03"
+      ],
+      "draft": {
+        "type": "found",
+        "title": "Chiếc tai nghe USB màu đen có cần micro dài nhô ra từ một bên.",
+        "description": "Khoảng 2 giờ chiều mình nhặt được tai nghe USB đen cần micro dài cạnh cửa hành lang khu A.",
+        "categoryId": "other",
+        "occurredAt": "2026-12-13T14:15:00+07:00",
+        "location": {
+          "kind": "point",
+          "point": {
+            "latitude": 21.0395,
+            "longitude": 105.7822
+          }
+        },
+        "custody": "heldByFinder"
+      },
+      "image": "images/abo_71R8D1gMRsL.jpg",
+      "verificationQuestions": [
+        "Bạn hãy mô tả một dấu hiệu riêng trên đồ vật để xác nhận quyền sở hữu?"
+      ]
+    },
+    {
+      "id": "extra_04_lost",
+      "cases": [
+        "extra_04"
+      ],
+      "draft": {
+        "type": "lost",
+        "title": "Bộ sạc USB mười cổng màu đen có vỏ chữ nhật bo góc.",
+        "description": "Trưa nay tớ bỏ quên bộ sạc USB mười cổng đen vỏ chữ nhật bo góc ở khu tự học.",
+        "categoryId": "other",
+        "occurredAt": "2026-12-14T11:50:00+07:00",
+        "location": {
+          "kind": "circle",
+          "center": {
+            "latitude": 21.039,
+            "longitude": 105.78243
+          },
+          "radiusM": 30
+        }
+      },
+      "image": null
+    },
+    {
+      "id": "extra_04_found",
+      "cases": [
+        "extra_04"
+      ],
+      "draft": {
+        "type": "found",
+        "title": "Bộ sạc USB mười cổng màu đen có vỏ chữ nhật bo góc.",
+        "description": "Trưa nay mình nhặt được bộ sạc USB mười cổng đen vỏ chữ nhật bo góc cạnh bàn trong khu tự học.",
+        "categoryId": "other",
+        "occurredAt": "2026-12-14T12:00:00+07:00",
+        "location": {
+          "kind": "point",
+          "point": {
+            "latitude": 21.039,
+            "longitude": 105.78243
+          }
+        },
+        "custody": "heldByFinder"
+      },
+      "image": "images/abo_91ZKowZ+p4L.jpg",
+      "verificationQuestions": [
+        "Bạn hãy mô tả một dấu hiệu riêng trên đồ vật để xác nhận quyền sở hữu?"
+      ]
+    },
+    {
+      "id": "extra_05_lost",
+      "cases": [
+        "extra_05"
+      ],
+      "draft": {
+        "type": "lost",
+        "title": "Một chiếc giày buộc dây màu xám có cổ thấp và đế sáng màu.",
+        "description": "Giờ nghỉ trưa mình làm mất giày xám buộc dây cổ thấp đế sáng màu trong phòng học.",
+        "categoryId": "other",
+        "occurredAt": "2026-12-14T12:15:00+07:00",
+        "location": {
+          "kind": "circle",
+          "center": {
+            "latitude": 21.0379,
+            "longitude": 105.7824
+          },
+          "radiusM": 30
+        }
+      },
+      "image": "images/abo_81m8JifKxxL.jpg"
+    },
+    {
+      "id": "extra_05_found",
+      "cases": [
+        "extra_05"
+      ],
+      "draft": {
+        "type": "found",
+        "title": "Một chiếc giày buộc dây màu xám có cổ thấp và đế sáng màu.",
+        "description": "Gần cửa phòng học giờ nghỉ trưa tớ nhặt được giày xám buộc dây cổ thấp đế sáng màu.",
+        "categoryId": "other",
+        "occurredAt": "2026-12-14T12:25:00+07:00",
+        "location": {
+          "kind": "point",
+          "point": {
+            "latitude": 21.0379,
+            "longitude": 105.7824
+          }
+        },
+        "custody": "heldByFinder"
+      },
+      "image": "images/abo_81m8JifKxxL.jpg",
+      "verificationQuestions": [
+        "Bạn hãy mô tả một dấu hiệu riêng trên đồ vật để xác nhận quyền sở hữu?"
+      ]
+    }
+  ],
+  "matchingCases": {
+    "TC01": {
+      "lost": "lost_test_00001",
+      "relevant": [
+        "found_test_00001",
+        "found_test_00002"
+      ],
+      "distractor": "found_test_00043"
+    },
+    "TC02": {
+      "lost": "lost_test_00005",
+      "relevant": [
+        "found_test_00003",
+        "found_test_00004"
+      ],
+      "distractor": "found_test_00021"
+    },
+    "TC03": {
+      "lost": "lost_test_00008",
+      "relevant": [
+        "found_test_00005",
+        "found_test_00006"
+      ],
+      "distractor": "found_test_00167"
+    },
+    "TC04": {
+      "lost": "lost_test_00014",
+      "relevant": [
+        "found_test_00007",
+        "found_test_00008"
+      ],
+      "distractor": "found_test_00037"
+    },
+    "TC05": {
+      "lost": "lost_test_00018",
+      "relevant": [
+        "found_test_00009",
+        "found_test_00010"
+      ],
+      "distractor": "found_test_00085"
+    },
+    "TC06": {
+      "lost": "lost_test_00024",
+      "relevant": [
+        "found_test_00013",
+        "found_test_00014"
+      ],
+      "distractor": "found_test_00170"
+    },
+    "TC07": {
+      "lost": "lost_test_00033",
+      "relevant": [
+        "found_test_00019",
+        "found_test_00020"
+      ],
+      "distractor": "found_test_00133"
+    },
+    "TC08": {
+      "lost": "lost_test_00011",
+      "relevant": [],
+      "distractor": "found_test_00139"
+    },
+    "TC09": {
+      "lost": "lost_test_00041",
+      "relevant": [],
+      "distractor": "found_test_00026"
+    },
+    "TC10": {
+      "lost": "lost_test_00044",
+      "relevant": [],
+      "distractor": "found_test_00021"
+    },
+    "extra_01": {
+      "lost": "extra_01_lost",
+      "relevant": [
+        "extra_01_found"
+      ]
+    },
+    "extra_02": {
+      "lost": "extra_02_lost",
+      "relevant": [
+        "extra_02_found"
+      ]
+    },
+    "extra_03": {
+      "lost": "extra_03_lost",
+      "relevant": [
+        "extra_03_found"
+      ]
+    },
+    "extra_04": {
+      "lost": "extra_04_lost",
+      "relevant": [
+        "extra_04_found"
+      ]
+    },
+    "extra_05": {
+      "lost": "extra_05_lost",
+      "relevant": [
+        "extra_05_found"
+      ]
+    }
+  }
+}

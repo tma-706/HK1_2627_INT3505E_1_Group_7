@@ -60,7 +60,7 @@ Core chọn bộ trọng số cho từng cặp Lost–Found. Điểm chéo từ 
 
 | Tình trạng ảnh | Điểm ảnh `V` | Ảnh `wV` | Văn bản `wT` | Địa điểm `wG` | Thời gian `wH` |
 |---|---|---:|---:|---:|---:|
-| Hai ảnh có `imagePairScore ≥ 0.70` và điểm chéo vắng mặt hoặc lớn hơn `-0.95` | `imagePairScore` | 35% | 30% | 20% | 15% |
+| Hai ảnh có `imagePairScore ≥ 0.70` và điểm chéo vắng mặt hoặc lớn hơn `-0.95` | `imagePairScore` | 45% | 20% | 20% | 15% |
 | Có ảnh một phía | `crossModalScore` | 5% | 60% | 20% | 15% |
 | Có hai ảnh và cặp cần ưu tiên văn bản | `(crossModalScore + 1) / 2` | 5% | 60% | 20% | 15% |
 | Thiếu tín hiệu ảnh | Bỏ qua cặp | — | — | — | — |
@@ -71,7 +71,7 @@ Khi đủ dữ liệu ngữ cảnh, các trọng số trong mỗi dòng cộng t
 score = (wV × V + wT × T + wG × G + wH × H) / tổng trọng số dùng được
 ```
 
-Ví dụ, `titleScore = 0.90`, `textScore = 0.72` cho `T = 0.84`. Nếu hai ảnh có cosine `0.96` và bài Found đúng vùng, đúng khoảng thời gian, điểm cuối bằng `0.35 × 0.96 + 0.30 × 0.84 + 0.20 × 1 + 0.15 × 1 = 0.938`. Nếu cùng bài Found nằm ngoài khoảng thời gian 24 giờ thì điểm còn `0.788`. [Công thức trong Core](../../apps/core/src/modules/matching/matching-context.ts)
+Ví dụ, `titleScore = 0.90`, `textScore = 0.72` cho `T = 0.84`. Nếu hai ảnh có cosine `0.96` và bài Found đúng vùng, đúng khoảng thời gian, điểm cuối bằng `0.45 × 0.96 + 0.20 × 0.84 + 0.20 × 1 + 0.15 × 1 = 0.950`. Nếu cùng bài Found nằm ngoài khoảng thời gian 24 giờ thì điểm còn `0.800`. [Công thức trong Core](../../apps/core/src/modules/matching/matching-context.ts)
 
 ## Điểm cho giấy tờ
 

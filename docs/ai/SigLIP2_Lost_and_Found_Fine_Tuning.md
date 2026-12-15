@@ -32,14 +32,16 @@ SigLIP 2 chấm ảnh và văn bản cho các bài báo đồ vật thông thư�
 
 | Tín hiệu ảnh | Điểm ảnh | Ảnh | Văn bản | Địa điểm | Thời gian |
 |---|---|---:|---:|---:|---:|
-| Cosine ảnh–ảnh từ `0,70`, điểm chéo vắng mặt hoặc lớn hơn `−0,95` | Cosine ảnh–ảnh | 35% | 30% | 20% | 15% |
+| Cosine ảnh–ảnh từ `0,70`, điểm chéo vắng mặt hoặc lớn hơn `−0,95` | Cosine ảnh–ảnh | 45% | 20% | 20% | 15% |
 | Chỉ một phía có ảnh | `C` | 5% | 60% | 20% | 15% |
 | Hai phía có ảnh, cosine dưới `0,70` hoặc điểm chéo từ `−0,95` trở xuống | `(C + 1) / 2` | 5% | 60% | 20% | 15% |
 
 Điểm tổng là trung bình có trọng số của các thành phần dùng được. Khi thiếu tọa độ hoặc bán kính, Core bỏ phần địa điểm và chia lại theo tổng trọng số còn lại. Cặp thiếu tín hiệu ảnh ở cả hai phía bị loại. Việc giảm trọng số ảnh khi điểm chéo rất thấp giúp hạn chế gợi ý sai do nhiều bài dùng chung ảnh minh họa.
 
-Ví dụ, hai ảnh có cosine `0,96` và dùng bộ trọng số 35/30/20/15. Nếu điểm văn bản là `0,84`, địa điểm và thời gian đều đạt `1`, điểm tổng là **0,938**. Khi mốc Found cách khoảng Lost 24 giờ, chỉ riêng điểm thời gian giảm từ `1` xuống `0` cũng làm điểm tổng còn **0,788**. [Công thức trong Core](../../apps/core/src/modules/matching/matching-context.ts) · [Mã suy luận SigLIP 2](../../notebooks/siglip2_matching.py) · [Các ca kiểm thử](matching-test-cases.md)
+Ví dụ, hai ảnh có cosine `0,96` và dùng bộ trọng số 45/20/20/15. Nếu điểm văn bản là `0,84`, địa điểm và thời gian đều đạt `1`, điểm tổng là **0,950**. Khi mốc Found cách khoảng Lost 24 giờ, chỉ riêng điểm thời gian giảm từ `1` xuống `0` cũng làm điểm tổng còn **0,800**. [Công thức trong Core](../../apps/core/src/modules/matching/matching-context.ts) · [Mã suy luận SigLIP 2](../../notebooks/siglip2_matching.py) · [Các ca kiểm thử](matching-test-cases.md)
 
 ## Kết quả chạy
 
-![alt text](image-2.png)
+Ảnh chụp kết quả khi trọng số ảnh–ảnh còn ở mức 45%. 
+
+![Bảng điểm với trọng số ảnh–ảnh 35%](image-1.png)

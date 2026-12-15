@@ -97,8 +97,8 @@ export function contextualScore({ titleScore, textScore, imagePairScore, crossMo
   if (visual == null) return;
   // With one photo, keep the signed cross-modal score as the only visual evidence.
   const image = !useImagePair && imagePairScore != null ? (visual + 1) / 2 : visual;
-  const imageWeight = useImagePair ? 35 : 5;
-  const textWeight = useImagePair ? 30 : 60;
+  const imageWeight = useImagePair ? 45 : 5;
+  const textWeight = useImagePair ? 20 : 60;
   const text = titleScore == null ? textScore : (2 * titleScore + textScore) / 3;
   let total = imageWeight * image + textWeight * text;
   let weight = imageWeight + textWeight;
