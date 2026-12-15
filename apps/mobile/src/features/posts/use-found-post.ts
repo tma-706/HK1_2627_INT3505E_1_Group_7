@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { BackHandler } from 'react-native';
 import { isDocumentCategory, type DocumentDetails } from '@lost-found/post-rules/categories';
-import { attachDraftPhotos, checkActive } from './draft-photos';
+import { attachDraftPhotos, checkActive, startDocumentPhotoRedactions } from './draft-photos';
 import { useDraftPhotos } from './use-draft-photos';
 import { postTitle } from './post-category';
 import { dateTimeValue, selectedDateTime, type DateTimeValue } from './post-time';
@@ -124,7 +124,11 @@ export function useFoundPost({ token, resumeId, resumeQuestions, onBack, onLogin
       setPublicLocationLabel(saved.publicLocationLabel ?? '');
       setOccurredAt(dateTimeValue(new Date(saved.occurredAt)));
       setLocation(saved.location?.kind === 'point' ? saved.location : null);
-      if (resumeQuestions) setStep('questions');
+      if (resumeQuestions) {
+        if (isDocumentCategory(saved.categoryId)) await startDocumentPhotoRedactions(api, saved.photoUploadIds);
+        checkActive(signal);
+        setStep('questions');
+      }
     });
     return () => {
       const request = active.current;
@@ -253,9 +257,9 @@ export function useFoundPost({ token, resumeId, resumeQuestions, onBack, onLogin
     draft.photoUploadIds.every(id => statuses.some(photo => photo.uploadId === id && photo.status === 'ready' &&
       (!isDocumentCategory(draft.categoryId) || photo.documentProcessing?.status === 'approved'))) &&
     review?.publishable && review.verificationQuestionWarnings !== undefined && !textEdit);
-  const previewPhotos = (uploadIds ?? []).flatMap((imageId, index) => {
+  const previewPhotos = (isDocumentCategory(draft?.categoryId ?? '') ? [] : uploadIds ?? []).flatMap((imageId, index) => {
     const photo = statuses.find(value => value.uploadId === imageId);
-    const url = isDocumentCategory(draft?.categoryId ?? '') ? photo?.documentProcessing?.previewUrl : photo?.previewUrl;
+    const url = photo?.previewUrl;
     return photo?.status === 'ready' && url
       ? [{ imageId, url, altText: `Ảnh ${index + 1}` }] : [];
   });
@@ -270,13 +274,11 @@ export function useFoundPost({ token, resumeId, resumeQuestions, onBack, onLogin
     }, true);
   }
 
-  function savePhotos() {
-    run(async (api, signal) => { await save(api, signal); }, false, pendingPhotos.length);
-  }
-
   function continueToQuestions() {
     run(async (api, signal) => {
-      await save(api, signal);
+      const saved = await save(api, signal);
+      if (isDocumentCategory(saved.categoryId)) await startDocumentPhotoRedactions(api, saved.photoUploadIds);
+      checkActive(signal);
       setStep('questions');
     }, false, pendingPhotos.length);
   }
@@ -298,7 +300,7 @@ export function useFoundPost({ token, resumeId, resumeQuestions, onBack, onLogin
   }
 
   return {
-    step, draft, busy, issue, postId, back, publish, preview, addPhotos, savePhotos,
+    step, draft, busy, issue, postId, back, publish, preview, addPhotos,
     categoryId, changeCategory, customTitle, setCustomTitle, documentDetails, setDocumentDetails,
     location, setLocation, mapInteracting, setMapInteracting, pendingPhotos, pickingPhotos, photoCount, removePending,
     privateNote, setPrivateNote, publicLocationLabel, setPublicLocationLabel, occurredAt, setOccurredAt,

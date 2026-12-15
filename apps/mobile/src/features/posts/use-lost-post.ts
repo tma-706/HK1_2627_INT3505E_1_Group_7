@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { BackHandler } from 'react-native';
 import { isDocumentCategory, type DocumentDetails } from '@lost-found/post-rules/categories';
-import { attachDraftPhotos, checkActive } from './draft-photos';
+import { attachDraftPhotos, checkActive, startDocumentPhotoRedactions } from './draft-photos';
 import { useDraftPhotos } from './use-draft-photos';
 import { postTitle } from './post-category';
 import { searchRadius } from '@lost-found/post-rules/geo';
@@ -121,8 +121,9 @@ export function useLostPost({ token, resumeId, onBack, onLogin, onDraftKnown }: 
   }, []);
 
   const uploadIds = draft?.photoUploadIds;
+  const documentCategory = isDocumentCategory(draft?.categoryId ?? '');
   useEffect(() => {
-    if (step === 'complete' || !uploadIds?.length) return;
+    if (step === 'complete' || documentCategory || !uploadIds?.length) return;
     const request = new AbortController();
     let timer: ReturnType<typeof setTimeout>;
     async function refresh() {
@@ -137,7 +138,7 @@ export function useLostPost({ token, resumeId, onBack, onLogin, onDraftKnown }: 
     }
     void refresh();
     return () => { request.abort(); clearTimeout(timer); };
-  }, [step, token, uploadIds]);
+  }, [step, token, uploadIds, documentCategory]);
 
   function back() {
     if (busy || pickingPhotos) return;
@@ -208,7 +209,9 @@ export function useLostPost({ token, resumeId, onBack, onLogin, onDraftKnown }: 
     run('Đang chuẩn bị xem trước…', async (api, signal) => {
       const saved = await save(api, signal);
       const current = await api.draft(saved.draftId);
-      const images = await Promise.all(current.photoUploadIds.map(id => api.photo(id)));
+      const images = isDocumentCategory(current.categoryId)
+        ? await startDocumentPhotoRedactions(api, current.photoUploadIds)
+        : await Promise.all(current.photoUploadIds.map(id => api.photo(id)));
       checkActive(signal);
       remember(current);
       setPhotos(images);
@@ -231,17 +234,13 @@ export function useLostPost({ token, resumeId, onBack, onLogin, onDraftKnown }: 
     }, true);
   }
 
-  function savePhotos() {
-    run('Đang lưu ảnh…', async (api, signal) => { await save(api, signal); }, false, pendingPhotos.length);
-  }
-
   function changeCategory(value: string) {
     setCategoryId(value);
     setIssue(undefined);
   }
 
   return {
-    step, draft, busy, issue, postId, back, publish, preview, addPhotos, savePhotos,
+    step, draft, busy, issue, postId, back, publish, preview, addPhotos,
     categoryId, changeCategory, customTitle, setCustomTitle, documentDetails, setDocumentDetails,
     location, setLocation, mapInteracting, setMapInteracting, pendingPhotos, pickingPhotos, photoCount, removePending,
     description, setDescription, range, setRange, photos, setPhotos, removePhoto, loadDraft, ready,

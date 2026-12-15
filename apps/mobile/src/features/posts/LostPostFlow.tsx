@@ -21,18 +21,19 @@ export default function LostPostFlow({ token, resumeId, onBack, onLogin, onMyPos
   onMyPosts: (postId?: string) => void; onDraftKnown: (draftId: string) => void;
 }) {
   const {
-    step, draft, busy, issue, postId, back, publish, preview, addPhotos, savePhotos,
+    step, draft, busy, issue, postId, back, publish, preview, addPhotos,
     categoryId, changeCategory, customTitle, setCustomTitle, documentDetails, setDocumentDetails,
     location, setLocation, mapInteracting, setMapInteracting, pendingPhotos, pickingPhotos, photoCount, removePending,
     description, setDescription, range, setRange, photos, setPhotos, removePhoto, loadDraft, ready,
   } = useLostPost({ token, resumeId, onBack, onLogin, onDraftKnown });
 
+  const documentCategory = isDocumentCategory(draft?.categoryId ?? '');
   const photoRows = draft?.photoUploadIds.map((id, index) => {
     const photo = photos.find(value => value.uploadId === id);
     return <View style={styles.card} key={id}>
-      {!isDocumentCategory(draft.categoryId) && photo && displayablePhoto(photo.previewUrl) && <SignedPreviewImage uri={photo.previewUrl}
+      {!documentCategory && photo && displayablePhoto(photo.previewUrl) && <SignedPreviewImage uri={photo.previewUrl}
         style={styles.photo} accessibilityLabel={`Ảnh ${index + 1}`} />}
-      <Text>{`Ảnh ${index + 1} · ${photo ? photoMessages[photo.status] : 'Đang tải trạng thái'}`}</Text>
+      <Text>{`Ảnh ${index + 1}`}{!documentCategory && ` · ${photo ? photoMessages[photo.status] : 'Đang tải trạng thái'}`}</Text>
       {step === 'details' && <Button title="Gỡ ảnh" disabled={!!busy} onPress={() => removePhoto(id)} />}
     </View>;
   });
@@ -60,10 +61,11 @@ export default function LostPostFlow({ token, resumeId, onBack, onLogin, onMyPos
           <Text>{draft.location?.kind === 'circle'
             ? `VNU Xuân Thủy · Bán kính ${draft.location.radiusM} m` : fields.location}</Text>
         </View>
-        {photoRows}
-        {isDocumentCategory(draft.categoryId) && draft.photoUploadIds.length > 0 && <DocumentPhotoReview token={token} ids={draft.photoUploadIds} onPhotos={setPhotos} />}
-        {!ready && <Text accessibilityRole="alert" style={styles.error}>{draft.location ? fields.photoUploadIds : fields.location}</Text>}
-        <Button title="Sửa thông tin" onPress={back} disabled={!!busy} />
+        {documentCategory
+          ? draft.photoUploadIds.length > 0 && <DocumentPhotoReview token={token} ids={draft.photoUploadIds} onPhotos={setPhotos} />
+          : photoRows}
+        {!ready && (!draft.location || !documentCategory) &&
+          <Text accessibilityRole="alert" style={styles.error}>{draft.location ? fields.photoUploadIds : fields.location}</Text>}
         <Button title="Xác nhận báo mất" tone="primary" onPress={publish} disabled={!!busy || !ready} />
       </> : resumeId && !draft ? <>
         <Button title="Thử tải lại bản nháp" onPress={loadDraft} disabled={!!busy} />
@@ -88,13 +90,10 @@ export default function LostPostFlow({ token, resumeId, onBack, onLogin, onMyPos
         </View>)}
         {issue?.field === 'photos' && <Text accessibilityRole="alert" style={styles.error}>{issue.message}</Text>}
         <Button title="Thêm ảnh" onPress={() => void addPhotos()} disabled={!!busy || pickingPhotos || photoCount >= 5} />
-        {isDocumentCategory(categoryId) && <Button title="Lưu ảnh để che và xem trước" disabled={!!busy || pickingPhotos}
-          onPress={savePhotos} />}
-        {draft && isDocumentCategory(draft.categoryId) && draft.photoUploadIds.length > 0 && <DocumentPhotoReview token={token} ids={draft.photoUploadIds} onPhotos={setPhotos} />}
       </>}
     </ScrollView>
     {step === 'details' && !issue?.unavailable && !issue?.unknown && (!resumeId || draft) && <View style={styles.footer}>
-      <Button title="Xem trước" tone="primary" onPress={preview} disabled={!!busy || pickingPhotos} />
+      <Button title="Tiếp tục" tone="primary" onPress={preview} disabled={!!busy || pickingPhotos} />
     </View>}
   </Screen>;
 }

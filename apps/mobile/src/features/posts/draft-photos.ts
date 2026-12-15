@@ -2,6 +2,7 @@ import type { PendingPhoto } from '../media/image-upload';
 import type { Draft, postDraftApi } from './post-draft-api';
 
 type PhotoApi = Pick<ReturnType<typeof postDraftApi>, 'uploadPhoto' | 'update'>;
+type DocumentPhotoApi = Pick<ReturnType<typeof postDraftApi>, 'photo' | 'redactPhoto'>;
 
 export function checkActive(signal: AbortSignal) {
   if (signal.aborted) throw new Error('Request cancelled');
@@ -24,4 +25,14 @@ export async function attachDraftPhotos(api: PhotoApi, signal: AbortSignal, draf
     attached(pending);
   }
   return saved;
+}
+
+export async function startDocumentPhotoRedactions(api: DocumentPhotoApi, ids: string[]) {
+  const photos = await Promise.all(ids.map(id => api.photo(id)));
+  return Promise.all(photos.map(async photo => {
+    if (photo.documentProcessing || (photo.status !== 'processing' && photo.status !== 'ready')) return photo;
+    // The preview polls the job and offers a retry if the request did not reach the server.
+    const documentProcessing = await api.redactPhoto(photo.uploadId).catch(() => null);
+    return { ...photo, documentProcessing };
+  }));
 }

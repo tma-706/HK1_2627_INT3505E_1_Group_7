@@ -20,7 +20,7 @@ export default function FoundPostFlow({ token, resumeId, resumeQuestions, onBack
   onMyPosts: (postId?: string) => void; onDraftKnown: (draftId: string) => void;
 }) {
   const {
-    step, draft, busy, issue, postId, back, publish, preview, addPhotos, savePhotos,
+    step, draft, busy, issue, postId, back, publish, preview, addPhotos,
     categoryId, changeCategory, customTitle, setCustomTitle, documentDetails, setDocumentDetails,
     location, setLocation, mapInteracting, setMapInteracting, pendingPhotos, pickingPhotos, photoCount, removePending,
     privateNote, setPrivateNote, publicLocationLabel, setPublicLocationLabel, occurredAt, setOccurredAt,
@@ -74,9 +74,6 @@ export default function FoundPostFlow({ token, resumeId, resumeQuestions, onBack
         {issue?.field === 'photos' && <Text accessibilityRole="alert" style={styles.error}>{issue.message}</Text>}
         {photoCount === 0 && <Text style={styles.hint}>Cần ít nhất một ảnh để đăng bài.</Text>}
         <Button title="Thêm ảnh" disabled={busy || pickingPhotos || photoCount >= 5} onPress={() => void addPhotos()} />
-        {isDocumentCategory(categoryId) && <Button title="Lưu ảnh để che và xem trước" disabled={busy || pickingPhotos}
-          onPress={savePhotos} />}
-        {draft && isDocumentCategory(draft.categoryId) && <DocumentPhotoReview token={token} ids={draft.photoUploadIds} onPhotos={setStatuses} />}
       </>}
       {actions && step === 'questions' && draft && <>
         <Text style={styles.step}>2. Xác minh</Text>
@@ -85,7 +82,8 @@ export default function FoundPostFlow({ token, resumeId, resumeQuestions, onBack
           onLogin={() => onLogin(draft.draftId, true)} onDenied={denyDraft} />
       </>}
       {actions && step === 'preview' && review && draft && <>
-        {isDocumentCategory(draft.categoryId) && <DocumentPhotoReview token={token} ids={draft.photoUploadIds} onPhotos={setStatuses} />}
+        {isDocumentCategory(draft.categoryId) && draft.photoUploadIds.length > 0 &&
+          <DocumentPhotoReview token={token} ids={draft.photoUploadIds} onPhotos={setStatuses} />}
         <FeedPostDetails type="found" title={review.titlePreview} areaId={draft.areaId} publicLocationLabel={review.publicLocationLabelPreview ?? undefined} occurredAt={draft.occurredAt}
           photos={previewPhotos} />
         {draft.photoUploadIds.length === 0 && <Text accessibilityRole="alert" style={styles.error}>

@@ -51,7 +51,7 @@ export default function DocumentFields({ category, onCategory, title, onTitle, e
         <View style={detailsOpen ? styles.chevronUp : styles.chevronDown}><Icon name="next" color={colors.accent} size={18} /></View>
       </Pressable>
       {detailsOpen && <View style={styles.detailFields}>
-        {postType === 'found' && <Text style={styles.hint}>Khi bạn che ảnh, hệ thống sẽ đọc thông tin trên giấy tờ. Bạn có thể bổ sung nếu ảnh khó đọc.</Text>}
+        {postType === 'found' && <Text style={styles.hint}>Hệ thống đọc thông tin từ ảnh giấy tờ khi bạn bấm Tiếp tục. Bạn có thể bổ sung nếu ảnh khó đọc.</Text>}
         {Object.entries(labels).map(([key, label]) => {
           const field = key as keyof DocumentDetails;
           return <View key={field} style={styles.field}>
