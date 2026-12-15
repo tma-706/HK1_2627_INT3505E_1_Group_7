@@ -5,7 +5,7 @@ import type { SessionAccess } from '../../shared/session-context.js';
 import { api } from '../../shared/http/http.js';
 import { uuid } from '../../shared/uuid.js';
 import { formats } from '../media/image-formats.js';
-import { sessionHandler } from '../../shared/http/session-http.js';
+import { sessionHandler, registerSessionErrors } from '../../shared/http/session-http.js';
 import type { SessionContext } from '../../shared/session-context.js';
 import { OperationError } from '../../shared/operation-error.js';
 import { bodyRecord } from '../../shared/input.js';
@@ -80,6 +80,7 @@ export function draftPhotoHandlers(identity: SessionAccess, storage: PostStorage
 }
 
 export async function registerDraftUploads(app: FastifyInstance, identity: SessionAccess, storage: PostStorage) {
+  registerSessionErrors(app);
   app.post(`${api}/post-drafts/:draftId/uploads`, { bodyLimit: 8192 }, sessionHandler(identity, true, async (request, context) => {
     const { draftId } = request.params as { draftId: string };
     const draft = await ownDraft(context, draftId, true);

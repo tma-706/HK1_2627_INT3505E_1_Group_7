@@ -11,3 +11,6 @@
 /apps/mobile/android/
 /apps/mobile/ios/
 /security-results/
+
+# Dependencies for the isolated contract test package.
+/tests/contract/node_modules/
