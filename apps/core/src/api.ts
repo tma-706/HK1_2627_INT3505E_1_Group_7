@@ -69,7 +69,7 @@ if (identityDb && identity) {
   app.register(scope => registerClaimRoutes(scope, identity, cursorSecret, origin.origin, media));
   app.register(scope => registerConversationRoutes(scope, identity, cursorSecret));
   app.register(scope => registerDismissalRoutes(scope, identity));
-  app.register(scope => registerMatchingRoutes(scope, identity, documentMatchingEnabled, semanticMatcher));
+  app.register(scope => registerMatchingRoutes(scope, identity, documentMatchingEnabled, semanticMatcher, media));
 }
 
 if (media) {

@@ -329,7 +329,7 @@
     description: >-
       Core chọn matcher theo category của bài Lost đang mở và hiển thị, chỉ tác giả có phiên hợp lệ mới đọc được.
       Matcher giấy tờ trả tối đa 10 gợi ý theo mức bằng chứng rồi theo điểm.
-      SigLIP 2 trả tối đa 5 gợi ý, xếp hạng tối đa 200 bài Found đang mở và hiển thị ngoài nhóm giấy tờ.
+      SigLIP 2 trả tối đa 10 gợi ý, xếp hạng tối đa 200 bài Found đang mở và hiển thị ngoài nhóm giấy tờ.
       Core ưu tiên bài cùng danh mục cụ thể rồi đến bài mới hơn. Bài Lost cũ chưa có danh mục dùng SigLIP 2.
       Dữ liệu đưa vào SigLIP 2 gồm mô tả Lost và tiêu đề, mô tả công khai của Found sau khi xử lý văn bản.
       Cả hai nhánh loại bài Found của chính người xem, bài họ đã xoá khỏi gợi ý và bài đã từ chối yêu cầu nhận đồ của họ.
