@@ -845,7 +845,7 @@
       '404':
         $ref: ../components/responses.yaml#/concealed
       '409':
-        description: Bài đã đóng, đã trao trả hoặc không hiển thị.
+        $ref: ../components/responses.yaml#/conflict
       '503':
         $ref: ../components/responses.yaml#/unavailable
 /me/posts/{postId}/location:
@@ -1245,6 +1245,7 @@
               needsReviewAt: '2026-12-01T05:00:00Z'
               counterpartConfirmed: false
               viewerRole: initiator
+              viewerItemRole: finder
               myCancellationConsent: null
               otherCancellationConsent: null
               canConfirm: false

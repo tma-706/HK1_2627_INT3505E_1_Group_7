@@ -254,8 +254,6 @@ components:
       $ref: ./components/schemas/PublishPost.yaml
     MyPostInteractionHistory:
       $ref: ./components/schemas/MyPostInteractionHistory.yaml
-    ReturnRequest:
-      $ref: ./components/schemas/ReturnRequest.yaml
     ClosureResult:
       $ref: ./components/schemas/ClosureResult.yaml
     ClosePost:

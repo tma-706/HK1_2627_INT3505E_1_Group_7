@@ -103,8 +103,9 @@
 /item-categories:
   get:
     tags:
-      - Bài viết
+      - Bài đăng
     summary: Danh mục loại đồ và chiến lược đối sánh
+    description: Return the supported item categories and enabled matching strategies.
     operationId: listItemCategories
     x-use-cases:
       - UC05
