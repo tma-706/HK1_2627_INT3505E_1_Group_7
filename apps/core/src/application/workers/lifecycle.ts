@@ -4,6 +4,7 @@ import type { Pool } from 'pg';
 import { createMediaStorage } from '../../modules/media/storage.js';
 import { createSemanticWorker } from '../../modules/matching/semantic-worker.js';
 import type { SemanticMatcher } from '../../modules/matching/semantic-suggestions.js';
+import type { MatchingStorage } from '../../modules/matching/matching-context.js';
 import { deliverReturnReminders } from '../../modules/conversations/message-notifications.js';
 import { startImageWorker } from './image-worker.js';
 import { startDocumentTasks } from './document-workers.js';
@@ -25,8 +26,8 @@ export function registerImageWorkers(app: FastifyInstance, imageWorkerDb: Pool, 
   });
 }
 
-export function registerSemanticWorker(app: FastifyInstance, identityDb: Pool, semanticMatcher: SemanticMatcher) {
-  const processMatch = createSemanticWorker(identityDb, semanticMatcher);
+export function registerSemanticWorker(app: FastifyInstance, identityDb: Pool, semanticMatcher: SemanticMatcher, storage?: MatchingStorage) {
+  const processMatch = createSemanticWorker(identityDb, semanticMatcher, storage);
   const controller = new AbortController();
   let running: Promise<void>;
   app.addHook('onReady', async () => {

@@ -8,6 +8,7 @@ import { registerPublicPostPhotos } from '../../../apps/core/dist/modules/posts/
 import { registerPostDrafts } from '../../../apps/core/dist/modules/posts/drafts.js';
 import { registerDraftUploads, draftPhotoHandlers } from '../../../apps/core/dist/modules/posts/draft-images.js';
 import { registerDocumentRoutes } from '../../../apps/core/dist/modules/documents/routes.js';
+import { createSemanticWorker } from '../../../apps/core/dist/modules/matching/semantic-worker.js';
 import { registerMatchingRoutes } from '../../../apps/core/dist/modules/matching/routes.js';
 import { createDocumentWorker } from '../../../apps/core/dist/modules/documents/worker.js';
 import { createMatchingWorker } from '../../../apps/core/dist/modules/matching/worker.js';
@@ -56,15 +57,16 @@ app.register(scope=>registerDraftUploads(scope,identity,storage));
 app.register(scope=>registerDocumentRoutes(scope,identity,storage,true));
 let gallery;
 let duringRank;
-app.register(scope => registerMatchingRoutes(scope, identity, true, {
+app.register(scope => registerMatchingRoutes(scope, identity, true, true));
+const runMatch = createSemanticWorker(core, {
   minScore: 0.90,
   async rank(text, candidates) {
-    assert.equal(text, 'Mất ví da, liên hệ [đã che]');
+    assert.equal(text.description, 'Mất ví da, liên hệ [đã che]');
     gallery = candidates;
     await duringRank?.();
     return candidates.map(({ postId }, index) => ({ candidatePostId: postId, score: index < 2 ? 0.97 - index * 0.01 : 0.2 }));
   },
-}));
+});
 registerPublicPostPhotos(app, reader, storage);
 app.get('/api/v1/uploads/:uploadId',draftPhotoHandlers(identity,storage).status);
 async function request(owner,method,path,body,status=200) {
@@ -218,6 +220,8 @@ try {
     duringRank = async () => {
       await admin.query("UPDATE public.posts SET visibility='hidden' WHERE post_id=$1", [run + '205']);
     };
+    await admin.query("UPDATE public.post_match_outbox SET next_attempt_at='-infinity' WHERE post_id=$1", [lost.postId]);
+    assert.equal(await runMatch(), 'completed');
     const result = await request(loser, 'GET', path);
     duringRank = undefined;
     assert.equal(result.strategy, 'semantic');

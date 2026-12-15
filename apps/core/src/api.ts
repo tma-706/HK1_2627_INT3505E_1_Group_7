@@ -53,7 +53,7 @@ const identity = identityDb && createIdentityService(identityDb, loadOutboxKey(p
 if (imageWorkerDb) registerImageWorkers(app, imageWorkerDb, origin.origin);
 
 if (identityDb && identity) {
-  if (semanticMatcher) registerSemanticWorker(app, identityDb, semanticMatcher);
+  if (semanticMatcher) registerSemanticWorker(app, identityDb, semanticMatcher, media);
   const googleClientId = process.env.LF_GOOGLE_WEB_CLIENT_ID;
   const googleIdentity = googleClientId && createGoogleIdentity(identityDb,
     loadOutboxKey(process.env.LF_IDENTITY_OUTBOX_KEY), googleTokenVerifier(googleClientId));
@@ -69,7 +69,7 @@ if (identityDb && identity) {
   app.register(scope => registerClaimRoutes(scope, identity, cursorSecret, origin.origin, media));
   app.register(scope => registerConversationRoutes(scope, identity, cursorSecret));
   app.register(scope => registerDismissalRoutes(scope, identity));
-  app.register(scope => registerMatchingRoutes(scope, identity, documentMatchingEnabled, semanticMatcher, media));
+  app.register(scope => registerMatchingRoutes(scope, identity, documentMatchingEnabled, Boolean(semanticMatcher)));
 }
 
 if (media) {

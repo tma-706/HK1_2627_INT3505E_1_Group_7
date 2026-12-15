@@ -4,6 +4,7 @@ import { randomBytes, randomUUID } from 'node:crypto';
 import { createRequire } from 'node:module';
 import { createIdentityService } from '../../../apps/core/dist/modules/identity/service.js';
 import { tokenDigest } from '../../../apps/core/dist/modules/identity/credentials.js';
+import { createSemanticWorker } from '../../../apps/core/dist/modules/matching/semantic-worker.js';
 import { registerMatchingRoutes } from '../../../apps/core/dist/modules/matching/routes.js';
 import { registerDismissalRoutes } from '../../../apps/core/dist/modules/posts/dismissal-routes.js';
 import { registerPosts } from '../../../apps/core/dist/modules/posts/feed.js';
@@ -26,17 +27,18 @@ const origin = 'https://example.test';
 let duringRank;
 let rankedIds;
 let rankingInput;
-app.register(scope => registerMatchingRoutes(scope, identity, true, {
+app.register(scope => registerMatchingRoutes(scope, identity, true, true));
+const runMatch = createSemanticWorker(core, {
   minScore: 0.9,
-  async rank(description, candidates) {
-    rankingInput = { description, candidates };
+  async rank(query, candidates) {
+    rankingInput = { query, candidates };
     rankedIds = candidates.map(item => item.postId);
     await duringRank?.();
     return candidates.map(item => ({
-      candidatePostId: item.postId, score: item.description.includes(marker) ? 0.95 : 0.2,
+      candidatePostId: item.postId, score: item.title.includes(marker) ? 0.95 : 0.2,
     }));
   },
-}));
+});
 app.register(scope => registerDismissalRoutes(scope, identity));
 app.register(scope => registerPostDrafts(scope, identity, origin));
 registerPosts(app, reader, 'test-cursor-secret', origin, identity);
@@ -74,6 +76,12 @@ async function request(owner, method, path, status = 200, payload) {
   });
   assert.equal(response.statusCode, status, `${method} ${path}: ${response.body}`);
   return response.body ? response.json() : undefined;
+}
+async function matchLost(postId) {
+  await admin.query(`INSERT INTO public.post_match_outbox (event_id,post_id,revision,next_attempt_at)
+    VALUES (gen_random_uuid(),$1,1,'-infinity')
+    ON CONFLICT (post_id,revision) DO UPDATE SET delivery_status='queued',next_attempt_at='-infinity'`, [postId]);
+  assert.equal(await runMatch(), 'completed');
 }
 const ids = page => page.items.map(item => item.postId);
 const suggestions = id => `me/posts/${id}/match-suggestions`;
@@ -133,12 +141,17 @@ try {
   assert.ok(ids(await request(undefined, 'GET', circle)).includes(found));
   assert.ok(ids(await request(owner, 'GET', circle)).includes(found));
   console.log('PASS public area opt-in for guests and members');
+  assert.deepEqual(ids(await request(owner, 'GET', suggestions(lost))), []);
+  assert.equal(rankingInput, undefined);
+  await matchLost(strangerLost);
+  await matchLost(lost);
   const initial = await request(owner, 'GET', suggestions(lost));
   assert.ok(ids(initial).includes(found));
   assert.ok(!rankedIds.includes(self));
-  assert.equal(rankingInput.description, marker + ' Lost\nSynthetic test post description');
+  assert.equal(rankingInput.query.title, marker + ' Lost');
+  assert.equal(rankingInput.query.description, 'Synthetic test post description');
   assert.equal(rankingInput.candidates.find(item => item.postId === found).description,
-    marker + ' Found\nMouse with a scratch, contact [đã che]');
+    'Mouse with a scratch, contact [đã che]');
   assert.equal(rankingInput.candidates.find(item => item.postId === other).description, marker + ' Other');
   const publicFound = await request(undefined, 'GET', 'posts/' + found);
   assert.equal(publicFound.description, '');
@@ -150,6 +163,7 @@ try {
   await request(owner, 'PUT', dismissal(found), 204);
   await request(owner, 'PUT', dismissal(found), 204);
   assert.ok(!ids(await request(owner, 'GET', suggestions(lost))).includes(found));
+  await matchLost(lost);
   assert.ok(!rankedIds.includes(found));
   assert.ok(ids(await request(stranger, 'GET', suggestions(strangerLost))).includes(found));
   const ownerPage = await request(owner, 'GET', feed);
@@ -167,6 +181,7 @@ try {
   assert.deepEqual(ids(await request(owner, 'GET', feed)), [found]);
   assert.ok(ids(await request(owner, 'GET', suggestions(lost))).includes(found));
   duringRank = () => request(owner, 'PUT', dismissal(found), 204);
+  await matchLost(lost);
   assert.ok(!ids(await request(owner, 'GET', suggestions(lost))).includes(found));
   assert.ok(rankedIds.includes(found));
   duringRank = undefined;
@@ -174,10 +189,12 @@ try {
   console.log('PASS dismiss and restore across suggestions and feed, with account isolation');
 
   duringRank = () => reject(owner, found);
+  await matchLost(lost);
   assert.ok(!ids(await request(owner, 'GET', suggestions(lost))).includes(found));
   assert.ok(rankedIds.includes(found));
   duringRank = undefined;
   await request(owner, 'GET', suggestions(lost));
+  await matchLost(lost);
   assert.ok(!rankedIds.includes(found));
   assert.ok(ids(await request(stranger, 'GET', suggestions(strangerLost))).includes(found));
   assert.deepEqual(ids(await request(owner, 'GET', feed)), [found]);
@@ -188,6 +205,8 @@ try {
   await admin.query(`INSERT INTO public.post_interactions
     (interaction_kind,interaction_id,post_id,post_type,sender_account_id,status)
     VALUES ('claim',$1,$2,'found',$3,'pending')`, [activeId, claimed, owner.id]);
+  await matchLost(strangerLost);
+  await matchLost(lost);
   assert.ok(!ids(await request(owner, 'GET', suggestions(lost))).includes(claimed));
   assert.ok(ids(await request(stranger, 'GET', suggestions(strangerLost))).includes(claimed));
   await admin.query("UPDATE public.post_interactions SET status='approved' WHERE interaction_id=$1", [activeId]);

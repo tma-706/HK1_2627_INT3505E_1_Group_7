@@ -11,16 +11,25 @@ const found = { postId: 'found', categoryId: 'wallet', title: 'Ví nhặt đư�
 const other = { ...found, postId: 'other' };
 const job = { event_id: 'job', post_id: 'found', attempts: 1, after_lost_id: null };
 
-test('interactive matching sends separate text fields and ranks with time and location', async () => {
+test('worker sends text, image, time and location and applies the threshold to the combined score', async () => {
   const context = new Map([
-    ['lost', { occurredAt: deadline, occurredUntil: null, latitude: 21, longitude: 105, radius: 500, photoKey: null }],
-    ['found', { occurredAt: deadline, occurredUntil: null, latitude: 21, longitude: 105, radius: null, photoKey: null }],
+    ['lost', { occurredAt: deadline, occurredUntil: null, latitude: 21, longitude: 105, radius: 500, photoKey: 'lost.webp' }],
+    ['found', { occurredAt: deadline, occurredUntil: null, latitude: 21, longitude: 105, radius: null, photoKey: 'found.webp' }],
     ['other', { occurredAt: new Date(+deadline + 72 * 60 * 60 * 1000), occurredUntil: null, latitude: 22, longitude: 105, radius: null, photoKey: null }],
   ]);
   const matcher = {
-    minScore: 0.9,
-    rank: () => assert.fail('Expected contextual matcher'),
-    async rankContextual(query, candidates) {
+    minScore: 0.85,
+    async rank(query, candidates) {
+      assert.equal(query.latitude, 21);
+      assert.equal(query.longitude, 105);
+      assert.equal(query.radiusM, 500);
+      assert.equal(query.occurredAt, deadline);
+      assert.equal(candidates[0].occurredAt, deadline);
+      assert.equal(candidates[0].longitude, 105);
+      for (const post of [query, candidates[0]]) {
+        assert.equal(Buffer.from(post.imageBase64, 'base64').toString('ascii', 8, 12), 'WEBP');
+        assert.ok(!('photoKey' in post));
+      }
       assert.equal(query.title, lost.title);
       assert.equal(query.description, lost.description);
       assert.equal(candidates[0].title, found.title);
@@ -31,8 +40,10 @@ test('interactive matching sends separate text fields and ranks with time and lo
       ];
     },
   };
-  const { scores } = await rankCandidates(matcher, lost, [found, other], context);
-  assert.deepEqual(scores.map(item => item.candidatePostId), ['found', 'other']);
+  const { scores } = await rankCandidates(matcher, lost, [found, other], context, {
+    readAvatar: async () => Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"/>'),
+  });
+  assert.deepEqual(scores.map(item => item.candidatePostId), ['found']);
   assert.ok(Math.abs(scores[0].score - 0.86) < 1e-12);
 });
 
@@ -53,6 +64,10 @@ test('Lost renewal is scoped to an open owned post and a replay keeps the new de
   closed.assertDone();
 });
 
+const contextRows = [lost, found, other].map(({ postId }) => ({
+  postId, occurredAt: deadline, occurredUntil: null, latitude: null, longitude: null, radius: null, photoKey: null,
+}));
+
 test('reverse matching checkpoints the Lost scan and only notifies for the triggering Found', async () => {
   const db = scriptedDb(
     { sql: /SKIP LOCKED/, rows: [job] },
@@ -61,9 +76,11 @@ test('reverse matching checkpoints the Lost scan and only notifies for the trigg
     { sql: /^BEGIN$/ },
     { sql: /set_config/, check: args => assert.deepEqual(args, ['owner']) },
     { sql: /LIMIT \$3/, rows: [found, other] },
+    { sql: /published_post_locations/, rows: contextRows },
     { sql: /^COMMIT$/ },
     { sql: /^BEGIN$/ },
     { sql: /after_lost_id=\$3.*lease_until > clock_timestamp/, rowCount: 1 },
+    { sql: /published_post_locations/, rows: contextRows },
     { sql: /author_account_id=\$2.*lost_renewed_until/, rows: [lost] },
     { sql: /set_config/ },
     { sql: /post_id=ANY/, rows: [found, other] },
@@ -72,7 +89,8 @@ test('reverse matching checkpoints the Lost scan and only notifies for the trigg
     { sql: /delivery_status=\$3/, rowCount: 1 },
   );
   const matcher = { minScore: 0.9, rank: async (query, candidates) => {
-    assert.match(query, /Ví bị mất/);
+    assert.equal(query.title, lost.title);
+    assert.equal(query.occurredAt, deadline);
     return candidates.map(item => ({ candidatePostId: item.postId, score: 0.95 }));
   } };
   assert.equal(await createSemanticWorker(db, matcher)(), 'completed');
@@ -87,6 +105,7 @@ test('matcher failure releases the job for retry before advancing the checkpoint
     { sql: /^BEGIN$/ },
     { sql: /set_config/ },
     { sql: /LIMIT \$3/, rows: [found] },
+    { sql: /published_post_locations/, rows: contextRows },
     { sql: /^COMMIT$/ },
     { sql: /CASE WHEN attempts >= 4.*next_attempt_at/, rows: [{ delivery_status: 'queued' }] },
   );
