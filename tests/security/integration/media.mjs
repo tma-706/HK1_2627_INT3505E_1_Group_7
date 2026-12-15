@@ -1,3 +1,4 @@
+import { capture } from '../zap/capture.mjs';
 import assert from 'node:assert/strict';
 import { createHash, randomUUID } from 'node:crypto';
 import { createRequire } from 'node:module';
@@ -8,6 +9,7 @@ import { verify } from '../results.mjs';
 
 const require = createRequire(new URL('../../../apps/core/package.json',import.meta.url));
 const app = require('fastify')();
+capture(app,'media');
 const storage = createSupabaseMediaStorage({projectUrl:'https://storage.test', origin:'https://core.test',
   grantSecret:randomUUID(), key:randomUUID(), bucket:'originals', uploadSeconds:300});
 const avatarId = randomUUID();

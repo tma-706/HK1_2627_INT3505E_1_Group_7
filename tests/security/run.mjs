@@ -1,5 +1,7 @@
 import { execFileSync, spawnSync } from 'node:child_process';
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { report } from './report.mjs';
 import { record } from './results.mjs';
 
@@ -19,15 +21,23 @@ run('services','python3','-B','tests/security/integration/services.py');
 const rules = run('semgrep','sh','tests/security/semgrep/run.sh');
 for (const id of ['tls-rule','redirect-rule']) record(id,rules?'passed':'failed');
 if (run('build','npm','run','build','--prefix','apps/core')) {
-  run('routes','node','tests/security/integration/routes.mjs');
-  run('deployment','node','tests/security/integration/deployment.mjs');
-  run('storage','node','tests/security/integration/storage.mjs');
-  run('media','node','tests/security/integration/media.mjs');
-  run('share','node','tests/security/integration/share.mjs');
-  run('adapters','node','tests/security/integration/adapters.mjs');
-  run('unit','node','--test','tests/security/report.test.mjs','tests/regression/documents/core-worker.test.mjs','tests/regression/documents/preview.test.cjs','tests/unit/*.mjs','tests/unit/*/*.mjs');
-  process.env.LF_SECURITY_SUITE = '1';
-  run('postgres','sh','tests/integration/workflow/run.sh');
+  const temp=mkdtempSync(join(tmpdir(),'lf-zap-'));
+  process.env.LF_ZAP_DIR=temp;
+  try {
+    run('routes','node','tests/security/integration/routes.mjs');
+    run('deployment','node','tests/security/integration/deployment.mjs');
+    run('storage','node','tests/security/integration/storage.mjs');
+    run('media','node','tests/security/integration/media.mjs');
+    run('share','node','tests/security/integration/share.mjs');
+    run('adapters','node','tests/security/integration/adapters.mjs');
+    run('unit','node','--test','tests/security/report.test.mjs','tests/regression/documents/core-worker.test.mjs','tests/regression/documents/preview.test.cjs','tests/unit/*.mjs','tests/unit/*/*.mjs');
+    process.env.LF_SECURITY_SUITE = '1';
+    run('postgres','sh','tests/integration/workflow/run.sh');
+    run('passive-zap','node','tests/security/zap/scan.mjs');
+  } finally {
+    delete process.env.LF_ZAP_DIR;
+    rmSync(temp,{recursive:true,force:true});
+  }
 }
 const ok = report(dir,{
   commit:execFileSync('git',['rev-parse','HEAD'],{encoding:'utf8'}).trim(),

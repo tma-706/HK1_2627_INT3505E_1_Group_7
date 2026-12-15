@@ -1,3 +1,4 @@
+import { capture } from '../zap/capture.mjs';
 import { pathToFileURL } from 'node:url';
 import { readdirSync } from 'node:fs';
 import Ajv from 'ajv/dist/2020.js';
@@ -30,6 +31,7 @@ export function fieldError(id,status,body) {
 export function observeResponses(app,fixture) {
   if (process.env.LF_SECURITY_SUITE !== '1') return;
   const groups = yaml('responses')[fixture];
+  capture(app,fixture);
   const routes = new Map(operations.map(o=>[o.route.replace(/\{\w+\}/g,'{}'),o.id]));
   const observed = new Map();
   app.addHook('onSend',async (request,reply,payload)=>{

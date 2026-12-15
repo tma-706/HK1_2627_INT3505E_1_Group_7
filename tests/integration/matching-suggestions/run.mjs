@@ -1,3 +1,4 @@
+import { capture } from '../../security/zap/capture.mjs';
 import { record } from '../../security/results.mjs';
 // Build Core and apply db/init-local.sql to the disposable matching_test database before running.
 import assert from 'node:assert/strict';
@@ -23,6 +24,7 @@ const reader = new Pool({ ...config, user: 'core_reader', password: 'test-reader
 const core = new Pool({ ...config, user: 'core_identity', password: 'test-identity' });
 
 const app = Fastify();
+capture(app,'matching');
 const identity = createIdentityService(core, randomBytes(32));
 const origin = 'https://example.test';
 let duringRank;

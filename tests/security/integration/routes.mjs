@@ -1,3 +1,4 @@
+import { capture } from '../zap/capture.mjs';
 import assert from 'node:assert/strict';
 import { subscribe } from 'node:diagnostics_channel';
 import { randomBytes } from 'node:crypto';
@@ -11,6 +12,7 @@ let app;
 // Observe the production registration graph without binding a port or using deployment credentials.
 subscribe('fastify.initialization', ({fastify}) => {
   app = fastify;
+  capture(app,'routes');
   app.log.level = 'silent';
   app.addHook('onRoute', ({method,url}) => {
     if (method !== 'HEAD') actual.add(method + ' ' + url.replace(/:(\w+)/g, '{}'));
@@ -65,7 +67,9 @@ try {
     assert.equal(links.statusCode,200);
     assert.deepEqual(links.json(),[]);
   });
-  const categories=await app.inject('/api/v1/item-categories');
+  const categories=await app.inject({url:'/api/v1/item-categories',headers:{origin:'https://client.test'}});
+  await app.inject('/account/reset-password');
+  await app.inject('/ready');
   await verify('catalog-fields',()=>{
     assert.equal(categories.statusCode,200);
     assert.deepEqual(Object.keys(categories.json()),['items']);

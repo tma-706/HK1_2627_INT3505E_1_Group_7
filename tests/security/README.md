@@ -33,3 +33,12 @@ Mở Summary hoặc tải artifact `security-<commit>`. Tệp `report.json` ch�
 - SEC-09 đối chiếu OpenAPI, danh mục và đăng ký Fastify, bỏ qua HEAD tự sinh và chuẩn hóa tên tham số. Bảy route Python được kiểm qua khai báo trong mã. Việc đối chiếu cấu hình triển khai thực tế là ca riêng. Ảnh chụp trạng thái trong tài liệu inventory thuộc phiên bản ghi trong tài liệu.
 
 Khi thêm operation, cập nhật `scope/surfaces.yaml` và danh mục. Mỗi số trong `sec` trỏ tới tiêu chí trong `criteria.yaml`. Khai báo các biến thể nghiệp vụ riêng trong `cases.yaml`. Với cặp tiêu chí và bề mặt chưa có ca cụ thể, `check-scope.mjs` giữ một mục dự kiến và unit test báo lỗi nếu mục này áp dụng. Chỉ gọi `record` sau assertion hoặc bọc ca trong `verify`. Không đánh dấu cả luồng đạt dựa trên mã thoát của suite.
+
+## ZAP passive trên CI
+
+Sau các fixture Fastify, `tests/security/zap/scan.mjs` nhập HAR vào ZAP 2.17.0 trong Docker với `--network none` và `sendRequests: false`. Dữ liệu lấy tại hook `onSend`, dùng origin HTTPS mô phỏng. Header Authorization và Cookie được thay thế, body request chỉ giữ JSON. HAR và báo cáo thô có thể chứa dữ liệu xác thực tổng hợp nên chỉ nằm trong thư mục tạm riêng và được xóa sau bước quét.
+
+- `zap/history` đối chiếu mã giao dịch, method, đường dẫn và status với lịch sử ZAP, yêu cầu đủ route Core và cảnh báo 10010 từ cookie kiểm chứng. Mẫu kiểm chứng không tính vào kết quả ứng dụng.
+- `zap/risk` chặn cảnh báo High. Các mức khác hiển thị trong Summary và `zap.json` kèm tên rule, số trường hợp ZAP báo cáo và mẫu route. Số trường hợp trong báo cáo có thể bị giới hạn theo rule.
+- Chín kiểm tra bổ sung trong `zap/checks.mjs` đọc cùng dữ liệu fixture để kiểm tra xác thực, từ chối truy cập, header, cache, lỗi, CORS, ảnh, trường riêng tư và liên kết HTTP trong HTML. Chúng không phải chín rule tích hợp của ZAP.
+- Độ phủ tính theo cặp method và route, gồm cả phản hồi từ chối. Không bao gồm bảy endpoint Python, bắt tay TLS hoặc các header do proxy triển khai bổ sung. Ca `passive` trên lưu lượng phát hành vẫn được theo dõi riêng.

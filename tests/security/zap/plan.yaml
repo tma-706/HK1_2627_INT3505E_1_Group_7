@@ -1,0 +1,38 @@
+env:
+  contexts:
+    - name: core
+      urls:
+        - "https://core.test"
+  parameters:
+    failOnError: true
+    failOnWarning: true
+    continueOnFailure: false
+jobs:
+  - type: passiveScan-config
+    parameters:
+      scanOnlyInScope: true
+  - type: import
+    parameters:
+      type: har
+      fileName: /zap/wrk/input.har
+      sendRequests: false
+  - type: passiveScan-wait
+    parameters:
+      maxDuration: 5
+  - type: export
+    parameters:
+      context: core
+      type: har
+      source: all
+      fileName: /zap/wrk/received.har
+  - type: report
+    parameters:
+      template: traditional-json
+      reportDir: /zap/wrk
+      reportFile: passive.json
+      displayReport: false
+  - type: exitStatus
+    parameters:
+      okExitValue: 0
+      errorExitValue: 1
+      warnExitValue: 2
