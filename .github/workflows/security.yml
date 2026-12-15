@@ -1,0 +1,37 @@
+name: Security regression
+on:
+  push:
+    branches: [staging/sprint-3]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  regression:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            apps/core/package-lock.json
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pipx install semgrep==1.176.0
+      - run: npm ci --ignore-scripts
+      - run: npm ci --prefix apps/core
+      - run: npm run test:security
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: security-${{ github.sha }}
+          path: security-results/
+          if-no-files-found: error
+          retention-days: 14

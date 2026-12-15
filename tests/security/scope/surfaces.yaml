@@ -1,0 +1,92 @@
+getInteractionItem: {route: "GET /api/v1/posts/{postId}/interaction-item", auth: session, sec: [1, 2, 3, 9]}
+agreeConversationHandover: {route: "PUT /api/v1/conversations/{conversationId}/handover-agreement", auth: session, sec: [1, 2, 5, 6, 9]}
+createGoogleChallenge: {route: "POST /api/v1/auth/google/challenges", auth: public, sec: [2, 9]}
+continueWithGoogle: {route: "POST /api/v1/auth/google/continue", auth: public, sec: [2, 3, 9]}
+registerGoogleAccount: {route: "POST /api/v1/accounts/google", auth: public, sec: [2, 3, 9]}
+registerAccount: {route: "POST /api/v1/accounts", auth: public, sec: [2, 3, 4, 6, 9]}
+verifyAccountEmail: {route: "POST /api/v1/email-verifications", auth: public, sec: [2, 4, 9]}
+requestVerificationEmail: {route: "POST /api/v1/email-verification-requests", auth: public, sec: [2, 3, 4, 6, 9]}
+createPasswordSession: {route: "POST /api/v1/auth/sessions", auth: public, sec: [2, 8, 9]}
+getCurrentSession: {route: "GET /api/v1/auth/sessions/current", auth: session, sec: [2, 3, 8, 9]}
+revokeCurrentSession: {route: "DELETE /api/v1/auth/sessions/current", auth: session, sec: [2, 8, 9]}
+requestPasswordReset: {route: "POST /api/v1/password-reset-requests", auth: public, sec: [2, 3, 4, 6, 8, 9]}
+getEmailRequestStatus: {route: "GET /api/v1/email-request-status/{requestId}", auth: public, sec: [2, 3, 9]}
+confirmPasswordReset: {route: "POST /api/v1/password-reset-verifications", auth: public, sec: [2, 8, 9]}
+resetPassword: {route: "POST /api/v1/password-resets", auth: public, sec: [2, 8, 9]}
+getMyProfile: {route: "GET /api/v1/me/profile", auth: session, sec: [2, 3, 9]}
+updateMyProfile: {route: "PATCH /api/v1/me/profile", auth: session, sec: [2, 3, 9]}
+changeMyPassword: {route: "PUT /api/v1/me/password", auth: session, sec: [2, 8, 9]}
+createPostDraft: {route: "POST /api/v1/post-drafts", auth: session, sec: [1, 2, 3, 9]}
+getMyPostDraft: {route: "GET /api/v1/post-drafts/{draftId}", auth: session, sec: [1, 2, 3, 9]}
+updatePostDraft: {route: "PATCH /api/v1/post-drafts/{draftId}", auth: session, sec: [1, 2, 3, 9]}
+publishPostDraft: {route: "POST /api/v1/post-drafts/{draftId}/publications", auth: session, sec: [1, 2, 3, 4, 5, 6, 9]}
+setDraftVerificationQuestions: {route: "PUT /api/v1/post-drafts/{draftId}/verification-questions", auth: session, sec: [1, 2, 3, 9]}
+replacePostVerificationQuestions: {route: "PUT /api/v1/posts/{postId}/verification-questions", auth: session, sec: [1, 2, 5, 9]}
+getPostVerificationQuestions: {route: "GET /api/v1/posts/{postId}/verification-questions", auth: session, sec: [1, 2, 3, 9]}
+listMyPosts: {route: "GET /api/v1/me/posts", auth: session, sec: [1, 2, 3, 4, 9]}
+getMyPost: {route: "GET /api/v1/me/posts/{postId}", auth: session, sec: [1, 2, 3, 9]}
+getMyPostPhoto: {route: "GET /api/v1/me/posts/{postId}/photos/{imageId}", auth: session, sec: [1, 2, 3, 8, 9]}
+renewLostSearch: {route: "PUT /api/v1/me/posts/{postId}/search-renewal", auth: session, sec: [1, 2, 5, 6, 9]}
+getMyPostLocation: {route: "GET /api/v1/me/posts/{postId}/location", auth: session, sec: [1, 2, 3, 9]}
+listMyPostInteractionHistory: {route: "GET /api/v1/me/posts/{postId}/interaction-history", auth: session, sec: [1, 2, 3, 4, 9]}
+getPublicPost: {route: "GET /api/v1/posts/{postId}", auth: public, sec: [3, 9]}
+getPublicPostPhoto: {route: "GET /api/v1/posts/{postId}/photos/{imageId}", auth: public, sec: [3, 8, 9]}
+closePost: {route: "POST /api/v1/posts/{postId}/closures", auth: session, sec: [1, 2, 5, 6, 9]}
+reopenPost: {route: "POST /api/v1/posts/{postId}/reopenings", auth: session, sec: [1, 2, 5, 6, 9]}
+getReturnRequest: {route: "GET /api/v1/posts/{postId}/return-requests/{requestId}", auth: session, sec: [1, 2, 3, 5, 9]}
+confirmPostReturn: {route: "POST /api/v1/posts/{postId}/return-confirmations", auth: session, sec: [1, 2, 5, 6, 9]}
+setMyReturnCancellation: {route: "PUT /api/v1/posts/{postId}/return-requests/{requestId}/my-cancellation", auth: session, sec: [1, 2, 3, 5, 6, 9]}
+listPublicPosts: {route: "GET /api/v1/posts", auth: optional, sec: [3, 4, 9]}
+getClaimQuestions: {route: "GET /api/v1/posts/{postId}/claim-questions", auth: session, sec: [1, 2, 3, 9]}
+submitClaim: {route: "POST /api/v1/posts/{postId}/claims", auth: session, sec: [1, 2, 3, 6, 9]}
+listPostClaims: {route: "GET /api/v1/posts/{postId}/claims", auth: session, sec: [1, 2, 3, 4, 9]}
+listMyClaims: {route: "GET /api/v1/me/claims", auth: session, sec: [1, 2, 3, 4, 9]}
+getClaim: {route: "GET /api/v1/posts/{postId}/claims/{claimId}", auth: session, sec: [1, 2, 3, 9]}
+decideClaim: {route: "POST /api/v1/posts/{postId}/claims/{claimId}/decisions", auth: session, sec: [1, 2, 5, 6, 9]}
+listConversations: {route: "GET /api/v1/conversations", auth: session, sec: [1, 2, 3, 4, 9]}
+getConversation: {route: "GET /api/v1/conversations/{conversationId}", auth: session, sec: [1, 2, 3, 9]}
+cancelConversationMatch: {route: "PUT /api/v1/conversations/{conversationId}/match-cancellation", auth: session, sec: [1, 2, 5, 9]}
+getConversationVerification: {route: "GET /api/v1/conversations/{conversationId}/verification", auth: session, sec: [1, 2, 3, 9]}
+listMessages: {route: "GET /api/v1/conversations/{conversationId}/messages", auth: session, sec: [1, 2, 3, 4, 9]}
+sendMessage: {route: "POST /api/v1/conversations/{conversationId}/messages", auth: session, sec: [1, 2, 3, 4, 6, 9]}
+getMessage: {route: "GET /api/v1/conversations/{conversationId}/messages/{messageId}", auth: session, sec: [1, 2, 3, 9]}
+listMyNotifications: {route: "GET /api/v1/me/notifications", auth: session, sec: [1, 2, 3, 4, 9]}
+createDraftTextRedactionReview: {route: "POST /api/v1/post-drafts/{draftId}/text-redaction-reviews", auth: session, sec: [1, 2, 3, 9]}
+getDraftTextRedactionReview: {route: "GET /api/v1/post-drafts/{draftId}/text-redaction-reviews/{reviewId}", auth: session, sec: [1, 2, 3, 9]}
+setDraftManualRedaction: {route: "PUT /api/v1/post-drafts/{draftId}/text-redaction-reviews/{reviewId}/manual-redaction", auth: session, sec: [1, 2, 3, 9]}
+getDraftOriginalText: {route: "GET /api/v1/post-drafts/{draftId}/text-redaction-reviews/{reviewId}/original-text", auth: session, sec: [1, 2, 3, 9]}
+createDraftPhotoUpload: {route: "POST /api/v1/post-drafts/{draftId}/uploads", auth: session, sec: [1, 2, 4, 8, 9]}
+createAuxiliaryUpload: {route: "POST /api/v1/me/uploads", auth: session, sec: [1, 2, 4, 8, 9]}
+getPublicAvatar: {route: "GET /api/v1/avatars/{avatarId}", auth: public, sec: [3, 8, 9]}
+confirmUpload: {route: "POST /api/v1/uploads/{uploadId}/confirmations", auth: session, sec: [1, 2, 4, 8, 9]}
+getUploadStatus: {route: "GET /api/v1/uploads/{uploadId}", auth: session, sec: [1, 2, 3, 4, 8, 9]}
+createDocumentRedactionJob: {route: "POST /api/v1/uploads/{uploadId}/redaction-jobs", auth: session, sec: [1, 2, 4, 6, 9]}
+approveDocumentRedaction: {route: "POST /api/v1/uploads/{uploadId}/redaction-approvals", auth: session, sec: [1, 2, 3, 5, 9]}
+listItemCategories: {route: "GET /api/v1/item-categories", auth: public, sec: [3, 4, 9]}
+listMatchSuggestions: {route: "GET /api/v1/me/posts/{postId}/match-suggestions", auth: session, sec: [1, 2, 3, 4, 9]}
+dismissFoundPost: {route: "PUT /api/v1/me/dismissed-found-posts/{postId}", auth: session, sec: [1, 2, 9]}
+restoreFoundPost: {route: "DELETE /api/v1/me/dismissed-found-posts/{postId}", auth: session, sec: [1, 2, 9]}
+"core GET /ready": {auth: public, sec: [8,9]}
+"core GET /share/posts": {auth: public, sec: [3,8,9]}
+"core GET /share/posts/*": {auth: public, sec: [3,8,9]}
+"core GET /share/assets/post.js": {auth: public, sec: [8,9]}
+"core GET /account/reset-password": {auth: public, sec: [8,9]}
+"core GET /.well-known/assetlinks.json": {auth: public, sec: [8,9]}
+"core POST /_media/upload": {auth: grant, sec: [1,2,4,8,9]}
+"core GET /_media/preview": {auth: signed, sec: [1,2,3,8,9]}
+"ocr GET /ready": {auth: public, sec: [8,9]}
+"ocr POST /v1/analyses": {auth: internal, sec: [2,4,5,8,9]}
+"rapidfuzz GET /ready": {auth: public, sec: [8,9]}
+"rapidfuzz POST /v1/profiles": {auth: internal, sec: [2,4,5,8,9]}
+"rapidfuzz POST /v1/rank": {auth: internal, sec: [2,4,5,8,9]}
+"siglip GET /ready": {auth: public, sec: [8,9]}
+"siglip POST /rank": {auth: matching, sec: [2,4,5,8,9]}
+ocr: {adapter: LF_DOCUMENT_SERVICE_URL, sec: [7,10]}
+rapidfuzz: {adapter: LF_MATCHING_SERVICE_URL, sec: [4,7,10]}
+siglip: {adapter: LF_MATCHING_ORIGIN, sec: [7,10]}
+supabase: {adapter: LF_SUPABASE_URL, sec: [7,8,10]}
+google: {adapter: google-auth-library, sec: [7,10]}
+resend: {adapter: api.resend.com, sec: [6,7,10]}
+s3: {adapter: LF_S3_ENDPOINT, sec: [7,10], reason: Supabase selected in staging Blueprint}
+postgres: {adapter: PGHOST, sec: [8]}
+deployment: {adapter: render.yaml, sec: [8,9]}

@@ -1,0 +1,32 @@
+import { execFileSync, spawnSync } from 'node:child_process';
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { report } from './report.mjs';
+import { record } from './results.mjs';
+
+const dir = 'security-results';
+mkdirSync(dir,{recursive:true});
+process.env.LF_RESULTS = dir+'/evidence.jsonl';
+writeFileSync(process.env.LF_RESULTS,'');
+const steps = {};
+function run(name,command,...args) {
+  const result = spawnSync(command,args,{stdio:'inherit'});
+  steps[name] = result.status===0 ? 'passed':'failed';
+  if (result.error) console.error(result.error.message);
+  return result.status===0;
+}
+run('scope','node','tests/security/check-scope.mjs');
+const rules = run('semgrep','sh','tests/security/semgrep/run.sh');
+for (const id of ['tls-rule','redirect-rule']) record(id,rules?'passed':'failed');
+if (run('build','npm','run','build','--prefix','apps/core')) {
+  run('routes','node','tests/security/integration/routes.mjs');
+  run('adapters','node','tests/security/integration/adapters.mjs');
+  run('unit','node','--test','tests/security/report.test.mjs','tests/unit/*.mjs','tests/unit/*/*.mjs');
+  process.env.LF_SECURITY_SUITE = '1';
+  run('postgres','sh','tests/integration/workflow/run.sh');
+}
+const ok = report(dir,{
+  commit:execFileSync('git',['rev-parse','HEAD'],{encoding:'utf8'}).trim(),
+  environment:process.env.GITHUB_ACTIONS?'github-hosted':'local',
+  evidence:'evidence.jsonl',strict:process.argv.includes('--strict'),steps,
+});
+if (!ok || Object.values(steps).includes('failed')) process.exitCode=1;
