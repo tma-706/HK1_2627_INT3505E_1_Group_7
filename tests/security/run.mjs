@@ -20,6 +20,8 @@ const rules = run('semgrep','sh','tests/security/semgrep/run.sh');
 for (const id of ['tls-rule','redirect-rule']) record(id,rules?'passed':'failed');
 if (run('build','npm','run','build','--prefix','apps/core')) {
   run('routes','node','tests/security/integration/routes.mjs');
+  run('deployment','node','tests/security/integration/deployment.mjs');
+  run('storage','node','tests/security/integration/storage.mjs');
   run('media','node','tests/security/integration/media.mjs');
   run('share','node','tests/security/integration/share.mjs');
   run('adapters','node','tests/security/integration/adapters.mjs');

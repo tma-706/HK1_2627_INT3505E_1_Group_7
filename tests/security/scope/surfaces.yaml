@@ -14,7 +14,7 @@ getEmailRequestStatus: {route: "GET /api/v1/email-request-status/{requestId}", a
 confirmPasswordReset: {route: "POST /api/v1/password-reset-verifications", auth: public, sec: [2, 8, 9]}
 resetPassword: {route: "POST /api/v1/password-resets", auth: public, sec: [2, 8, 9]}
 getMyProfile: {route: "GET /api/v1/me/profile", auth: session, sec: [2, 3, 9]}
-updateMyProfile: {route: "PATCH /api/v1/me/profile", auth: session, sec: [2, 3, 9]}
+updateMyProfile: {route: "PATCH /api/v1/me/profile", auth: session, sec: [1, 2, 3, 9]}
 changeMyPassword: {route: "PUT /api/v1/me/password", auth: session, sec: [2, 8, 9]}
 createPostDraft: {route: "POST /api/v1/post-drafts", auth: session, sec: [1, 2, 3, 9]}
 getMyPostDraft: {route: "GET /api/v1/post-drafts/{draftId}", auth: session, sec: [1, 2, 3, 9]}
