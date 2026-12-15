@@ -54,7 +54,7 @@ export default function DocumentPhotoReview({ token, ids, onPhotos }: {
       const label = status || (job ? labels[job.status] : canRedact ? 'Chưa thể bắt đầu che ảnh' : 'Đang kiểm tra trạng thái ảnh');
       return <View key={id} style={{gap:8,padding:12,borderWidth:1,borderColor:colors.border,borderRadius:12}}>
         <Text accessibilityLiveRegion="polite">Ảnh {index+1} · {label}</Text>
-        {job?.previewUrl && <SignedPreviewImage uri={job.previewUrl} resizeMode="contain" style={{height:250,width:'100%'}} accessibilityLabel="Ảnh giấy tờ đã che" />}
+        {job?.previewUrl && <SignedPreviewImage resourceKey={`${id}:${job.jobId}`} uri={job.previewUrl} resizeMode="contain" style={{height:250,width:'100%'}} accessibilityLabel="Ảnh giấy tờ đã che" />}
         {job?.reviewReasons.length ? <Text>OCR có điểm chưa chắc chắn; cần kiểm tra kỹ toàn bộ ảnh.</Text> : null}
         {canRedact && (!job || job.status === 'failed') && <Button title="Thử che lại" disabled={!!busy} onPress={() => void action(photo)} />}
         {job?.status === 'needsReview' && <Button title="Đã kiểm tra, dùng ảnh đã che" disabled={!!busy} onPress={() => photo && void action(photo,true)} />}

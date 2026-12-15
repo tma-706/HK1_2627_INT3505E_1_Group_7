@@ -16,12 +16,14 @@
     "test:unit": "npm run build --prefix apps/core && node --test tests/unit/*.mjs tests/unit/*/*.mjs",
     "test:workflow": "sh tests/integration/workflow/run.sh",
     "check:clients": "npm run check --workspaces --if-present",
-    "test:security": "node tests/security/run.mjs"
+    "test:security": "node tests/security/run.mjs",
+    "test:documents": "npm run build --prefix apps/core && node --test tests/regression/documents/core-worker.test.mjs tests/regression/documents/preview.test.cjs"
   },
   "devDependencies": {
     "ajv": "8.20.0",
     "openapi-typescript": "7.13.0",
     "typescript": "5.9.3",
-    "yaml": "2.9.0"
+    "yaml": "2.9.0",
+    "react-test-renderer": "19.3.0"
   }
 }

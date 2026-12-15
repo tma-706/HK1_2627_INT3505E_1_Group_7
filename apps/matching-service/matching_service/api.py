@@ -3,8 +3,8 @@ import os
 from contextlib import asynccontextmanager
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
-from pydantic import BaseModel, ConfigDict, Field
-from .profiles import build_profiles
+from pydantic import BaseModel, ConfigDict, Field, field_validator
+from .profiles import build_profiles, FIELDS
 from .scoring import rank, VERSION
 
 
@@ -23,6 +23,26 @@ class PostInput(BaseModel):
     type: str = Field(pattern="^(lost|found)$")
     categoryId: str = Field(max_length=100)
     profiles: list[dict] = Field(max_length=31)
+
+    @field_validator("profiles")
+    @classmethod
+    def validate_profiles(cls, profiles):
+        # New optional reliability metadata must not silently change meaning
+        # through truthy strings. Older profiles may omit every new field.
+        for profile in profiles:
+            fields = profile.get("fields")
+            if not isinstance(fields, dict) or len(fields) > 8 or any(
+                    key not in FIELDS or not isinstance(value, str) or len(value) > 160
+                    for key, value in fields.items()):
+                raise ValueError("Invalid profile fields")
+            for key in ("uncertainFields", "inputConflicts"):
+                if key in profile and (not isinstance(profile[key], list) or len(profile[key]) > 8 or
+                                       any(value not in FIELDS for value in profile[key])):
+                    raise ValueError("Invalid field reliability")
+            for key in ("uncertain", "uncertaintyUnknown"):
+                if key in profile and not isinstance(profile[key], bool):
+                    raise ValueError("Invalid reliability flag")
+        return profiles
 
 
 class RankInput(BaseModel):
