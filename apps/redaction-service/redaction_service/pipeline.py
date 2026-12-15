@@ -44,6 +44,12 @@ class DocumentPipeline:
         uncertain_lines = {issue.get('line') for issue in quality if 'line' in issue}
         for document in documents:
             document['uncertain'] = bool(uncertain_lines.intersection(document.get('line_indices', [])))
+            # Preserve row context so the matcher can identify affected fields.
+            # Mask geometry warnings stay separate from OCR reading quality.
+            document['uncertain_texts'] = list(dict.fromkeys(
+                row[key] for index in document.get('row_indices', [])
+                if uncertain_lines.intersection((row := rows[index]).get('line_indices', []))
+                for key in ('vietnamese', 'latin') if row.get(key)))
         masked, mask, visual, visual_review, timings = apply_visual_redactions(
             image, mask, self.policy, self.faces, rows)
         reasons = sorted(set(review) | set(visual_review) | set(grouping["review_reasons"])

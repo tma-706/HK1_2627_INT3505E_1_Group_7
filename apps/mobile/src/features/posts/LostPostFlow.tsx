@@ -31,7 +31,7 @@ export default function LostPostFlow({ token, resumeId, onBack, onLogin, onMyPos
   const photoRows = draft?.photoUploadIds.map((id, index) => {
     const photo = photos.find(value => value.uploadId === id);
     return <View style={styles.card} key={id}>
-      {!documentCategory && photo && displayablePhoto(photo.previewUrl) && <SignedPreviewImage uri={photo.previewUrl}
+      {!documentCategory && photo && displayablePhoto(photo.previewUrl) && <SignedPreviewImage resourceKey={photo.uploadId} uri={photo.previewUrl}
         style={styles.photo} accessibilityLabel={`Ảnh ${index + 1}`} />}
       <Text>{`Ảnh ${index + 1}`}{!documentCategory && ` · ${photo ? photoMessages[photo.status] : 'Đang tải trạng thái'}`}</Text>
       {step === 'details' && <Button title="Gỡ ảnh" disabled={!!busy} onPress={() => removePhoto(id)} />}

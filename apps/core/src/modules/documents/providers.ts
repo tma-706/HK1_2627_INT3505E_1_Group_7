@@ -1,8 +1,10 @@
 /** Internal service adapters. URLs and tokens are server configuration, never client input. */
 import { documentDetailLimits, isDocumentCategory } from '@lost-found/post-rules/categories';
+import { InternalDocumentServiceError } from './diagnostics.js';
 export const documentPolicyVersion = 'document-redaction-v2';
 export const documentMatcherVersion = 'document-fuzzy-v2';
-export type OcrDocument = { id: string; imageId?: string; full_text: string; latin_full_text?: string; uncertain?: boolean };
+export type OcrDocument = { id: string; imageId?: string; full_text: string; latin_full_text?: string;
+  uncertain?: boolean; uncertain_texts?: string[] };
 export type DocumentAnalysis = {
   policyVersion: string;
   metadata: { documents: OcrDocument[]; review_reasons: string[]; blocking_reasons: string[];
@@ -10,7 +12,8 @@ export type DocumentAnalysis = {
   redactedImageBase64: string;
 };
 export interface DocumentProcessor { analyse(bytes: Buffer): Promise<DocumentAnalysis> }
-export type Profile = { fields: Record<string, string>; [key: string]: unknown };
+export type Profile = { fields: Record<string, string>; uncertainFields?: string[];
+  uncertaintyUnknown?: boolean; [key: string]: unknown };
 export type MatchPost = { postId: string; type: 'lost' | 'found'; categoryId: string; profiles: Profile[] };
 export type MatchResult = { otherPostId: string; score: number; evidenceLevel: 'weak' | 'moderate' | 'strong';
   matchedFields: string[]; conflictingFields: string[]; matcherVersion: string };
@@ -33,13 +36,19 @@ function serviceOrigin(name: string) {
 
 async function call(origin: string, path: string, body: BodyInit, json = false): Promise<unknown> {
   const token = process.env.LF_INTERNAL_SERVICE_TOKEN;
-  if (!token || token.length < 32) throw new Error('Internal service token is missing');
-  const response = await fetch(origin + path, { method: 'POST', body, redirect: 'error',
-    signal: AbortSignal.timeout(80_000), headers: { Authorization: 'Bearer ' + token,
-      'Content-Type': json ? 'application/json' : 'application/octet-stream' } });
+  if (!token || token.length < 32) throw new InternalDocumentServiceError('SERVICE_AUTH_CONFIGURATION');
+  let response: Response;
+  try {
+    response = await fetch(origin + path, { method: 'POST', body, redirect: 'error',
+      signal: AbortSignal.timeout(80_000), headers: { Authorization: 'Bearer ' + token,
+        'Content-Type': json ? 'application/json' : 'application/octet-stream' } });
+  } catch (error) {
+    const timeout = error instanceof Error && ['TimeoutError', 'AbortError'].includes(error.name);
+    throw new InternalDocumentServiceError(timeout ? 'SERVICE_TIMEOUT' : 'SERVICE_NETWORK_ERROR');
+  }
   if (!response.ok || !response.body) {
-    await response.body?.cancel();
-    throw new Error('Internal document service unavailable');
+    try { await response.body?.cancel(); } catch { /* preserve HTTP diagnostic */ }
+    throw new InternalDocumentServiceError(!response.ok ? 'SERVICE_HTTP_ERROR' : 'SERVICE_EMPTY_RESPONSE', response.status);
   }
   const reader = response.body.getReader();
   const chunks: Uint8Array[] = [];
@@ -49,11 +58,16 @@ async function call(origin: string, path: string, body: BodyInit, json = false):
       const item = await reader.read();
       if (item.done) break;
       size += item.value.length;
-      if (size > 32_000_000) { await reader.cancel(); throw new Error('Internal response too large'); }
+      if (size > 32_000_000) { await reader.cancel().catch(() => {}); throw new InternalDocumentServiceError('SERVICE_RESPONSE_TOO_LARGE'); }
       chunks.push(item.value);
     }
+  } catch (error) {
+    if (error instanceof InternalDocumentServiceError) throw error;
+    const timeout = error instanceof Error && ['TimeoutError', 'AbortError'].includes(error.name);
+    throw new InternalDocumentServiceError(timeout ? 'SERVICE_TIMEOUT' : 'SERVICE_RESPONSE_READ_ERROR');
   } finally { reader.releaseLock(); }
-  return JSON.parse(Buffer.concat(chunks, size).toString('utf8'));
+  try { return JSON.parse(Buffer.concat(chunks, size).toString('utf8')); }
+  catch { throw new InternalDocumentServiceError('SERVICE_INVALID_JSON'); }
 }
 
 export function configuredDocumentProcessor(): DocumentProcessor | undefined {
@@ -61,12 +75,14 @@ export function configuredDocumentProcessor(): DocumentProcessor | undefined {
   if (!origin) return;
   return { async analyse(bytes) {
     const result = await call(origin, '/v1/analyses', new Uint8Array(bytes)) as DocumentAnalysis;
-    if (result.policyVersion !== documentPolicyVersion || typeof result.redactedImageBase64 !== 'string' ||
+    if (!result || typeof result !== 'object' || result.policyVersion !== documentPolicyVersion || typeof result.redactedImageBase64 !== 'string' ||
         !Array.isArray(result.metadata?.documents) || result.metadata.documents.some(d =>
-          typeof d.id !== 'string' || !d.id || typeof d.full_text !== 'string') ||
+          !d || typeof d !== 'object' || typeof d.id !== 'string' || !d.id || typeof d.full_text !== 'string' ||
+          (d.uncertain_texts !== undefined && (!Array.isArray(d.uncertain_texts) ||
+            d.uncertain_texts.some(text => typeof text !== 'string')))) ||
         new Set(result.metadata.documents.map(d => d.id)).size !== result.metadata.documents.length ||
         !Array.isArray(result.metadata?.blocking_reasons) ||
-        !Array.isArray(result.metadata?.review_reasons) || !['blocked', 'needs_review'].includes(result.metadata.publication_status)) throw new Error('Invalid document service response');
+        !Array.isArray(result.metadata?.review_reasons) || !['blocked', 'needs_review'].includes(result.metadata.publication_status)) throw new InternalDocumentServiceError('SERVICE_CONTRACT_ERROR');
     return result;
   } };
 }
@@ -78,11 +94,15 @@ export function configuredDocumentMatcher(): DocumentMatcher | undefined {
     async profiles(input) {
       if (input.documents.length > 150) throw new Error('Too many document regions; split the post');
       const result = await call(origin, '/v1/profiles', JSON.stringify(input), true) as { profiles: Profile[]; state: 'ready' | 'insufficientData'; matcherVersion: string };
-      if (result.matcherVersion !== documentMatcherVersion || !Array.isArray(result.profiles) || result.profiles.length > 151 ||
-          !['ready', 'insufficientData'].includes(result.state) || result.profiles.some(p => !p.fields ||
+      if (!result || typeof result !== 'object' || result.matcherVersion !== documentMatcherVersion || !Array.isArray(result.profiles) || result.profiles.length > 151 ||
+          !['ready', 'insufficientData'].includes(result.state) || result.profiles.some(p => !p || typeof p !== 'object' || !p.fields ||
+            typeof p.fields !== 'object' || Array.isArray(p.fields) ||
+            (p.uncertaintyUnknown !== undefined && typeof p.uncertaintyUnknown !== 'boolean') ||
+            (p.uncertainFields !== undefined && (!Array.isArray(p.uncertainFields) || p.uncertainFields.length > 8 ||
+              p.uncertainFields.some(key => typeof key !== 'string' || key === 'text' || !Object.hasOwn(documentDetailLimits, key)))) ||
             (p.categoryId !== undefined && (typeof p.categoryId !== 'string' || !isDocumentCategory(p.categoryId))) ||
             Object.keys(p.fields).length > 8 || Object.entries(p.fields).some(([key, v]) => key === 'text' ||
-              !Object.hasOwn(documentDetailLimits, key) || typeof v !== 'string' || v.length > 160))) throw new Error('Invalid profiles');
+              !Object.hasOwn(documentDetailLimits, key) || typeof v !== 'string' || v.length > 160))) throw new InternalDocumentServiceError('SERVICE_CONTRACT_ERROR');
       return result;
     },
     async rank(query, candidates, beforeBatch) {
@@ -101,12 +121,12 @@ export function configuredDocumentMatcher(): DocumentMatcher | undefined {
         const batch = candidateSlices.slice(i, i + 100);
         const result = await call(origin, '/v1/rank', JSON.stringify({ query: part, candidates: batch }), true) as { items: MatchResult[]; matcherVersion: string };
         const ids = new Set(batch.map(c => c.postId));
-        if (result.matcherVersion !== documentMatcherVersion || !Array.isArray(result.items) || result.items.length > batch.length ||
-          result.items.some(r => !ids.has(r.otherPostId) || !Number.isFinite(r.score) || r.score < 0 || r.score > 100 ||
+        if (!result || typeof result !== 'object' || result.matcherVersion !== documentMatcherVersion || !Array.isArray(result.items) || result.items.length > batch.length ||
+          result.items.some(r => !r || typeof r !== 'object' || !ids.has(r.otherPostId) || !Number.isFinite(r.score) || r.score < 0 || r.score > 100 ||
             !['weak', 'moderate', 'strong'].includes(r.evidenceLevel) || !Array.isArray(r.matchedFields) ||
             !Array.isArray(r.conflictingFields) || [...r.matchedFields, ...r.conflictingFields].some(field =>
               typeof field !== 'string' || field === 'text' || !Object.hasOwn(documentDetailLimits, field)) ||
-            r.matcherVersion !== documentMatcherVersion)) throw new Error('Invalid ranking');
+            r.matcherVersion !== documentMatcherVersion)) throw new InternalDocumentServiceError('SERVICE_CONTRACT_ERROR');
         for (const item of result.items) {
           const previous = best.get(item.otherPostId);
           if (!previous || strength[item.evidenceLevel] > strength[previous.evidenceLevel] ||
