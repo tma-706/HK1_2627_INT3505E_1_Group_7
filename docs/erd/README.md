@@ -2,7 +2,7 @@
 
 [Sơ đồ tổng quan](overview.mmd) · [ERD đầy đủ](full.mmd) · [Dữ liệu gửi tới SigLIP 2](034-post-descriptions.md)
 
-Schema `public` có **41 bảng, 310 cột và 48 khóa ngoại**, tính cả `schema_migrations`. Lệnh `npm run test:workflow` đối chiếu ERD đầy đủ với PostgreSQL tạm sau khi chạy toàn bộ migration trong repo.
+Schema `public` có **41 bảng, 310 cột và 48 khóa ngoại**, tính cả `schema_migrations`.
 
 Migration 037 thêm hạn tìm của bài Lost và tham chiếu bài Found được gợi ý. Migration 038 thêm người đồng ý trao trả đầu tiên và thời điểm hoàn tất trong hội thoại. Khi nâng từ 035, xem [hướng dẫn sao lưu và phục hồi](../core-api/workflow-upgrade.md#nâng-cấp-từ-035-lên-036) trước khi gỡ hai schema phụ.
 

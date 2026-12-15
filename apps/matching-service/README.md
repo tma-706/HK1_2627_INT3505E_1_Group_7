@@ -15,4 +15,4 @@ py -3.12 -m venv .venv
 - `profiles.py`: chuẩn hóa và lấy field, giữ profile theo từng giấy tờ.
 - `scoring.py`: trọng số, quy tắc missing/conflicting, xếp hạng. Điểm không phải xác suất đúng chủ.
 
-Tests: cài `httpx`, rồi `python -m unittest discover -s tests -v`. Hướng dẫn đầy đủ và giới hạn: [giao diện tích hợp](../../docs/core-api/integration-contracts.md#ocr-và-đối-sánh).
+Xem hướng dẫn và giới hạn trong [giao diện tích hợp](../../docs/core-api/integration-contracts.md#ocr-và-đối-sánh).

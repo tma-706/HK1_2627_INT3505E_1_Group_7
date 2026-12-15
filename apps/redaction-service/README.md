@@ -276,15 +276,7 @@ Rule xét cả nhãn, cấu trúc chuỗi và vị trí; không chỉ che khi g�
 
 Mã ngắn, số không nhãn và địa chỉ thiếu cấu trúc rõ có thể bị che thừa hoặc bỏ sót. Sau khi đổi policy, chạy kiểm thử và kiểm tra ảnh đại diện trước khi dùng kết quả mới.
 
-## 9. Kiểm thử và công cụ kiểm tra
-
-Chạy bộ kiểm thử có sẵn:
-
-```powershell
-.\.venv\Scripts\python.exe -m unittest discover -s tests -v
-```
-
-Các test kiểm tra logic policy, ngày/địa chỉ, ánh xạ vùng che, trạng thái xuất ảnh và xử lý hình ảnh. Một số test thuộc benchmark/NER thử nghiệm; unit test không thay thế đánh giá OCR trên ảnh thực tế.
+## 9. Công cụ kiểm tra
 
 Kiểm tra lại policy/mask trên JSON OCR đã lưu, không chạy lại model OCR:
 
@@ -317,7 +309,6 @@ redaction_service/
 configs/              # Policy chính và cấu hình thử nghiệm
 requirements/         # Phụ thuộc OCR tiếng Việt và NER thử nghiệm
 scripts/              # Script tải YuNet
-tests/                # Kiểm thử
 benchmarks/           # Baseline, benchmark và công cụ kiểm tra lại mask
 docs/                 # Hướng dẫn, báo cáo lịch sử
 data/input/           # Ảnh đầu vào cục bộ, Git ignore

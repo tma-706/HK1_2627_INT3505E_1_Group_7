@@ -18,7 +18,7 @@ Bản staging dùng package `vn.campus.lostfound.staging`, version code `21` và
 
 [ERD 038](docs/erd/README.md) có 41 bảng ứng dụng trong `public`, gồm cả bảng phiên bản. Hai schema phụ đã được gỡ. Khi nâng từ 035 có dữ liệu, cần sao lưu ra ngoài và kiểm chứng bản phục hồi trước khi chạy 036.
 
-Phiên bản schema của checkout này là `038_conversation_handover`. Chạy `npm run test:workflow` để kiểm thử trên PostgreSQL tạm. Đọc [quy trình nâng cấp và khôi phục](docs/core-api/workflow-upgrade.md) trước khi triển khai. Mốc 028 bên dưới là bản nghiệm thu cũ.
+Phiên bản schema của checkout này là `038_conversation_handover`. Đọc [quy trình nâng cấp và khôi phục](docs/core-api/workflow-upgrade.md) trước khi triển khai. Mốc 028 bên dưới là bản nghiệm thu cũ.
 
 ## Mốc nghiệm thu 1.0.0
 
@@ -36,7 +36,7 @@ Cài Node.js 22, Android SDK và JDK 21. Đặt `EXPO_PUBLIC_GATEWAY_URL` thành
 npm ci
 npm ci --prefix apps/core
 npm run check:clients
-npm run test:unit
+npm run build --prefix apps/core
 sh infra/android/build-staging-apk.sh
 ```
 

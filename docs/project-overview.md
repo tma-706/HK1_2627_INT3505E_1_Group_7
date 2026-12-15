@@ -27,6 +27,6 @@ Tầng dùng chung không nhập mã nghiệp vụ. Các tính năng không nh�
 
 ## Kiểm tra thay đổi
 
-Sau khi cài dependency theo [README](../README.md), chạy `npm run check:clients` để kiểm tra kiểu, `npm run test:unit` để build Core và chạy kiểm thử đơn vị cùng [kiểm tra phụ thuộc](../tests/unit/architecture.test.mjs). Chạy `npm run test:workflow` với Docker để kiểm tra hợp đồng, migration và luồng nghiệp vụ trên PostgreSQL tạm.
+Sau khi cài dependency theo [README](../README.md), chạy `npm run check:clients` để kiểm tra kiểu và `npm run build --prefix apps/core` để biên dịch Core.
 
 [Quy tắc nghiệp vụ](core-api/domain-rules.md) · [Tích hợp](core-api/integration-contracts.md) · [Triển khai](core-api/render-staging.md)
