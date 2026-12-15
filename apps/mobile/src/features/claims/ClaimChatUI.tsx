@@ -2,7 +2,7 @@ import { Alert } from 'react-native';
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { ActivityIndicator, BackHandler, RefreshControl, ScrollView, StyleSheet, Text } from 'react-native';
 import { Button, colors, Header, Screen } from '../../shared/ui/MobileUI';
-import { ClaimChatError } from './claim-chat-api';
+import { ClaimChatError, type ClaimSummary } from './claim-chat-api';
 import { gatewayReadTimeoutMs } from '../../shared/api/gateway';
 import { withRequestTimeout } from './request-timeout';
 
@@ -167,3 +167,20 @@ export function showConversationActions(onCancelMatch: () => void) {
     } },
   ], { cancelable: true });
 }
+
+export const claimStatusLabel: Record<ClaimSummary['status'], string> = {
+  pending: 'Đang chờ', approved: 'Đã chấp nhận', rejected: 'Đã từ chối',
+  withdrawn: 'Đã rút', expired: 'Hết hạn', superseded: 'Hết hiệu lực',
+};
+
+export const claimListStyles = StyleSheet.create({
+  content: { flexGrow: 1, paddingTop: 8 },
+  status: { padding: 18 },
+  row: { minHeight: 80, padding: 18, gap: 12, flexDirection: 'row', alignItems: 'center',
+    backgroundColor: colors.surface, borderBottomWidth: StyleSheet.hairlineWidth, borderColor: colors.border },
+  pressed: { backgroundColor: colors.soft },
+  title: { flex: 1 },
+  avatar: { width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center',
+    backgroundColor: colors.soft },
+  metadata: { alignItems: 'flex-end', gap: 4, maxWidth: '42%' },
+});

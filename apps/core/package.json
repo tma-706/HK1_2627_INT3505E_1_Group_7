@@ -13,6 +13,7 @@
     "@fastify/busboy": "3.2.7",
     "@lost-found/post-rules": "file:../../packages/post-rules",
     "fastify": "5.12.8",
+    "google-auth-library": "11.4.0",
     "pg": "8.23.1",
     "sharp": "0.35.5"
   },

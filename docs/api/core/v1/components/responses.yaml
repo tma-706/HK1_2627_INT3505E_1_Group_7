@@ -191,3 +191,25 @@ invalidCredentials:
         type: string
         const: no-store
       required: true
+
+emailOtpAttemptLimit:
+  description: >-
+    Khóa thử mã 15 phút sau năm lần sai trong 15 phút, theo email chuẩn hóa và mục đích.
+    Yêu cầu gửi lại mã không đặt lại giới hạn. Yêu cầu đến trong thời gian khóa không dời mốc hết khóa.
+  headers:
+    Retry-After:
+      description: Số giây còn lại trước khi có thể thử mã.
+      required: true
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 900
+  content:
+    application/problem+json:
+      schema:
+        $ref: ./schemas/Problem.yaml
+      example:
+        type: urn:campus-lost-found:problem:email-otp-attempt-limit
+        title: Đã đạt giới hạn thử mã email.
+        status: 429
+        code: EMAIL_OTP_ATTEMPT_LIMIT

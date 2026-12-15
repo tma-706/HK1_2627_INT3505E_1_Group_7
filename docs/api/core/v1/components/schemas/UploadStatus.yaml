@@ -29,7 +29,7 @@ properties:
       - '2026-11-24T05:00:00Z'
   redactionMode:
     type: 'null'
-    description: Trường giữ tương thích cấu trúc phản hồi v1. Hiện chưa áp dụng che ảnh tự động.
+    description: Trường giữ tương thích phản hồi v1. Trạng thái che giấy tờ nằm trong documentProcessing.
   failureCode:
     anyOf:
       - type: string
@@ -45,3 +45,7 @@ properties:
           - https://example.test/resource
       - type: 'null'
     description: URL xem trước có thời hạn, chỉ cấp sau khi kiểm quyền. Có thể null trước khi tạo bản xem trước.
+  documentProcessing:
+    anyOf:
+      - $ref: ./DocumentProcessing.yaml
+      - type: 'null'

@@ -18,7 +18,9 @@ type Result = { kind: 'loading' | 'error' } | {
   more?: 'loading' | 'error' | 'cursor';
 };
 
-export default function FoundPostSearch({ visible, onBack, onOpenPost }: {
+export default function FoundPostSearch({ token, feedRevision, visible, onBack, onOpenPost }: {
+  token?: string;
+  feedRevision: number;
   visible: boolean;
   onBack: () => void;
   onOpenPost: (postId: string) => void;
@@ -60,20 +62,26 @@ export default function FoundPostSearch({ visible, onBack, onOpenPost }: {
     }, gatewayReadTimeoutMs);
     pending.current = { controller, timer };
     setResult(previous ? { kind: 'page', page: previous, more: 'loading' } : { kind: 'loading' });
-    void loadFoundPostSearch(applied.current, controller.signal, previous?.nextCursor ?? undefined)
+    void loadFoundPostSearch(applied.current, controller.signal, previous?.nextCursor ?? undefined, token)
       .then(page => settle({
         kind: 'page',
         page: { items: mergePosts(previous?.items ?? [], page.items), nextCursor: page.nextCursor },
       }), fail);
-  }, [cancel]);
+  }, [cancel, token]);
+
+  const loadedScope = useRef<{ token?: string; revision: number } | undefined>(undefined);
 
   useLayoutEffect(() => {
+    if (!visible || (loadedScope.current?.revision === feedRevision && loadedScope.current.token === token)) return;
+    loadedScope.current = { token, revision: feedRevision };
     load();
-    return cancel;
-  }, [cancel, load]);
+  }, [feedRevision, load, token, visible]);
+
+  useLayoutEffect(() => cancel, [cancel]);
 
   useLayoutEffect(() => {
     if (visible) return;
+    if (pending.current && result.kind === 'loading') loadedScope.current = undefined;
     cancel();
     setFilterOpen(false);
     setResult(current => current.kind === 'page' && current.more === 'loading'

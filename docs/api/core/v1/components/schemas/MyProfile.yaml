@@ -29,3 +29,7 @@ properties:
         examples:
           - https://example.test/resource
       - type: 'null'
+  hasPassword:
+    type: boolean
+    description: Tài khoản hiện tại hỗ trợ đăng nhập và đổi mật khẩu.
+    readOnly: true

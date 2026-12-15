@@ -48,6 +48,8 @@ oneOf:
           examples:
             - item-123
         maxItems: 5
+      documentDetails:
+        $ref: ./DocumentDetails.yaml
   - type: object
     additionalProperties: false
     required:
@@ -109,3 +111,5 @@ oneOf:
         maxLength: 1000
         examples:
           - Ghi chú riêng của người nhặt
+      documentDetails:
+        $ref: ./DocumentDetails.yaml

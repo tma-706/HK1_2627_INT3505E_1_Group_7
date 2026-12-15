@@ -36,6 +36,8 @@ properties:
     minLength: 1
     examples:
       - item-123
+  documentDetails:
+    $ref: ./DocumentDetails.yaml
   occurredAt:
     type: string
     format: date-time

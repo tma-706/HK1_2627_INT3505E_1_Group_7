@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Button, colors } from '../../shared/ui/MobileUI';
 import {
   isInCampus, searchRadius, validatePostLocation, validateSearchCircle, type CampusGeo, type Coordinates, type GeoPostType, type PostLocation, type SearchCircle,
@@ -36,7 +36,8 @@ export function PostLocationViewer({ campus, location }: { campus: CampusGeo; lo
 type PickerProps = { campus: CampusGeo; gps?: GpsSource; disabled?: boolean; onMapInteraction?: (active: boolean) => void } & (
   | { type: GeoPostType; initialLocation?: PostLocation | null; onConfirm: (location: PostLocation) => void }
   | { type: 'found'; point?: Coordinates; onPointChange: (point: Coordinates) => void }
-  | { type: 'search' | 'lost'; circle?: SearchCircle | null; onCircleChange: (circle: SearchCircle) => void }
+  | { type: 'search'; circle?: SearchCircle | null; onCircleChange: (circle: SearchCircle) => void }
+  | { type: 'lost'; circle?: SearchCircle | null; onCircleChange: (circle: SearchCircle) => void; onClear?: () => void }
 );
 
 export function PostLocationPicker(props: PickerProps) {
@@ -46,9 +47,12 @@ export function PostLocationPicker(props: PickerProps) {
     type === 'found' && initialLocation?.kind === 'point' ? initialLocation.point
       : type === 'lost' && initialLocation?.kind === 'circle' ? initialLocation.center : undefined);
   const maxLostRadius = Math.min(searchRadius.max, campus.maxLostRadiusM);
-  const [radiusM, setRadius] = useState(() =>
+  const [localRadius, setRadius] = useState(() =>
     initialLocation?.kind === 'circle' ? initialLocation.radiusM
       : type === 'search' ? 25 : maxLostRadius);
+  const radiusM = type === 'lost' && 'onCircleChange' in props
+    ? props.circle?.radiusM ?? maxLostRadius
+    : localRadius;
   const position = 'onPointChange' in props ? props.point : 'onCircleChange' in props ? props.circle?.center : postPosition;
   const [pickError, setPickError] = useState(false);
   const [gpsNotice, setGpsNotice] = useState('');
@@ -103,7 +107,8 @@ export function PostLocationPicker(props: PickerProps) {
   }
 
   function changeRadius(radius: number) {
-    setRadius(radius);
+    if (disabled) return;
+    if (type !== 'lost' || !('onCircleChange' in props)) setRadius(radius);
     if ('onCircleChange' in props && position) {
       const circle = type === 'search' ? validateSearchCircle(position, radius, campus)
         : validatePostLocation('lost', { kind: 'circle', center: position, radiusM: radius }, campus)?.location;
@@ -111,10 +116,24 @@ export function PostLocationPicker(props: PickerProps) {
     }
   }
 
+  const lost = type === 'lost';
+  const onClear = 'onClear' in props ? props.onClear : undefined;
   return (
-    <View style={styles.fields}>
-      <Text style={styles.label}>{type === 'found' ? 'Chạm bản đồ để đặt ghim'
-        : type === 'search' ? 'Chạm bản đồ để đặt tâm vùng tìm kiếm' : 'Chạm bản đồ để đặt tâm vùng thất lạc'}</Text>
+    <View style={[styles.fields, lost && styles.locationCard]}>
+      {lost ? <View style={styles.locationHeader}>
+        <View style={styles.locationCopy}>
+          <Text accessibilityRole="header" style={styles.heading}>Khu vực mất</Text>
+          <Text style={styles.hint} accessibilityLiveRegion="polite">{confirmed
+            ? 'Chạm điểm khác để đổi tâm khu vực.'
+            : 'Chạm một điểm trên bản đồ để chọn tâm khu vực.'}</Text>
+        </View>
+        {confirmed && onClear && <Pressable accessibilityRole="button" accessibilityState={{ disabled }}
+          disabled={disabled} onPress={() => { setPickError(false); onClear(); }}
+          style={({ pressed }) => [styles.clear, (pressed || disabled) && styles.dimmed]}>
+          <Text style={styles.clearLabel}>Bỏ vị trí</Text>
+        </Pressable>}
+      </View> : <Text style={styles.label}>{type === 'found'
+        ? 'Chạm bản đồ để đặt ghim' : 'Chạm bản đồ để đặt tâm vùng tìm kiếm'}</Text>}
       <LocationMap campus={campus} location={mapLocation} onPick={pick} cameraRef={attachCamera}
         onMapInteraction={props.onMapInteraction}
         onRetry={() => setGpsNotice('')} />
@@ -122,11 +141,12 @@ export function PostLocationPicker(props: PickerProps) {
         onPress={() => void moveToGps()} disabled={disabled || locating || !hasCamera} />}
       {type === 'search' && !!gpsNotice && <Text accessibilityRole="alert" style={styles.notice}>{gpsNotice}</Text>}
       {pickError && <Text accessibilityRole="alert" style={styles.error}>Hãy chọn điểm trong khuôn viên.</Text>}
-      {type === 'lost' && <RadiusSlider value={radiusM} min={searchRadius.min} max={maxLostRadius} onChange={changeRadius} />}
+      {lost && confirmed && <RadiusSlider value={radiusM} min={searchRadius.min} max={maxLostRadius}
+        label="Chọn kích thước" hint="Bán kính tính từ tâm khu vực" disabled={disabled} onChange={changeRadius} />}
       {type === 'search' && <RadiusSlider value={radiusM} {...searchRadius}
         label="Bán kính tìm kiếm" onChange={changeRadius} />}
       {confirmed && 'onConfirm' in props && <LocationSummary location={confirmed} />}
-      {'onConfirm' in props && <Button tone="primary" title="Xác nhận vị trí" disabled={!confirmed}
+      {'onConfirm' in props && <Button tone="primary" title="Xác nhận vị trí" disabled={disabled || !confirmed}
         onPress={() => { if (confirmed) props.onConfirm(confirmed); }} />}
     </View>
   );
@@ -134,6 +154,14 @@ export function PostLocationPicker(props: PickerProps) {
 
 const styles = StyleSheet.create({
   fields: { gap: 12 },
+  locationCard: { backgroundColor: colors.surface, borderRadius: 18, borderWidth: 1, borderColor: colors.border, padding: 12 },
+  locationHeader: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  locationCopy: { flex: 1, gap: 3 },
+  heading: { color: colors.ink, fontSize: 16, fontWeight: '800' },
+  hint: { color: colors.muted, fontSize: 13, lineHeight: 18 },
+  clear: { minHeight: 48, justifyContent: 'center', paddingHorizontal: 8 },
+  clearLabel: { color: colors.accent, fontSize: 13, fontWeight: '700' },
+  dimmed: { opacity: 0.55 },
   label: { fontSize: 15, fontWeight: '600', color: colors.ink },
   summary: { padding: 12, gap: 4, backgroundColor: colors.soft, borderRadius: 12 },
   notice: { color: colors.ink },

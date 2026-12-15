@@ -84,12 +84,12 @@ export function Header({ title, onBack, backLabel = 'Quay lại', disabled, onSe
 
 export function Button({ title, onPress, disabled, testID, accessibilityLabel, tone = 'secondary', compact }: {
   title: string; onPress: () => void; disabled?: boolean; testID?: string; accessibilityLabel?: string;
-  tone?: 'primary' | 'secondary' | 'plain'; compact?: boolean;
+  tone?: 'primary' | 'secondary' | 'plain' | 'danger'; compact?: boolean;
 }) {
   return <Pressable accessibilityRole="button" accessibilityState={{ disabled }} disabled={disabled}
     onPress={onPress} testID={testID} accessibilityLabel={accessibilityLabel}
     style={({ pressed }) => [styles.button, styles[tone], compact && styles.compactButton, pressed && styles.pressed, disabled && styles.disabled]}>
-    <Text style={[styles.buttonTitle, compact && styles.compactButtonTitle, tone === 'primary' && styles.primaryTitle]}>{title}</Text>
+    <Text style={[styles.buttonTitle, compact && styles.compactButtonTitle, (tone === 'primary' || tone === 'danger') && styles.primaryTitle]}>{title}</Text>
   </Pressable>;
 }
 
@@ -105,6 +105,7 @@ const styles = StyleSheet.create({
   compactButton: { minHeight: 48, minWidth: 48, borderRadius: 14, paddingHorizontal: 8, paddingVertical: 4 },
   primary: { backgroundColor: colors.accent },
   secondary: { backgroundColor: colors.soft },
+  danger: { backgroundColor: colors.error },
   plain: { backgroundColor: 'transparent' },
   buttonTitle: { color: colors.accent, fontSize: 15, fontWeight: '700', textAlign: 'center' },
   compactButtonTitle: { fontSize: 13 },

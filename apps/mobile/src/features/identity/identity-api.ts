@@ -25,7 +25,11 @@ async function post(path: string, body: object, signal: AbortSignal) {
 export async function login(body: IdentityRequests['createPasswordSession'], signal: AbortSignal) {
   const response = await post('auth/sessions', body, signal);
   const retryAfter = Number(response.headers.get('Retry-After'));
-  if (response.status !== 200) return { response, retryAfter };
+  if (response.status !== 200) {
+    const problem: unknown = response.status === 403 ? await response.json().catch(() => undefined) : undefined;
+    return { response, retryAfter, needsVerification: Boolean(problem && typeof problem === 'object'
+      && 'code' in problem && problem.code === 'EMAIL_VERIFICATION_REQUIRED') };
+  }
   const session: unknown = await response.json();
   if (!isSession(session)) {
     throw new Error('Phiên đăng nhập không hợp lệ.');
@@ -55,16 +59,10 @@ export function requestPasswordReset(body: IdentityRequests['requestPasswordRese
   return post('password-reset-requests', body, signal);
 }
 
+export function confirmPasswordReset(body: IdentityRequests['confirmPasswordReset'], signal: AbortSignal) {
+  return post('password-reset-verifications', body, signal);
+}
+
 export function resetPassword(body: IdentityRequests['resetPassword'], signal: AbortSignal) {
   return post('password-resets', body, signal);
-}
-
-export function emailVerificationToken(link: string) {
-  return /^campus-lost-found(?:-staging)?:\/\/verify-email\/?#token=([A-Za-z0-9_-]{43})$/.exec(link.trim())?.[1];
-}
-
-export function passwordResetLink(link: string): { token?: string } | undefined {
-  const value = link.trim();
-  if (!/^campus-lost-found(?:-staging)?:\/\/reset-password\/?(?:[?#]|$)/.test(value)) return undefined;
-  return { token: /^campus-lost-found(?:-staging)?:\/\/reset-password\/?#token=([A-Za-z0-9_-]{43})$/.exec(value)?.[1] };
 }

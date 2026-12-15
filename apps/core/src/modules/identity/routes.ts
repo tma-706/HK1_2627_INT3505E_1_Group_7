@@ -8,9 +8,11 @@ const problems = {
   gone: [410, 'link-no-longer-valid', 'LINK_NO_LONGER_VALID', 'Liên kết đã hết hạn hoặc đã được dùng. Hãy yêu cầu liên kết mới.'],
   limited: [429, 'verification-resend-limit', 'VERIFICATION_RESEND_LIMIT', 'Đã đạt hạn mức gửi lại.'],
   resetLimited: [429, 'password-reset-resend-limit', 'PASSWORD_RESET_RESEND_LIMIT', 'Đã đạt hạn mức gửi lại.'],
+  otpLimited: [429, 'email-otp-attempt-limit', 'EMAIL_OTP_ATTEMPT_LIMIT', 'Đã đạt giới hạn thử mã email.'],
   invalidCredentials: [401, 'invalid-credentials', 'INVALID_CREDENTIALS', 'Thông tin đăng nhập không hợp lệ.'],
   invalidSession: [401, 'session-invalid', 'SESSION_INVALID', 'Phiên Bearer không còn hợp lệ hoặc bị thiếu.'],
   forbidden: [403, 'forbidden', 'FORBIDDEN', 'Không đủ điều kiện thực hiện thao tác.'],
+  emailVerificationRequired: [403, 'email-verification-required', 'EMAIL_VERIFICATION_REQUIRED', 'Cần xác thực email.'],
   locked: [429, 'login-temporarily-locked', 'LOGIN_TEMPORARILY_LOCKED', 'Đăng nhập tạm thời bị khóa.'],
   unavailable: [503, 'service-unavailable', 'SERVICE_UNAVAILABLE', 'Dịch vụ hoặc phụ thuộc tạm thời không khả dụng.'],
 } as const;
@@ -23,7 +25,7 @@ function problem(reply: FastifyReply, key: keyof typeof problems) {
   });
 }
 
-function fields<T extends string>(value: unknown, expected: readonly T[]) {
+export function fields<T extends string>(value: unknown, expected: readonly T[]) {
   if (typeof value !== 'object' || !value || Array.isArray(value)) return null;
   const keys = Object.keys(value);
   if (keys.length !== expected.length || !expected.every(key => Object.hasOwn(value, key))) return null;
@@ -32,6 +34,16 @@ function fields<T extends string>(value: unknown, expected: readonly T[]) {
 
 function accepted(reply: FastifyReply, receipt: { requestId: string }) {
   return reply.code(202).header('Location', `${api}/email-request-status/${receipt.requestId}`).send(receipt);
+}
+
+function codeResult(reply: FastifyReply, result: 'completed' | 'invalid' | { retryAfter: number }) {
+  if (result === 'completed') return reply.code(204).send();
+  if (result === 'invalid') return problem(reply, 'invalid');
+  return problem(reply.header('Retry-After', String(result.retryAfter)), 'otpLimited');
+}
+
+function isEmailCode(value: unknown): value is string {
+  return typeof value === 'string' && /^\d{6}$/.test(value);
 }
 
 export async function registerIdentityRoutes(app: FastifyInstance, identity: IdentityService) {
@@ -59,6 +71,12 @@ export async function registerIdentityRoutes(app: FastifyInstance, identity: Ide
   });
 
   app.post(`${api}/email-verifications`, { bodyLimit: 8 * 1024 }, async (request, reply) => {
+    const input = fields(request.body, ['email', 'code']);
+    if (input) {
+      const email = normalizeEmail(input.email);
+      if (!email || !isEmailCode(input.code)) return problem(reply, 'invalid');
+      return codeResult(reply, await identity.verifyCode(email, input.code));
+    }
     const token = fields(request.body, ['token'])?.token;
     if (!isVerificationToken(token)) return problem(reply, 'invalid');
     const result = await identity.verify(token);
@@ -88,7 +106,24 @@ export async function registerIdentityRoutes(app: FastifyInstance, identity: Ide
     return accepted(reply, result.receipt);
   });
 
+  app.post(`${api}/password-reset-verifications`, { bodyLimit: 8 * 1024 }, async (request, reply) => {
+    const input = fields(request.body, ['email', 'code']);
+    const email = normalizeEmail(input?.email);
+    if (!email || !isEmailCode(input?.code)) return problem(reply, 'invalid');
+    const result = await identity.confirmResetCode(email, input.code);
+    if (typeof result === 'object' && 'token' in result) return reply.send(result);
+    return codeResult(reply, result);
+  });
+
   app.post(`${api}/password-resets`, { bodyLimit: 8 * 1024 }, async (request, reply) => {
+    const codeInput = fields(request.body, ['email', 'code', 'newPassword']);
+    if (codeInput) {
+      const email = normalizeEmail(codeInput.email);
+      if (!email || !isEmailCode(codeInput.code) || !isRegistrationPassword(codeInput.newPassword)) {
+        return problem(reply, 'invalid');
+      }
+      return codeResult(reply, await identity.resetWithCode(email, codeInput.code, codeInput.newPassword));
+    }
     const input = fields(request.body, ['token', 'newPassword']);
     if (!isVerificationToken(input?.token) || !isRegistrationPassword(input?.newPassword)) {
       return problem(reply, 'invalid');

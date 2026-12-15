@@ -77,6 +77,32 @@ export interface components {
              */
             occurredAt: string;
         };
+        MatchSuggestions: {
+            /** @constant */
+            strategy: "document_fuzzy";
+            /** @enum {string} */
+            state: "disabled" | "processing" | "failed" | "ready" | "insufficientData";
+            items: {
+                postId: string;
+                title: string;
+                score: number;
+                /** @enum {string} */
+                evidenceLevel: "weak" | "moderate" | "strong";
+                matchedFields: string[];
+                conflictingFields: string[];
+            }[];
+        } | {
+            /** @constant */
+            strategy: "semantic";
+            /** @enum {string} */
+            state: "disabled" | "ready";
+            items: {
+                postId: string;
+                title: string;
+                /** @description Điểm cosine của SigLIP 2. */
+                score: number;
+            }[];
+        };
         ReturnActions: {
             isAuthor: boolean;
             canClose: boolean;

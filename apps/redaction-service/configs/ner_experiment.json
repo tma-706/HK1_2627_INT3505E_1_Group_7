@@ -1,0 +1,10 @@
+{
+  "model_repo": "urchade/gliner_multi-v2.1",
+  "model_revision": "443d26d654e0324125a96bebd8e796c14ff2efe6",
+  "threshold": 0.5,
+  "labels": ["person", "organization", "address", "student id number", "driver's license number", "bank account number", "credit card number", "identity document number", "date of birth", "date"],
+  "redact_labels": ["address", "student id number", "driver's license number", "bank account number", "credit card number", "identity document number"],
+  "max_words_per_window": 160,
+  "max_subtokens_per_window": 480,
+  "overlap_words": 24
+}

@@ -1,0 +1,12 @@
+type: object
+additionalProperties: false
+required: [email, code]
+properties:
+  email:
+    type: string
+    format: email
+    maxLength: 254
+  code:
+    type: string
+    pattern: '^[0-9]{6}$'
+    writeOnly: true

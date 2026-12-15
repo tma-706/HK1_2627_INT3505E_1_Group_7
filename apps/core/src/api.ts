@@ -2,11 +2,14 @@ import Fastify from 'fastify';
 import pg, { type PoolConfig } from 'pg';
 import { loadOutboxKey } from './modules/identity/credentials.js';
 import { registerIdentityRoutes } from './modules/identity/routes.js';
+import { registerPasswordResetPage } from './modules/identity/reset-page.js';
+import { registerGoogleRoutes } from './modules/identity/google-routes.js';
+import { createGoogleIdentity, googleTokenVerifier } from './modules/identity/google.js';
 import { createIdentityService } from './modules/identity/service.js';
 import { registerMedia } from './modules/media/routes.js';
 import { createMediaStorage, mediaStorageEnabled } from './modules/media/storage.js';
 import { registerSupabaseMedia } from './modules/media/supabase-routes.js';
-import { startImageWorker } from './modules/media/image-runner.js';
+import { startImageWorker } from './application/workers/image-worker.js';
 import { registerMyPosts } from './modules/posts/my-posts.js';
 import { registerPostReturns } from './modules/posts/post-return-routes.js';
 import { registerPosts } from './modules/posts/feed.js';
@@ -19,6 +22,16 @@ import { registerAvatarUploads, registerPublicAvatars } from './modules/profile/
 import { registerProfile } from './modules/profile/routes.js';
 import { registerClaimRoutes } from './modules/claims/claim-routes.js';
 import { registerConversationRoutes } from './modules/conversations/conversation-routes.js';
+import { registerDocumentRoutes } from './modules/documents/routes.js';
+import { startDocumentTasks } from './application/workers/document-workers.js';
+import { registerMatchingRoutes } from './modules/matching/routes.js';
+import { registerDismissalRoutes } from './modules/posts/dismissal-routes.js';
+import { configuredSemanticMatcher } from './modules/matching/siglip.js';
+import { itemCategories } from '@lost-found/post-rules/categories';
+
+const semanticMatcher = configuredSemanticMatcher();
+const documentMatchingEnabled = Boolean(process.env.LF_MATCHING_SERVICE_URL);
+const documentProcessingEnabled = Boolean(process.env.LF_DOCUMENT_SERVICE_URL);
 
 const cursorSecret = process.env.LF_CURSOR_SECRET;
 if (!cursorSecret) throw new Error('LF_CURSOR_SECRET is required');
@@ -76,21 +89,28 @@ const imageWorkerDb = imageWorkerEnabled ? new pg.Pool({
 if (imageWorkerDb) {
   const workerStorage = createMediaStorage(true, origin.origin);
   let imageWorker: ReturnType<typeof startImageWorker> | undefined;
+  let documentTasks: ReturnType<typeof startDocumentTasks> | undefined;
   imageWorkerDb.on('error', () => app.log.error('Idle image worker PostgreSQL connection failed'));
   app.addHook('onReady', async () => {
     imageWorker = startImageWorker(imageWorkerDb, workerStorage, app.log,
       Number(process.env.LF_AVATAR_RETENTION_HOURS ?? 24));
+    documentTasks = startDocumentTasks(imageWorkerDb, workerStorage, app.log);
   });
   app.addHook('onClose', async () => {
-    await imageWorker?.stop();
+    await Promise.all([imageWorker?.stop(), documentTasks?.stop()]);
     workerStorage.close();
     await imageWorkerDb.end();
   });
 }
 
 if (identityDb && identity) {
+  const googleClientId = process.env.LF_GOOGLE_WEB_CLIENT_ID;
+  const googleIdentity = googleClientId && createGoogleIdentity(identityDb,
+    loadOutboxKey(process.env.LF_IDENTITY_OUTBOX_KEY), googleTokenVerifier(googleClientId));
+  app.register(scope => registerGoogleRoutes(scope, googleIdentity || undefined));
   const identityCleanup = setInterval(() => {
     void identity.prunePasswordSessions().catch(() => app.log.error('Identity session cleanup did not complete'));
+    if (googleIdentity) void googleIdentity.cleanup().catch(() => app.log.error('Google Identity cleanup did not complete'));
   }, 60_000).unref();
   identityDb.on('error', () => app.log.error('Idle Identity database connection failed'));
   app.addHook('onClose', async () => {
@@ -98,6 +118,7 @@ if (identityDb && identity) {
     await identityDb.end();
   });
   app.register(scope => registerIdentityRoutes(scope, identity));
+  registerPasswordResetPage(app, process.env.LF_ANDROID_APP_LINK_CERT_SHA256);
   app.register(scope => registerProfile(scope, identity, origin.origin));
   app.register(scope => registerMyPosts(scope, identity, cursorSecret, origin.origin, media));
   app.register(scope => registerPostReturns(scope, identity));
@@ -105,6 +126,8 @@ if (identityDb && identity) {
   app.register(scope => registerVerificationRoutes(scope, identity));
   app.register(scope => registerClaimRoutes(scope, identity, cursorSecret, origin.origin, media));
   app.register(scope => registerConversationRoutes(scope, identity, cursorSecret));
+  app.register(scope => registerDismissalRoutes(scope, identity));
+  app.register(scope => registerMatchingRoutes(scope, identity, documentMatchingEnabled, semanticMatcher));
 }
 
 const mediaDb = media && process.env.LF_MEDIA_LEGACY_FIXTURES === '1' && new pg.Pool({
@@ -124,9 +147,13 @@ if (media && mediaDb) {
   if (media.kind === 'supabase') app.register(scope => registerSupabaseMedia(scope, media));
   app.register(scope => registerAvatarUploads(scope, identity, media, draftPhotoHandlers(identity, media)));
   app.register(scope => registerDraftUploads(scope, identity, media));
+  app.register(scope => registerDocumentRoutes(scope, identity, media, documentProcessingEnabled));
   registerPublicAvatars(app, db, media);
 }
 registerPublicPostPhotos(app, db, media);
+app.get('/api/v1/item-categories', async () => ({ items: itemCategories.map(item => ({
+  ...item, matchingEnabled: item.strategy === 'document_fuzzy' ? documentMatchingEnabled : Boolean(semanticMatcher),
+})) }));
 
 app.get('/ready', async (_request, reply) => {
   try {
@@ -144,9 +171,9 @@ app.get('/ready', async (_request, reply) => {
     return reply.code(503).send({ status: 'unavailable' });
   }
 });
-registerPosts(app, db, cursorSecret, origin.origin);
+registerPosts(app, db, cursorSecret, origin.origin, identity);
 registerPublicShare(app);
 
 process.once('SIGTERM', () => void app.close());
 process.once('SIGINT', () => void app.close());
-await app.listen({ host: '0.0.0.0', port });
+await app.listen({ host: process.env.LF_HTTP_HOST ?? '0.0.0.0', port });

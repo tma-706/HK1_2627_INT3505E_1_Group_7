@@ -5,14 +5,14 @@ if (!origin || !/^https:\/\/[^/\\?#@\s]+\/?$/i.test(origin)) {
 new URL(origin);
 
 module.exports = {
-  name: 'Campus Lost & Found Staging',
+  name: 'Lost & Found',
   slug: 'campus-lost-found',
   scheme: ['campus-lost-found-staging', 'campus-lost-found'],
-  version: '0.1.6',
+  version: '1.0.2',
   android: {
     package: 'vn.campus.lostfound.staging',
     allowBackup: false,
-    versionCode: 7,
+    versionCode: 12,
     permissions: ['android.permission.INTERNET'],
   },
   ios: { bundleIdentifier: 'vn.campus.lostfound' },

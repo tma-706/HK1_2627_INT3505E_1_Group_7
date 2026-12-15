@@ -1,0 +1,24 @@
+oneOf:
+  - type: object
+    additionalProperties: false
+    required: [status, session]
+    properties:
+      status:
+        type: string
+        const: signedIn
+      session:
+        $ref: ./Session.yaml
+  - type: object
+    additionalProperties: false
+    required: [status, confirmation, email]
+    properties:
+      status:
+        type: string
+        const: confirmationRequired
+      confirmation:
+        type: string
+        pattern: '^[A-Za-z0-9_-]{43}$'
+      email:
+        type: string
+        format: email
+        maxLength: 254

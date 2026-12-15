@@ -3,10 +3,11 @@ import pg from 'pg';
 import { loadOutboxKey } from './modules/identity/credentials.js';
 import { createEmailWorker, identitySender, resendDelivery } from './modules/identity/email-jobs.js';
 import { normalizeEmail } from './modules/identity/service.js';
-import { createMediaStorage } from './modules/media/storage.js';
+import { createMediaStorage, mediaStorageEnabled } from './modules/media/storage.js';
 import { createAvatarCleanup, createAvatarWorker, createPasswordChangeMailer } from './modules/profile/worker.js';
 import { deliverClaimNotifications, deliverReturnReminders } from './modules/conversations/message-notifications.js';
 import { createDraftImageWorker } from './modules/posts/draft-image-worker.js';
+import { startDocumentTasks } from './application/workers/document-workers.js';
 
 const key = loadOutboxKey(process.env.LF_IDENTITY_OUTBOX_KEY);
 const resendApiKey = process.env.LF_RESEND_API_KEY;
@@ -16,26 +17,20 @@ if ((resendApiKey || resendFrom)
     || !resendFrom || normalizeEmail(resendFrom) !== resendFrom)) {
   throw new Error('Set LF_RESEND_API_KEY and a valid LF_RESEND_FROM_EMAIL together');
 }
-const linkUrl = new URL(process.env.LF_VERIFICATION_LINK_URL ?? 'campus-lost-found://verify-email');
-const resetUrl = new URL(process.env.LF_PASSWORD_RESET_LINK_URL ?? 'campus-lost-found://reset-password');
-if ([linkUrl, resetUrl].some(url => !['campus-lost-found:', 'https:'].includes(url.protocol)
-    || url.username || url.password || url.search || url.hash) || linkUrl.href === resetUrl.href) {
-  throw new Error('Invalid Identity link URL configuration');
-}
-
 const db = new pg.Pool({ connectionTimeoutMillis: 1500, query_timeout: 2500, statement_timeout: 2300 });
 db.on('error', () => console.error('Idle email worker database connection failed'));
 const deliver = resendApiKey && resendFrom ? resendDelivery(resendApiKey, resendFrom) : undefined;
 const emailTasks = deliver ? [
-  createEmailWorker(db, key, identitySender(deliver, linkUrl)).processNext,
-  createEmailWorker(db, key, identitySender(deliver, resetUrl, 'passwordReset'), undefined, 'passwordReset').processNext,
+  createEmailWorker(db, key, identitySender(deliver)).processNext,
+  createEmailWorker(db, key, identitySender(deliver, 'passwordReset'), undefined, 'passwordReset').processNext,
   createPasswordChangeMailer(db, deliver),
 ] : [];
 if (!deliver) console.info('Email delivery is disabled because Resend is not configured');
-const avatarStorage = process.env.LF_S3_ENDPOINT ? createMediaStorage(true) : undefined;
+const avatarStorage = mediaStorageEnabled() ? createMediaStorage(true) : undefined;
 const processAvatar = avatarStorage && createAvatarWorker(db, avatarStorage);
 const processDraftImage = avatarStorage && createDraftImageWorker(db, avatarStorage);
 const cleanupAvatar = avatarStorage && createAvatarCleanup(db, avatarStorage, Number(process.env.LF_AVATAR_RETENTION_HOURS ?? 24));
+const documentTasks = avatarStorage && startDocumentTasks(db, avatarStorage, console);
 let stopping = false;
 process.once('SIGINT', () => { stopping = true; });
 process.once('SIGTERM', () => { stopping = true; });
@@ -59,6 +54,7 @@ try {
     }
   }
 } finally {
+  await documentTasks?.stop();
   avatarStorage?.close();
   await db.end();
 }

@@ -5,6 +5,7 @@
   "type": "module",
   "exports": {
     "./geo": "./campus-geo.ts",
-    "./text": "./post-text.ts"
+    "./text": "./post-text.ts",
+    "./categories": "./item-categories.ts"
   }
 }

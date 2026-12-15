@@ -1,0 +1,15 @@
+# Python 3.14 on Windows. Install torch==2.12.1 and torchvision==0.27.1
+# from the selected PyTorch index first (xpu, cpu, or a compatible CUDA build).
+accelerate==1.12.0
+huggingface-hub==0.36.2
+ipykernel==7.2.0
+matplotlib==3.10.8
+numpy==2.4.4
+pandas==3.0.6
+peft==0.18.1
+Pillow==12.2.0
+pyarrow==23.0.1
+safetensors==0.7.0
+tokenizers==0.22.2
+tqdm==4.67.3
+transformers==4.57.6

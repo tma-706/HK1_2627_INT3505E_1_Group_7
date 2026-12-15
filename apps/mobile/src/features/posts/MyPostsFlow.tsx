@@ -5,6 +5,8 @@ import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 're
 import { ActivityIndicator, BackHandler, FlatList, Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Button, colors, Header, Screen } from '../../shared/ui/MobileUI';
 import VerificationQuestionEditor from './VerificationQuestionEditor';
+import MatchSuggestionsPanel from '../matching/MatchSuggestionsPanel';
+import type { SuggestionRemoval } from '../matching/use-suggestion-removals';
 import {
   getMyPost, listMyPostHistory, listMyPosts, MyPostsError, type HistoryEvent, type MyPost, type PostType,
 } from './my-posts-api';
@@ -84,10 +86,15 @@ function pageMessage(failure: Failure, history = false) {
 }
 
 export default function MyPostsFlow({ token, onBack, onLogin, onQuestionLogin, initialType = 'lost', initialPostId,
-  initialEditQuestions = false, profileHeader, profileTabs }: {
+  initialEditQuestions = false, profileHeader, profileTabs, onOpenSuggestedPost, suggestionRemovals, onDismissed, onRestored, onCloseNotice }: {
   token: string; onBack: () => void; onLogin: () => void; initialType?: PostType; initialPostId?: string;
   onQuestionLogin: (postId: string) => void; initialEditQuestions?: boolean;
   profileHeader?: ReactNode; profileTabs?: ReactNode;
+  onOpenSuggestedPost: (foundId: string, lostId: string) => void;
+  suggestionRemovals?: SuggestionRemoval[];
+  onDismissed: (removal: SuggestionRemoval) => void;
+  onRestored: (foundPostId: string) => void;
+  onCloseNotice: (foundPostId: string) => void;
 }) {
   const [type, setType] = useState<PostType>(initialType);
   const [list, setList] = useState<Page<MyPost>>(emptyPage);
@@ -206,7 +213,7 @@ export default function MyPostsFlow({ token, onBack, onLogin, onQuestionLogin, i
     setHistory(emptyPage());
     request(signal => getMyPost(token, id, signal), post => {
       setDetail(post);
-      loadHistory(id, 'initial');
+      if (post.type === 'found') loadHistory(id, 'initial');
     }, denyDetail);
   }
 
@@ -357,7 +364,9 @@ export default function MyPostsFlow({ token, onBack, onLogin, onQuestionLogin, i
             onPress={detailError === 400 || detailError === 403 || detailError === 404 ? back : () => openDetail(selected)} />
           : !detail ? <Loading /> : <FlatList key={selected} data={history.items} keyExtractor={event => event.eventId}
             contentContainerStyle={styles.list} style={styles.content} onEndReachedThreshold={0.25}
-            onEndReached={() => { if (!history.error && !history.busy) loadHistory(selected, 'more', history.cursor); }}
+            onEndReached={() => {
+              if (detail.type === 'found' && !history.error && !history.busy) loadHistory(selected, 'more', history.cursor);
+            }}
             ListHeaderComponent={<>
               <View style={styles.detailBlock}>
                 <Text accessibilityRole="header" style={styles.itemTitle}>{detail.title}</Text>
@@ -391,16 +400,21 @@ export default function MyPostsFlow({ token, onBack, onLogin, onQuestionLogin, i
                   <Text style={styles.text}>{detail.description}</Text>
                 </View>}
                 {detail.type === 'found' && <Button title="Sửa câu hỏi xác minh" onPress={() => setEditingQuestions(true)} />}
-                {detail.returnActions && <Pressable accessibilityRole="button" accessibilityLabel="Đóng bài và trao trả"
-                  onPress={() => setReturnTarget(detail.postId)}
-                  style={({ pressed }) => [styles.close, pressed && styles.closePressed]}>
-                  <Text style={styles.actionText}>{detail.returnActions.canClose ? 'Đóng bài'
-                    : detail.returnActions.canReopen ? 'Mở lại bài' : 'Đóng bài và trao trả'}</Text>
-                </Pressable>}
               </View>
-              <Text accessibilityRole="header" style={styles.title}>Lịch sử tương tác</Text>
+              {detail.type === 'lost' && detail.status === 'open' && detail.visibility === 'visible' &&
+                <MatchSuggestionsPanel key={detail.postId} token={token} postId={detail.postId} onLogin={onLogin}
+                  removals={suggestionRemovals} onDismissed={onDismissed} onRestored={onRestored}
+                  onCloseNotice={onCloseNotice}
+                  onOpen={id => onOpenSuggestedPost(id, detail.postId)} />}
+              {detail.returnActions && <Pressable accessibilityRole="button" accessibilityLabel="Đóng bài và trao trả"
+                onPress={() => setReturnTarget(detail.postId)}
+                style={({ pressed }) => [styles.close, pressed && styles.closePressed]}>
+                <Text style={styles.actionText}>{detail.returnActions.canClose ? 'Đóng bài'
+                  : detail.returnActions.canReopen ? 'Mở lại bài' : 'Đóng bài và trao trả'}</Text>
+              </Pressable>}
+              {detail.type === 'found' && <Text accessibilityRole="header" style={styles.title}>Lịch sử tương tác</Text>}
             </>}
-            ListEmptyComponent={history.busy === 'initial' ? <Loading /> : history.error?.mode === 'initial'
+            ListEmptyComponent={detail.type !== 'found' ? undefined : history.busy === 'initial' ? <Loading /> : history.error?.mode === 'initial'
               ? <Notice message={pageMessage(history.error, true)} action="Tải lại lịch sử"
                   onPress={() => retryHistory(history.error!)} />
               : !history.busy ? <Notice message="Chưa có sự kiện." /> : undefined}

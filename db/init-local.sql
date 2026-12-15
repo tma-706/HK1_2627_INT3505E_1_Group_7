@@ -90,7 +90,7 @@ GRANT SELECT, INSERT ON public.identity_accounts, public.identity_verification_t
     public.identity_email_receipts, public.identity_resend_windows TO core_identity;
 GRANT UPDATE (verified_at, password_hash) ON public.identity_accounts TO core_identity;
 REVOKE INSERT ON public.identity_accounts FROM core_identity;
-GRANT INSERT (account_id, email_normalized, password_hash) ON public.identity_accounts TO core_identity;
+GRANT INSERT (account_id, email_normalized, password_hash, verified_at) ON public.identity_accounts TO core_identity;
 GRANT SELECT, INSERT, UPDATE, DELETE ON public.identity_login_windows TO core_identity;
 GRANT SELECT, DELETE ON public.identity_sessions TO core_identity;
 GRANT INSERT (token_digest, account_id, issued_at, expires_at), UPDATE (revoked_at)
@@ -244,6 +244,42 @@ SELECT NOT EXISTS (SELECT FROM public.schema_migrations WHERE version = '024_han
 \if :apply_migration
     \ir migrations/024_handover_release.sql
     INSERT INTO public.schema_migrations VALUES ('024_handover_release');
+\endif
+
+SELECT NOT EXISTS (SELECT FROM public.schema_migrations WHERE version = '025') AS apply_migration \gset
+\if :apply_migration
+    \ir migrations/025_identity_email_otp.sql
+    INSERT INTO public.schema_migrations VALUES ('025');
+\endif
+
+SELECT NOT EXISTS (SELECT FROM public.schema_migrations WHERE version = '026') AS apply_migration \gset
+\if :apply_migration
+    \ir migrations/026_password_reset_grant.sql
+    INSERT INTO public.schema_migrations VALUES ('026');
+\endif
+
+SELECT NOT EXISTS (SELECT FROM public.schema_migrations WHERE version = '027') AS apply_migration \gset
+\if :apply_migration
+    \ir migrations/027_google_identity.sql
+    INSERT INTO public.schema_migrations VALUES ('027');
+\endif
+SELECT NOT EXISTS (SELECT FROM public.schema_migrations WHERE version = '028') AS apply_migration \gset
+\if :apply_migration
+    \ir migrations/028_independent_google_accounts.sql
+    INSERT INTO public.schema_migrations VALUES ('028');
+\endif
+
+
+SELECT NOT EXISTS (SELECT FROM public.schema_migrations WHERE version = '029_document_processing_matching') AS apply_migration \gset
+\if :apply_migration
+    \ir migrations/029_document_processing_matching.sql
+    INSERT INTO public.schema_migrations VALUES ('029_document_processing_matching');
+\endif
+
+SELECT NOT EXISTS (SELECT FROM public.schema_migrations WHERE version = '030_dismissed_found_posts') AS apply_migration \gset
+\if :apply_migration
+    \ir migrations/030_dismissed_found_posts.sql
+    INSERT INTO public.schema_migrations VALUES ('030_dismissed_found_posts');
 \endif
 
 COMMIT;
