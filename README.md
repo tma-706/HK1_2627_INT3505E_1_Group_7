@@ -8,15 +8,21 @@ Bản bàn giao Android gọi Core HTTPS trên Render, dùng PostgreSQL và kho 
 - [Phạm vi và use case](docs/core-api/scope.md)
 - [Demo matching Run 2 trên Mac](infra/demo/README.md)
 
+## APK staging 1.1.1
+
+[Tải APK Android arm64](output/android/Lost-and-Found-v1.1.1-Staging-arm64.apk) · [SHA-256](output/android/Lost-and-Found-v1.1.1-Staging-arm64.apk.sha256)
+
+Bản staging dùng package `vn.campus.lostfound.staging`, version code `21` và cùng chứng chỉ ký với bản 1.1.0. Có thể cài đè lên bản 1.1.0. Khi build lại, dùng Google Web Client ID của Core staging.
+
 ## Nâng cấp database
 
 [ERD 038](docs/erd/README.md) có 41 bảng ứng dụng trong `public`, gồm cả bảng phiên bản. Hai schema phụ đã được gỡ. Khi nâng từ 035 có dữ liệu, cần sao lưu ra ngoài và kiểm chứng bản phục hồi trước khi chạy 036.
 
 Phiên bản schema của checkout này là `038_conversation_handover`. Chạy `npm run test:workflow` để kiểm thử trên PostgreSQL tạm. Đọc [quy trình nâng cấp và khôi phục](docs/core-api/workflow-upgrade.md) trước khi triển khai. Mốc 028 bên dưới là bản nghiệm thu cũ.
 
-## Bản chuẩn để phát triển
+## Mốc nghiệm thu 1.0.0
 
-**Lost & Found v1.0.0** là bản chuẩn hiện tại. Bắt đầu thay đổi mới từ nhánh `codex/lost-found-v1.0.0`. Lấy hành vi hiện hành từ mã Mobile và Core, hợp đồng OpenAPI và các migration trên nhánh này. Khi cần tra phiên bản cũ, dùng lịch sử Git để đối chiếu quyết định và nguồn gốc thay đổi.
+Bắt đầu thay đổi mới từ nhánh `codex/lost-found-v1.0.0`. Lấy hành vi hiện hành từ mã Mobile và Core, hợp đồng OpenAPI và các migration trên nhánh này. Khi cần tra phiên bản cũ, dùng lịch sử Git để đối chiếu quyết định và nguồn gốc thay đổi.
 
 - APK nghiệm thu Android là `Lost-and-Found-v1.0.0-Staging-arm64.apk`, package `vn.campus.lostfound.staging`, version code `10`.
 - SHA-256 của APK nghiệm thu là `a8dca5a8a6e09a541371142d645e0f8d7b97934ec6505ab58f58733a78e25f20`.
