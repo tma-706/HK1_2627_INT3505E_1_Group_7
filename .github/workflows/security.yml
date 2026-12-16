@@ -1,7 +1,7 @@
 name: Security regression
 on:
   push:
-    branches: [staging/sprint-3]
+    branches: [project, staging/sprint-3]
   pull_request:
   workflow_dispatch:
     inputs:

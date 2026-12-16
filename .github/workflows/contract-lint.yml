@@ -2,9 +2,9 @@ name: Contract
 
 on:
   pull_request:
-    branches: [staging/sprint-3]
+    branches: [project, staging/sprint-3]
   push:
-    branches: [staging/sprint-3]
+    branches: [project, staging/sprint-3]
   workflow_dispatch:
 
 permissions:
