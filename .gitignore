@@ -14,3 +14,5 @@
 
 # Dependencies for the isolated contract test package.
 /tests/contract/node_modules/
+/notebooks/.venv/
+/notebooks/**/__pycache__/

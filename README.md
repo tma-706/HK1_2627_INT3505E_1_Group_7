@@ -22,7 +22,7 @@ Phiên bản schema của checkout này là `038_conversation_handover`. Đọc 
 
 ## Mốc nghiệm thu 1.0.0
 
-Bắt đầu thay đổi mới từ nhánh `codex/lost-found-v1.0.0`. Lấy hành vi hiện hành từ mã Mobile và Core, hợp đồng OpenAPI và các migration trên nhánh này. Khi cần tra phiên bản cũ, dùng lịch sử Git để đối chiếu quyết định và nguồn gốc thay đổi.
+Nhánh `project` là nhánh tích hợp cho Mobile, Core, các dịch vụ Python và hợp đồng OpenAPI. Mục này ghi lại bản nghiệm thu 1.0.0.
 
 - APK nghiệm thu Android là `Lost-and-Found-v1.0.0-Staging-arm64.apk`, package `vn.campus.lostfound.staging`, version code `10`.
 - SHA-256 của APK nghiệm thu là `a8dca5a8a6e09a541371142d645e0f8d7b97934ec6505ab58f58733a78e25f20`.
