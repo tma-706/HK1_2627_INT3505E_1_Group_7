@@ -79,20 +79,22 @@ export function decideClaim(token: string, postId: string, claimId: string, body
   return request<Claim>(token, `${claimPath(postId, claimId)}/decisions`, signal, 200, body);
 }
 
-export function listConversations(token: string, cursor: string | null, signal: AbortSignal) {
-  return request<Schemas['ConversationPage']>(token, pagePath('conversations', cursor), signal, 200);
+export function listConversations(token: string, cursor: string | null, signal: AbortSignal, preview = false) {
+  return request<Schemas['ConversationPage']>(token, pagePath(preview ? 'conversations?preview=true' : 'conversations', cursor), signal, 200);
 }
 
 export function listNotifications(token: string, cursor: string | null, signal: AbortSignal) {
-  return request<Schemas['NotificationPage']>(token, pagePath('me/notifications', cursor), signal, 200);
+  return request<Schemas['NotificationPage']>(token, pagePath('me/notifications?matchSuggestions=true', cursor), signal, 200);
 }
 
 export function getConversation(token: string, conversationId: string, signal: AbortSignal) {
   return request<Conversation>(token, conversationPath(conversationId), signal, 200);
 }
 
-export function agreeConversationHandover(token: string, conversationId: string, signal: AbortSignal) {
-  return request<Conversation>(token, `${conversationPath(conversationId)}/handover-agreement`, signal, 200, undefined, 'PUT');
+export type HandoverStep = 'identify' | 'agreeToReturn' | 'confirmReceipt';
+
+export function confirmHandoverStep(token: string, conversationId: string, step: HandoverStep, signal: AbortSignal) {
+  return request<Conversation>(token, `${conversationPath(conversationId)}/handover-agreement`, signal, 200, { step }, 'PUT');
 }
 
 export function cancelConversationMatch(token: string, conversationId: string, signal: AbortSignal) {
@@ -105,12 +107,6 @@ export function getConversationVerification(token: string, conversationId: strin
 
 export function listMessages(token: string, conversationId: string, cursor: string | null, signal: AbortSignal) {
   return request<Schemas['MessagePage']>(token, pagePath(`${conversationPath(conversationId)}/messages`, cursor), signal, 200);
-}
-
-export async function getMessagePreview(token: string, conversationId: string, signal: AbortSignal) {
-  const path = `${conversationPath(conversationId)}/messages?limit=1`;
-  const page = await request<Schemas['MessagePage']>(token, path, signal, 200);
-  return page.items[0]?.text;
 }
 
 export function sendMessage(token: string, conversationId: string, body: Schemas['MessageWrite'], signal: AbortSignal) {

@@ -1,0 +1,67 @@
+erDiagram
+    claim_conversations {
+        text conversation_id PK
+        text claim_id FK, UK
+        text post_id FK
+        timestamptz updated_at
+        text response_id FK, UK
+        text response_kind FK
+        timestamptz match_cancelled_at
+        uuid handover_first_agreed_by FK
+        timestamptz handover_completed_at
+    }
+    conversation_messages {
+        text message_id PK
+        text conversation_id FK
+        uuid sender_account_id FK
+        text text
+        timestamptz sent_at
+    }
+    notifications {
+        text notification_id PK
+        text event
+        uuid recipient_account_id FK
+        timestamptz created_at
+        text post_id FK
+        text claim_id FK
+        text request_id FK
+        int4 hours
+        text suggested_found_post_id FK
+    }
+    post_returns {
+        text request_id PK
+        text post_id FK
+        text interaction_kind FK
+        text interaction_id FK
+        uuid initiator_id FK
+        uuid counterpart_id FK
+        timestamptz started_at
+        timestamptz finished_at
+        text status
+        bool initiator_consent
+        bool counterpart_consent
+    }
+    identity_accounts {
+        uuid account_id PK
+    }
+    post_interactions {
+        text interaction_kind PK
+        text interaction_id PK
+        text post_id FK
+        text claim_id
+    }
+    posts {
+        text post_id PK
+    }
+    posts |o--o{ notifications : "suggested_found_post_id"
+    identity_accounts |o--o{ claim_conversations : "handover_first_agreed_by"
+    post_interactions |o--o| claim_conversations : "claim_id, post_id"
+    post_interactions |o--o| claim_conversations : "response_kind, response_id, post_id"
+    claim_conversations ||--o{ conversation_messages : "conversation_id"
+    identity_accounts ||--o{ conversation_messages : "sender_account_id"
+    identity_accounts ||--o{ notifications : "recipient_account_id"
+    post_interactions |o--o{ notifications : "claim_id, post_id"
+    post_returns |o--o{ notifications : "request_id, post_id, recipient_account_id"
+    identity_accounts ||--o{ post_returns : "initiator_id"
+    identity_accounts ||--o{ post_returns : "counterpart_id"
+    post_interactions ||--o{ post_returns : "interaction_kind, interaction_id, post_id"

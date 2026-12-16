@@ -37,8 +37,8 @@ export async function requestReturn<T>(token: string, path: string, signal: Abor
   return response.json();
 }
 
-export default function PostReturnScreen({ token, postId, postType, initialActions, initialRequestId, readActions, onBack, onLogin }: {
-  token: string; postId: string; initialActions?: ReturnActions; initialRequestId?: string;
+export default function PostReturnScreen({ returnOnly, token, postId, postType, initialActions, initialRequestId, readActions, onBack, onLogin }: {
+  returnOnly?: boolean; token: string; postId: string; initialActions?: ReturnActions; initialRequestId?: string;
   postType?: 'found' | 'lost';
   readActions?: (signal: AbortSignal) => Promise<ReturnActions | undefined>; onBack: () => void; onLogin: () => void;
 }) {
@@ -138,7 +138,9 @@ export default function PostReturnScreen({ token, postId, postType, initialActio
   }
 
   function close(reason: string, title: string, explanation?: string) {
-    Alert.alert(title, explanation, [
+    Alert.alert(title, explanation ?? (actions?.canStartReturn
+      ? 'Bài đang có người nhận. Nếu đóng, bạn không thể mở lại bài và hội thoại sẽ chuyển sang chỉ đọc.'
+      : undefined), [
       { text: 'Quay lại', style: 'cancel' },
       { text: 'Xác nhận', onPress: () => write('/closures', 'POST', { reason },
         reason === 'returnedViaApp' ? '' : 'Đã cập nhật bài.') },
@@ -150,27 +152,29 @@ export default function PostReturnScreen({ token, postId, postType, initialActio
     ? (details.viewerRole === 'initiator' ? copy.waiting : copy.ready)
     : 'Chờ xác nhận trao trả';
   return <Screen>
-    <Header title="Đóng bài và trao trả" onBack={onBack} />
+    <Header title={returnOnly || requestId ? 'Trao trả đồ' : 'Đóng bài và trao trả'} onBack={onBack} />
     <ScrollView alwaysBounceVertical contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled"
       refreshControl={<RefreshControl refreshing={busy} onRefresh={() => void refresh()} />}
       accessibilityActions={[{ name: 'refresh', label: 'Vuốt xuống để làm mới' }]}
       onAccessibilityAction={event => { if (event.nativeEvent.actionName === 'refresh') void refresh(); }}>
       {notice && <Text accessibilityRole="alert" style={styles.text}>{notice}</Text>}
-      {!details && !requestId && actions?.canClose && <>
+      {!returnOnly && !details && !requestId && actions?.canClose && <>
         <Text style={styles.text}>Lý do đóng bài</Text>
         <Button title="Đã tìm được bằng cách khác" disabled={disabled} onPress={() => close('resolvedElsewhere', 'Đóng bài?')} />
         <Button title="Đăng nhầm" disabled={disabled} onPress={() => close('postedByMistake', 'Đóng bài?')} />
         <Button title="Không còn nhu cầu" disabled={disabled} onPress={() => close('noLongerNeeded', 'Đóng bài?')} />
       </>}
-      {!requestId && actions?.canReopen && <Button title="Mở lại bài" disabled={disabled}
+      {!returnOnly && !requestId && actions?.canReopen && <Button title="Mở lại bài" disabled={disabled}
         onPress={() => write('/reopenings', 'POST', undefined, 'Đã mở lại bài.')} />}
       {!requestId && actions?.canStartReturn && copy && <Button title={copy.start} disabled={disabled}
-        onPress={() => close('returnedViaApp', copy.question, 'Bên còn lại cần xác nhận để hoàn tất trao trả.')} />}
+        onPress={() => close('returnedViaApp', copy.question, 'Bài sẽ tạm ẩn. Bên còn lại có 72 giờ để xác nhận. Khi hoàn tất, hội thoại chuyển sang chỉ đọc.')} />}
+      {returnOnly && !requestId && !actions?.canStartReturn && !notice && !busy &&
+        <Text style={styles.text}>Hiện không thể bắt đầu trao trả. Quay lại hội thoại để xem trạng thái mới.</Text>}
       {details && <>
         <Text style={styles.text}>{details.status === 'confirmed' ? 'Đã trao trả' : details.status === 'cancelled' ? 'Đã hủy yêu cầu trao trả' : pendingLabel}</Text>
         {awaiting && <>
           <Text style={styles.text}>{`Hạn xác nhận: ${new Date(details.confirmationDueAt).toLocaleString('vi-VN')}`}</Text>
-          {details.confirmationExpired && <Text style={styles.text}>Đã hết hạn xác nhận.</Text>}
+          {details.confirmationExpired && <Text style={styles.text}>Đã hết hạn xác nhận. Hai bên có thể đồng ý hủy yêu cầu rồi bắt đầu lại.</Text>}
           {details.needsReview && <Text style={styles.text}>Cần xem xét.</Text>}
           {details.viewerRole === 'counterpart' && details.canConfirm && <Button title={copy?.confirm ?? 'Xác nhận hoàn tất trao trả'}
             disabled={disabled} onPress={() => write('/return-confirmations', 'POST', { requestId }, 'Đã trao trả.')} />}

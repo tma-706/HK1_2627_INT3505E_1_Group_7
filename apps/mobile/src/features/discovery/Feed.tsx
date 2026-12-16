@@ -14,7 +14,6 @@ export type FeedActions = {
   renderTabs: (refresh: () => void) => ReactNode;
   signedIn: boolean;
   token?: string;
-  pending: boolean;
   message?: string;
 };
 
@@ -49,7 +48,7 @@ function Loading({ label }: { label: string }) {
 
 export default function Feed({
   openRegistration, openLogin, openSearch, openPost, renderTabs,
-  signedIn, token, pending, message,
+  signedIn, token, message,
 }: FeedActions) {
   const [state, setState] = useState<FeedState>({ busy: 'initial' });
   const currentState = useRef(state);
@@ -141,9 +140,9 @@ export default function Feed({
         </View>
         <Pressable accessibilityRole="button" accessibilityLabel="Tìm bài đăng" onPress={openSearch}
           style={({ pressed }) => [styles.search, pressed && styles.searchPressed]}>
-          <View style={styles.searchIcon}><Icon name="search" color={colors.paper} /></View>
+          <View style={styles.searchIcon}><Icon name="search" color={colors.accent} /></View>
           <Text style={styles.searchTitle}>Tìm đồ thất lạc</Text>
-          <Icon name="next" color={colors.paper} />
+          <Icon name="next" color={colors.accent} />
         </Pressable>
         <Text accessibilityRole="header" style={styles.heading}>Bảng tin</Text>
         {message && <Text accessibilityRole="alert" style={styles.body}>{message}</Text>}
@@ -184,13 +183,14 @@ const styles = StyleSheet.create({
   wordmark: { flexDirection: 'row', alignItems: 'center', gap: 9 },
   brandMark: { backgroundColor: colors.accent, width: 34, height: 34, borderRadius: 11, alignItems: 'center', justifyContent: 'center' },
   headerActions: { flexDirection: 'row', flexWrap: 'wrap', gap: 2 },
-  brand: { color: colors.ink, fontSize: 19, fontWeight: '800', letterSpacing: -0.65 },
-  search: { backgroundColor: colors.dark, minHeight: 66, borderRadius: 21, padding: 11, gap: 12,
+  brand: { color: colors.ink, fontSize: 19, fontWeight: '700', letterSpacing: -0.65 },
+  search: { backgroundColor: colors.surface, minHeight: 58, borderRadius: 14, padding: 7, gap: 12,
+    borderWidth: 1, borderColor: colors.border,
     flexDirection: 'row', alignItems: 'center' },
   searchPressed: { opacity: 0.82 },
-  searchIcon: { width: 42, height: 42, borderRadius: 15, alignItems: 'center', justifyContent: 'center', backgroundColor: '#5B3B56' },
-  searchTitle: { flex: 1, color: colors.surface, fontSize: 17, fontWeight: '700', letterSpacing: -0.2 },
-  heading: { fontSize: 29, fontWeight: '800', color: colors.ink, letterSpacing: -0.9, marginTop: 2 },
+  searchIcon: { width: 42, height: 42, borderRadius: 15, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.soft },
+  searchTitle: { flex: 1, color: colors.ink, fontSize: 17, fontWeight: '700', letterSpacing: -0.2 },
+  heading: { fontSize: 29, fontWeight: '700', color: colors.ink, letterSpacing: -0.9, marginTop: 2 },
   list: { flexGrow: 1, paddingHorizontal: 18, paddingTop: 10, paddingBottom: 18, gap: 10 },
   body: { color: colors.muted, fontSize: 14, lineHeight: 20 },
   notice: { padding: 12, backgroundColor: colors.surface, borderRadius: 16, gap: 5 },

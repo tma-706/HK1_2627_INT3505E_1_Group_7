@@ -1,0 +1,12 @@
+# Only successful HTTP responses from the designated fixture can supply evidence.
+workflow:
+  fields: [getInteractionItem, getPostVerificationQuestions, listMyPosts, getMyPost, getMyPostLocation, listMyPostInteractionHistory, getReturnRequest, setMyReturnCancellation, getClaimQuestions, submitClaim, listPostClaims, listMyClaims, getClaim, getConversation, getConversationVerification, listMessages, sendMessage, getMessage, listMyNotifications]
+  private: [createDraftPhotoUpload, createAuxiliaryUpload, confirmUpload, getUploadStatus]
+documents:
+  fields: [createPostDraft, getMyPostDraft, updatePostDraft, publishPostDraft, setDraftVerificationQuestions, createDraftTextRedactionReview, getDraftTextRedactionReview, setDraftManualRedaction, getDraftOriginalText, approveDocumentRedaction]
+otp:
+  fields: [registerAccount, requestVerificationEmail, getCurrentSession]
+  private: [createPasswordSession, getCurrentSession, revokeCurrentSession, requestPasswordReset, confirmPasswordReset, resetPassword]
+google:
+  fields: [continueWithGoogle, registerGoogleAccount, updateMyProfile]
+  private: [changeMyPassword]

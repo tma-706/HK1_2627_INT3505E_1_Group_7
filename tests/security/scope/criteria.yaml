@@ -1,0 +1,10 @@
+SEC-01: {cwe: [639], expected: Only the entitled account can access the object}
+SEC-02: {cwe: [307,294,1469,1464,306], expected: Enforce credential lifetime and scope}
+SEC-03: {cwe: [201,915], expected: Return and persist only permitted fields}
+SEC-04: {cwe: [770], expected: Bound resource use at the documented limit}
+SEC-05: {cwe: [862,863], expected: Require the designated role and preserve state on refusal}
+SEC-06: {cwe: [799], expected: Repetition does not duplicate side effects}
+SEC-07: {cwe: [918], expected: Use a configured destination and enforce redirect policy}
+SEC-08: {cwe: [732,209,319], expected: Enforce privacy and deployment configuration}
+SEC-09: {cwe: [749], expected: Match the declared API inventory}
+SEC-10: {cwe: [1287,252], expected: Fail safely on invalid service responses}

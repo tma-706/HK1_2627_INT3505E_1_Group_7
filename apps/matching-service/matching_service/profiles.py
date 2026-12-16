@@ -104,6 +104,28 @@ def document_category(text, fallback):
     return fallback
 
 
+def uncertain_ocr_fields(document, observed, evidence, latin, latin_evidence):
+    texts = document.get("uncertain_texts")
+    if not isinstance(texts, list) or any(not isinstance(text, str) for text in texts):
+        # A document-wide flag does not identify which field was read poorly.
+        return set(), bool(document.get("uncertain"))
+    if document.get("uncertain") and not any(text.strip() for text in texts):
+        return set(), True
+    affected = set()
+    for text in texts:
+        affected.update(extract(text)[0])
+        normalized = normalize(text)
+        if not normalized:
+            continue
+        for values, sources in ((observed, evidence), (latin, latin_evidence)):
+            for key, value in values.items():
+                # A row can contain multiple fields or omit a repeated label.
+                if (f" {normalize(value)} " in f" {normalized} " or
+                        f" {normalized} " in f" {normalize(sources.get(key, ''))} "):
+                    affected.add(key)
+    return affected, False
+
+
 def build_profiles(category_id, title="", description="", details=None, documents=None):
     details = details or {}
     documents = documents or []
@@ -128,24 +150,37 @@ def build_profiles(category_id, title="", description="", details=None, document
         for key, value in latin.items():
             if key not in observed and not set(variant_conflicts) & {'holderName', 'documentNumber'}:
                 observed[key], observed_evidence[key] = value, latin_evidence[key]
-        observations.append((document, observed, observed_evidence, sorted(set(ocr_conflicts + latin_conflicts + variant_conflicts))))
+        uncertain_fields, unknown_scope = uncertain_ocr_fields(document, observed, observed_evidence, latin, latin_evidence)
+        observations.append((document, observed, observed_evidence,
+                             sorted(set(ocr_conflicts + latin_conflicts + variant_conflicts)), uncertain_fields, unknown_scope))
     profiles = []
-    for document, observed, observed_evidence, ocr_conflicts in observations:
+    for document, observed, observed_evidence, ocr_conflicts, ocr_uncertain, unknown_scope in observations:
         conflicts = [key for key in manual if key in observed and compact(manual[key]) != compact(observed[key])]
         # Never complete one physical card with identity fields from a different
         # card or an unrelated caption. Merge only with a shared identity anchor.
         exact_id = manual.get('documentNumber') and compact(manual['documentNumber']) == compact(observed.get('documentNumber', ''))
         unique_name = manual.get('holderName') and observed.get('holderName') and compact(manual['holderName']) == compact(observed['holderName']) and sum(
-            compact(values.get('holderName', '')) == compact(manual['holderName']) for _, values, _, _ in observations) == 1
+            compact(values.get('holderName', '')) == compact(manual['holderName']) for _, values, _, _, _, _ in observations) == 1
         same_identity = exact_id or unique_name
         fields = {**manual, **observed} if same_identity and not conflicts else observed
         relevant_conflicts = conflicts if same_identity or len(documents) == 1 else []
         if fields:
+            uncertain_fields = (ocr_uncertain | set(relevant_conflicts) | set(ocr_conflicts)) & set(fields)
+            if 'dateOfBirth' in uncertain_fields and 'birthYear' in fields:
+                uncertain_fields.add('birthYear')
             profiles.append({"documentId": document.get("id"), "imageId": document.get("imageId"), "fields": fields,
                              "evidence": {**evidence, **observed_evidence} if same_identity and not conflicts else observed_evidence,
                              "inputConflicts": sorted(set(relevant_conflicts + ocr_conflicts)), "uncertain": bool(document.get("uncertain", False) or ocr_conflicts),
+                             "uncertainFields": sorted(uncertain_fields), "uncertaintyUnknown": unknown_scope,
                              "categoryId": document_category(document.get('full_text', '') + '\n' + document.get('latin_full_text', ''), category_id)})
     if manual:
+        # A separate caption profile for photographed cards is not corroborated
+        # by the OCR unless it was safely merged with a shared identity above.
+        uncertain_fields = set(manual_conflicts) & set(manual)
+        if 'dateOfBirth' in uncertain_fields and 'birthYear' in manual:
+            uncertain_fields.add('birthYear')
         profiles.append({"documentId": None, "fields": manual, "evidence": evidence,
-                         "inputConflicts": manual_conflicts, "uncertain": bool(profiles or manual_conflicts), "categoryId": category_id})
+                         "inputConflicts": manual_conflicts, "uncertain": bool(profiles or manual_conflicts),
+                         "uncertainFields": sorted(uncertain_fields), "uncertaintyUnknown": bool(profiles),
+                         "categoryId": category_id})
     return profiles

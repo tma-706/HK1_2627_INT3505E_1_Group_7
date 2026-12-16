@@ -1,43 +1,24 @@
 import { displayLocation, foundTimeLabel } from '../discovery/feed-post';
 import PostReturnScreen from '../returns/PostReturnScreen';
-import { displayablePhoto } from '../media/photo-uri';
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
-import { ActivityIndicator, BackHandler, FlatList, Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useRef, useState, type ReactNode } from 'react';
+import { ActivityIndicator, FlatList, Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { gateway } from '../../shared/api/gateway';
 import { Button, colors, Header, Screen } from '../../shared/ui/MobileUI';
 import VerificationQuestionEditor from './VerificationQuestionEditor';
+import { conversationColors } from '../claims/ConversationDesign';
 import MatchSuggestionsPanel from '../matching/MatchSuggestionsPanel';
 import type { SuggestionRemoval } from '../matching/use-suggestion-removals';
-import {
-  getMyPost, listMyPostHistory, listMyPosts, MyPostsError, type HistoryEvent, type MyPost, type PostType,
-} from './my-posts-api';
-
-type Mode = 'initial' | 'refresh' | 'more';
-type Failure = { mode: Mode; status: number; cursor: string | null };
-type Page<T> = { items: T[]; cursor: string | null; busy?: Mode; error?: Failure };
-type Request = { controller: AbortController; deadline?: ReturnType<typeof setTimeout> };
-const emptyPage = <T,>(): Page<T> => ({ items: [], cursor: null });
+import { type HistoryEvent, type MyPost, type PostType, getMyPost } from './my-posts-api';
+import { useMyPosts, lostExpired, type Failure } from './use-my-posts';
 
 const statuses: Record<MyPost['status'], string> = {
   open: 'Đang mở', pendingReturnConfirmation: 'Chờ xác nhận trao trả', closed: 'Đã đóng', returned: 'Đã trao trả',
-};
-const visibilities: Record<MyPost['visibility'], string> = {
-  visible: 'Đang hiển thị', hidden: 'Đã ẩn', removed: 'Đã gỡ',
 };
 const eventLabels: Record<HistoryEvent['type'], string> = {
   claimSubmitted: 'Đã gửi yêu cầu nhận đồ', claimReviewed: 'Đã xét duyệt yêu cầu nhận đồ',
   responseSubmitted: 'Đã gửi phản hồi tìm thấy', responseReviewed: 'Đã xét duyệt phản hồi tìm thấy',
   returnUpdated: 'Đã cập nhật việc trao trả',
 };
-
-function mergeById<T>(current: T[], incoming: T[], key: (item: T) => string) {
-  const seen = new Set(current.map(key));
-  const combined = current.slice();
-  for (const item of incoming) {
-    const id = key(item);
-    if (!seen.has(id)) { seen.add(id); combined.push(item); }
-  }
-  return combined;
-}
 
 function Action({ label, onPress }: { label: string; onPress: () => void }) {
   return <Pressable accessibilityRole="button" onPress={onPress} style={styles.action}>
@@ -53,25 +34,31 @@ function Notice({ message, action, onPress }: { message: string; action?: string
 }
 
 function Loading() {
-  return <ActivityIndicator style={styles.loading} color="#1E4BDD" accessibilityLabel="Đang tải" />;
+  return <ActivityIndicator style={styles.loading} color={colors.accent} accessibilityLabel="Đang tải" />;
 }
 
-function PostPhoto({ photo, full = false }: { photo?: MyPost['photos'][number]; full?: boolean }) {
+function PostPhoto({ photo, postId, token, full = false }: {
+  photo?: MyPost['photos'][number]; postId: string; token: string; full?: boolean;
+}) {
   const [failed, setFailed] = useState(false);
   const frame = full ? styles.galleryImage : styles.photo;
-  return photo && displayablePhoto(photo.url) && !failed
-    ? <Image source={{ uri: photo.url }} accessibilityLabel={photo.altText ?? 'Ảnh đồ vật'}
+  return photo && !failed
+    ? <Image source={{
+        uri: gateway(`me/posts/${encodeURIComponent(postId)}/photos/${encodeURIComponent(photo.imageId)}`),
+        headers: { Authorization: `Bearer ${token}` },
+      }} accessibilityLabel={photo.altText ?? 'Ảnh đồ vật'}
         resizeMode="cover" style={frame} onError={() => setFailed(true)} />
     : <View style={[frame, styles.placeholder]}><Text style={styles.muted}>Ảnh</Text></View>;
 }
 
+function postStatus(post: MyPost) {
+  return lostExpired(post) ? 'Hết hạn' : statuses[post.status];
+}
+
 function PostFacts({ post }: { post: MyPost }) {
-  const count = post.type === 'found' ? post.newClaimCount : post.newResponseCount;
   return <>
     <Text style={styles.muted}>Đăng {new Date(post.publishedAt).toLocaleDateString('vi-VN')}</Text>
-    <Text style={styles.muted}>Xử lý · {statuses[post.status]}</Text>
-    <Text style={styles.muted}>Hiển thị · {visibilities[post.visibility]}</Text>
-    <Text style={styles.count}>{count} {post.type === 'found' ? 'yêu cầu nhận đồ' : 'phản hồi'} chờ duyệt</Text>
+    <Text style={styles.muted}>Xử lý · {postStatus(post)}</Text>
   </>;
 }
 
@@ -86,9 +73,10 @@ function pageMessage(failure: Failure, history = false) {
 }
 
 export default function MyPostsFlow({ token, onBack, onLogin, onQuestionLogin, initialType = 'lost', initialPostId,
-  initialEditQuestions = false, profileHeader, profileTabs, onOpenSuggestedPost, suggestionRemovals, onDismissed, onRestored, onCloseNotice }: {
+  initialEditQuestions = false, focusSuggestions, profileHeader, profileTabs, onOpenSuggestedPost, suggestionRemovals, onDismissed, onRestored, onCloseNotice }: {
   token: string; onBack: () => void; onLogin: () => void; initialType?: PostType; initialPostId?: string;
   onQuestionLogin: (postId: string) => void; initialEditQuestions?: boolean;
+  focusSuggestions?: boolean;
   profileHeader?: ReactNode; profileTabs?: ReactNode;
   onOpenSuggestedPost: (foundId: string, lostId: string) => void;
   suggestionRemovals?: SuggestionRemoval[];
@@ -96,197 +84,20 @@ export default function MyPostsFlow({ token, onBack, onLogin, onQuestionLogin, i
   onRestored: (foundPostId: string) => void;
   onCloseNotice: (foundPostId: string) => void;
 }) {
-  const [type, setType] = useState<PostType>(initialType);
-  const [list, setList] = useState<Page<MyPost>>(emptyPage);
-  const [selected, setSelected] = useState<string>();
-  const [detail, setDetail] = useState<MyPost>();
-  const [returnTarget, setReturnTarget] = useState<string>();
-  const [detailError, setDetailError] = useState<number>();
-  const [editingQuestions, setEditingQuestions] = useState(initialEditQuestions);
-  const [questionLoginTarget, setQuestionLoginTarget] = useState<string>();
-  const [history, setHistory] = useState<Page<HistoryEvent>>(emptyPage);
-  const [terminal, setTerminal] = useState<401 | 403>();
-  const [renderMeasure, setRenderMeasure] = useState<number>();
-  const listRef = useRef<FlatList<MyPost>>(null);
-  const active = useRef<Request | null>(null);
-  const context = useRef<{ type: PostType; post?: string; terminal?: 401 | 403 }>({ type: initialType });
-  const offset = useRef(0);
-  const restoreOffset = useRef<number | undefined>(undefined);
-
-  function cancel() {
-    const current = active.current;
-    active.current = null;
-    if (current) {
-      clearTimeout(current.deadline);
-      current.controller.abort();
-    }
-  }
-
-  function closeAccess(status: 401 | 403) {
-    cancel();
-    context.current.terminal = status;
-    setList(emptyPage());
-    setDetail(undefined);
-    setDetailError(undefined);
-    setHistory(emptyPage());
-    setRenderMeasure(undefined);
-    setTerminal(status);
-  }
-
-  function request<T>(load: (signal: AbortSignal) => Promise<T>, success: (value: T) => void, failure: (status: number) => void) {
-    cancel();
-    const current: Request = { controller: new AbortController() };
-    active.current = current;
-    function settle(callback: () => void) {
-      if (active.current !== current) return;
-      clearTimeout(current.deadline);
-      active.current = null;
-      callback();
-    }
-    current.deadline = setTimeout(() => {
-      settle(() => failure(0));
-      current.controller.abort();
-    }, 12_000);
-    void load(current.controller.signal).then(
-      value => settle(() => success(value)),
-      error => settle(() => {
-        const status = error instanceof MyPostsError ? error.status : 0;
-        if (status === 401) closeAccess(status);
-        else failure(status);
-      }),
-    );
-  }
-
-  function loadList(filter: PostType, mode: Mode, cursor: string | null = null) {
-    if (context.current.terminal || context.current.type !== filter || context.current.post) return;
-    if (mode === 'more' && (active.current || !cursor)) return;
-    setRenderMeasure(undefined);
-    setList(previous => ({ ...(mode === 'initial' ? emptyPage<MyPost>() : previous), busy: mode, error: undefined }));
-    const startedAt = performance.now();
-    request(signal => listMyPosts(token, filter, cursor, signal), page => {
-      setList(previous => ({
-        items: mergeById(mode === 'more' ? previous.items : [], page.items, item => item.postId),
-        cursor: page.nextCursor,
-      }));
-      if (__DEV__) setRenderMeasure(startedAt);
-    }, status => {
-      if (status === 403) closeAccess(status);
-      else setList(previous => ({
-        ...previous, busy: undefined, cursor: status === 400 ? null : previous.cursor, error: { status, mode, cursor },
-      }));
-    });
-  }
-
-  function loadHistory(id: string, mode: Mode, cursor: string | null = null) {
-    if (context.current.terminal || context.current.post !== id) return;
-    if (mode === 'more' && (active.current || !cursor)) return;
-    setHistory(previous => ({ ...(mode === 'initial' ? emptyPage<HistoryEvent>() : previous),
-      busy: mode, error: undefined }));
-    request(signal => listMyPostHistory(token, id, cursor, signal), page => {
-      setHistory(previous => ({
-        items: mergeById(mode === 'more' ? previous.items : [], page.items, item => item.eventId),
-        cursor: page.nextCursor,
-      }));
-    }, status => {
-      if (status === 403 || status === 404) denyDetail(status);
-      else setHistory(previous => ({
-        ...previous, busy: undefined, cursor: status === 400 ? null : previous.cursor, error: { mode, status, cursor },
-      }));
-    });
-  }
-
-  function denyDetail(status: number) {
-    setEditingQuestions(false);
-    setDetail(undefined);
-    setHistory(emptyPage());
-    setDetailError(status);
-  }
-
-  function openDetail(id: string) {
-    if (context.current.terminal || context.current.post === id && active.current) return;
-    context.current.post = id;
-    setSelected(id);
-    setRenderMeasure(undefined);
-    setList(previous => ({ ...previous, busy: undefined }));
-    setDetail(undefined);
-    setDetailError(undefined);
-    setHistory(emptyPage());
-    request(signal => getMyPost(token, id, signal), post => {
-      setDetail(post);
-      if (post.type === 'found') loadHistory(id, 'initial');
-    }, denyDetail);
-  }
-
-  function selectTab(filter: PostType) {
-    if (context.current.type === filter) return;
-    offset.current = 0;
-    restoreOffset.current = undefined;
-    context.current.type = filter;
-    setType(filter);
-    loadList(filter, 'initial');
-  }
-
-  function back() {
-    if (editingQuestions && detail) { setEditingQuestions(false); return; }
-    if (terminal === 401) { onLogin(); return; }
-    if (terminal === 403 || !context.current.post) { cancel(); onBack(); return; }
-    cancel();
-    context.current.post = undefined;
-    restoreOffset.current = offset.current;
-    setSelected(undefined);
-    setDetail(undefined);
-    setHistory(emptyPage());
-    setDetailError(undefined);
-    if (detailError === 404 || !list.items.length && !list.error) {
-      restoreOffset.current = undefined;
-      offset.current = 0;
-      loadList(type, 'initial');
-    }
-  }
-
-  useLayoutEffect(() => {
-    if (initialPostId) openDetail(initialPostId);
-    else loadList(initialType, 'initial');
-    return cancel;
-  // The parent remounts the flow when the authenticated session changes.
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  useEffect(() => {
-    const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
-      if (returnTarget) { setReturnTarget(undefined); openDetail(returnTarget); }
-      else back();
-      return true;
-    });
-    return () => subscription.remove();
-  });
-
-  useEffect(() => {
-    if (selected || terminal || renderMeasure === undefined) return;
-    const frame = requestAnimationFrame(() => {
-      console.info('My posts page render diagnostic', Math.round(performance.now() - renderMeasure));
-      setRenderMeasure(previous => previous === renderMeasure ? undefined : previous);
-    });
-    return () => cancelAnimationFrame(frame);
-  }, [renderMeasure, selected, terminal]);
-
-  function retryList(error: Failure) {
-    if (error.status === 400 && error.mode === 'initial') { back(); return; }
-    if (error.status === 400) { loadList(type, 'initial'); return; }
-    loadList(type, error.mode, error.cursor);
-  }
-
-  function retryHistory(error: Failure) {
-    if (!selected) return;
-    if (error.status === 400) loadHistory(selected, 'initial');
-    else loadHistory(selected, error.mode, error.cursor);
-  }
+  const detailRef = useRef<FlatList<HistoryEvent>>(null);
+  const focusedSuggestions = useRef(false);
+  const {
+    type, selected, terminal, back, selectTab, openDetail, detail, detailError, renewal, renew,
+    list, listRef, suggestionCounts, viewabilityConfig, onViewableItemsChanged, loadList, retryList,
+    history, loadHistory, retryHistory, restoreScroll, rememberScroll,
+    editingQuestions, setEditingQuestions, questionLoginTarget, onQuestionDenied, returnTarget, setReturnTarget, onReturnLogin,
+  } = useMyPosts({ token, onBack, onLogin, initialType, initialPostId, initialEditQuestions, focusSuggestions });
 
   if (returnTarget && detail?.postId === returnTarget && !terminal) return <PostReturnScreen
     key={returnTarget} token={token} postId={returnTarget} postType={detail.type}
     initialActions={detail.returnActions}
     readActions={async signal => (await getMyPost(token, returnTarget, signal)).returnActions}
-    onLogin={() => { setReturnTarget(undefined); closeAccess(401); }}
+    onLogin={onReturnLogin}
     onBack={() => { setReturnTarget(undefined); openDetail(returnTarget); }} />;
 
   if (editingQuestions && detail?.type === 'found' && !terminal) return <Screen>
@@ -294,15 +105,7 @@ export default function MyPostsFlow({ token, onBack, onLogin, onQuestionLogin, i
     <ScrollView contentContainerStyle={styles.list} keyboardShouldPersistTaps="handled">
       <VerificationQuestionEditor key={detail.postId} token={token}
         target={{ kind: 'post', id: detail.postId }} onLogin={() => onQuestionLogin(detail.postId)}
-        onDenied={status => {
-          if (status === 401) {
-            setQuestionLoginTarget(detail.postId);
-            closeAccess(status);
-          } else {
-            cancel();
-            denyDetail(status);
-          }
-        }} />
+        onDenied={onQuestionDenied} />
     </ScrollView>
   </Screen>;
 
@@ -327,14 +130,11 @@ export default function MyPostsFlow({ token, onBack, onLogin, onQuestionLogin, i
           </View>
           <FlatList ref={listRef} key={type} data={list.items} keyExtractor={post => post.postId}
             contentContainerStyle={styles.list}
+            extraData={suggestionCounts} viewabilityConfig={viewabilityConfig.current}
+            onViewableItemsChanged={onViewableItemsChanged.current}
             scrollEventThrottle={16}
-            onScroll={event => { if (!context.current.post && restoreOffset.current === undefined) offset.current = event.nativeEvent.contentOffset.y; }}
-            onLayout={() => {
-              if (!context.current.post && restoreOffset.current !== undefined) {
-                listRef.current?.scrollToOffset({ offset: restoreOffset.current, animated: false });
-                restoreOffset.current = undefined;
-              }
-            }}
+            onScroll={event => rememberScroll(event.nativeEvent.contentOffset.y)}
+            onLayout={restoreScroll}
             refreshing={list.busy === 'refresh'} onRefresh={() => loadList(type, 'refresh')}
             onEndReachedThreshold={0.25}
             onEndReached={() => { if (!list.error && !list.busy) loadList(type, 'more', list.cursor); }}
@@ -347,13 +147,25 @@ export default function MyPostsFlow({ token, onBack, onLogin, onQuestionLogin, i
             ListFooterComponent={list.busy === 'more' ? <Loading /> : list.error?.mode === 'more'
               ? <Notice message={pageMessage(list.error)} action={list.error.status === 400 ? 'Tải lại từ đầu' : 'Thử lại'}
                   onPress={() => retryList(list.error!)} /> : undefined}
-            renderItem={({ item, index }) => <Pressable accessibilityRole="button" style={styles.row}
+            renderItem={({ item, index }) => {
+              const count = item.type === 'found' ? item.newClaimCount : suggestionCounts[item.postId] ?? 0;
+              const badge = count > 99 ? '99+' : String(count);
+              return <Pressable accessibilityRole="button" style={styles.row}
               testID={process.env.EXPO_PUBLIC_MOBILE_PERF === '1' && index === 0 && list.items.length === 20
                 ? 'mobile-perf-post-page-ready' : undefined}
               onPress={() => openDetail(item.postId)}>
-              <PostPhoto key={item.photos?.[0]?.url} photo={item.photos?.[0]} />
-              <View style={styles.facts}><Text style={styles.title}>{item.title}</Text><PostFacts post={item} /></View>
-            </Pressable>} />
+              <PostPhoto key={item.photos?.[0]?.url} photo={item.photos?.[0]} postId={item.postId} token={token} />
+              <View style={styles.facts}>
+                <View style={styles.titleLine}>
+                  <Text numberOfLines={1} style={[styles.title, styles.rowTitle]}>{item.title}</Text>
+                  {count > 0 && <Text style={styles.badge}
+                    accessibilityLabel={`${count} ${item.type === 'found' ? 'yêu cầu nhận đồ' : 'gợi ý'}`}>{badge}</Text>}
+                </View>
+                <PostFacts post={item} />
+              </View>
+              <View style={styles.chevron} aria-hidden />
+            </Pressable>;
+            }} />
           {profileTabs}
         </View>
         {selected && (detailError !== undefined
@@ -362,7 +174,7 @@ export default function MyPostsFlow({ token, onBack, onLogin, onQuestionLogin, i
             : detailError === 400 ? 'Không thể mở bài viết.' : 'Chưa tải được chi tiết bài viết.'}
             action={detailError === 400 || detailError === 403 || detailError === 404 ? 'Quay lại danh sách' : 'Thử lại'}
             onPress={detailError === 400 || detailError === 403 || detailError === 404 ? back : () => openDetail(selected)} />
-          : !detail ? <Loading /> : <FlatList key={selected} data={history.items} keyExtractor={event => event.eventId}
+          : !detail ? <Loading /> : <FlatList ref={detailRef} key={selected} data={history.items} keyExtractor={event => event.eventId}
             contentContainerStyle={styles.list} style={styles.content} onEndReachedThreshold={0.25}
             onEndReached={() => {
               if (detail.type === 'found' && !history.error && !history.busy) loadHistory(selected, 'more', history.cursor);
@@ -372,12 +184,12 @@ export default function MyPostsFlow({ token, onBack, onLogin, onQuestionLogin, i
                 <Text accessibilityRole="header" style={styles.itemTitle}>{detail.title}</Text>
                 <View style={styles.detailMeta}>
                   <Text style={styles.muted}>{detail.type === 'found' ? 'Bài nhặt' : 'Bài mất'} · Đăng {new Date(detail.publishedAt).toLocaleDateString('vi-VN')}</Text>
-                  <Text style={styles.statusPill}>{statuses[detail.status]}</Text>
+                  <Text style={styles.statusPill}>{postStatus(detail)}</Text>
                 </View>
                 {detail.photos.length > 0 && <View style={styles.gallery}>
                   {detail.photos.map(photo => <View key={photo.imageId + ':' + photo.url}
                     style={[styles.galleryTile, detail.photos.length === 1 && styles.singleGalleryTile]}>
-                    <PostPhoto photo={photo} full />
+                    <PostPhoto photo={photo} postId={detail.postId} token={token} full />
                   </View>)}
                 </View>}
                 <View style={styles.detailCard}>
@@ -386,14 +198,13 @@ export default function MyPostsFlow({ token, onBack, onLogin, onQuestionLogin, i
                   <Text style={styles.detailLabel}>{detail.type === 'found' ? 'Thời gian nhặt' : detail.occurredUntil ? 'Khoảng thời gian bị mất' : 'Thời gian bị mất'}</Text>
                   <Text style={styles.text}>{foundTimeLabel(detail.occurredAt)}
                     {detail.occurredUntil ? ` – ${foundTimeLabel(detail.occurredUntil)}` : ''}</Text>
-                  <Text style={styles.muted}>Hiển thị · {visibilities[detail.visibility]}</Text>
-                  <View style={styles.description}>
+                  {!!(detail.privateNote?.trim() || detail.description?.trim()) && <View style={styles.description}>
                     <Text style={styles.count}>{detail.privateNote?.trim() ? 'Mô tả' : 'Mô tả bài viết'}</Text>
                     {detail.privateNote?.trim() ? <>
                       <Text style={styles.muted}>Không hiển thị công khai</Text>
                       <Text style={styles.text}>{detail.privateNote}</Text>
-                    </> : <Text style={styles.text}>{detail.description?.trim() || 'Chưa có mô tả.'}</Text>}
-                  </View>
+                    </> : <Text style={styles.text}>{detail.description?.trim()}</Text>}
+                  </View>}
                 </View>
                 {detail.privateNote?.trim() && detail.description?.trim() && <View style={styles.detailCard}>
                   <Text style={styles.detailLabel}>Mô tả bài viết</Text>
@@ -401,16 +212,32 @@ export default function MyPostsFlow({ token, onBack, onLogin, onQuestionLogin, i
                 </View>}
                 {detail.type === 'found' && <Button title="Sửa câu hỏi xác minh" onPress={() => setEditingQuestions(true)} />}
               </View>
-              {detail.type === 'lost' && detail.status === 'open' && detail.visibility === 'visible' &&
-                <MatchSuggestionsPanel key={detail.postId} token={token} postId={detail.postId} onLogin={onLogin}
-                  removals={suggestionRemovals} onDismissed={onDismissed} onRestored={onRestored}
-                  onCloseNotice={onCloseNotice}
-                  onOpen={id => onOpenSuggestedPost(id, detail.postId)} />}
-              {detail.returnActions && <Pressable accessibilityRole="button" accessibilityLabel="Đóng bài và trao trả"
+              {detail.status === 'open' && detail.lostSearchExpiresAt && <>
+                <Text style={styles.muted}>Hạn tìm · {foundTimeLabel(detail.lostSearchExpiresAt)}</Text>
+                {lostExpired(detail) && detail.visibility === 'visible' && <>
+                  <Button title="Tìm tiếp" disabled={renewal === 'pending'} onPress={() => renew(detail)} />
+                  <Text style={styles.muted}>Mở lại tìm kiếm thêm 14 ngày.</Text>
+                </>}
+                {renewal === 'done' && <Text accessibilityLiveRegion="polite">Đã gia hạn 14 ngày.</Text>}
+                {renewal === 'failed' && <Text accessibilityRole="alert">Chưa gia hạn được. Hãy thử lại.</Text>}
+              </>}
+              {detail.type === 'lost' && detail.status === 'open' && detail.visibility === 'visible' && !lostExpired(detail) &&
+                <View onLayout={event => {
+                  if (!focusSuggestions || focusedSuggestions.current) return;
+                  focusedSuggestions.current = true;
+                  const { y } = event.nativeEvent.layout;
+                  requestAnimationFrame(() => detailRef.current?.scrollToOffset({ offset: y, animated: false }));
+                }}>
+                  <MatchSuggestionsPanel key={detail.postId} token={token} postId={detail.postId} onLogin={onLogin}
+                    removals={suggestionRemovals} onDismissed={onDismissed} onRestored={onRestored}
+                    onCloseNotice={onCloseNotice}
+                    onOpen={id => onOpenSuggestedPost(id, detail.postId)} />
+                </View>}
+              {(detail.returnActions?.canClose || detail.returnActions?.canReopen || detail.returnActions?.activeReturnRequestId) && <Pressable accessibilityRole="button" accessibilityLabel="Đóng bài và trao trả"
                 onPress={() => setReturnTarget(detail.postId)}
                 style={({ pressed }) => [styles.close, pressed && styles.closePressed]}>
-                <Text style={styles.actionText}>{detail.returnActions.canClose ? 'Đóng bài'
-                  : detail.returnActions.canReopen ? 'Mở lại bài' : 'Đóng bài và trao trả'}</Text>
+                <Text style={styles.actionText}>{detail.returnActions?.canClose ? 'Đóng bài'
+                  : detail.returnActions?.canReopen ? 'Mở lại bài' : 'Đóng bài và trao trả'}</Text>
               </Pressable>}
               {detail.type === 'found' && <Text accessibilityRole="header" style={styles.title}>Lịch sử tương tác</Text>}
             </>}
@@ -441,6 +268,12 @@ const styles = StyleSheet.create({
   actionText: { color: colors.accent, fontSize: 15, fontWeight: '600' },
   list: { padding: 16, gap: 12, flexGrow: 1 },
   row: { flexDirection: 'row', alignItems: 'flex-start', gap: 12, borderRadius: 12, backgroundColor: colors.surface, padding: 12 },
+  titleLine: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  rowTitle: { flexShrink: 1 },
+  badge: { color: conversationColors.accent, backgroundColor: conversationColors.selected,
+    minWidth: 21, paddingHorizontal: 7, paddingVertical: 2, borderRadius: 12, fontWeight: '600', fontSize: 12, textAlign: 'center' },
+  chevron: { alignSelf: 'center', width: 8, height: 8, borderRightWidth: 2, borderTopWidth: 2,
+    borderColor: colors.accent, transform: [{ rotate: '45deg' }] },
   detailBlock: { gap: 12, marginBottom: 16 },
   itemTitle: { color: colors.ink, fontSize: 28, fontWeight: '800' },
   detailMeta: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 },

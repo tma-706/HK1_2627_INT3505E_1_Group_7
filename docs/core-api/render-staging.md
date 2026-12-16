@@ -2,9 +2,13 @@
 
 M1 dùng hai phiên Core độc lập để đọc cùng bài Found. M2 dùng tài khoản người nhận gửi claim, tài khoản người nhặt duyệt, rồi hai bên nhắn tin qua REST v1. Supabase lưu dữ liệu PostgreSQL. APK chỉ cần URL HTTPS của Core.
 
+**Trước khi chạy SQL trên database hiện hữu**, thực hiện [quy trình nâng cấp 031–038](workflow-upgrade.md) để sao lưu và dừng các tiến trình ghi cũ. Core cũ mất quyền ghi outbox và cột trao trả cũ sau khi nâng cấp.
+
 ## 1. Chuẩn bị Supabase
 
 Mở project Supabase hiện tại của dịch vụ Render. Trong Dashboard, tắt **Enable Data API** và tắt **Automatically expose new tables** nếu có. Trong **Database Settings**, bật SSL enforcement và tải chứng chỉ CA. Trong **Connect → Session pooler**, lấy đúng hostname, project ref và cổng 5432. Username kết nối có dạng `<role>.<project-ref>`, còn `current_user` trong PostgreSQL trả tên role gốc. [Cấu hình Data API](https://supabase.com/docs/guides/api/securing-your-api) · [Session pooler](https://supabase.com/docs/guides/database/connecting-to-postgres) · [Kiểm chứng TLS qua psql](https://supabase.com/docs/guides/database/psql)
+
+Nếu đang ở 035, áp dụng [quy trình 036](workflow-upgrade.md#nâng-cấp-từ-035-lên-036) trước. Không bật lại chế độ media thử nghiệm trên bản Core cũ.
 
 Chạy từ gốc repo bằng Bash với Node.js 22, `psql` và `jq`. Lưu CA vào `.local/supabase-ca.pem`. Dùng mật khẩu riêng từ trình quản lý mật khẩu cho từng role. Tài khoản quản trị chỉ dùng để migrate và tạo dữ liệu thử nghiệm.
 
@@ -14,7 +18,7 @@ export PGHOST='<session-pooler-host-from-connect>'
 export PGPORT=5432 PGDATABASE=postgres PGSSLMODE=verify-full PGCONNECT_TIMEOUT=15
 export PGSSLROOTCERT="$PWD/.local/supabase-ca.pem"
 export PGUSER="postgres.$SUPABASE_PROJECT_REF"
-for secret in PGPASSWORD CORE_DB_PASSWORD IDENTITY_DB_PASSWORD MEDIA_DB_PASSWORD IDENTITY_WORKER_DB_PASSWORD; do
+for secret in PGPASSWORD CORE_DB_PASSWORD IDENTITY_DB_PASSWORD IDENTITY_WORKER_DB_PASSWORD; do
   read -rsp "$secret " staging_secret
   printf '\n'
   export "$secret=$staging_secret"
@@ -24,10 +28,11 @@ unset staging_secret
 psql -X -v ON_ERROR_STOP=1 -c '\conninfo'
 psql -X --file db/init-local.sql
 psql -X --file infra/render/restrict-data-api.sql
+psql -X --file db/check-workflow.sql
 psql -X -c 'SELECT version FROM public.schema_migrations ORDER BY version;'
 ```
 
-Checkout này áp dụng migration 001–022, 024–030. Migration `030_dismissed_found_posts` lưu các bài Found đã xoá khỏi Gợi ý và Bản tin theo tài khoản. Migration `029_document_processing_matching` dùng khóa ledger riêng và giữ nguyên các bản ghi lịch sử. Migration 020 bổ sung yêu cầu trao trả, báo cáo tranh chấp và lịch nhắc. Migration 022 chuyển tài khoản quản trị cũ thành thành viên và bỏ hai bảng cấp quyền quản trị. Có thể chạy lại để áp grant với cùng cấu hình. Kiểm tra quyền bằng hai phiên riêng. `\conninfo` cho thấy hostname, cổng và TLS. Lệnh `test` xác nhận role PostgreSQL của từng kết nối. Reader đọc được cột bảng tin và không có cột đọc tài khoản. Identity đọc được bảng tài khoản và phiên.
+Checkout này áp dụng migration 001–022, 024–038. Migration `030_dismissed_found_posts` lưu các bài Found đã xoá khỏi Gợi ý và Bản tin theo tài khoản. Migration `029_document_processing_matching` dùng khóa ledger riêng và giữ nguyên các bản ghi lịch sử. Migration 020 bổ sung yêu cầu trao trả, báo cáo tranh chấp và lịch nhắc. Migration 022 chuyển tài khoản quản trị cũ thành thành viên và bỏ hai bảng cấp quyền quản trị. Có thể chạy lại để áp grant với cùng cấu hình. Kiểm tra quyền bằng hai phiên riêng. `\conninfo` cho thấy hostname, cổng và TLS. Lệnh `test` xác nhận role PostgreSQL của từng kết nối. Reader đọc được cột bảng tin và không có cột đọc tài khoản. Identity đọc được bảng tài khoản và phiên.
 
 ```bash
 (
@@ -53,7 +58,7 @@ psql -X -v ON_ERROR_STOP=1 -c "
   FROM unnest(ARRAY['anon', 'authenticated', 'service_role']) r
   CROSS JOIN unnest(ARRAY['public.identity_accounts', 'public.identity_sessions',
     'public.claim_verification_answers', 'public.claim_conversations', 'public.conversation_messages',
-    'public.activity_notification_outbox']) t
+    'public.notifications', 'public.post_returns', 'public.post_interactions', 'public.dismissed_found_posts']) t
   WHERE has_any_column_privilege(r, t, 'SELECT,INSERT,UPDATE,REFERENCES')
      OR has_table_privilege(r, t, 'DELETE,TRUNCATE,TRIGGER');"
 ```
@@ -94,7 +99,7 @@ Core cấp grant multipart POST tối đa 300 giây. Android gửi form tới đ
 
 Sau deploy, kiểm `/ready` rồi dùng hai tài khoản đã xác thực trên APK để đăng Lost có một ảnh, đăng Found có hai ảnh với một lần gián đoạn và thử lại, và đổi riêng avatar. Đọc lại từng kết quả sau khi mở lại ứng dụng. Restart Core khi có job đã xác nhận và kiểm ảnh xuất hiện sau khi Core phục hồi. Dùng phiên thứ hai gọi `GET /api/v1/uploads/{uploadId}` của tài khoản thứ nhất để kiểm 404. Nếu còn giữ URL đối tượng gốc, yêu cầu không có khóa Storage phải bị từ chối. Chỉ lưu trạng thái, ID kiểm thử và kết quả, tránh ghi token hoặc URL ký.
 
-Thư và thông báo hoạt động cần tiến trình `dist/worker.js` chạy riêng. Đặt `LF_RESEND_API_KEY` và `LF_RESEND_FROM_EMAIL` trên Worker để gửi thư xác thực, đặt lại mật khẩu và thông báo đổi mật khẩu. Blueprint trong repo chỉ khai báo dịch vụ web và cấu hình Worker ảnh trong tiến trình API.
+Thông báo claim được lưu trực tiếp. Web kiểm tra nhắc trao trả khi đang chạy. Dùng tiến trình `dist/worker.js` riêng để gửi thư và tiếp tục nhắc khi web ngủ. Đặt `LF_RESEND_API_KEY` và `LF_RESEND_FROM_EMAIL` trên Worker để gửi thư xác thực, đặt lại mật khẩu và thông báo đổi mật khẩu. Blueprint trong repo chỉ khai báo dịch vụ web và cấu hình Worker ảnh trong tiến trình API.
 
 ## 3. Kiểm tra sau triển khai
 

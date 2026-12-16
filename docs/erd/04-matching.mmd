@@ -1,0 +1,77 @@
+erDiagram
+    dismissed_found_posts {
+        uuid account_id PK, FK
+        text found_post_id PK, FK
+        text post_type FK
+    }
+    document_match_suggestions {
+        text lost_post_id PK, FK
+        text found_post_id PK, FK
+        uuid lost_account_id FK
+        int4 lost_revision
+        int4 found_revision
+        float8 score
+        text evidence_level
+        text[] matched_fields
+        text[] conflicting_fields
+        text matcher_version
+        timestamptz updated_at
+    }
+    document_post_profiles {
+        text post_id PK, FK
+        uuid account_id FK
+        int4 revision
+        text category_id
+        text post_type
+        jsonb profiles_private
+        text state
+        timestamptz updated_at
+    }
+    document_processing_jobs {
+        uuid job_id PK
+        uuid account_id FK
+        text upload_id FK
+        text source_version
+        text policy_version
+        text status
+        text rendition_key
+        jsonb ocr_private
+        text[] review_reasons
+        int4 attempts
+        timestamptz next_attempt_at
+        uuid lease_id
+        timestamptz lease_until
+        timestamptz created_at
+        timestamptz updated_at
+    }
+    post_match_outbox {
+        uuid event_id PK
+        text post_id FK
+        int4 revision
+        timestamptz created_at
+        int4 attempts
+        timestamptz next_attempt_at
+        uuid lease_id
+        timestamptz lease_until
+        text delivery_status
+    }
+    identity_accounts {
+        uuid account_id PK
+    }
+    posts {
+        text post_id PK
+        text type
+    }
+    draft_photo_uploads {
+        text upload_id PK
+    }
+    identity_accounts ||--o{ dismissed_found_posts : "account_id"
+    posts ||--o{ dismissed_found_posts : "found_post_id, post_type"
+    identity_accounts ||--o{ document_match_suggestions : "lost_account_id"
+    posts ||--o{ document_match_suggestions : "lost_post_id"
+    posts ||--o{ document_match_suggestions : "found_post_id"
+    identity_accounts ||--o{ document_post_profiles : "account_id"
+    posts ||--o| document_post_profiles : "post_id"
+    draft_photo_uploads ||--o{ document_processing_jobs : "upload_id"
+    identity_accounts ||--o{ document_processing_jobs : "account_id"
+    posts ||--o{ post_match_outbox : "post_id"

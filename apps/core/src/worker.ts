@@ -2,12 +2,13 @@ import { setTimeout as delay } from 'node:timers/promises';
 import pg from 'pg';
 import { loadOutboxKey } from './modules/identity/credentials.js';
 import { createEmailWorker, identitySender, resendDelivery } from './modules/identity/email-jobs.js';
-import { normalizeEmail } from './modules/identity/service.js';
+import { normalizeEmail } from './modules/identity/policy.js';
 import { createMediaStorage, mediaStorageEnabled } from './modules/media/storage.js';
 import { createAvatarCleanup, createAvatarWorker, createPasswordChangeMailer } from './modules/profile/worker.js';
-import { deliverClaimNotifications, deliverReturnReminders } from './modules/conversations/message-notifications.js';
+import { deliverReturnReminders } from './modules/conversations/message-notifications.js';
 import { createDraftImageWorker } from './modules/posts/draft-image-worker.js';
 import { startDocumentTasks } from './application/workers/document-workers.js';
+import { jsonDocumentLogger } from './modules/documents/diagnostics.js';
 
 const key = loadOutboxKey(process.env.LF_IDENTITY_OUTBOX_KEY);
 const resendApiKey = process.env.LF_RESEND_API_KEY;
@@ -30,7 +31,8 @@ const avatarStorage = mediaStorageEnabled() ? createMediaStorage(true) : undefin
 const processAvatar = avatarStorage && createAvatarWorker(db, avatarStorage);
 const processDraftImage = avatarStorage && createDraftImageWorker(db, avatarStorage);
 const cleanupAvatar = avatarStorage && createAvatarCleanup(db, avatarStorage, Number(process.env.LF_AVATAR_RETENTION_HOURS ?? 24));
-const documentTasks = avatarStorage && startDocumentTasks(db, avatarStorage, console);
+const documentTasks = avatarStorage && startDocumentTasks(db, avatarStorage, jsonDocumentLogger());
+let nextReminderCheck = 0;
 let stopping = false;
 process.once('SIGINT', () => { stopping = true; });
 process.once('SIGTERM', () => { stopping = true; });
@@ -39,7 +41,9 @@ try {
   while (!stopping) {
     try {
       const outcomes = await Promise.allSettled([...emailTasks.map(run => run()),
-        deliverClaimNotifications(db), deliverReturnReminders(db),
+        ...(Date.now() >= nextReminderCheck ? [deliverReturnReminders(db).then(() => {
+          nextReminderCheck = Date.now() + 30_000;
+        })] : []),
         ...(processAvatar ? [processAvatar()] : []), ...(cleanupAvatar ? [cleanupAvatar()] : []),
         ...(processDraftImage ? [processDraftImage()] : [])]);
       for (const result of outcomes) {

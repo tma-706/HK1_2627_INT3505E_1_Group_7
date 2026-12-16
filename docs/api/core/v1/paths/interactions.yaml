@@ -100,8 +100,8 @@
       hiện hành và tính lượt trong cùng giao dịch. Danh sách questionId không còn khớp trả 422 với
       errors[].code là CLAIM_QUESTIONS_CHANGED. Mobile đọc lại getClaimQuestions trước khi gửi lại.
       Core tuần tự hóa việc ghi claim với replacePostVerificationQuestions theo từng bài. Claim đầu tiên
-      được ghi thành công khóa câu hỏi trong cùng giao dịch. Core ghi claim pending và sự kiện newClaim
-      vào outbox cho tác giả trong giao dịch đó. Tác giả tự đánh giá câu trả lời theo UC16.
+      được ghi thành công khóa câu hỏi trong cùng giao dịch. Core ghi claim pending và thông báo newClaim
+      vào hộp thư cho tác giả trong giao dịch đó. Tác giả tự đánh giá câu trả lời theo UC16.
     operationId: submitClaim
     x-use-cases:
       - UC07
@@ -434,7 +434,7 @@
       claim còn pending và bài chưa có claim approved. Approve chuyển claim đích sang approved, ngừng nhận claim mới,
       chuyển các claim pending khác sang superseded và tạo hội thoại UC19 cho tác giả và người gửi
       được chấp nhận trong cùng giao dịch. Reject chỉ chuyển claim đích sang rejected.
-      Cùng lần ghi, Core đưa sự kiện kết quả cho mỗi người gửi có claim đổi trạng thái vào outbox.
+      Cùng lần ghi, Core ghi thông báo claimDecision vào hộp thư của mỗi người gửi có claim đổi trạng thái.
       UC20 xử lý thông báo sau commit.
     operationId: decideClaim
     x-use-cases:

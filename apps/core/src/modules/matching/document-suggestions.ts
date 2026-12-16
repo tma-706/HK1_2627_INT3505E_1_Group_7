@@ -1,4 +1,5 @@
 import type { PoolClient } from 'pg';
+import { lostDeadline } from '../posts/lost-expiry.js';
 import { setFoundPostViewer } from '../posts/dismissed-found-posts.js';
 import { documentActor } from '../documents/reviews.js';
 import { eligibleFound } from './suggestion-posts.js';
@@ -30,7 +31,7 @@ export async function documentSuggestions(client: PoolClient, accountId: string,
     JOIN public.post_drafts fd ON fd.published_post_id=p.post_id AND fd.revision=m.found_revision
     JOIN public.post_drafts ld ON ld.published_post_id=lost.post_id AND ld.revision=m.lost_revision
     WHERE m.lost_post_id=$1 AND ${eligibleFound('$2')}
-      AND lost.status='open' AND lost.visibility='visible'
+      AND lost.status='open' AND lost.visibility='visible' AND ${lostDeadline('lost')} > statement_timestamp()
     ORDER BY CASE m.evidence_level WHEN 'strong' THEN 0 WHEN 'moderate' THEN 1 ELSE 2 END,m.score DESC,m.found_post_id
     LIMIT 10`, [postId, accountId]);
   return view('ready', rows);

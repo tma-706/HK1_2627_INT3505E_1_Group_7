@@ -1,14 +1,14 @@
 import type { FastifyInstance, FastifyRequest } from 'fastify';
-import type { IdentityService } from '../identity/service.js';
-import { api } from '../http.js';
-import { sessionHandler, registerSessionErrors } from '../session-http.js';
-import { OperationError } from '../operation-error.js';
-import { bodyRecord, requiredText } from '../request-body.js';
+import type { SessionAccess } from '../../shared/session-context.js';
+import { api } from '../../shared/http/http.js';
+import { sessionHandler, registerSessionErrors } from '../../shared/http/session-http.js';
+import { OperationError } from '../../shared/operation-error.js';
+import { bodyRecord, requiredText } from '../../shared/input.js';
 import { changeReturn, closePost, getReturnRequest, reopenPost } from './post-returns.js';
 
 const params = (request: FastifyRequest) => request.params as { postId: string; requestId: string };
 
-export async function registerPostReturns(app: FastifyInstance, identity: IdentityService) {
+export async function registerPostReturns(app: FastifyInstance, identity: SessionAccess) {
   registerSessionErrors(app);
   const posts = api + '/posts/:postId';
   const returns = posts + '/return-requests/:requestId';

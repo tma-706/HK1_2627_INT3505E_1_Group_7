@@ -25,7 +25,7 @@ function readIds(accountId: string) {
 }
 
 export function isInboxNotification(item: Notification) {
-  return Boolean(item.postId) && ['newClaim', 'newFinderResponse', 'returnReminder'].includes(item.event);
+  return Boolean(item.postId) && ['newClaim', 'claimDecision', 'returnReminder', 'matchSuggestion'].includes(item.event);
 }
 
 export function isNotificationRead(accountId: string, item: Notification) {
@@ -55,6 +55,7 @@ export async function countUnreadNotifications(accountId: string, token: string,
     const page = await listNotifications(token, cursor, signal);
     for (const item of page.items) {
       if (isInboxNotification(item) && !seen.has(item.notificationId) && !isNotificationRead(accountId, item)) unread++;
+      if (unread >= 100) return 100; // The badge displays 99+.
       seen.add(item.notificationId);
     }
     cursor = page.nextCursor;

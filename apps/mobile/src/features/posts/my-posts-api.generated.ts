@@ -4,6 +4,11 @@ export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
         MyPost: {
+            /**
+             * Format: date-time
+             * @description Hạn nhận gợi ý của bài Lost. Mốc đầu tiên là 14 ngày sau occurredAt.
+             */
+            lostSearchExpiresAt?: string;
             returnActions?: components["schemas"]["ReturnActions"];
             /** @example item-123 */
             postId: string;
@@ -50,6 +55,7 @@ export interface components {
             newClaimCount: number;
             /** @description Số phản hồi ở trạng thái pending trên bài Lost mà tác giả có quyền xem, tính mỗi responseId một lần. Giá trị bằng 0 trên bài Found. */
             newResponseCount: number;
+            /** @description ID nếu chỉ có một tương tác đã duyệt. Khi có nhiều cặp đang chat, giá trị là null. */
             acceptedInteractionId: string | null;
             /** @enum {string} */
             custody?: "heldByFinder" | "handedToAuthorities";
@@ -99,8 +105,6 @@ export interface components {
             items: {
                 postId: string;
                 title: string;
-                /** @description Điểm cosine của SigLIP 2. */
-                score: number;
             }[];
         };
         ReturnActions: {

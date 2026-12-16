@@ -5,7 +5,7 @@ import {
 } from 'react-native';
 import { Button, colors, Header, Icon, Screen as MobileScreen } from '../shared/ui/MobileUI';
 import IdentityFlow from '../features/identity/IdentityFlow';
-import type { IdentityScreenName } from '../features/identity/IdentityScreen';
+import type { IdentityScreenName } from '../features/identity/identity-state';
 import type { LocalSession } from '../features/identity/identity-api';
 import { useIdentityFlow } from '../features/identity/use-identity-flow';
 import { useIdentitySession, useSessionExpiry } from '../features/identity/use-identity-session';
@@ -38,7 +38,7 @@ export default function AppRouter({ feed }: { feed: (actions: FeedActions) => Re
   const resumeDetail = useRef<string | undefined>(undefined);
   const suggestedDetail = useRef<{ accountId: string; foundId: string } | undefined>(undefined);
   const resumePost = useRef<{ accountId: string; screen: 'foundPost' | 'lostPost'; draftId?: string; editQuestions?: boolean } | null>(null);
-  const [myPostTarget, setMyPostTarget] = useState<{ accountId: string; type: 'found' | 'lost'; postId?: string; editQuestions?: boolean; returnToProfile?: boolean }>();
+  const [myPostTarget, setMyPostTarget] = useState<{ accountId: string; type: 'found' | 'lost'; postId?: string; editQuestions?: boolean; returnToProfile?: boolean; fromNotification?: boolean }>();
 
   const openScreen = useCallback((next: Screen) => {
     if (next === 'feed') setSearchOpen(false);
@@ -174,7 +174,6 @@ export default function AppRouter({ feed }: { feed: (actions: FeedActions) => Re
       renderTabs: refresh => renderTabs('feed', refresh),
       signedIn: Boolean(session),
       token,
-      pending,
       message: feedback?.message,
     });
 
@@ -184,6 +183,10 @@ export default function AppRouter({ feed }: { feed: (actions: FeedActions) => Re
       return <ClaimChatFlow key={JSON.stringify([session.accessToken, claimTarget.screen, targetPostId])}
         session={session} target={claimTarget}
         unreadMessages={unreadMessages} inboxTabs={renderTabs('inbox')} onOpenMyClaims={() => openClaimChat({ screen: 'myClaims' })}
+        onOpenSuggestions={lostPostId => {
+          setMyPostTarget({ accountId: session.accountId, type: 'lost', postId: lostPostId, fromNotification: true });
+          navigate('myPosts');
+        }}
         initiallyUncertain={uncertainClaims.current.has(claimKey)}
         onUncertainChange={uncertain => {
           if (uncertain) uncertainClaims.current.add(claimKey);
@@ -255,16 +258,19 @@ export default function AppRouter({ feed }: { feed: (actions: FeedActions) => Re
       if (!session) return;
       suggestedDetail.current = { accountId: session.accountId, foundId };
       setMyPostTarget({ accountId: session.accountId, type: 'lost', postId: lostId,
-        returnToProfile: screen === 'profile' || myPostTarget?.returnToProfile });
+        returnToProfile: screen === 'profile' || myPostTarget?.returnToProfile, fromNotification: myPostTarget?.fromNotification });
       setPostId(foundId);
       navigate('detail');
     }
 
     if (screen === 'myPosts') return session ? <MyPostsFlow key={session.accessToken} token={session.accessToken} {...dismissalActions}
       initialType={myPostTarget?.type} initialPostId={myPostTarget?.postId}
-      initialEditQuestions={myPostTarget?.editQuestions} onOpenSuggestedPost={openSuggestedPost}
+      focusSuggestions={myPostTarget?.fromNotification} initialEditQuestions={myPostTarget?.editQuestions} onOpenSuggestedPost={openSuggestedPost}
       onBack={() => {
-        if (!myPostTarget || myPostTarget.returnToProfile) { setMyPostTarget(undefined); navigate('profile'); }
+        if (myPostTarget?.fromNotification) {
+          setMyPostTarget(undefined);
+          openClaimChat({ screen: 'inbox', notifications: true });
+        } else if (!myPostTarget || myPostTarget.returnToProfile) { setMyPostTarget(undefined); navigate('profile'); }
         else openFeed();
       }}
       onQuestionLogin={id => loginForQuestions(id, myPostTarget?.returnToProfile)}

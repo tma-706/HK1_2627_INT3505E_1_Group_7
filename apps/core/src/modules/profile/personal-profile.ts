@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type { PoolClient } from 'pg';
-import { uuid } from '../uuid.js';
+import { uuid } from '../../shared/uuid.js';
 
 export const defaultName = 'Thành viên';
 

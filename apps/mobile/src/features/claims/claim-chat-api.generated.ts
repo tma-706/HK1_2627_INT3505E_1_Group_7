@@ -89,10 +89,22 @@ export interface components {
             myHandoverAgreement?: boolean;
             /** @description Có giá trị true khi bên kia đã đồng ý và đang chờ người gọi, dùng để hiện dấu chấm than. */
             awaitingMyHandoverAgreement?: boolean;
-            /** @description Có giá trị true cho đúng hội thoại đã được cả hai bên xác nhận trao trả và vẫn có thể gửi tin. */
+            /** @description Có giá trị true cho đúng hội thoại đã được cả hai bên xác nhận trao trả. Quyền gửi tin phụ thuộc vào mode. */
             handoverCompleted?: boolean;
-            /** @description Tiêu đề bài Found đang có visibility visible sau khi chính hội thoại này hoàn tất trao trả. */
+            /**
+             * @description Bước trao trả hiện tại theo vai trò của người gọi.
+             * @enum {string}
+             */
+            handoverStage?: "identify" | "awaitOwner" | "awaitFinder" | "agreeToReturn" | "awaitReceipt" | "confirmReceipt" | "receiptExpired";
+            /** @description Tiêu đề bài của hội thoại mà người gọi được tham gia. */
             postTitle?: string;
+            /** @description Vị trí tin mới nhất còn được đọc trong danh sách hội thoại. Chỉ trả đoạn xem trước khi yêu cầu và cặp chưa hủy. */
+            lastMessage?: {
+                messageId: string;
+                /** Format: date-time */
+                sentAt: string;
+                preview?: string;
+            } | null;
         };
         ConversationPage: {
             items: components["schemas"]["Conversation"][];
@@ -142,7 +154,7 @@ export interface components {
             /** @enum {string} */
             event: "newClaim" | "newFinderResponse" | "claimDecision" | "finderResponseDecision" | "matchSuggestion" | "reportDecision" | "postHidden" | "postRemoved" | "returnReminder" | "appealDecision";
             /**
-             * @description ID yêu cầu nhận đồ, phản hồi tìm đồ hoặc yêu cầu trao trả tương ứng.
+             * @description ID yêu cầu nhận đồ, phản hồi tìm đồ, yêu cầu trao trả hoặc bài Lost của matchSuggestion.
              * @example item-123
              */
             resourceId: string;
@@ -154,6 +166,8 @@ export interface components {
             read: boolean;
             postId?: string;
             postTitle?: string;
+            /** @description Tiêu đề công khai của bài Found khi gợi ý còn khả dụng. */
+            suggestionTitle?: string;
             /** @enum {integer} */
             reminderHours?: 24 | 48;
         };

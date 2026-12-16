@@ -1,6 +1,6 @@
 import type { PoolClient } from 'pg';
-import { uuid } from '../uuid.js';
-import { OperationError } from '../operation-error.js';
+import { uuid } from '../../shared/uuid.js';
+import { OperationError } from '../../shared/operation-error.js';
 import { type DraftFields, type Question } from './draft-policy.js';
 
 export type Draft = DraftFields & { draft_id: string; updated_at: Date; revision: number; published_post_id: string | null };

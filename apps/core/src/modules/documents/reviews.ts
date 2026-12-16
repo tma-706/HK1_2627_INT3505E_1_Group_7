@@ -1,7 +1,7 @@
 import type { PoolClient } from 'pg';
 import type { PostStorage } from '../posts/post-photos.js';
 import { documentPolicyVersion } from './providers.js';
-import { OperationError } from '../operation-error.js';
+import { OperationError } from '../../shared/operation-error.js';
 
 export async function documentActor(client: PoolClient, accountId: string) {
   await client.query("SELECT set_config('app.document_actor', $1, true)", [accountId]);

@@ -1,14 +1,15 @@
 import { randomUUID } from 'node:crypto';
 import { isDocumentCategory } from '@lost-found/post-rules/categories';
 import { sampleCampusGeo, validatePostLocation } from '@lost-found/post-rules/geo';
-import { maskText, publishableText } from '@lost-found/post-rules/text';
-import { api } from '../http.js';
-import type { SessionContext } from '../session-context.js';
-import { OperationError } from '../operation-error.js';
-import { bodyRecord, requiredText } from '../request-body.js';
+import { foundPublicDescription, maskText, publishableText } from '@lost-found/post-rules/text';
+import { api } from '../../shared/http/http.js';
+import type { SessionContext } from '../../shared/session-context.js';
+import { OperationError } from '../../shared/operation-error.js';
+import { bodyRecord, requiredText } from '../../shared/input.js';
 import { draftQuestionWarnings } from './draft-question-warnings.js';
 import { currentDraftReview, draftPhotos, draftQuestions, ownDraft } from './draft-store.js';
 import { postPhoto, privatePostPhoto, type PostStorage } from './post-photos.js';
+import { lostSearchWindow } from './lost-expiry.js';
 import { approvedDocumentRenditions } from '../documents/reviews.js';
 
 export async function publishPost(context: SessionContext, draftId: string, body: unknown, origin: string, storage?: PostStorage) {
@@ -34,7 +35,7 @@ export async function publishPost(context: SessionContext, draftId: string, body
     if (error instanceof OperationError && error.status === 404) throw new OperationError(422, 'textReviewId', 'TEXT_REDACTION_REQUIRED');
     throw error;
   });
-  if (isFound && (!review || !review.publishable || !publishableText(review.titlePreview, review.descriptionPreview) || (review.publicLocationLabelPreview !== null && maskText(review.publicLocationLabelPreview) !== review.publicLocationLabelPreview))) {
+  if (isFound && (!review || !review.publishable || !publishableText(review.titlePreview, review.descriptionPreview, true) || (review.publicLocationLabelPreview !== null && maskText(review.publicLocationLabelPreview) !== review.publicLocationLabelPreview))) {
     throw new OperationError(422, 'textReviewId', 'TEXT_REDACTION_REQUIRED');
   }
   const attached = await draftPhotos(client, draft, true);
@@ -52,7 +53,7 @@ export async function publishPost(context: SessionContext, draftId: string, body
     throw new OperationError(422, 'photoUploadIds', 'PHOTOS_NOT_READY');
   }
   const title = isFound && review ? review.titlePreview : draft.title;
-  const description = isFound && review ? review.descriptionPreview : draft.description;
+  const description = isFound && review ? foundPublicDescription(review.descriptionPreview) : draft.description;
   const postId = randomUUID();
   const locationPath = `${api}/me/posts/${postId}`;
   const responsePhotos = await Promise.all(renditions.map(photo => isFound
@@ -92,6 +93,7 @@ export async function publishPost(context: SessionContext, draftId: string, body
     postId, type: draft.type, title, description,
     categoryId: draft.category_id, areaId: location.areaId, ...(review?.publicLocationLabelPreview && { publicLocationLabel: review.publicLocationLabelPreview }), occurredAt: draft.occurred_at,
     ...(draft.occurred_until && { occurredUntil: draft.occurred_until }),
+    ...(!isFound && { lostSearchExpiresAt: new Date(+draft.occurred_at + lostSearchWindow) }),
     publishedAt: now, status: 'open', visibility: 'visible', newClaimCount: 0, newResponseCount: 0,
     acceptedInteractionId: null, photos: responsePhotos,
     ...(draft.custody && { custody: draft.custody }),

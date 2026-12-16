@@ -2,11 +2,13 @@ import { useEffect, useMemo, useState } from 'react';
 import { Image, type ImageProps } from 'react-native';
 import { previewResource } from './preview-resource';
 
-type Props = Omit<ImageProps, 'source'> & { uri: string };
+type Props = Omit<ImageProps, 'source'> & { uri: string; resourceKey?: string };
 
 /** Keep an already loaded bitmap when polling rotates only the signed URL. */
-export default function SignedPreviewImage(props: Props) {
-  return <LoadedPreview key={previewResource(props.uri)} {...props} />;
+export default function SignedPreviewImage({ resourceKey, ...props }: Props) {
+  // Use an immutable image/job identity for opaque tokens such as /_media/preview.
+  // Only the component key is stable; authenticated requests keep the full signed URL.
+  return <LoadedPreview key={resourceKey ?? previewResource(props.uri)} {...props} />;
 }
 
 function LoadedPreview({ uri, onError, ...props }: Props) {

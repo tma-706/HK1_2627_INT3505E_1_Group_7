@@ -13,13 +13,20 @@
     "generate:found-post": "node apps/mobile/generate-found-post-types.mjs",
     "generate:my-posts": "node apps/mobile/generate-my-posts-types.mjs",
     "generate:claim-chat": "node apps/mobile/generate-claim-chat-types.mjs",
+    "test:unit": "npm run build --prefix apps/core && node --test tests/unit/*.mjs tests/unit/*/*.mjs",
+    "test:workflow": "sh tests/integration/workflow/run.sh",
     "check:clients": "npm run check --workspaces --if-present",
-    "test:integration": "node --test .github/integration/core-api.test.mjs",
-    "test:integration:ci": "node --test --test-reporter=spec --test-reporter=junit --test-reporter-destination=stdout --test-reporter-destination=test-results/core-api.integration.junit.xml .github/integration/core-api.test.mjs"
+    "test:security": "node tests/security/run.mjs",
+    "test:documents": "npm run build --prefix apps/core && node --test tests/regression/documents/core-worker.test.mjs tests/regression/documents/preview.test.cjs",
+    "test:contract:lint": "npm run lint --prefix tests/contract --",
+    "test:contract:http": "npm run http --prefix tests/contract --"
   },
   "devDependencies": {
+    "ajv": "8.20.0",
     "openapi-typescript": "7.13.0",
+    "playwright-core": "1.66.0",
     "typescript": "5.9.3",
-    "yaml": "2.9.0"
+    "yaml": "2.9.0",
+    "react-test-renderer": "19.3.0"
   }
 }

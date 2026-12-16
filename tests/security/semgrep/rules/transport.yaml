@@ -1,0 +1,13 @@
+rules:
+  - id: enforce-db-tls
+    languages: [typescript]
+    severity: ERROR
+    message: Keep certificate validation enabled.
+    pattern: "({..., rejectUnauthorized: false, ...})"
+  - id: enforce-redirect-policy
+    languages: [typescript]
+    severity: ERROR
+    message: Backend fetch must reject redirects.
+    patterns:
+      - pattern: fetch(...)
+      - pattern-not: 'fetch($URL, {..., redirect: "error", ...})'

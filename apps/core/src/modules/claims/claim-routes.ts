@@ -1,8 +1,8 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { readInteractionItem, type PostStorage } from '../posts/post-photos.js';
-import { api } from '../http.js';
-import type { IdentityService } from '../identity/service.js';
-import { registerSessionErrors, sessionHandler } from '../session-http.js';
+import { api } from '../../shared/http/http.js';
+import type { SessionAccess } from '../../shared/session-context.js';
+import { registerSessionErrors, sessionHandler } from '../../shared/http/session-http.js';
 import { decideClaim, listMyClaims, listPostClaims } from './claim-decisions.js';
 import { claimQuestions, readVerificationClaim, submitVerificationClaim } from './verification-claims.js';
 
@@ -18,7 +18,7 @@ const verificationResponse = {
   },
 };
 
-export async function registerClaimRoutes(app: FastifyInstance, identity: IdentityService, secret: string, origin: string, storage?: PostStorage) {
+export async function registerClaimRoutes(app: FastifyInstance, identity: SessionAccess, secret: string, origin: string, storage?: PostStorage) {
   registerSessionErrors(app);
   app.get(base + '/interaction-item', sessionHandler(identity, false, async (request, context) =>
     ({ body: await readInteractionItem(context, params(request).postId, origin, storage) })));

@@ -1,6 +1,7 @@
 import { useRef, useState, type ComponentRef } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Button, colors, Header, Screen } from '../../shared/ui/MobileUI';
+import { selectedDateTime, type DateTimeValue, type TimeRange } from './post-time';
 
 const dayLabel = new Intl.DateTimeFormat('vi-VN', { day: '2-digit', month: '2-digit', year: 'numeric' });
 const weekdays = ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'];
@@ -8,16 +9,6 @@ const twoDigits = (value: number) => String(value).padStart(2, '0');
 const timeLabel = (date: Date) => twoDigits(date.getHours()) + ':' + twoDigits(date.getMinutes());
 
 export const lostTimeLabel = (date: Date) => dayLabel.format(date) + ' ' + timeLabel(date);
-export type DateTimeValue = { day?: Date; time?: Date };
-export type TimeRange = { from: DateTimeValue; to: DateTimeValue };
-export const dateTimeValue = (date: Date): DateTimeValue => ({ day: date, time: date });
-export function selectedDateTime(value: DateTimeValue): Date | undefined {
-  if (!value.day || !value.time) return undefined;
-  const result = new Date(value.day);
-  result.setHours(value.time.getHours(), value.time.getMinutes(), 0, 0);
-  return result;
-}
-
 
 export default function LostTimeRange({ range, onChange, disabled }: {
   range: TimeRange; onChange: (value: TimeRange) => void; disabled: boolean;

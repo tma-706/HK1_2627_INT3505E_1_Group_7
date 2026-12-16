@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type { Pool } from 'pg';
 import { decryptToken, emailCode, type EmailPurpose } from './credentials.js';
-import { passwordResetMinutes, verificationMinutes } from './service.js';
+import { passwordResetMinutes, verificationMinutes } from './policy.js';
 
 const maxAttempts = 4;
 const leaseMs = 30_000;

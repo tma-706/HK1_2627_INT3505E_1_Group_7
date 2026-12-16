@@ -1,0 +1,14 @@
+{
+  "name": "campus-lost-found-contract-tests",
+  "private": true,
+  "scripts": {
+    "lint": "node lint.mjs",
+    "http": "node run-http.mjs"
+  },
+  "devDependencies": {
+    "@stoplight/spectral-cli": "6.17.1",
+    "@redocly/cli": "2.82.0",
+    "ajv": "8.18.0",
+    "ajv-formats": "3.0.1"
+  }
+}

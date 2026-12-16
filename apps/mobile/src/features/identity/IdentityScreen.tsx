@@ -1,11 +1,8 @@
 import { useState, type ReactNode } from 'react';
 import { GoogleButton } from './GoogleButton';
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
-import { Button, colors, Header, Screen as MobileScreen } from '../../shared/ui/MobileUI';
-
-export type IdentityScreenName = keyof typeof headings;
-export type Feedback = { kind: 'invalid' | 'retry' | 'forbidden' | 'credentials' | 'success'; message: string };
-const headings = { register: 'Đăng ký', login: 'Đăng nhập', verifyEmail: 'Xác thực email' };
+import { Button, colors, Header, Icon, Screen as MobileScreen } from '../../shared/ui/MobileUI';
+import { headings, type IdentityScreenName, type Feedback } from './identity-state';
 
 export function IdentityLayout({ title, onBack, backLabel, children }: {
   title: string; onBack: () => void; backLabel?: string; children: ReactNode;
@@ -50,7 +47,7 @@ export function PasswordInput({ label, value, onChange, disabled, error, hint, c
         autoComplete={current ? 'current-password' : 'new-password'} style={styles.passwordText} />
       {reveal && <Pressable accessibilityRole="button" accessibilityLabel={visible ? 'Ẩn ' + label.toLowerCase() : 'Hiện ' + label.toLowerCase()}
         onPress={() => setVisible(value => !value)} style={styles.eyeTarget}>
-        <View style={styles.eye}><View style={styles.pupil} />{visible && <View style={styles.eyeSlash} />}</View>
+        <Icon name={visible ? "hidePassword" : "showPassword"} color={colors.muted} />
       </Pressable>}
     </View>
     {error ? <Text accessibilityRole="alert" style={styles.alert}>{error}</Text> : hint && <Text style={styles.hint}>{hint}</Text>}
@@ -140,19 +137,15 @@ export const styles = StyleSheet.create({
   body: { fontSize: 15, lineHeight: 22, color: colors.muted },
   address: { fontWeight: '700', color: colors.ink },
   hint: { color: colors.muted, fontSize: 14 },
-  input: { borderColor: colors.border, borderWidth: 1, borderRadius: 14, minHeight: 48, color: colors.ink,
+  input: { borderColor: colors.outline, borderWidth: 1, borderRadius: 14, minHeight: 48, color: colors.ink,
     backgroundColor: colors.surface, paddingHorizontal: 12, paddingVertical: 8, fontSize: 16 },
   readOnly: { backgroundColor: colors.soft, color: colors.muted },
-  passwordInput: { flexDirection: 'row', alignItems: 'center', borderColor: colors.border, borderWidth: 1,
+  passwordInput: { flexDirection: 'row', alignItems: 'center', borderColor: colors.outline, borderWidth: 1,
     borderRadius: 14, backgroundColor: colors.surface, minHeight: 48 },
   passwordText: { flex: 1, color: colors.ink, paddingHorizontal: 12, paddingVertical: 8, fontSize: 16 },
   eyeTarget: { width: 48, minHeight: 48, alignItems: 'center', justifyContent: 'center' },
-  eye: { width: 18, height: 12, borderRadius: 9, borderWidth: 1.5, borderColor: colors.muted,
-    alignItems: 'center', justifyContent: 'center' },
-  pupil: { width: 4, height: 4, borderRadius: 2, backgroundColor: colors.muted },
-  eyeSlash: { position: 'absolute', width: 19, height: 1.5, backgroundColor: colors.muted, transform: [{ rotate: '-40deg' }] },
   code: { letterSpacing: 4 },
   invalid: { borderColor: colors.error },
   alert: { color: colors.error, fontSize: 14, lineHeight: 20 },
-  success: { color: '#31523B', backgroundColor: '#E9EFEA', padding: 10, borderRadius: 10, fontSize: 14 },
+  success: { color: colors.accent, backgroundColor: colors.soft, padding: 10, borderRadius: 10, fontSize: 14 },
 });

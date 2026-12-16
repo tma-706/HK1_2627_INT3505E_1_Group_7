@@ -3,7 +3,8 @@ import { ActivityIndicator, FlatList, Pressable, Text, View } from 'react-native
 import { colors, Header, Icon, Screen } from '../../shared/ui/MobileUI';
 import { ClaimChatError, listPostClaims, type ClaimSummary } from './claim-chat-api';
 import { gatewayReadTimeoutMs } from '../../shared/api/gateway';
-import { claimStatusLabel, claimListStyles, deniedStatus, displayTime, requestError, styles, useHardwareBack, withRequestTimeout } from './ClaimChatUI';
+import { claimStatusLabel, claimListStyles, deniedStatus, displayTime, requestError, styles, useHardwareBack } from './ClaimChatUI';
+import { withRequestTimeout } from './request-timeout';
 import type { ClaimSelection } from './ClaimDetail';
 
 export default function ClaimReviewList({ token, postId, select, onBack }: {

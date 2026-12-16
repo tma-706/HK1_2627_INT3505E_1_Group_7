@@ -12,17 +12,19 @@ import ClaimNotifications from './ClaimNotifications';
 
 export type ClaimChatTarget =
   | { screen: 'claim' | 'review'; postId: string }
-  | { screen: 'myClaims' | 'inbox' };
+  | { screen: 'myClaims' }
+  | { screen: 'inbox'; notifications?: boolean };
 
-export default function ClaimChatFlow({ target, session, onBack, onLogin, initiallyUncertain, onUncertainChange, inboxTabs, onOpenMyClaims, unreadMessages }: {
+export default function ClaimChatFlow({ target, session, onBack, onLogin, initiallyUncertain, onUncertainChange, inboxTabs, onOpenMyClaims, onOpenSuggestions, unreadMessages }: {
   target: ClaimChatTarget; session: LocalSession; onBack: () => void; onLogin: () => void;
   unreadMessages?: UnreadMessages; inboxTabs?: ReactNode; onOpenMyClaims?: () => void;
+  onOpenSuggestions: (lostPostId: string) => void;
   initiallyUncertain: boolean; onUncertainChange: (uncertain: boolean) => void;
 }) {
   const [inMyClaims, setInMyClaims] = useState(false);
   const [selected, setSelected] = useState<ClaimSelection>();
   const [conversationId, setConversationId] = useState<string>();
-  const [notifications, setNotifications] = useState(false);
+  const [notifications, setNotifications] = useState(target.screen === 'inbox' && !!target.notifications);
   const token = session.accessToken;
 
   const conversation = conversationId && <ConversationScreen key={conversationId} conversationId={conversationId}
@@ -56,7 +58,7 @@ export default function ClaimChatFlow({ target, session, onBack, onLogin, initia
   if (selected) return <ClaimDetail key={selected.claimId} {...selected} token={token} open={setConversationId}
     onBack={() => setSelected(undefined)} onLogin={onLogin} />;
   if (target.screen === 'inbox') return notifications
-    ? <ClaimNotifications token={token} accountId={session.accountId} tabs={inboxTabs} onBack={() => setNotifications(false)} onLogin={onLogin} selectClaim={setSelected} />
+    ? <ClaimNotifications token={token} accountId={session.accountId} tabs={inboxTabs} onBack={() => setNotifications(false)} onLogin={onLogin} selectClaim={setSelected} openSuggestions={onOpenSuggestions} />
     : <ClaimInbox key={token} token={token} accountId={session.accountId} unreadMessages={unreadMessages} onBack={onBack} open={setConversationId}
         openNotifications={() => setNotifications(true)} tabs={inboxTabs} onOpenMyClaims={onOpenMyClaims} />;
   return target.screen === 'review' ? <ClaimReviewList token={token} postId={target.postId}

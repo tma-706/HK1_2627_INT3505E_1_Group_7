@@ -14,9 +14,9 @@ export class MyPostsError extends Error {
   }
 }
 
-async function get<T>(path: string, token: string, signal: AbortSignal): Promise<T> {
+async function get<T>(path: string, token: string, signal: AbortSignal, method = 'GET'): Promise<T> {
   const response = await gatewayFetch(gateway(path), {
-    signal, cache: 'no-store', headers: { Authorization: `Bearer ${token}`, Accept: 'application/json' },
+    method, signal, cache: 'no-store', headers: { Authorization: `Bearer ${token}`, Accept: 'application/json' },
   });
   if (response.status !== 200) throw new MyPostsError(response.status);
   return response.json();
@@ -29,6 +29,10 @@ export function listMyPosts(token: string, type: PostType, cursor: string | null
 
 export function getMyPost(token: string, id: string, signal: AbortSignal) {
   return get<MyPost>('me/posts/' + encodeURIComponent(id), token, signal);
+}
+
+export function renewLostSearch(token: string, id: string, signal: AbortSignal) {
+  return get<{ lostSearchExpiresAt: string }>('me/posts/' + encodeURIComponent(id) + '/search-renewal', token, signal, 'PUT');
 }
 
 export function listMyPostHistory(token: string, id: string, cursor: string | null, signal: AbortSignal) {

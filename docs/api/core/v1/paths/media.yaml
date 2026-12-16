@@ -47,6 +47,55 @@
         $ref: ../components/responses.yaml#/concealed
       '503':
         $ref: ../components/responses.yaml#/unavailable
+/me/posts/{postId}/photos/{imageId}:
+  parameters:
+    - name: postId
+      in: path
+      required: true
+      schema:
+        type: string
+        minLength: 1
+    - name: imageId
+      in: path
+      required: true
+      schema:
+        type: string
+        minLength: 1
+  get:
+    tags:
+      - Ảnh và upload
+    summary: Xem ảnh đã xử lý của bài do mình đăng
+    description: Tác giả dùng phiên Core hiện hành để xem ảnh bài mất hoặc bài nhặt ở mọi trạng thái.
+    operationId: getMyPostPhoto
+    x-use-cases:
+      - UC08
+    x-access: member
+    security:
+      - CoreSession: []
+    responses:
+      '200':
+        description: Bản WebP đã xử lý.
+        headers:
+          Cache-Control:
+            required: true
+            schema:
+              type: string
+              const: no-store
+        content:
+          image/webp:
+            schema:
+              type: string
+              format: binary
+      '400':
+        $ref: ../components/responses.yaml#/invalidRequest
+      '401':
+        $ref: ../components/responses.yaml#/unauthorized
+      '403':
+        $ref: ../components/responses.yaml#/forbidden
+      '404':
+        $ref: ../components/responses.yaml#/concealed
+      '503':
+        $ref: ../components/responses.yaml#/unavailable
 /post-drafts/{draftId}/uploads:
   parameters:
     - name: draftId

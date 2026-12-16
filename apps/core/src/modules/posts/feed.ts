@@ -1,10 +1,10 @@
 import type { FastifyInstance, FastifyReply } from 'fastify';
 import type { Pool } from 'pg';
 import { searchRadius } from '@lost-found/post-rules/geo';
-import { invalidPathParameter, sessionProblem } from '../http.js';
-import type { IdentityService } from '../identity/service.js';
-import { OperationError } from '../operation-error.js';
-import { withRequestSession } from '../session-http.js';
+import { invalidPathParameter, sessionProblem } from '../../shared/http/http.js';
+import type { SessionAccess } from '../../shared/session-context.js';
+import { OperationError } from '../../shared/operation-error.js';
+import { withRequestSession } from '../../shared/http/session-http.js';
 import { setFoundPostViewer } from './dismissed-found-posts.js';
 import { prepareFeedQuery, readPublicFeed, readPublicPost, type FeedQuery } from './public-posts.js';
 
@@ -22,7 +22,7 @@ function problem(reply: FastifyReply, status: 400 | 404 | 503) {
   });
 }
 
-export function registerPosts(app: FastifyInstance, db: Pool, cursorSecret: string, origin: string, identity?: IdentityService) {
+export function registerPosts(app: FastifyInstance, db: Pool, cursorSecret: string, origin: string, identity?: SessionAccess) {
   app.get<{ Params: { postId: string } }>('/api/v1/posts/:postId', {
     attachValidation: true,
     schema: { params: { type: 'object', required: ['postId'], properties: { postId: nonempty } } },

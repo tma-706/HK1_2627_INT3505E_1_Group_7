@@ -1,7 +1,7 @@
 import type { Pool, PoolClient } from 'pg';
 import { sampleCampusGeo, validateSearchCircle } from '@lost-found/post-rules/geo';
-import { cursorCodec, page } from '../pagination.js';
-import { OperationError } from '../operation-error.js';
+import { cursorCodec, page } from '../../shared/pagination.js';
+import { OperationError } from '../../shared/operation-error.js';
 import { avatarUrl } from '../profile/avatar-url.js';
 import { isDismissed } from './dismissed-found-posts.js';
 import { readPublicPhotos, type postPhoto } from './post-photos.js';
@@ -105,10 +105,7 @@ export async function readPublicFeed(reader: Pool | PoolClient, query: ReturnTyp
       AND ($5::timestamptz IS NULL OR occurred_at >= $5)
       AND ($6::timestamptz IS NULL OR occurred_at < $6)
       AND ($7::timestamptz IS NULL OR (published_at, post_id) < ($7, $8::text))
-      AND ($10::text[] IS NULL OR EXISTS (
-        SELECT 1 FROM public.published_post_search_areas AS search_area
-        WHERE search_area.post_id = posts.post_id AND search_area.subarea_id = ANY($10)
-      ))
+      AND ($10::text[] IS NULL OR posts.public_subarea_id = ANY($10))
     ORDER BY published_at DESC, post_id DESC
     LIMIT $9
   `, [q, type, categoryId, areaId, fromDate, toDate, after?.[0], after?.[1], limit + 1, matchingAreas]);

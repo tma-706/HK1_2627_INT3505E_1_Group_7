@@ -1,7 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import type { Pool, PoolClient } from 'pg';
 import { isDocumentCategory } from '@lost-found/post-rules/categories';
-import { transaction } from '../identity/service.js';
+import { transaction } from '../../shared/transaction.js';
+import { reportDocumentFailure, type DocumentLogger, type DocumentStep } from '../documents/diagnostics.js';
 import type { DocumentMatcher, MatchPost, MatchResult, Profile, OcrDocument } from '../documents/providers.js';
 
 type Source = { post_id: string; type: 'lost' | 'found'; category_id: string; title: string;
@@ -14,15 +15,20 @@ const asPost = (p: Candidate): MatchPost => ({
     fields: profile.fields,
     categoryId: typeof profile.categoryId === 'string' ? profile.categoryId : p.category_id,
     uncertain: profile.uncertain === true, inputConflicts: profile.inputConflicts ?? [],
+    ...(profile.uncertainFields !== undefined && { uncertainFields: profile.uncertainFields }),
+    ...(profile.uncertaintyUnknown !== undefined && { uncertaintyUnknown: profile.uncertaintyUnknown }),
   })),
 });
 
 class LeaseLost extends Error {}
 
-export function createMatchingWorker(db: Pool, provider: DocumentMatcher) {
+export function createMatchingWorker(db: Pool, provider: DocumentMatcher, logger?: DocumentLogger) {
   return async () => {
     const lease = randomUUID();
-    const { rows: [event] } = await db.query<{ event_id: string; post_id: string; revision: number; attempts: number }>(`
+    let step: DocumentStep = 'claim_job';
+    let event: { event_id: string; post_id: string; revision: number; attempts: number } | undefined;
+    try {
+      ({ rows: [event] } = await db.query<NonNullable<typeof event>>(`
       WITH due AS (
         SELECT o.event_id FROM public.post_match_outbox o
         JOIN public.document_matching_sources s ON s.post_id=o.post_id AND s.revision=o.revision
@@ -32,14 +38,21 @@ export function createMatchingWorker(db: Pool, provider: DocumentMatcher) {
       )
       UPDATE public.post_match_outbox o SET delivery_status='processing', lease_id=$1,
         lease_until=now() + interval '120 seconds', attempts=attempts + 1
-      FROM due WHERE o.event_id=due.event_id RETURNING o.event_id,o.post_id,o.revision,o.attempts`, [lease]);
+      FROM due WHERE o.event_id=due.event_id RETURNING o.event_id,o.post_id,o.revision,o.attempts`, [lease]));
+    } catch (error) {
+      reportDocumentFailure(logger, { worker: 'matching', step }, error);
+      throw error;
+    }
     if (!event) return 'idle';
     const job = [event.event_id, lease];
 
     async function renew(client: Pool | PoolClient = db) {
+      const previousStep = step;
+      step = 'renew_lease';
       const result = await client.query(`UPDATE public.post_match_outbox SET lease_until=clock_timestamp() + interval '120 seconds'
         WHERE event_id=$1 AND lease_id=$2 AND lease_until > clock_timestamp()`, job);
       if (!result.rowCount) throw new LeaseLost();
+      step = previousStep;
     }
 
     // Hold the job row lock through each short write transaction. Inference runs outside it.
@@ -51,6 +64,7 @@ export function createMatchingWorker(db: Pool, provider: DocumentMatcher) {
     }
 
     async function finish(client: PoolClient) {
+      step = 'complete_job';
       const result = await client.query(`UPDATE public.post_match_outbox SET delivery_status='completed',lease_id=NULL,lease_until=NULL
         WHERE event_id=$1 AND lease_id=$2 AND lease_until > clock_timestamp()`, job);
       if (!result.rowCount) throw new LeaseLost();
@@ -58,6 +72,7 @@ export function createMatchingWorker(db: Pool, provider: DocumentMatcher) {
 
     try {
       if (event.attempts > 4) throw new Error('Attempts exhausted');
+      step = 'load_source';
       const { rows: [source] } = await db.query<Source>(
         'SELECT * FROM public.document_matching_sources WHERE post_id=$1 AND revision=$2', [event.post_id, event.revision]);
       if (!source) {
@@ -65,15 +80,19 @@ export function createMatchingWorker(db: Pool, provider: DocumentMatcher) {
         return 'skipped';
       }
 
+      step = 'load_ocr';
       const { rows } = await db.query<{ image_id: string; documents: OcrDocument[] }>(
         'SELECT image_id,documents FROM public.document_published_ocr WHERE post_id=$1 ORDER BY image_id', [source.post_id]);
+      step = 'create_profiles';
       const built = await provider.profiles({
         categoryId: source.category_id, title: source.title, description: source.description, documentDetails: source.document_details,
         documents: rows.flatMap(row => (row.documents ?? []).map(document => ({
           id: row.image_id + ':' + document.id, imageId: row.image_id,
           full_text: document.full_text, latin_full_text: document.latin_full_text, uncertain: document.uncertain,
+          ...(document.uncertain_texts !== undefined && { uncertain_texts: document.uncertain_texts }),
         }))),
       });
+      step = 'persist_profiles';
       await withLease(async client => {
         await client.query(`INSERT INTO public.document_post_profiles
           (post_id,account_id,revision,category_id,post_type,profiles_private,state)
@@ -93,6 +112,7 @@ export function createMatchingWorker(db: Pool, provider: DocumentMatcher) {
       let after = '';
       for (;;) {
         await renew();
+        step = 'load_candidates';
         const { rows: candidates } = await db.query<Candidate>(`SELECT s.*, p.profiles_private
           FROM public.document_post_profiles p JOIN public.document_matching_sources s USING (post_id)
           WHERE s.type <> $1 AND s.post_id > $2 COLLATE "C" AND p.revision=s.revision
@@ -101,6 +121,7 @@ export function createMatchingWorker(db: Pool, provider: DocumentMatcher) {
           ORDER BY s.post_id COLLATE "C" LIMIT 50`, [source.type, after, categories]);
         if (!candidates.length) break;
         const byId = new Map(candidates.map(candidate => [candidate.post_id, candidate]));
+        step = 'rank_candidates';
         const ranked = await provider.rank(query, candidates.map(asPost), () => renew());
         evaluated.push(...candidates.map(({ post_id, revision }) => ({ post_id, revision })));
         for (const match of ranked.items) {
@@ -111,6 +132,7 @@ export function createMatchingWorker(db: Pool, provider: DocumentMatcher) {
         after = candidates[candidates.length - 1].post_id;
       }
 
+      step = 'write_matches';
       await withLease(async client => {
         // Replace only pairs evaluated by this job. An opposite-side job may have seen a newly indexed candidate.
         await client.query(`DELETE FROM public.document_match_suggestions m
@@ -143,17 +165,32 @@ export function createMatchingWorker(db: Pool, provider: DocumentMatcher) {
               matcher_version=EXCLUDED.matcher_version,updated_at=now()
             WHERE document_match_suggestions.lost_revision <= EXCLUDED.lost_revision
               AND document_match_suggestions.found_revision <= EXCLUDED.found_revision`, [JSON.stringify(records)]);
+          step = 'notify_matches';
+          await client.query(`SELECT public.notify_match_suggestion(m.lost_post_id, m.found_post_id)
+            FROM public.document_match_suggestions m
+            JOIN jsonb_to_recordset($1::jsonb) AS x(lost_id text,found_id text,lost_revision integer,found_revision integer)
+              ON (m.lost_post_id,m.found_post_id,m.lost_revision,m.found_revision)
+                = (x.lost_id,x.found_id,x.lost_revision,x.found_revision)
+            ORDER BY m.lost_post_id,m.found_post_id`, [JSON.stringify(records)]);
         }
         await finish(client);
       });
       return 'matched';
     } catch (error) {
       if (error instanceof LeaseLost) return 'stale';
+      const context = { worker: 'matching' as const, step, event_id: event.event_id, post_id: event.post_id,
+        revision: event.revision, attempts: event.attempts };
+      reportDocumentFailure(logger, context, error);
       const state = event.attempts >= 4 ? 'failed' : 'queued';
-      const result = await db.query(`UPDATE public.post_match_outbox SET delivery_status=$3,lease_id=NULL,lease_until=NULL,
-        next_attempt_at=now()+$4 * interval '1 second'
-        WHERE event_id=$1 AND lease_id=$2 AND lease_until > clock_timestamp()`, [...job, state, 2 ** event.attempts]);
-      return !result.rowCount ? 'stale' : state === 'failed' ? 'failed' : 'retry';
+      try {
+        const result = await db.query(`UPDATE public.post_match_outbox SET delivery_status=$3,lease_id=NULL,lease_until=NULL,
+          next_attempt_at=now()+$4 * interval '1 second'
+          WHERE event_id=$1 AND lease_id=$2 AND lease_until > clock_timestamp()`, [...job, state, 2 ** event.attempts]);
+        return !result.rowCount ? 'stale' : state === 'failed' ? 'failed' : 'retry';
+      } catch (statusError) {
+        reportDocumentFailure(logger, { ...context, step: 'update_job_status', failed_step: step }, statusError);
+        throw statusError;
+      }
     }
   };
 }

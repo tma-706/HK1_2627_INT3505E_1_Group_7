@@ -2,7 +2,8 @@ import { useCallback, useEffect, useState } from 'react';
 import { Text, TextInput, View } from 'react-native';
 import { Button } from '../../shared/ui/MobileUI';
 import { ClaimChatError, getVerificationQuestions, submitClaim } from './claim-chat-api';
-import { deniedStatus, displayTime, Page, ReadStatus, requestError, styles, useRead, useWrite } from './ClaimChatUI';
+import { deniedStatus, displayTime, Page, ReadStatus, requestError, styles } from './ClaimChatUI';
+import { useRead, useWrite } from './use-claim-request';
 
 const uncertainNotice = 'Chưa rõ yêu cầu đã được gửi hay chưa. Hãy kiểm tra trong Yêu cầu của tôi.';
 

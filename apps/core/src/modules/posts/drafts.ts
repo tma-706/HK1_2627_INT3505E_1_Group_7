@@ -1,13 +1,13 @@
 import { randomUUID } from 'node:crypto';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import type { PoolClient } from 'pg';
-import type { IdentityService } from '../identity/service.js';
-import { api } from '../http.js';
-import { sessionHandler, registerSessionErrors } from '../session-http.js';
-import type { SessionContext } from '../session-context.js';
-import { OperationError } from '../operation-error.js';
-import { bodyRecord, requiredText } from '../request-body.js';
-import { draftFields, maskText, publishableText, verificationTexts, type DraftFields } from './draft-policy.js';
+import type { SessionAccess } from '../../shared/session-context.js';
+import { api } from '../../shared/http/http.js';
+import { sessionHandler, registerSessionErrors } from '../../shared/http/session-http.js';
+import type { SessionContext } from '../../shared/session-context.js';
+import { OperationError } from '../../shared/operation-error.js';
+import { bodyRecord, requiredText } from '../../shared/input.js';
+import { draftFields, maskText, publicDescription, publishableText, verificationTexts, type DraftFields } from './draft-policy.js';
 import { draftQuestionWarnings } from './draft-question-warnings.js';
 import { currentDraftReview, draftPhotos, draftQuestions, ownDraft, reviewColumns, type Draft, type Review } from './draft-store.js';
 import type { PostStorage } from './post-photos.js';
@@ -34,7 +34,7 @@ function values(draft: DraftFields) {
     draft.custody, draft.private_note, draft.location, draft.area_id, draft.photo_ids, draft.occurred_until];
 }
 
-export async function registerPostDrafts(app: FastifyInstance, identity: IdentityService, origin: string,
+export async function registerPostDrafts(app: FastifyInstance, identity: SessionAccess, origin: string,
   storage?: PostStorage) {
   registerSessionErrors(app);
   app.addHook('onResponse', async (request, reply) => {
@@ -99,12 +99,12 @@ export async function registerPostDrafts(app: FastifyInstance, identity: Identit
     const draft = await target(request, context, true);
     const input = bodyRecord(request.body, ['title', 'description']);
     const title = requiredText(input.title, 'title', 1, 100);
-    const description = requiredText(input.description, 'description', 1, 2000);
-    if (title !== draft.title || description !== draft.description) throw new OperationError(409);
+    const description = publicDescription(input.description, 'description', draft.type);
+    if (title !== draft.title || description !== publicDescription(draft.description, 'description', draft.type)) throw new OperationError(409);
     const titlePreview = maskText(title), descriptionPreview = maskText(description);
     const maskedLabel = draft.public_location_label ? maskText(draft.public_location_label) : null;
     const labelPreview = maskedLabel && [...maskedLabel].length <= 100 ? maskedLabel : null;
-    const valid = publishableText(titlePreview, descriptionPreview) && (!maskedLabel || labelPreview !== null);
+    const valid = publishableText(titlePreview, descriptionPreview, draft.type === 'found') && (!maskedLabel || labelPreview !== null);
     const { rows: [review] } = await context.client.query<Review>(`
       INSERT INTO public.draft_text_reviews
         (draft_id, revision, review_id, title_preview, description_preview, mode, publishable, public_location_label_preview)
@@ -143,10 +143,10 @@ export async function registerPostDrafts(app: FastifyInstance, identity: Identit
     const review = await reviewFor(request, context, draft);
     const body = bodyRecord(request.body, ['titlePreview', 'descriptionPreview', 'publicLocationLabelPreview']);
     const title = requiredText(body.titlePreview, 'titlePreview', 1, 100);
-    const description = requiredText(body.descriptionPreview, 'descriptionPreview', 1, 2000);
+    const description = publicDescription(body.descriptionPreview, 'descriptionPreview', draft.type);
     const label = body.publicLocationLabelPreview === undefined ? review.publicLocationLabelPreview : body.publicLocationLabelPreview;
     if (label !== null && (typeof label !== 'string' || [...label].length > 100 || label.includes('\0') || maskText(label) !== label)) throw new OperationError(422, 'publicLocationLabelPreview', 'TEXT_REDACTION_REQUIRED');
-    if (!publishableText(title, description)) throw new OperationError(422, 'textReviewId', 'TEXT_REDACTION_REQUIRED');
+    if (!publishableText(title, description, draft.type === 'found')) throw new OperationError(422, 'textReviewId', 'TEXT_REDACTION_REQUIRED');
     const { rows: [updated] } = await context.client.query<Review>(`
       UPDATE public.draft_text_reviews
       SET review_id = $2, title_preview = $3, description_preview = $4, public_location_label_preview = $5, mode = 'manual', publishable = true,

@@ -2,7 +2,9 @@ import { createHmac, randomBytes, randomUUID } from 'node:crypto';
 import { OAuth2Client } from 'google-auth-library';
 import type { Pool, PoolClient } from 'pg';
 import { tokenDigest } from './credentials.js';
-import { canUseSession, issueSession, isVerificationToken, normalizeEmail, transaction } from './service.js';
+import { transaction } from '../../shared/transaction.js';
+import { canUseSession, isVerificationToken, normalizeEmail } from './policy.js';
+import { issueSession } from './sessions.js';
 
 type Credential = { challenge: string; idToken: string };
 type GoogleClaims = { sub: string; nonce: string; email?: string; email_verified?: boolean; hd?: string };

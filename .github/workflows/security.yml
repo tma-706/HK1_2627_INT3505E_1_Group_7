@@ -1,0 +1,79 @@
+name: Security regression
+on:
+  push:
+    branches: [staging/sprint-3]
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      gateway_run:
+        description: 'Optional same-commit staging run with sanitized gateway-har artifact'
+        type: string
+        required: false
+permissions:
+  contents: read
+  actions: read
+jobs:
+  regression:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            apps/core/package-lock.json
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - run: pipx install semgrep==1.176.0
+      - run: python -m pip install -r tests/security/requirements.txt
+      - run: npm ci --ignore-scripts
+      - run: npm ci --prefix apps/core
+      - name: Check Chrome for the share page regression
+        run: google-chrome --version
+      - name: Verify staging archive provenance
+        if: inputs.gateway_run != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ inputs.gateway_run }}
+          ORIGIN: ${{ vars.LF_STAGING_ORIGIN }}
+        run: |
+          [[ "$RUN_ID" =~ ^[0-9]+$ && "$GITHUB_REF" == refs/heads/staging/sprint-3 && -n "$ORIGIN" ]]
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID" |
+            jq -e --arg sha "$GITHUB_SHA" --arg repo "$GITHUB_REPOSITORY" '
+              .head_sha == $sha and .head_repository.full_name == $repo and
+              .head_branch == "staging/sprint-3" and .conclusion == "success" and
+              (.event == "push" or .event == "workflow_dispatch")' >/dev/null
+      - uses: actions/download-artifact@v6
+        if: inputs.gateway_run != ''
+        with:
+          github-token: ${{ github.token }}
+          run-id: ${{ inputs.gateway_run }}
+          name: gateway-har
+          path: ${{ runner.temp }}/gateway
+      - name: Run security regression and offline ZAP passive scan
+        env:
+          LF_STAGING_ORIGIN: ${{ vars.LF_STAGING_ORIGIN }}
+          GATEWAY_RUN: ${{ inputs.gateway_run }}
+        run: |
+          if [[ -n "$GATEWAY_RUN" ]]; then
+            export LF_STAGING_HAR="$RUNNER_TEMP/gateway/staging.har"
+          fi
+          npm run test:security
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: security-${{ github.sha }}
+          path: |
+            security-results/report.json
+            security-results/summary.md
+            security-results/evidence.jsonl
+            security-results/zap.json
+            security-results/gateway-zap.json
+          if-no-files-found: error
+          retention-days: 14

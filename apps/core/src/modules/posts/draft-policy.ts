@@ -1,13 +1,19 @@
 import { sampleCampusGeo, validatePostLocation, type PostLocation } from '@lost-found/post-rules/geo';
-import { draftText } from '@lost-found/post-rules/text';
+import { draftText, foundPublicDescription } from '@lost-found/post-rules/text';
 import { isDocumentCategory, validDocumentDetails, type DocumentDetails } from '@lost-found/post-rules/categories';
-import { OperationError } from '../operation-error.js';
-import { bodyRecord, requiredText } from '../request-body.js';
+import { OperationError } from '../../shared/operation-error.js';
+import { bodyRecord, requiredText } from '../../shared/input.js';
 
 export { draftText, maskText, publishableText, questionWarnings, type Question } from '@lost-found/post-rules/text';
 
 export type DraftType = 'lost' | 'found';
 export type Custody = 'heldByFinder' | 'handedToAuthorities';
+
+export function publicDescription(value: unknown, field: string, type: DraftType) {
+  const text = requiredText(value, field, type === 'found' ? 0 : 1, 2000);
+  return type === 'found' ? foundPublicDescription(text) : text;
+}
+
 export type DraftFields = {
   type: DraftType;
   title: string;
@@ -49,7 +55,7 @@ export function draftFields(value: unknown, prior?: DraftFields): DraftFields {
   const type = prior?.type ?? body.type;
   if (type !== 'found' && type !== 'lost') throw new OperationError(400);
   const title = requiredText(body.title ?? (body.title === undefined ? prior?.title : null), 'title', 1, 100);
-  const description = requiredText(body.description ?? (body.description === undefined ? prior?.description : null), 'description', 1, 2000);
+  const description = publicDescription(body.description === undefined ? prior?.description : body.description, 'description', type);
   const category = body.categoryId === undefined ? prior?.category_id ?? 'uncategorized' : body.categoryId;
   const category_id = requiredText(category, 'categoryId', 1, 256);
   const documentDetails = body.documentDetails === undefined ? prior?.document_details ?? {} : body.documentDetails;

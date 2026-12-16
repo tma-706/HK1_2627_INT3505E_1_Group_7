@@ -1,20 +1,11 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Button, colors } from '../../shared/ui/MobileUI';
 import {
   isInCampus, searchRadius, validatePostLocation, validateSearchCircle, type CampusGeo, type Coordinates, type GeoPostType, type PostLocation, type SearchCircle,
 } from '@lost-found/post-rules/geo';
-import { LocationMap, type CameraHandle } from './LocationMap';
-import { findCameraTarget, type GpsSource } from './location-effects';
+import { LocationMap } from './LocationMap';
 import RadiusSlider from './RadiusSlider';
-import { androidGps } from './native-gps';
-
-const gpsMessages = {
-  denied: 'Chưa cấp quyền vị trí. Bạn có thể chọn trên bản đồ.',
-  timeout: 'Hết thời gian chờ GPS. Bạn có thể chọn trên bản đồ.',
-  outside: 'GPS ở ngoài khuôn viên. Bạn có thể chọn trên bản đồ.',
-  failed: 'Không lấy được vị trí GPS. Bạn có thể chọn trên bản đồ.',
-};
 
 function LocationSummary({ location }: { location: PostLocation }) {
   const { latitude, longitude } = location.kind === 'point' ? location.point : location.center;
@@ -33,7 +24,7 @@ export function PostLocationViewer({ campus, location }: { campus: CampusGeo; lo
   </View>;
 }
 
-type PickerProps = { campus: CampusGeo; gps?: GpsSource; disabled?: boolean; onMapInteraction?: (active: boolean) => void } & (
+type PickerProps = { campus: CampusGeo; disabled?: boolean; onMapInteraction?: (active: boolean) => void } & (
   | { type: GeoPostType; initialLocation?: PostLocation | null; onConfirm: (location: PostLocation) => void }
   | { type: 'found'; point?: Coordinates; onPointChange: (point: Coordinates) => void }
   | { type: 'search'; circle?: SearchCircle | null; onCircleChange: (circle: SearchCircle) => void }
@@ -41,7 +32,7 @@ type PickerProps = { campus: CampusGeo; gps?: GpsSource; disabled?: boolean; onM
 );
 
 export function PostLocationPicker(props: PickerProps) {
-  const { campus, type, gps = androidGps, disabled } = props;
+  const { campus, type, disabled } = props;
   const initialLocation = 'onConfirm' in props ? props.initialLocation : 'onCircleChange' in props ? props.circle : undefined;
   const [postPosition, setPostPosition] = useState(() =>
     type === 'found' && initialLocation?.kind === 'point' ? initialLocation.point
@@ -55,21 +46,6 @@ export function PostLocationPicker(props: PickerProps) {
     : localRadius;
   const position = 'onPointChange' in props ? props.point : 'onCircleChange' in props ? props.circle?.center : postPosition;
   const [pickError, setPickError] = useState(false);
-  const [gpsNotice, setGpsNotice] = useState('');
-  const [locating, setLocating] = useState(false);
-  const [hasCamera, setHasCamera] = useState(false);
-  const gpsRequest = useRef<AbortController>(null);
-  const camera = useRef<CameraHandle>(null);
-  const attachCamera = useCallback((handle: CameraHandle | null) => {
-    camera.current = handle;
-    setHasCamera(handle !== null);
-    if (!handle) {
-      gpsRequest.current?.abort();
-      gpsRequest.current = null;
-      setLocating(false);
-    }
-  }, []);
-  useEffect(() => () => gpsRequest.current?.abort(), []);
 
   const candidate = position && (type === 'found'
     ? { kind: 'point', point: position }
@@ -78,20 +54,6 @@ export function PostLocationPicker(props: PickerProps) {
     ? ('onCircleChange' in props ? props.circle : undefined)
     : validatePostLocation(type, candidate, campus)?.location;
   const mapLocation: PostLocation | null = confirmed ?? (position ? { kind: 'point', point: position } : null);
-
-  async function moveToGps() {
-    if (disabled || gpsRequest.current || !camera.current) return;
-    const request = new AbortController();
-    gpsRequest.current = request;
-    setGpsNotice('');
-    setLocating(true);
-    const result = await findCameraTarget(gps, point => isInCampus(point, campus), request.signal);
-    if (request.signal.aborted) return;
-    gpsRequest.current = null;
-    setLocating(false);
-    if (result.kind === 'target') camera.current?.moveTo(result.point);
-    else if (result.kind !== 'cancelled') setGpsNotice(gpsMessages[result.kind]);
-  }
 
   function pick(point: Coordinates) {
     if (disabled) return;
@@ -134,12 +96,8 @@ export function PostLocationPicker(props: PickerProps) {
         </Pressable>}
       </View> : <Text style={styles.label}>{type === 'found'
         ? 'Chạm bản đồ để đặt ghim' : 'Chạm bản đồ để đặt tâm vùng tìm kiếm'}</Text>}
-      <LocationMap campus={campus} location={mapLocation} onPick={pick} cameraRef={attachCamera}
-        onMapInteraction={props.onMapInteraction}
-        onRetry={() => setGpsNotice('')} />
-      {type === 'search' && <Button title={locating ? 'Đang lấy vị trí GPS' : 'Đưa bản đồ đến vị trí GPS'}
-        onPress={() => void moveToGps()} disabled={disabled || locating || !hasCamera} />}
-      {type === 'search' && !!gpsNotice && <Text accessibilityRole="alert" style={styles.notice}>{gpsNotice}</Text>}
+      <LocationMap campus={campus} location={mapLocation} onPick={pick}
+        onMapInteraction={props.onMapInteraction} />
       {pickError && <Text accessibilityRole="alert" style={styles.error}>Hãy chọn điểm trong khuôn viên.</Text>}
       {lost && confirmed && <RadiusSlider value={radiusM} min={searchRadius.min} max={maxLostRadius}
         label="Chọn kích thước" hint="Bán kính tính từ tâm khu vực" disabled={disabled} onChange={changeRadius} />}
@@ -164,6 +122,5 @@ const styles = StyleSheet.create({
   dimmed: { opacity: 0.55 },
   label: { fontSize: 15, fontWeight: '600', color: colors.ink },
   summary: { padding: 12, gap: 4, backgroundColor: colors.soft, borderRadius: 12 },
-  notice: { color: colors.ink },
   error: { color: colors.error },
 });

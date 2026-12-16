@@ -1,9 +1,9 @@
 import type { FastifyInstance } from 'fastify';
 import type { Pool, PoolClient } from 'pg';
 import type { createMediaStorage } from '../media/storage.js';
-import type { SessionContext } from '../session-context.js';
-import { OperationError } from '../operation-error.js';
-import { api, problem } from '../http.js';
+import type { SessionContext } from '../../shared/session-context.js';
+import { OperationError } from '../../shared/operation-error.js';
+import { api, problem } from '../../shared/http/http.js';
 
 export type PostStorage = ReturnType<typeof createMediaStorage>;
 
@@ -33,17 +33,20 @@ export async function readPublicPhotos(db: Pool | PoolClient, postIds: string[],
 
 export async function readOwnerPhotos(client: PoolClient, postIds: string[], accountId: string, expiresAt: Date,
   origin: string, storage?: PostStorage) {
-  const photos = await readPublicPhotos(client, postIds, origin);
+  const photos = new Map<string, ReturnType<typeof postPhoto>[]>();
   if (!postIds.length) return photos;
-  const { rows } = await client.query<{ post_id: string; image_id: string; rendition_key: string }>(`
-    SELECT photo.post_id, photo.image_id, photo.rendition_key
+  const { rows } = await client.query<{ post_id: string; image_id: string; rendition_key: string; is_public: boolean }>(`
+    SELECT photo.post_id, photo.image_id, photo.rendition_key,
+      (post.type = 'found' AND post.status = 'open' AND post.visibility = 'visible') AS is_public
     FROM public.published_post_photos photo JOIN public.posts post USING (post_id)
-    WHERE post.author_account_id = $1 AND post.type = 'lost' AND photo.post_id = ANY($2::text[])
+    WHERE post.author_account_id = $1 AND photo.post_id = ANY($2::text[])
     ORDER BY photo.post_id, photo.position`, [accountId, postIds]);
-  const signed = await Promise.all(rows.map(photo => privatePostPhoto(storage, photo.image_id, photo.rendition_key, expiresAt)));
+  const images = await Promise.all(rows.map(photo => photo.is_public
+    ? postPhoto(origin, photo.post_id, photo.image_id)
+    : privatePostPhoto(storage, photo.image_id, photo.rendition_key, expiresAt)));
   for (const [index, photo] of rows.entries()) {
     const list = photos.get(photo.post_id) ?? [];
-    list.push(signed[index]);
+    list.push(images[index]);
     photos.set(photo.post_id, list);
   }
   return photos;

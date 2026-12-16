@@ -7,10 +7,12 @@ import {
 } from 'react-native';
 import { Button, colors, Icon, Screen } from '../../shared/ui/MobileUI';
 import {
-  cancelConversationMatch, ClaimChatError, getMessagePreview, listConversations, type Conversation,
+  cancelConversationMatch, ClaimChatError, listConversations, type Conversation,
 } from './claim-chat-api';
 import { gatewayReadTimeoutMs } from '../../shared/api/gateway';
-import { conversationDate, requestError, styles, useHardwareBack, useWrite, withRequestTimeout } from './ClaimChatUI';
+import { conversationDate, requestError, styles, useHardwareBack } from './ClaimChatUI';
+import { useWrite } from './use-claim-request';
+import { withRequestTimeout } from './request-timeout';
 import {
   ConversationHeader, ConversationIconButton, ConversationPhoto, MatchConfirmation, conversationColors,
 } from './ConversationDesign';
@@ -53,7 +55,7 @@ export default function ClaimInbox({ token, onBack, open, openNotifications, tab
     const controller = new AbortController();
     request.current = controller;
     setLoading(mode);
-    void withRequestTimeout(controller, gatewayReadTimeoutMs, signal => listConversations(token, next, signal))
+    void withRequestTimeout(controller, gatewayReadTimeoutMs, signal => listConversations(token, next, signal, true))
       .then(page => {
         if (request.current !== controller) return;
         setItems(previous => {
@@ -106,8 +108,8 @@ export default function ClaimInbox({ token, onBack, open, openNotifications, tab
   }
   return <Screen style={inboxStyles.screen}>
     <ConversationHeader title="Tin nhắn" onBack={onBack}>
-      <ConversationIconButton label={unseen ? `Thông báo, ${unseen} chưa xem` : 'Thông báo'} onPress={openNotifications}>
-        <Icon name="notifications" color={conversationColors.wine} size={26} />
+      <ConversationIconButton label={unseen ? `Thông báo, ${unseen > 99 ? 'hơn 99' : unseen} chưa xem` : 'Thông báo'} onPress={openNotifications}>
+        <Icon name="notifications" color={conversationColors.accent} size={26} />
         {unseen > 0 && <CountBadge count={unseen} />}
       </ConversationIconButton>
     </ConversationHeader>
@@ -160,21 +162,10 @@ function ConversationRow({ conversation, token, unread, revision, selected, onOp
 }) {
   const row = useRef<ComponentRef<typeof Pressable>>(null);
   const post = useConversationItem(conversation.postId, token, revision);
-  const [preview, setPreview] = useState<string>();
   const cancelled = conversation.readOnlyReason === 'matchCancelled';
-  const { conversationId, updatedAt } = conversation;
-  useEffect(() => {
-    setPreview(undefined);
-    if (cancelled) return;
-    const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 15000);
-    void getMessagePreview(token, conversationId, controller.signal).then(value => {
-      if (!controller.signal.aborted) setPreview(value);
-    }).catch(() => {}).finally(() => clearTimeout(timeout));
-    return () => { clearTimeout(timeout); controller.abort(); };
-  }, [token, conversationId, updatedAt, cancelled, revision]);
+  const { updatedAt } = conversation;
   const title = post?.title ?? conversation.postTitle ?? (conversation.interactionType === 'claim' ? 'Yêu cầu nhận đồ' : 'Phản hồi tìm đồ');
-  const subtitle = cancelled ? 'Đã hủy ghép cặp' : preview;
+  const subtitle = cancelled ? 'Đã hủy ghép cặp' : conversation.lastMessage?.preview;
   const readOnly = conversation.mode === 'readOnly';
   const showActions = () => row.current?.measureInWindow((_x, y, _width, height) => onActions?.(y + height));
   return <Pressable ref={row} onPress={onOpen} onLongPress={onActions && showActions} accessibilityRole="button"
@@ -191,7 +182,7 @@ function ConversationRow({ conversation, token, unread, revision, selected, onOp
       </View>
       {subtitle && <Text numberOfLines={1} style={inboxStyles.subtitle}>{subtitle}</Text>}
     </View>
-    <Icon name="next" color={conversationColors.wine} size={15} />
+    <Icon name="next" color={conversationColors.accent} size={15} />
   </Pressable>;
 }
 
@@ -207,12 +198,12 @@ const inboxStyles = StyleSheet.create({
   titleLine: { flexDirection: 'row', alignItems: 'center', gap: 5 },
   rowTitle: { flexShrink: 1, color: conversationColors.ink, fontWeight: '800', fontSize: 17 },
   subtitle: { color: conversationColors.muted, fontSize: 15 },
-  badge: { color: conversationColors.wine, backgroundColor: conversationColors.selected, paddingHorizontal: 7,
+  badge: { color: conversationColors.accent, backgroundColor: conversationColors.selected, paddingHorizontal: 7,
     paddingVertical: 2, borderRadius: 12, fontWeight: '600', fontSize: 12 },
   menuSurface: { flex: 1 },
   menu: { position: 'absolute', left: '24%', right: 24, minHeight: 55, padding: 14, justifyContent: 'center',
     borderRadius: 12, backgroundColor: conversationColors.canvas, elevation: 9 },
   menuPointer: { position: 'absolute', top: -6, left: '35%', width: 13, height: 13,
     backgroundColor: conversationColors.canvas, transform: [{ rotate: '45deg' }] },
-  menuText: { color: conversationColors.wine, fontWeight: '700', fontSize: 17, textAlign: 'center' },
+  menuText: { color: conversationColors.accent, fontWeight: '700', fontSize: 17, textAlign: 'center' },
 });

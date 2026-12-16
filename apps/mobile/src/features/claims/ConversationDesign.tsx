@@ -1,16 +1,16 @@
 import type { ReactNode } from 'react';
 import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
-import { Button, Icon } from '../../shared/ui/MobileUI';
+import { Button, colors, Icon } from '../../shared/ui/MobileUI';
 import { ItemThumbnail } from './ConversationItem';
 
 export const conversationColors = {
-  canvas: '#FCF6F7', card: '#F5E9ED', selected: '#F2DCE4',
-  ink: '#25131F', muted: '#584A50', wine: '#98113F', border: '#E6BBCB',
+  canvas: colors.canvas, card: colors.surface, selected: colors.soft,
+  ink: colors.ink, muted: colors.muted, accent: colors.accent, border: colors.border,
 };
 
 export function ConversationPhoto({ uri, size }: { uri?: string; size: number }) {
   return <View style={[design.photo, { width: size, height: size }]}>
-    <Icon name="item" color={conversationColors.wine} />
+    <Icon name="item" color={conversationColors.accent} />
     <View style={StyleSheet.absoluteFill}><ItemThumbnail url={uri} size={size} /></View>
   </View>;
 }
@@ -28,9 +28,9 @@ export function ConversationHeader({ title, photo, onBack, children }: {
   title: string; photo?: { uri?: string }; onBack: () => void; children?: ReactNode;
 }) {
   return <View style={design.header}>
-    <ConversationIconButton label="Quay lại" onPress={onBack}><View style={design.back}>
-      <View style={design.backArrow} /><View style={design.backLine} />
-    </View></ConversationIconButton>
+    <ConversationIconButton label="Quay lại" onPress={onBack}>
+      <Icon name="back" />
+    </ConversationIconButton>
     {photo && <ConversationPhoto uri={photo.uri} size={48} />}
     <Text accessibilityRole="header" numberOfLines={1} style={design.title}>{title}</Text>
     {children}
@@ -46,11 +46,7 @@ export function ConversationPopover({ children }: { children: ReactNode }) {
 
 export function HandoverIcon({ awaiting }: { awaiting?: boolean }) {
   return <View accessible={false} style={design.tray}>
-    <View style={design.trayTop} />
-    <View style={[design.traySide, design.traySideLeft]} />
-    <View style={[design.traySide, design.traySideRight]} />
-    <View style={design.trayBase} />
-    <View style={design.trayNotch} />
+    <Icon name="handover" color={colors.accent} />
     {awaiting && <View style={design.attention}><Text style={design.attentionMark}>!</Text></View>}
   </View>;
 }
@@ -72,7 +68,7 @@ export function HandoverDeclineConfirmation({ visible, onClose, onConfirm, pendi
       <View accessibilityViewIsModal style={[design.dialog, design.declineDialog]}>
         <View style={design.closeRow}>
           <ConversationIconButton label="Đóng thông báo" onPress={onClose} disabled={pending}>
-            <Text style={design.closeMark}>×</Text>
+            <Icon name="close" />
           </ConversationIconButton>
         </View>
         <Text style={[design.dialogBody, design.declineCopy]}>
@@ -109,44 +105,28 @@ const design = StyleSheet.create({
   photo: { borderRadius: 11, overflow: 'hidden', backgroundColor: conversationColors.selected,
     alignItems: 'center', justifyContent: 'center' },
   header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 10, paddingVertical: 8, gap: 8 },
-  title: { flex: 1, color: conversationColors.ink, fontSize: 21, fontWeight: '800', letterSpacing: -0.35 },
+  title: { flex: 1, color: conversationColors.ink, fontSize: 20, fontWeight: '700', letterSpacing: -0.35 },
   iconButton: { width: 48, minHeight: 48, alignItems: 'center', justifyContent: 'center' },
   pressed: { opacity: 0.55 },
-  back: { width: 23, height: 22, justifyContent: 'center' },
-  backArrow: { position: 'absolute', width: 12, height: 12, left: 2, borderBottomWidth: 2,
-    borderLeftWidth: 2, borderColor: conversationColors.wine, transform: [{ rotate: '45deg' }] },
-  backLine: { width: 22, height: 2, backgroundColor: conversationColors.wine, borderRadius: 1, marginLeft: 2 },
   popover: { alignSelf: 'flex-end', width: '100%', maxWidth: 310, marginRight: 12,
-    marginTop: 9, borderWidth: 1, borderColor: conversationColors.wine, borderRadius: 18,
+    marginTop: 9, borderWidth: 1, borderColor: conversationColors.border, borderRadius: 18,
     backgroundColor: conversationColors.canvas, padding: 12, gap: 8 },
   pointer: { position: 'absolute', top: -7, right: 16, width: 12, height: 12,
-    borderTopWidth: 1, borderLeftWidth: 1, borderColor: conversationColors.wine,
+    borderTopWidth: 1, borderLeftWidth: 1, borderColor: conversationColors.border,
     backgroundColor: conversationColors.canvas, transform: [{ rotate: '45deg' }] },
-  tray: { width: 34, height: 28 },
-  trayTop: { position: 'absolute', left: 7, right: 7, top: 3, height: 2, borderRadius: 1,
-    backgroundColor: conversationColors.wine },
-  traySide: { position: 'absolute', top: 3, width: 2, height: 15, borderRadius: 1,
-    backgroundColor: conversationColors.wine },
-  traySideLeft: { left: 4, transform: [{ rotate: '23deg' }] },
-  traySideRight: { right: 4, transform: [{ rotate: '-23deg' }] },
-  trayBase: { position: 'absolute', left: 1, right: 1, bottom: 1, height: 12, borderWidth: 2,
-    borderColor: conversationColors.wine, borderRadius: 4 },
-  trayNotch: { position: 'absolute', alignSelf: 'center', top: 14, width: 11, height: 6,
-    borderColor: conversationColors.wine, borderWidth: 2, borderTopWidth: 0, borderBottomLeftRadius: 3,
-    borderBottomRightRadius: 3, backgroundColor: conversationColors.canvas },
+  tray: { width: 24, height: 24 },
   attention: { position: 'absolute', right: -4, top: -6, minWidth: 16, height: 16, borderRadius: 8,
-    alignItems: 'center', justifyContent: 'center', backgroundColor: conversationColors.wine },
-  attentionMark: { color: '#fff', fontSize: 12, lineHeight: 14, fontWeight: '800', includeFontPadding: false },
+    alignItems: 'center', justifyContent: 'center', backgroundColor: conversationColors.accent },
+  attentionMark: { color: colors.paper, fontSize: 12, lineHeight: 14, fontWeight: '800', includeFontPadding: false },
   option: { minHeight: 48, alignItems: 'center', justifyContent: 'center', borderRadius: 13,
     borderWidth: 1, borderColor: conversationColors.border, paddingHorizontal: 10, paddingVertical: 8 },
   positiveOption: { backgroundColor: conversationColors.selected, borderColor: conversationColors.selected },
   optionText: { color: conversationColors.ink, fontSize: 16, fontWeight: '700', textAlign: 'center' },
-  positiveOptionText: { color: conversationColors.wine },
+  positiveOptionText: { color: conversationColors.accent },
   declineDialog: { paddingTop: 5, gap: 16 },
   closeRow: { marginRight: -10, alignSelf: 'flex-end' },
-  closeMark: { fontSize: 30, lineHeight: 32, color: conversationColors.ink },
   declineCopy: { color: conversationColors.ink },
-  modal: { flex: 1, backgroundColor: '#21151B72', justifyContent: 'center', padding: 20 },
+  modal: { flex: 1, backgroundColor: colors.scrim, justifyContent: 'center', padding: 20 },
   dialog: { alignSelf: 'center', width: '100%', maxWidth: 410, borderRadius: 21,
     backgroundColor: conversationColors.canvas, padding: 20, gap: 12, elevation: 8 },
   dialogTitle: { fontSize: 23, color: conversationColors.ink, fontWeight: '800' },
@@ -155,6 +135,6 @@ const design = StyleSheet.create({
   dialogButton: { flex: 1, minWidth: 110, minHeight: 50, borderRadius: 16, padding: 8,
     justifyContent: 'center', alignItems: 'center' },
   outline: { borderWidth: 1, borderColor: conversationColors.border },
-  outlineText: { fontSize: 15, fontWeight: '700', color: conversationColors.wine },
+  outlineText: { fontSize: 15, fontWeight: '700', color: conversationColors.accent },
   confirm: { flex: 1, minWidth: 132 },
 });

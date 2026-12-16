@@ -53,13 +53,13 @@ export default function FoundPostCard({ post, onPress }: { post: PublicPost; onP
 }
 
 const styles = StyleSheet.create({
-  card: { backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, borderRadius: 23,
+  card: { backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, borderRadius: 16,
     overflow: 'hidden', gap: 0 },
   pressed: { backgroundColor: colors.soft },
   feedPhotos: { width: '100%', aspectRatio: 1.45, gap: 2 },
   feedRow: { flex: 1, flexDirection: 'row', gap: 2 },
   feedTile: { flex: 1, height: '100%', backgroundColor: colors.soft },
-  largePhoto: { width: '100%', aspectRatio: 1.22, borderRadius: 24, backgroundColor: colors.soft },
+  largePhoto: { width: '100%', aspectRatio: 1.22, borderRadius: 16, backgroundColor: colors.soft },
   placeholder: { alignItems: 'center', justifyContent: 'center' },
   placeholderMark: { width: 45, height: 45, borderRadius: 23, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.paper },
   cardBody: { padding: 14, gap: 5 },

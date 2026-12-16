@@ -1,7 +1,7 @@
 import type { FastifyInstance, FastifyRequest } from 'fastify';
-import { api } from '../http.js';
-import type { IdentityService } from '../identity/service.js';
-import { registerSessionErrors, sessionHandler } from '../session-http.js';
+import { api } from '../../shared/http/http.js';
+import type { SessionAccess } from '../../shared/session-context.js';
+import { registerSessionErrors, sessionHandler } from '../../shared/http/session-http.js';
 import {
   agreeConversationHandover, cancelConversationMatch, getConversation, getConversationVerification, getMessage, listConversations, listMessages,
   sendMessage,
@@ -12,9 +12,9 @@ const conversations = api + '/conversations';
 const conversation = conversations + '/:id';
 const messages = conversation + '/messages';
 const params = (request: FastifyRequest) => request.params as { id: string; messageId: string };
-const query = (request: FastifyRequest) => request.query as { cursor?: unknown; limit?: unknown };
+const query = (request: FastifyRequest) => request.query as { cursor?: unknown; limit?: unknown; matchSuggestions?: unknown };
 
-export async function registerConversationRoutes(app: FastifyInstance, identity: IdentityService, secret: string) {
+export async function registerConversationRoutes(app: FastifyInstance, identity: SessionAccess, secret: string) {
   registerSessionErrors(app);
   app.get(api + '/me/notifications', sessionHandler(identity, false, async (request, context) =>
     ({ body: await listMyNotifications(context, query(request), secret) })));
@@ -23,7 +23,7 @@ export async function registerConversationRoutes(app: FastifyInstance, identity:
   app.get(conversation, sessionHandler(identity, false, async (request, context) =>
     ({ body: await getConversation(context, params(request).id) })));
   app.put(conversation + '/handover-agreement', sessionHandler(identity, true, async (request, context) =>
-    ({ body: await agreeConversationHandover(context, params(request).id) })));
+    ({ body: await agreeConversationHandover(context, params(request).id, request.body) })));
   app.put(conversation + '/match-cancellation', sessionHandler(identity, true, async (request, context) =>
     ({ body: await cancelConversationMatch(context, params(request).id) })));
   app.get(conversation + '/verification', sessionHandler(identity, false, async (request, context) =>

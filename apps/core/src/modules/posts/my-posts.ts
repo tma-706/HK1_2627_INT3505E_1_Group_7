@@ -1,9 +1,12 @@
+import { lostDeadline, renewLostSearch } from './lost-expiry.js';
+import { sessionHandler, withRequestSession } from '../../shared/http/session-http.js';
+import { OperationError } from '../../shared/operation-error.js';
 import { returnActions } from './post-returns.js';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { PoolClient } from 'pg';
-import type { IdentityService } from '../identity/service.js';
-import { cursorCodec, page, pagination } from '../pagination.js';
-import { api, bearer, invalidPathParameter, problem, sessionProblem } from '../http.js';
+import type { SessionAccess } from '../../shared/session-context.js';
+import { cursorCodec, page, pagination } from '../../shared/pagination.js';
+import { api, bearer, invalidPathParameter, problem, sessionProblem } from '../../shared/http/http.js';
 import { readOwnerPhotos, type PostStorage, type postPhoto } from './post-photos.js';
 import { readPublishedPostLocation } from './published-post-location.js';
 
@@ -20,6 +23,7 @@ type PostRow = {
   occurredAt: Date;
   occurredUntil: Date | null;
   publishedAt: Date;
+  lostSearchExpiresAt: Date | null;
   status: string;
   visibility: string;
   custody: string | null;
@@ -31,19 +35,21 @@ type HistoryRow = { eventId: string; interactionId: string; type: string; occurr
 
 const postColumns = `p.post_id AS "postId", p.type, p.title, p.description, p.category_id AS "categoryId",
   p.area_id AS "areaId", p.public_location_label AS "publicLocationLabel", p.occurred_at AS "occurredAt", p.occurred_until AS "occurredUntil", p.published_at AS "publishedAt",
-  p.status, p.visibility, p.custody`;
+  p.status, p.visibility, p.custody,
+  CASE WHEN p.type='lost' THEN ${lostDeadline('p')} END AS "lostSearchExpiresAt"`;
 // Code shared by the count, accepted interaction and history projections.
 const authorReadable = 'i.post_id = p.post_id AND i.author_readable';
 const interactionColumns = `
   (SELECT count(*)::integer FROM public.post_interactions i
     WHERE ${authorReadable} AND i.status = 'pending') AS "pendingCount",
-  (SELECT i.interaction_id FROM public.post_interactions i
-    WHERE ${authorReadable} AND i.status IN ('approved', 'accepted')) AS "acceptedInteractionId"`;
+  (SELECT min(i.interaction_id) FROM public.post_interactions i
+    WHERE ${authorReadable} AND i.status IN ('approved', 'accepted') HAVING count(*) = 1) AS "acceptedInteractionId"`;
 
-function postDto({ custody, privateNote, occurredUntil, pendingCount, publicLocationLabel, ...post }: PostRow, photos: ReturnType<typeof postPhoto>[] = []) {
+function postDto({ custody, privateNote, occurredUntil, lostSearchExpiresAt, pendingCount, publicLocationLabel, ...post }: PostRow, photos: ReturnType<typeof postPhoto>[] = []) {
   return {
     ...post, photos,
     ...(publicLocationLabel && { publicLocationLabel }),
+    ...(lostSearchExpiresAt && { lostSearchExpiresAt }),
     ...(occurredUntil && { occurredUntil }),
     newClaimCount: post.type === 'found' ? pendingCount : 0,
     newResponseCount: post.type === 'lost' ? pendingCount : 0,
@@ -54,7 +60,7 @@ function postDto({ custody, privateNote, occurredUntil, pendingCount, publicLoca
 
 type Result = { status: 400 | 404 } | { value: unknown };
 
-export async function registerMyPosts(app: FastifyInstance, identity: IdentityService, secret: string, origin: string, storage?: PostStorage) {
+export async function registerMyPosts(app: FastifyInstance, identity: SessionAccess, secret: string, origin: string, storage?: PostStorage) {
   app.addHook('onRequest', async (_request, reply) => { reply.header('Cache-Control', 'no-store'); });
   app.addHook('onResponse', async (request, reply) => {
     request.log.info({ route: request.routeOptions.url, status: reply.statusCode,
@@ -90,7 +96,7 @@ export async function registerMyPosts(app: FastifyInstance, identity: IdentitySe
     const { rows } = await client.query<PostRow>(`
       SELECT ${postColumns}, ${interactionColumns} FROM (
         SELECT post_id, type, title, description, category_id, area_id, public_location_label,
-          occurred_at, occurred_until, published_at, status, visibility, custody
+          occurred_at, occurred_until, lost_renewed_until, published_at, status, visibility, custody
         FROM public.posts
         WHERE author_account_id = $1
           AND ($2::text IS NULL OR type = $2)
@@ -114,6 +120,33 @@ export async function registerMyPosts(app: FastifyInstance, identity: IdentitySe
       const photos = await readOwnerPhotos(client, [postId], id, expiresAt, origin, storage);
       return { value: { ...postDto(rows[0], photos.get(postId)), returnActions: await returnActions(client, postId, id) } };
     }));
+
+  app.put(`${api}/me/posts/:postId/search-renewal`, sessionHandler(identity, true, async (request, context) => ({
+    body: await renewLostSearch(context, (request.params as { postId: string }).postId),
+  })));
+
+  app.get<{ Params: { postId: string; imageId: string } }>(`${api}/me/posts/:postId/photos/:imageId`,
+    async (request, reply) => {
+      reply.header('X-Content-Type-Options', 'nosniff');
+      try {
+        const { postId, imageId } = request.params;
+        const key = await withRequestSession(identity, request, false, async (_request, { client, accountId }) => {
+          const { rows: [photo] } = await client.query<{ rendition_key: string }>(`
+            SELECT photo.rendition_key
+            FROM public.published_post_photos photo JOIN public.posts post USING (post_id)
+            WHERE post.author_account_id = $1 AND photo.post_id = $2 AND photo.image_id = $3
+          `, [accountId, postId, imageId]);
+          return photo?.rendition_key;
+        });
+        if (!key) return problem(reply, 404);
+        const bytes = await storage?.readAvatar(key);
+        return bytes ? reply.type('image/webp').send(bytes) : problem(reply, 503);
+      } catch (error) {
+        if (error instanceof OperationError) return problem(reply, error.status);
+        request.log.error('Owner post photo could not be loaded');
+        return problem(reply, 503);
+      }
+    });
 
   app.get<{ Params: { postId: string } }>(`${api}/me/posts/:postId/location`, (request, reply) =>
     read(request, reply, async (client, id) => {

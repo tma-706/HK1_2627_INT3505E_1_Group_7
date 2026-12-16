@@ -125,7 +125,7 @@ async function receiveUpload(request: FastifyRequest, storage: Storage, reserveI
 
 export async function registerSupabaseMedia(app: FastifyInstance, storage: Storage) {
   app.addHook('onRequest', async (_request, reply) => {
-    reply.header('Cache-Control', 'private, no-store').header('X-Content-Type-Options', 'nosniff');
+    reply.header('Referrer-Policy', 'no-referrer').header('Cache-Control', 'private, no-store').header('X-Content-Type-Options', 'nosniff');
   });
   app.setErrorHandler((error, request, reply) => {
     const status = (error as { statusCode?: number }).statusCode;

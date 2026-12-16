@@ -16,6 +16,10 @@ required:
   - newResponseCount
   - acceptedInteractionId
 properties:
+  lostSearchExpiresAt:
+    type: string
+    format: date-time
+    description: Hạn nhận gợi ý của bài Lost. Mốc đầu tiên là 14 ngày sau occurredAt.
   returnActions:
     $ref: ./ReturnActions.yaml
   postId:
@@ -33,7 +37,6 @@ properties:
       - Ví vải màu xanh
   description:
     type: string
-    minLength: 1
     maxLength: 2000
     examples:
       - Ví vải màu xanh được tìm thấy gần thư viện.
@@ -97,6 +100,7 @@ properties:
       Số phản hồi ở trạng thái pending trên bài Lost mà tác giả có quyền xem, tính mỗi responseId một lần.
       Giá trị bằng 0 trên bài Found.
   acceptedInteractionId:
+    description: ID nếu chỉ có một tương tác đã duyệt. Khi có nhiều cặp đang chat, giá trị là null.
     anyOf:
       - type: string
         minLength: 1
