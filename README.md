@@ -12,22 +12,6 @@ Bản bàn giao Android gọi Core HTTPS trên Render, dùng PostgreSQL và kho 
 
 [Tải APK Android arm64](output/android/Lost-and-Found-v1.1.4-Staging-arm64.apk) · [SHA-256](output/android/Lost-and-Found-v1.1.4-Staging-arm64.apk.sha256)
 
-Bản staging dùng package `vn.campus.lostfound.staging`, version code `24` và cùng chứng chỉ ký với bản 1.1.0. Có thể cài đè lên bản 1.1.3. Khi build lại, `EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID` phải khớp chính xác với `LF_GOOGLE_WEB_CLIENT_ID` trên Core staging.
-
-## Nâng cấp database
-
-[ERD 038](docs/erd/README.md) có 41 bảng ứng dụng trong `public`, gồm cả bảng phiên bản. Hai schema phụ đã được gỡ. Khi nâng từ 035 có dữ liệu, cần sao lưu ra ngoài và kiểm chứng bản phục hồi trước khi chạy 036.
-
-Phiên bản schema của checkout này là `038_conversation_handover`. Đọc [quy trình nâng cấp và khôi phục](docs/core-api/workflow-upgrade.md) trước khi triển khai. Mốc 028 bên dưới là bản nghiệm thu cũ.
-
-## Mốc nghiệm thu 1.0.0
-
-Nhánh `project` là nhánh tích hợp cho Mobile, Core, các dịch vụ Python và hợp đồng OpenAPI. Mục này ghi lại bản nghiệm thu 1.0.0.
-
-- APK nghiệm thu Android là `Lost-and-Found-v1.0.0-Staging-arm64.apk`, package `vn.campus.lostfound.staging`, version code `10`.
-- SHA-256 của APK nghiệm thu là `a8dca5a8a6e09a541371142d645e0f8d7b97934ec6505ab58f58733a78e25f20`.
-- Core của bản nghiệm thu staging chạy từ commit `cb95b244`, với các migration tới `028` theo [hướng dẫn triển khai](docs/core-api/render-staging.md).
-
 ## Build
 
 Cài Node.js 22, Android SDK và JDK 21. Đặt `EXPO_PUBLIC_GATEWAY_URL` thành origin HTTPS của Core đang dùng. Khi build Android staging, đặt `EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID` cùng giá trị với `LF_GOOGLE_WEB_CLIENT_ID` của Core staging.
