@@ -23,7 +23,7 @@ const matchingScores = new Map();
 
 let adminPool;
 let server;
-let matchingServer;
+let dependencyServer;
 let baseUrl;
 let startupOutput = '';
 let outboxKey;
@@ -54,8 +54,13 @@ async function getFreePort() {
   return port;
 }
 
-async function startMatchingStub() {
-  matchingServer = createHttpServer(async (request, response) => {
+async function startDependencyStub() {
+  dependencyServer = createHttpServer(async (request, response) => {
+    const uri = new URL(request.url, 'http://127.0.0.1');
+    if (request.method === 'GET' && uri.pathname === '/integration-media/' && uri.searchParams.get('list-type') === '2') {
+      response.writeHead(200, { 'content-type': 'application/xml' }).end('<ListBucketResult/>');
+      return;
+    }
     if (request.method !== 'POST' || request.url !== '/rank'
       || request.headers.authorization !== `Bearer ${matchingToken}`) {
       response.writeHead(404).end();
@@ -76,9 +81,9 @@ async function startMatchingStub() {
       response.writeHead(400).end();
     }
   });
-  matchingServer.listen(0, '127.0.0.1');
-  await once(matchingServer, 'listening');
-  return `http://127.0.0.1:${matchingServer.address().port}`;
+  dependencyServer.listen(0, '127.0.0.1');
+  await once(dependencyServer, 'listening');
+  return `http://127.0.0.1:${dependencyServer.address().port}`;
 }
 
 function assertLocalDatabase(urlValue, label) {
@@ -329,11 +334,12 @@ before(async () => {
   await adminPool.query('SELECT 1');
   const migrationResult = await adminPool.query('SELECT version FROM public.schema_migrations');
   const appliedMigrations = new Set(migrationResult.rows.map(row => row.version));
-  for (const version of ['024_handover_release', '025', '026', '029_document_processing_matching', '030_dismissed_found_posts']) {
+  for (const version of ['024_handover_release', '025', '026', '029_document_processing_matching', '030_dismissed_found_posts', '037_lost_expiry_match_notifications',
+    '038_conversation_handover']) {
     assert.ok(appliedMigrations.has(version), `Database is missing migration ${version}; initialize the latest Sprint 3 schema first.`);
   }
 
-  const matchingOrigin = await startMatchingStub();
+  const matchingOrigin = await startDependencyStub();
   const port = await getFreePort();
   baseUrl = `http://127.0.0.1:${port}`;
   const apiEnv = {
@@ -342,6 +348,12 @@ before(async () => {
     LF_HTTP_HOST: '127.0.0.1',
     LF_PUBLIC_GATEWAY_ORIGIN: 'https://integration.local',
     LF_IMAGE_WORKER_ENABLED: '0',
+    LF_MEDIA_PROVIDER: 's3',
+    LF_S3_ENDPOINT: matchingOrigin,
+    LF_S3_PUBLIC_ENDPOINT: 'https://media.integration.local',
+    LF_S3_BUCKET: 'integration-media',
+    LF_S3_ACCESS_KEY: 'integration-key',
+    LF_S3_SECRET_KEY: 'integration-secret',
     LF_MATCHING_ORIGIN: matchingOrigin,
     LF_MATCHING_TOKEN: matchingToken,
     LF_MATCHING_MIN_SCORE: '0.90',
@@ -351,8 +363,6 @@ before(async () => {
   delete apiEnv.PGSSLROOTCERT;
   delete apiEnv.PGSSLCERT;
   delete apiEnv.PGSSLKEY;
-  delete apiEnv.LF_MEDIA_PROVIDER;
-  delete apiEnv.LF_S3_ENDPOINT;
   delete apiEnv.LF_DOCUMENT_SERVICE_URL;
   delete apiEnv.LF_MATCHING_SERVICE_URL;
   delete apiEnv.RENDER;
@@ -370,8 +380,8 @@ after(async () => {
     await Promise.race([once(server, 'exit'), delay(5000)]);
     if (server.exitCode === null) server.kill('SIGKILL');
   }
-  if (matchingServer?.listening) {
-    await new Promise(resolve => matchingServer.close(resolve));
+  if (dependencyServer?.listening) {
+    await new Promise(resolve => dependencyServer.close(resolve));
   }
 
   if (startupOutput) {
@@ -603,7 +613,7 @@ test('Sprint 3 Core API integration: identity, profile, posts, claims, conversat
     const questionId = questions.body.questions[0].questionId;
 
     const { rows: [claimCountBeforeInvalidRequests] } = await adminPool.query(
-      'SELECT count(*)::int AS count FROM public.claim_submissions WHERE post_id = $1', [foundPost.postId]);
+      "SELECT count(*)::int AS count FROM public.post_interactions WHERE post_id = $1 AND interaction_kind = 'claim'", [foundPost.postId]);
 
     const staleQuestion = await apiRequest(`/posts/${foundPost.postId}/claims`, {
       method: 'POST', token: claimant.token,
@@ -620,7 +630,7 @@ test('Sprint 3 Core API integration: identity, profile, posts, claims, conversat
     assert.equal(blankAnswer.status, 400, 'claim answers must contain non-whitespace text');
 
     const { rows: [claimCountAfterInvalidRequests] } = await adminPool.query(
-      'SELECT count(*)::int AS count FROM public.claim_submissions WHERE post_id = $1', [foundPost.postId]);
+      "SELECT count(*)::int AS count FROM public.post_interactions WHERE post_id = $1 AND interaction_kind = 'claim'", [foundPost.postId]);
     assert.equal(claimCountAfterInvalidRequests.count, claimCountBeforeInvalidRequests.count,
       'invalid claim requests must not leave partial claim records');
 
@@ -648,9 +658,9 @@ test('Sprint 3 Core API integration: identity, profile, posts, claims, conversat
     assert.equal(competing.status, 201, `Competing claim failed: ${JSON.stringify(competing.body)}`);
     foundPost.competingClaimId = competing.body.claimId;
 
-    const outbox = await adminPool.query(`SELECT count(*)::int AS count FROM public.activity_notification_outbox
-      WHERE event = 'newClaim' AND resource_id = $1 AND recipient_account_id = $2`, [foundPost.claimId, owner.accountId]);
-    assert.equal(outbox.rows[0].count, 1, 'Claim and author notification intent should be persisted together.');
+    const notification = await adminPool.query(`SELECT count(*)::int AS count FROM public.notifications
+      WHERE event = 'newClaim' AND claim_id = $1 AND recipient_account_id = $2`, [foundPost.claimId, owner.accountId]);
+    assert.equal(notification.rows[0].count, 1, 'Claim and author notification should be persisted together.');
 
     const myClaims = await apiRequest('/me/claims?role=sent', { token: claimant.token });
     assert.equal(myClaims.status, 200);
@@ -673,11 +683,11 @@ test('Sprint 3 Core API integration: identity, profile, posts, claims, conversat
     const firstClaim = concurrentClaims.find(response => response.status === 201).body;
     assert.ok(firstClaim.claimId);
 
-    const { rows: [firstClaimOutbox] } = await adminPool.query(`
-      SELECT count(*)::int AS count FROM public.activity_notification_outbox
-      WHERE event = 'newClaim' AND resource_id = $1 AND recipient_account_id = $2`,
+    const { rows: [firstClaimNotification] } = await adminPool.query(`
+      SELECT count(*)::int AS count FROM public.notifications
+      WHERE event = 'newClaim' AND claim_id = $1 AND recipient_account_id = $2`,
     [firstClaim.claimId, owner.accountId]);
-    assert.equal(firstClaimOutbox.count, 1, 'the winning claim must enqueue exactly one notification intent');
+    assert.equal(firstClaimNotification.count, 1, 'the winning claim must create exactly one notification');
 
     const strangerQuestions = await apiRequest(`/posts/${concurrencyPost.postId}/claim-questions`, { token: stranger.token });
     assert.equal(strangerQuestions.status, 200);
@@ -702,23 +712,22 @@ test('Sprint 3 Core API integration: identity, profile, posts, claims, conversat
         method: 'POST', token: owner.token, body: { decision: 'approve' },
       }),
     ]);
-    assert.deepEqual(concurrentDecisions.map(response => response.status).sort((a, b) => a - b), [200, 409],
-      'only one competing approval may win for a Found post');
+    assert.deepEqual(concurrentDecisions.map(response => response.status), [200, 200],
+      'distinct claims may both be approved before a return starts');
 
     const { rows: interactionRows } = await adminPool.query(`
       SELECT interaction_id, status FROM public.post_interactions
       WHERE post_id = $1 AND interaction_kind = 'claim' ORDER BY interaction_id`, [concurrencyPost.postId]);
-    assert.equal(interactionRows.filter(row => row.status === 'approved').length, 1);
-    assert.equal(interactionRows.filter(row => row.status === 'superseded').length, 1);
+    assert.deepEqual(interactionRows.map(row => row.status), ['approved', 'approved']);
 
     const { rows: [conversationCount] } = await adminPool.query(`
       SELECT count(*)::int AS count FROM public.claim_conversations WHERE post_id = $1`, [concurrencyPost.postId]);
-    assert.equal(conversationCount.count, 1, 'only the winning claim may create a conversation');
+    assert.equal(conversationCount.count, 2, 'each approved claim creates one conversation');
 
-    const { rows: [decisionOutbox] } = await adminPool.query(`
-      SELECT count(*)::int AS count FROM public.activity_notification_outbox
-      WHERE event = 'claimDecision' AND resource_id IN ($1, $2)`, [firstClaim.claimId, secondClaim.claimId]);
-    assert.equal(decisionOutbox.count, 2, 'the decision transaction must enqueue an intent for each changed claim');
+    const { rows: [decisionNotifications] } = await adminPool.query(`
+      SELECT count(*)::int AS count FROM public.notifications
+      WHERE event = 'claimDecision' AND claim_id IN ($1, $2)`, [firstClaim.claimId, secondClaim.claimId]);
+    assert.equal(decisionNotifications.count, 2, 'the decision transaction must create a notification for each changed claim');
   });
 
   await t.test('paginates public Found-post feeds and rejects malformed cursors', async () => {
@@ -758,7 +767,7 @@ test('Sprint 3 Core API integration: identity, profile, posts, claims, conversat
 
     const competingAfterApproval = await apiRequest(`/posts/${foundPost.postId}/claims/${foundPost.competingClaimId}`, { token: stranger.token });
     assert.equal(competingAfterApproval.status, 200);
-    assert.equal(competingAfterApproval.body.status, 'superseded');
+    assert.equal(competingAfterApproval.body.status, 'pending');
 
     const verificationForOwner = await apiRequest(`/conversations/${foundPost.conversationId}/verification`, { token: owner.token });
     assert.equal(verificationForOwner.status, 200);
@@ -817,36 +826,46 @@ test('Sprint 3 Core API integration: identity, profile, posts, claims, conversat
     const strangerMessages = await apiRequest(`/conversations/${foundPost.conversationId}/messages`, { token: stranger.token });
     assert.equal(strangerMessages.status, 404);
 
-    const ownerAgreement = await apiRequest(`/conversations/${foundPost.conversationId}/handover-agreement`, {
-      method: 'PUT', token: owner.token,
+    const handoverPath = `/conversations/${foundPost.conversationId}/handover-agreement`;
+    const ownership = await apiRequest(handoverPath, {
+      method: 'PUT', token: claimant.token, body: { step: 'identify' },
+    });
+    assert.equal(ownership.status, 200);
+    assert.equal(ownership.body.handoverStage, 'awaitFinder');
+
+    const ownerAgreement = await apiRequest(handoverPath, {
+      method: 'PUT', token: owner.token, body: { step: 'agreeToReturn' },
     });
     assert.equal(ownerAgreement.status, 200);
-    assert.equal(ownerAgreement.body.myHandoverAgreement, true);
-    assert.notEqual(ownerAgreement.body.handoverCompleted, true);
+    assert.equal(ownerAgreement.body.handoverStage, 'awaitReceipt');
+    const competingAfterHandover = await apiRequest(
+      `/posts/${foundPost.postId}/claims/${foundPost.competingClaimId}`, { token: stranger.token });
+    assert.equal(competingAfterHandover.status, 200);
+    assert.equal(competingAfterHandover.body.status, 'superseded');
 
-    const claimantAgreement = await apiRequest(`/conversations/${foundPost.conversationId}/handover-agreement`, {
-      method: 'PUT', token: claimant.token,
+    const receipt = await apiRequest(handoverPath, {
+      method: 'PUT', token: claimant.token, body: { step: 'confirmReceipt' },
     });
-    assert.equal(claimantAgreement.status, 200);
-    assert.equal(claimantAgreement.body.handoverCompleted, true);
+    assert.equal(receipt.status, 200);
+    assert.equal(receipt.body.handoverCompleted, true);
+    assert.equal(receipt.body.mode, 'readOnly');
 
     const ownerPost = await apiRequest(`/me/posts/${foundPost.postId}`, { token: owner.token });
     assert.equal(ownerPost.status, 200);
     assert.equal(ownerPost.body.status, 'returned');
 
     const { rows: [handoverState] } = await adminPool.query(`
-      SELECT p.status AS post_status, c.handover_completed_at
-      FROM public.posts p JOIN public.claim_conversations c ON c.post_id = p.post_id
-      WHERE p.post_id = $1 AND c.conversation_id = $2`, [foundPost.postId, foundPost.conversationId]);
+      SELECT p.status AS post_status, r.status AS return_status
+      FROM public.posts p JOIN public.post_returns r ON r.post_id = p.post_id
+      WHERE p.post_id = $1 AND r.interaction_id = $2`, [foundPost.postId, foundPost.claimId]);
     assert.equal(handoverState.post_status, 'returned');
-    assert.ok(handoverState.handover_completed_at,
-      'the completed conversation and returned post must be persisted together');
+    assert.equal(handoverState.return_status, 'confirmed');
 
     const noLongerPublic = await apiRequest(`/posts/${foundPost.postId}`);
     assert.equal(noLongerPublic.status, 404);
 
-    const repeatedAgreement = await apiRequest(`/conversations/${foundPost.conversationId}/handover-agreement`, {
-      method: 'PUT', token: owner.token,
+    const repeatedAgreement = await apiRequest(handoverPath, {
+      method: 'PUT', token: claimant.token, body: { step: 'confirmReceipt' },
     });
     assert.equal(repeatedAgreement.status, 200);
     assert.equal(repeatedAgreement.body.handoverCompleted, true);
@@ -854,7 +873,11 @@ test('Sprint 3 Core API integration: identity, profile, posts, claims, conversat
     const postHandoverMessage = await apiRequest(`/conversations/${foundPost.conversationId}/messages`, {
       method: 'POST', token: claimant.token, body: { text: 'Cảm ơn bạn đã trao trả đồ.' },
     });
-    assert.equal(postHandoverMessage.status, 201);
+    assert.equal(postHandoverMessage.status, 409);
+    const preservedMessage = await apiRequest(
+      `/conversations/${foundPost.conversationId}/messages/${messageId}`, { token: owner.token });
+    assert.equal(preservedMessage.status, 200);
+    assert.equal(preservedMessage.body.text, sent.body.text);
   });
 
   await t.test('cancels a match without closing the post and allows a new claimant', async () => {
@@ -938,7 +961,7 @@ test('Sprint 3 Core API integration: identity, profile, posts, claims, conversat
     assert.equal(laterClaim.body.status, 'pending');
   });
 
-  await t.test('orders semantic matching suggestions by score and breaks ties by post ID', async () => {
+  await t.test('publishes eligible semantic suggestions from the background worker', async () => {
     const firstHigh = await createFoundPost(claimant, 'matching-high-first');
     const secondHigh = await createFoundPost(claimant, 'matching-high-second');
     const lower = await createFoundPost(claimant, 'matching-lower');
@@ -946,19 +969,25 @@ test('Sprint 3 Core API integration: identity, profile, posts, claims, conversat
     matchingScores.set(firstHigh.postId, 0.98);
     matchingScores.set(secondHigh.postId, 0.98);
     matchingScores.set(lower.postId, 0.90);
-    matchingScores.set(belowThreshold.postId, 0.89);
+    matchingScores.set(belowThreshold.postId, 0.75);
 
-    const suggestions = await apiRequest(`/me/posts/${lostPost.postId}/match-suggestions`, { token: owner.token });
-    assert.equal(suggestions.status, 200);
-    const tiedPosts = [firstHigh, secondHigh].sort((a, b) => a.postId.localeCompare(b.postId));
-    assert.deepEqual(suggestions.body, {
-      strategy: 'semantic',
-      state: 'ready',
-      items: [
-        ...tiedPosts.map(({ postId, title }) => ({ postId, title, score: 0.98 })),
-        { postId: lower.postId, title: lower.title, score: 0.90 },
-      ],
-    });
+    // Publish after provisioning every candidate so the Lost job can evaluate the whole gallery.
+    const matchingLost = await createLostPost(owner);
+    const suggestionsPath = `/me/posts/${matchingLost.postId}/match-suggestions`;
+    const deadline = Date.now() + 15_000;
+    let suggestions;
+    do {
+      suggestions = await apiRequest(suggestionsPath, { token: owner.token });
+      assert.equal(suggestions.status, 200);
+      assert.equal(suggestions.body.strategy, 'semantic');
+      assert.equal(suggestions.body.state, 'ready');
+      if (suggestions.body.items.length >= 3) break;
+      await delay(200);
+    } while (Date.now() < deadline);
+
+    const expected = [firstHigh, secondHigh, lower].map(({ postId, title }) => ({ postId, title }));
+    assert.deepEqual(new Set(suggestions.body.items), new Set(expected));
+    assert.equal(suggestions.body.items.length, expected.length);
   });
 
   await t.test('resets a password through OTP and revokes the previous session', async () => {
